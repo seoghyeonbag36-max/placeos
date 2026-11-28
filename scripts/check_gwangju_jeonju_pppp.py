@@ -60,8 +60,8 @@ def check() -> dict:
             posting=dict(gold_units=len(units), rent_available=bool(posting_inputs.for_district(slug)),
                 calculation_status=simulated.get('calculation_status') if simulated else None,
                 unavailable_reason=simulated.get('unavailable_reason') if simulated else None),
-            program=dict(context_rows=len(context), context_kinds=sorted({r[0] for r in context}),
-                events_source=marketing.get_district_events(slug)['events_source'], live_llm_verified=False))
+            # 2026-11-29: Program 코드(행사 조회 `get_district_events` · LLM)를 지워 events_source·live_llm_verified 는 뺐다.
+            program=dict(context_rows=len(context), context_kinds=sorted({r[0] for r in context})))
         if not coverage['tier'].startswith('Tier1') or cal['anchor_is_fallback'] is not False:
             raise ValueError(f'{slug}: Tier1·실앵커 조건 미충족')
         hubs.append(row)

@@ -33,7 +33,7 @@ def main() -> int:
         report["building_rows"] = page.locator(".b-name").count()
         report["map_error_visible"] = page.get_by_text("지도를 불러오지 못했습니다", exact=False).is_visible()
         report["tracks_visible"] = {name: page.get_by_role("button", name=name, exact=True).is_visible()
-                                    for name in ["Platform", "Page", "Posting", "Program"]}
+                                    for name in ["Platform", "Page", "Posting"]}   # 2026-11-29: Program 버튼은 11-25 에 없어졌다
         page.screenshot(path=str(out / "live-naver-map-desktop.png"))
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(500)

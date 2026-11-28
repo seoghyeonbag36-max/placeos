@@ -319,35 +319,6 @@ export interface MarketingEvent {
   src?: string | null;
 }
 
-/** 행사가 실데이터인가 — 서울 문화행사("seoul-open-data") 또는 전국 행사 Gold 가 덮는 거점("public-open-data", 2026-11-07).
- *  예전 화면은 "seoul-open-data" 만 실데이터로 봤다 — 전국 Gold 가 들어오면 서울 거점의 행사까지 사라졌을 것이다. */
-export const isRealEventsSource = (source?: string | null): boolean =>
-  source === "seoul-open-data" || source === "public-open-data";
-
-export const EVENT_SRC_LABEL: Record<string, string> = {
-  "seoul-culture": "서울 문화행사", "culture-portal": "문화포털", tourapi: "한국관광공사 축제",
-};
-
-/** 실데이터 행사 목록의 출처 문구 — 원천 이름을 겹치지 않게 잇는다. */
-export const eventsSourceLabel = (events: MarketingEvent[]): string =>
-  [...new Set(events.map((e) => EVENT_SRC_LABEL[e.src ?? ""] ?? "공공 행사 자료"))].join(" · ") || "공공 행사 자료";
-
-/** 상권 마케팅 — GET /marketing/{id} */
-export interface Marketing {
-  district_id: string; events: MarketingEvent[]; online_contents: string[];
-  /** 온라인 콘텐츠 출처 — "llm"(Gold 컨텍스트 기반 생성) | "seed"(폴백) */
-  source?: string;
-  /** 행사 출처 — "seoul-open-data"(서울 문화행사) | "public-open-data"(전국 행사 Gold 가 덮음, 2026-11-07)
-   *  | "seed" | "none". 실데이터인데 0건이면 그 거점에 예정 공공 행사가 없다(시드로 채우지 않는다).
-   *  끝난 행사는 서버가 오늘 기준으로 뺀다. 실데이터 여부는 `isRealEventsSource` 로 판정한다. */
-  events_source?: string;
-  /** `events_source === "none"` 의 사유(이 도시에 행사 원천이 없다). */
-  events_note?: string | null;
-  /** HA 후처리 검증 결과. violation 이 있는데 source 가 "seed" 면 LLM 이 생성은 했으나
-   *  검증에 걸려 폐기된 것이다 — 키 미설정·Gold 미적재 폴백과 구분된다. */
-  ha_findings?: HAFinding[];
-}
-
 /** 100m 그리드 공실 셀 — lat/lng 는 셀 남서(SW) 모서리, dlat/dlng 는 셀 크기 */
 export interface HeatCell {
   i: number; j: number; lat: number; lng: number;
@@ -693,13 +664,6 @@ export const getStartupFit = (id: string, opt: { buildingId?: string; detail?: b
   const qs = q.toString();
   return getJSON<StartupFitList>(`/commercial-districts/${id}/startup-fit${qs ? `?${qs}` : ""}`);
 };
-/** 거점(상권) 마케팅 — 온라인 콘텐츠는 Gold 기반 생성(Program), 행사는 시드 */
-export const getMarketing = (id: string) => getJSON<Marketing>(`/marketing/${id}`);
-/** 상권 행사만 — LLM 을 부르지 않는다. Program 지도의 오프라인 홍보 장소(2026-09-13).
- *  `getMarketing` 은 온라인 콘텐츠 생성까지 돌므로 지도에서 부르지 말 것. */
-export const getDistrictEvents = (id: string) =>
-  getJSON<Pick<Marketing, "district_id" | "events" | "events_source" | "events_note">>(`/marketing/events?district_id=${encodeURIComponent(id)}`);
-
 async function postJSON<T>(
   path: string,
   body: unknown,
@@ -1176,27 +1140,6 @@ export interface DistrictIndustries {
 export const getDistrictIndustries = (districtId: string) =>
   getJSON<DistrictIndustries>(`/ai/district-industries/${encodeURIComponent(districtId)}`);
 
-/* ===== Program 실행 카드의 방식 값 =====
- *
- * 2026-11-22 사용자 정의 「Program = 개업 후 계약을 맺은 공실에 대한 네트워킹·오프라인 마케팅」으로 **검증 프로그램 생성
- * (POST /marketing/generate · 검증 브리프 → 모객·연계·검증 지표)** 을 부르던 화면(Program 「가설 설정」 · 흐름 ④ 「작게 확인」)을
- * 뺐다 — 그 함수·타입(ProgramBriefInput · ProgramPlan · ValidationSignal · VALIDATION_MODES …)도 함께 지웠다. 서버 경로는 남았다
- * (부르는 화면 없음 → docs/decision-program-post-opening-2026-11-22.md). 아래 값은 실행 카드(GET /program/plan)의 mode 로만 남는다 —
- * 화면은 actual_open(개업 뒤)만 보낸다.
- */
-export type ValidationMode = "popup" | "soft_open" | "mvp" | "actual_open";
-
-/** Humanistic Authority 후처리 검증 결과 1건 (백엔드 services/ha_guard.py).
- *
- *  `ha_check` 가 **LLM 의 자기신고**인 것과 달리 이건 서버가 입력과 대조해 낸 판정이다.
- *  - "violation": 거짓이 확정된 것(지어낸 금액·확정 트렌드 역행·있지도 않은 경험 주장)
- *    → 생성물이 폐기됐다
- *  - "warning": 사전 매칭이라 오탐이 섞인다 → 응답은 살리고 밝히기만 한다 */
-export interface HAFinding {
-  severity: "violation" | "warning" | string;
-  code: string; message: string; evidence: string | null;
-}
-
 /* ===== 계정 — 가입·로그인·조직 API 키 (2026-09-23 B9) =====
  * 계약의 정본은 백엔드다: app/api/v1/auth.py · app/schemas/auth.py. 필드를 여기서 짓지 않는다.
  * 가입은 곧 **조직 생성**이다(개인 계정 없음) — 가입한 사람이 그 조직의 admin 이 된다.
@@ -1261,16 +1204,6 @@ async function accountRequest<T>(
 
 const authRequest = <T>(method: "GET" | "POST" | "DELETE", path: string, opt: { body?: unknown; token?: string } = {}) =>
   accountRequest<T>(method, `/auth${path}`, opt);
-
-/** 캠페인 원장 — 사용자 JWT 필수, 분석 응답/임시 예시와 분리. */
-export const listCampaigns = (token: string) =>
-  accountRequest<import("./campaign").Campaign[]>("GET", "/program/campaigns", { token });
-export const createCampaign = (token: string, body: import("./campaign").CampaignConditions) =>
-  accountRequest<import("./campaign").Campaign>("POST", "/program/campaigns", { token, body });
-export const commandCampaign = (token: string, id: string, version: number,
-  action: import("./campaign").CampaignAction, payload: unknown) =>
-  accountRequest<import("./campaign").Campaign>("POST", `/program/campaigns/${encodeURIComponent(id)}/commands`,
-    { token, body: { version, action, payload } });
 
 /** 조직 가입 — 201 · 409(이미 가입된 이메일) · 422(검증: 비밀번호 8~200자 · 조직명 1~200자) */
 export const signup = (req: { org_name: string; email: string; password: string }) =>
@@ -1947,48 +1880,6 @@ export const getDistrictReport = (id: string, params: {
 } = {}, signal?: AbortSignal) =>
   getOptional<DistrictReport>(`/commercial-districts/${encodeURIComponent(id)}/report${query(params)}`, signal);
 
-
-/* ===== Program — 네트워킹 · 오프라인 마케팅 실행 카드 (2026-11-07 리뉴얼 · 2026-11-22 두 기능으로 좁힘) =====
- * 둘 다 공개 분석 API(로그인 없이 열린다)이고 LLM 을 부르지 않는다. 원천마다 상태(ok · no_key · error)를 밝힌다 —
- * 키가 없거나 원천이 실패하면 그 원천만 비고, 지난 목록을 최신처럼 보이지 않는다.
- * 지원 공고(GET /program/support)는 2026-11-22 Program 에서 제외돼 부르는 함수를 지웠다(서버 경로는 남았다).
- * Program 은 계약을 맺고 개업한 자리 기준이라 네트워킹은 단계 founder(기창업자)로 부른다. */
-export type ProgramStage = "pre_founder" | "founder";
-
-export interface ProgramSourceStatus {
-  id: string; name: string; status: "ok" | "no_key" | "error"; count: number;
-  fetched_at?: string | null; note?: string | null;
-}
-export interface ProgramRegion { sido: string; local?: string | null; label: string }
-
-export interface NetworkEvent {
-  source: "kstartup" | "bizinfo_event"; source_label: string; id: string; title: string;
-  kind?: string | null; org?: string | null; area?: string | null; start?: string | null; end?: string | null;
-  period_text?: string | null; apply_period?: string | null; url?: string | null; summary?: string | null;
-  matched: string[];
-}
-export interface ProgramNetwork {
-  district_id: string; region: ProgramRegion; industry?: string | null;
-  events: NetworkEvent[]; total_events: number; sources: ProgramSourceStatus[];
-  complements: { key?: string | null; label?: string | null; lift?: number | null; n_both?: number | null }[];
-  complements_note?: string | null; questions: string[];
-  directory: { name: string; url: string; role: string }[]; note: string;
-}
-
-export interface ExecutionCard {
-  kind: "event" | "time" | "neighbor" | "own"; title: string; when: string; where: string; who: string;
-  what: string; measure: string; basis: { label: string; value: string }[]; caveat?: string | null; link?: string | null;
-}
-export interface ExecutionPlan {
-  district_id: string; mode: ValidationMode; cards: ExecutionCard[]; events_source: string; notes: string[]; note: string;
-}
-
-export const getProgramNetwork = (districtId: string,
-  opts: { industry?: string; industryLabel?: string; stage?: ProgramStage } = {}) =>
-  getJSON<ProgramNetwork>(`/program/network${query({ district_id: districtId, industry: opts.industry,
-    industry_label: opts.industryLabel, stage: opts.stage })}`);
-export const getExecutionPlan = (districtId: string, opts: { industry?: string; mode?: ValidationMode } = {}) =>
-  getJSON<ExecutionPlan>(`/program/plan${query({ district_id: districtId, industry: opts.industry, mode: opts.mode })}`);
 
 /* ===== 직거래 연결 층 (2026-11-18 · docs/decision-owner-direct-matching-2026-11-18.md) =====
  * 건물주가 직접 올린 빈 자리(소유자 확인 뒤 게시) · 문의/방문 예약 · 정액 상품.

@@ -67,22 +67,6 @@ def test_display_stopwords_are_disclosed_not_hidden():
     assert not ({"신사", "디저트", "감성", "카페"} & platform_profile._DISPLAY_STOP)
 
 
-def test_trend_direction_matches_marketing_summary():
-    """같은 계열을 두고 Platform 과 Program 이 다른 방향을 말하면 안 된다."""
-    label = {"up": "상승", "down": "하락", "flat": "보합"}
-    for did in ("garosugil", "hongdae", "seongsu"):
-        ident = client.get(f"{V1}/commercial-districts/{did}/platform").json()["identity"]
-        rows = marketing.context_rows(did)
-        series: dict[str, list[tuple[str, float]]] = {}
-        for kd, k, v in rows:
-            if kd.startswith("trend:"):
-                series.setdefault(kd.split(":", 1)[1], []).append((k, v))
-        for t in ident["trends"]:
-            summary = marketing._trend_summary(t["keyword"], series[t["keyword"]])
-            assert summary is not None
-            assert label[t["direction"]] in summary, (did, t["keyword"], summary)
-
-
 def test_sites_come_from_the_measured_vacancy_inventory():
     """자리는 실측 공실 인벤토리 그대로여야 한다 — 화면용으로 새로 만들지 않는다."""
     for did in ("garosugil", "hongdae", "seongsu"):

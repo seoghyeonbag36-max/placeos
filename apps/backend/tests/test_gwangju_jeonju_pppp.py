@@ -1,4 +1,4 @@
-"""광주 13·전주 5의 Gold가 네 트랙에 연결되고 결측은 계산 불가로 남는지 검사한다."""
+"""광주 13·전주 5의 Gold가 세 트랙(Platform·Page·Posting)에 연결되고 결측은 계산 불가로 남는지 검사한다."""
 import json
 from pathlib import Path
 
@@ -17,7 +17,7 @@ V1 = '/api/v1'
 
 
 @pytest.mark.parametrize('slug', HUBS)
-def test_verified_regional_hub_gold_reaches_all_four_tracks(slug):
+def test_verified_regional_hub_gold_reaches_all_tracks(slug):
     summary = CLIENT.get(f'{V1}/commercial-districts/{slug}/summary')
     assert summary.status_code == 200, summary.text
     assert summary.json()['vacancy_source'] == 'gold'
@@ -28,10 +28,6 @@ def test_verified_regional_hub_gold_reaches_all_four_tracks(slug):
     for route in ('floor-vacancies', 'rent-history', 'report'):
         response = CLIENT.get(f'{V1}/commercial-districts/{slug}/{route}')
         assert response.status_code == 200, (slug, route, response.text)
-    events = CLIENT.get(f'{V1}/marketing/events', params={'district_id': slug})
-    assert events.status_code == 200, events.text
-    if events.json()['events_source'] == 'none':
-        assert not events.json()['events']  # 확보하지 않은 행사를 만들지 않는다.
     units = vacant_inventory.units(slug)
     if units:
         result = CLIENT.post(f'{V1}/ai/simulate-revenue', json={'district_id': slug, 'unit_id': units[0]['id']})

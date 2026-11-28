@@ -108,7 +108,7 @@ with sync_playwright() as p:
 ## PPPP 화면 보존 — 실화면 검사 (2026-10-21)
 
 흐름(`apps/frontend/src/flow/`) · `App.tsx` · 랜딩 · 레일을 건드렸으면 띄운 채로 돌린다. 규칙은 루트 CLAUDE.md
-「PPPP 화면 보존 규칙」(Platform/Page/Posting/Program 구현 화면은 절대 화면에서 제외하지 않는다).
+「PPPP 화면 보존 규칙」(Platform/Page/Posting 구현 화면은 절대 화면에서 제외하지 않는다).
 
 ```powershell
 $env:PYTHONIOENCODING="utf-8"; py -3.11 scripts/pppp_screens_check.py --district bulgwang --screens
@@ -197,7 +197,6 @@ python -u scripts/screen_loop.py --hubs yeonnam --canary    # 없는 셀렉터�
 
 경계 — 이 루프가 **하지 않는** 것은 아래 절차에 그대로 남는다:
 - 층 스택·거리뷰(`.b-twin`)는 열지 않는다 → 아래 "건물 상세" 절이 계속 맡는다.
-- Program 생성(`/marketing/generate`)은 부르지 않는다(Claude 실호출·크레딧).
 
 ⚠ **아직 실제 앱에 대고 돌린 적이 없다**(2026-09-07 기준 코드까지). 검증한 것은
 판정부 자기검사(`--self-check`)·정적 셀렉터 대조(`scripts/test_screen_loop.py`)와,
@@ -210,8 +209,8 @@ python -u scripts/screen_loop.py --hubs yeonnam --canary    # 없는 셀렉터�
 ⚠ **탭 이름이 바뀌었다(2026-09-06 실측).** 이 절은 `"지도"` 탭을 진입점이라고 적고 있었는데
 그런 탭은 이제 없다 — 217d469 가 네비를 갈면서 **`"지도"` → `"Page"`** 가 됐고, 별도로
 **`"거점"`**(HubExplorer) 이 새로 생겼다. 낡은 이름으로 `get_by_role` 을 부르면 30초 타임아웃만
-난다. ⚠ **2026-09-13 네비가 또 바뀌었다: `Platform · Page · Posting · Program` 넷뿐이다**
-(`서울`·`거점` 삭제). 네 탭 모두 지도(MapHost) 위에 뜨므로 **어느 탭이든 `.map-canvas` 가 보여야 한다.**
+난다. ⚠ **2026-09-13 네비가 또 바뀌었다: `Platform · Page · Posting` 셋뿐이다**(Program 은 2026-11-25 에 빠졌고 Posting 의 화면 이름은 `Proposal` 이다)
+(`서울`·`거점` 삭제). 세 탭 모두 지도(MapHost) 위에 뜨므로 **어느 탭이든 `.map-canvas` 가 보여야 한다.**
 명세: `docs/screen-spec-pppp-2026-09-13.html`.
 
 | 탭 | 컴포넌트 | 무엇 |
@@ -219,7 +218,6 @@ python -u scripts/screen_loop.py --hubs yeonnam --canary    # 없는 셀렉터�
 | `Platform` | TrackMapFrame > PlatformConsole | 좌측 패널(aside "상권 정체성") + 지도에 실측 범위 점선·자리별 업종 칩 |
 | `Page` | MapShell | 공실·유동·**임대시세(금액 칩·층별 평당 표)**·밀도 + 건물 패널 + 층 스택·거리뷰 |
 | `Posting` | TrackMapFrame > PostingConsole | 패널(aside "입점 계산") + 지도에 자리별 "월 ○○만" 칩 |
-| `Program` | TrackMapFrame > ProgramStudio | 패널(aside "홍보 program") + 지도에 공공 문화행사·가게 후보 칩 |
 
 지도는 더 이상 MapShell 이 만들지 않는다 — `MapHost` 가 앱 전체에서 하나만 만들어 들고,
 탭 전환 때 `visibility` 로 숨긴다. 그래서 **탭을 옮겨도 언마운트되지 않는다**(카메라 유지).

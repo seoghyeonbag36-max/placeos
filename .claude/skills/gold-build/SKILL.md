@@ -23,7 +23,7 @@ Gold 만 읽는다. 순서를 어기면 조용히 결손이 영구화된다 — 
 | Platform | `gold/platform_vacancy_forecast.json` | `ml.training.train_lstm` |
 | Platform | `gold/platform_industry_recommend.json` | `ml.training.train_gnn` |
 | Posting | `gold/platform_posting_inputs.json` | `build_posting_inputs` |
-| Program | `gold/{slug}/program_content_context.csv` | `build_gold` |
+| Platform 상권 컨텍스트(파일명의 `program_` 접두는 옛 이름) | `gold/{slug}/program_content_context.csv` | `build_gold` |
 
 ## 자주 쓰는 실행
 

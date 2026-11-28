@@ -9,8 +9,8 @@ description: PlaceOS를 아무것도 모르는 사람(디자이너·투자자·�
 PPT 에 넣거나 그대로 띄워서 발표하는 것이 목적이다.
 
 **범위 인수**: `$ARGUMENTS`
-- 비었거나 `전체` → 아래 11장 기본 구성
-- `page` · `platform` · `posting` · `program` → 그 트랙만 5~6장으로 깊게
+- 비었거나 `전체` → 아래 10장 기본 구성
+- `page` · `platform` · `posting` → 그 트랙만 5~6장으로 깊게
 - 그 밖의 문장(예: `왜 3D를 버렸나`) → 그 주제만 3~5장
 
 ---
@@ -34,29 +34,28 @@ python scripts/chain_status.py --all   # 거점 축(어느 거점이 어디까�
   (KPI③ 창업자 파일럿 · KPI① 빈 층 판정 라벨 대기 · 보류 도시 · 관측 전용 게이트)을 반드시 같이 적는다.
 
 배경 읽기(주장 아니라 근거용): `docs/feature-page.md` · `feature-platform.md` ·
-`feature-posting.md` · `feature-program.md` 의 `0. 구현 현황`, 그리고 `docs/blueprint/`.
+`feature-posting.md` 의 `0. 구현 현황`, 그리고 `docs/blueprint/`.
 
 ---
 
-## 2) 기본 구성 — 11장
+## 2) 기본 구성 — 10장
 
 | # | 슬라이드 | 한 장에 담는 것 |
 |---|---|---|
 | 00 | 표지 | 제품명 · 한 줄 정의 · 날짜 · 대상 |
 | 01 | 한 문장 | "비어 있는 가게 자리를, 누가 들어오면 되는지까지 알려준다" |
 | 02 | 지금은 이렇게 한다 | 감 · 발품 · 중개 — **문제를 그림으로**(데이터 없음) |
-| 03 | PPPP 한 장 | Platform · Page · Posting · Program 네 칸 + 흐르는 화살표. 4P 를 **1:1** 로 붙인다 — `PLACE ▶ PLATFORM` · `PRODUCT ▶ PAGE` · `PRICE ▶ POSTING` · `PROMOTION ▶ PROGRAM` |
+| 03 | PPPP 한 장 | Platform · Page · Posting 세 칸 + 흐르는 화살표. 4P 중 셋을 **1:1** 로 붙인다 — `PLACE ▶ PLATFORM` · `PRODUCT ▶ PAGE` · `PRICE ▶ POSTING` (Promotion ▶ Program 은 2026-11-25 에 제품 화면에서 뺐다 — 적지 않는다) |
 | 04 | Page (Product ▶ Page) | 이 플랫폼에 **어떤 page** 를 놓을 자리인가 — 히트맵 + 층 스택 + 네이버 거리뷰 |
 | 05 | Platform (Place ▶ Platform) | 이 상권은 **어떤 플랫폼**인가 — 옆가게끼리 끌어주는 힘(GNN) |
 | 06 | Posting (Price ▶ Posting) | **어느 가격대의 page** 를 올리나 — 3단 폴백(좋은 데이터 없으면 물러난다) |
-| 07 | Program (Promotion ▶ Program) | 올린 다음 **어떤 홍보 program 을 도나** — 온라인/오프라인 두 갈래 |
 
 ⚠ **4P 대응은 2026-09-05 에 1:1 로 재정의됐다.** 종전 슬라이드는 Page 에 `PRODUCT / PRICE`,
 Posting·Program 에 `PROMOTION` 을 나란히 적었다 — 그 라벨을 다시 쓰지 말 것.
 정본은 `CLAUDE.md` §PPPP Framework.
-| 08 | 데이터가 어디서 오나 | Bronze → Silver → Gold 3층 파이프 |
-| 09 | 지금 어디까지 됐나 | §1 스크립트 값 + "이 숫자 밖에 있는 것" |
-| 10 | **이번 미팅에서 필요한 것** | 디자이너에게 부탁할 화면·결정 3~5개 |
+| 07 | 데이터가 어디서 오나 | Bronze → Silver → Gold 3층 파이프 |
+| 08 | 지금 어디까지 됐나 | §1 스크립트 값 + "이 숫자 밖에 있는 것" |
+| 09 | **이번 미팅에서 필요한 것** | 디자이너에게 부탁할 화면·결정 3~5개 |
 
 마지막 장이 미팅의 목적이다. 설명만 하고 끝나면 미팅이 안 굴러간다 —
 **무엇을 정하고 나올 것인지**를 적는다. 호출할 때 미팅 목적을 인수로 주면 그걸 쓰고,

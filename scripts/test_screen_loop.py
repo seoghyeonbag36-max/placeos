@@ -83,8 +83,8 @@ check("지도 JS 가 같은 셀렉터 상수를 쓴다",
 app_tsx = (FRONT / "App.tsx").read_text(encoding="utf-8")
 bad_label = [s.label for s in SL.TABS if f'label: "{s.label}"' not in app_tsx]
 check("탭 라벨이 App.tsx NAV 에 있다", not bad_label, f"없는 것: {bad_label}")
-check("네 탭이 PPPP 순서다",
-      [s.key for s in SL.TABS] == ["platform", "map", "posting", "program"])
+check("세 탭이 PPPP 순서다",
+      [s.key for s in SL.TABS] == ["platform", "map", "posting"])
 
 
 # ── 3) 입력 — 거점 목록은 런타임에서 온다 ──────────────────────────────

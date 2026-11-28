@@ -7,7 +7,7 @@ description: 새 도시(서울 밖)로 스택을 확장하는 절차 — 어느 
 
 기획 원본: `docs/plan-gyeonggi-expansion-2026-08-29.md`. 이 skill 은 그 판단을 실행 절차로 편 것이다.
 
-**서울 스택의 절반만 그대로 간다.** Page 는 거의 그대로, Platform·Posting·Program 은 절반이다.
+**서울 스택의 절반만 그대로 간다.** Page 는 거의 그대로, Platform·Posting 은 절반이다.
 
 ## 1. 소스 판정 — 이 표가 확장의 전부다
 
@@ -15,7 +15,7 @@ description: 새 도시(서울 밖)로 스택을 확장하는 절차 — 어느 
 |---|---|
 | 소상공인 상가정보 · 건축HUB · V-World | Page 분자·분모·폴리곤 |
 | R-ONE 임대동향 | Posting 임대료 · LSTM 피처 (**표본 수 확인 필수**) |
-| 상가정보(점포·업종) · 네이버 블로그/데이터랩 | Platform 업종·키워드 · Program 콘텐츠 |
+| 상가정보(점포·업종) · 네이버 블로그/데이터랩 | Platform 업종·키워드 |
 | KOSIS · 공정위 · SGIS | 매출앵커·공간단위 |
 
 | 서울 전용 — 교체해야 하는 넷 | 경기 대체재 |

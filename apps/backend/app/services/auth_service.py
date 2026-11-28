@@ -17,6 +17,9 @@ from app.core.security import (
     issue_access_token, verify_password,
 )
 from app.models.auth import ApiKey, AuditLog, BusinessWorkspace, Membership, Org, User, SocialIdentity
+# 캠페인 표는 Program 코드를 지운 뒤(2026-11-29)에도 남는다 — 계정 삭제가 그 행을 지운다. 모델을 쓰는 쪽에서 불러야 `create_all`
+# 메타데이터에도 오른다(예전에는 지운 services/campaigns 가 불러 줬다 — 그 경로가 끊기자 테스트 DB 에서 표가 사라졌다).
+from app.models.campaign import Campaign
 from app.models.feedback import PilotFeedback
 from app.services import rate_limit
 
@@ -66,7 +69,7 @@ class SignupRateLimited(Exception):
 def _claim_signup_slot() -> None:
     """새 계정을 만들기 **직전에** 한 번 센다 — 비밀번호 가입과 구글 첫 로그인이 같은 한도를 쓴다.
 
-    가입이 무료·무제한이면 로그인한 호출에만 연 LLM(api/v1/marketing.py)이 계정을 찍어 내는 것만으로
+    가입이 무료·무제한이면 로그인한 호출에만 연 LLM(옛 api/v1/marketing.py — 2026-11-29 삭제)이 계정을 찍어 내는 것만으로
     다시 열린다(2026-10-06 점검). 이미 있는 이메일(409)이나 기존 계정의 구글 로그인은 세지 않는다.
     """
     retry = rate_limit.try_signup()
@@ -241,7 +244,6 @@ def delete_account(db: Session, user: User) -> None:
         db.execute(update(PurchaseIntent).where(PurchaseIntent.user_id == uid)
                    .values(user_id=None, depositor_name=""))
 
-    from app.models.campaign import Campaign
     db.execute(delete(Campaign).where(Campaign.user_id == uid))
     db.execute(delete(BusinessWorkspace).where(BusinessWorkspace.user_id == uid))
     db.execute(delete(PilotFeedback).where(PilotFeedback.user_id == uid))

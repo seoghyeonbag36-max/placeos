@@ -497,7 +497,7 @@ def test_gold_cells_may_extend_beyond_seed_bbox():
         assert c["lng"] == pytest.approx(bb["w"] + c["j"] * dlng, abs=1e-6)
 
 
-def test_postings_and_marketing():
+def test_postings():
     r = client.get(f"{V1}/commercial-districts/hongdae/postings")
     assert r.status_code == 200
     postings = r.json()
@@ -508,15 +508,6 @@ def test_postings_and_marketing():
     sc = postings[0]["scenarios"]
     assert set(sc.keys()) == {"premium", "value", "factory"}
     assert any(v["recommended"] for v in sc.values())
-
-    r = client.get(f"{V1}/marketing/hongdae")
-    assert r.status_code == 200
-    body = r.json()
-    # 행사는 서울 문화행사 실데이터다 — 건수는 수집 시점에 따라 변하므로 고정하지 않는다.
-    # 실데이터일 때 0건은 정상(그 거점에 예정 공공 문화행사가 없을 수 있다).
-    assert body["events_source"] in {"seoul-open-data", "public-open-data", "seed"}
-    if body["events_source"] == "seed":
-        assert len(body["events"]) == 3      # 시드 폴백은 거점당 3건 고정
 
 
 def test_seed_comment_rates_match_gold():
