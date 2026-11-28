@@ -3,8 +3,8 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import track_access
 from app.api.v1 import (
-    admin, ai, auth, benchmark, buildings, campaigns, corridors, direct, districts, feedback, founder, heatmap, marketing, metrics,
-    program, travel, use_check, visitor_feedback,
+    admin, ai, auth, benchmark, buildings, corridors, direct, districts, feedback, founder, heatmap, metrics,
+    travel, use_check, visitor_feedback,
 )
 
 # 분석 API 공통 — 자격증명이 오면 신원을 밝히고 사용량을 남긴다(익명은 그대로 통과).
@@ -12,9 +12,7 @@ from app.api.v1 import (
 _tracked = [Depends(track_access)]
 
 api_router = APIRouter()
-api_router.include_router(campaigns.router, prefix="/program/campaigns", tags=["program"])
-# Program 리뉴얼(2026-11-07) — 지원 프로그램·네트워킹·실행 카드. 공개 분석 API 라 계측을 건다.
-api_router.include_router(program.router, prefix="/program", tags=["program"], dependencies=_tracked)
+# 2026-11-29: Program 라우터(/program/* · /program/campaigns · /marketing/*)를 지웠다 — 화면은 11-25 에 빠졌다(PR #276).
 api_router.include_router(founder.router, prefix="/founder", tags=["founder"], dependencies=_tracked)
 api_router.include_router(benchmark.router, prefix="/benchmark", tags=["benchmark"], dependencies=_tracked)
 api_router.include_router(travel.router, prefix="/travel", tags=["travel"], dependencies=_tracked)
@@ -30,8 +28,6 @@ api_router.include_router(districts.router, prefix="/commercial-districts", tags
 api_router.include_router(corridors.router, prefix="/corridors", tags=["corridors"],
                           dependencies=_tracked)
 api_router.include_router(heatmap.router, prefix="/heatmap", tags=["heatmap"],
-                          dependencies=_tracked)
-api_router.include_router(marketing.router, prefix="/marketing", tags=["marketing"],
                           dependencies=_tracked)
 api_router.include_router(ai.router, prefix="/ai", tags=["ai"], dependencies=_tracked)
 # 관리자 전용 — X-Admin-Token 헤더 필수. 공개 지도에 노출하지 않는 운영 지표.

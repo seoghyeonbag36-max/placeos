@@ -38,7 +38,7 @@ python scripts/quota_preflight.py              # 오늘 쿼터가 열렸는가
 | 거점 단계가 `점포`/`폴리곤`/`대장`에서 멈춤 | `hub-chain` (해당 거점) |
 | 쿼터가 열려 있고 대장 잔여 있음 | `quota` → 길면 `autorun` |
 | Gold 는 있는데 API 가 비어 있음 | `gold-build` |
-| Page/Platform/Posting/Program 게이트가 낮음 | 해당 트랙 skill |
+| Page/Platform/Posting 게이트가 낮음 | 해당 트랙 skill |
 | 화면·토큰·정보구조 문제 | `design` (구현은 `frontend-dev`) |
 | "되는가"를 모름 | `probe-first` — **추측으로 코드를 짜지 않는다** |
 | 명세가 확정된 단순 실행 | `codex-handoff` |

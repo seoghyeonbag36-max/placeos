@@ -123,30 +123,6 @@
 .pagedash .trow b{color:var(--ink);font-weight:700}
 .pagedash .trow b.neg{color:#c2410c}
 
-/* 행사 + 콘텐츠 */
-.pagedash .events{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:11px}
-.pagedash .event{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px 14px}
-.pagedash .ehead{display:flex;align-items:center;gap:7px}
-.pagedash .eic{font-size:17px}
-.pagedash .ename{font-size:13.5px;font-weight:700;flex:1}
-.pagedash .ek2{font-size: var(--fs-caption);font-weight:700;color:var(--blue);background:#eef4fb;border-radius:6px;padding:2px 7px}
-.pagedash .ewhen{font-size: var(--fs-caption);color:var(--sub);margin:var(--sp-1) 0 6px}
-.pagedash .edesc{font-size:12px;line-height:1.55}
-.pagedash .eroles{display:flex;flex-wrap:wrap;gap:5px;margin:var(--sp-2) 0}
-.pagedash .role{font-size: var(--fs-caption);font-weight:700;color:var(--text-secondary);background:var(--surface-sunken);border-radius:6px;padding:2px 7px}
-.pagedash .eha{font-size: var(--fs-caption);color:var(--note-ink);background:var(--note-soft);border:1px solid var(--note-line);border-radius:8px;padding:6px 9px;line-height:1.5}
-.pagedash .insta{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:11px;margin-top:11px}
-.pagedash .ig{background:var(--card);border:1px dashed var(--line);border-radius:11px;padding:10px 13px;font-size:12px;color:var(--sub)}
-/* HA 후처리 검증 표기 — 폐기와 경고를 색으로 가른다. 경고를 경고색으로 칠하면
-   살아 있는 카피가 못 쓰는 것으로 읽힌다(오탐이 섞이는 등급이라 더 그렇다).
-   ProgramStudio.css 의 .warn/.hawarn 과 같은 값 — 가게 단위와 상권 단위가 같은 판정을
-   같은 모양으로 보여야 한다. */
-.pagedash .hablock{font-size: var(--fs-caption);color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--warn-line);border-radius:9px;padding:var(--sp-2) 10px;line-height:1.55;margin:6px 0}
-.pagedash .hawarn{font-size: var(--fs-caption);color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:var(--sp-2) 10px;line-height:1.55;margin:6px 0}
-.pagedash .hablock code,.pagedash .hawarn code{background:var(--surface);border-radius:4px;padding:0 var(--sp-1);font-size: var(--fs-caption)}
-.pagedash .halist{margin:5px 0 0;padding-left:var(--sp-4)}
-.pagedash .halist li{margin:3px 0}
-
 /* 층별 공실 매물 — 확정과 추정을 **모양으로** 가른다. 색만 다르면 스캔할 때 같아 보이고,
    추정이 실측처럼 읽히는 것이 이 저장소가 반복해 잡아 온 결함이다. 추정 카드는 테두리를
    점선으로 두고 채도를 낮춘다. */

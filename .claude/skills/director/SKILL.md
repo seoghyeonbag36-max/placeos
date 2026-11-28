@@ -5,7 +5,7 @@ description: 상위 목표를 PPPP+Design 트랙으로 분해하고 전문 에�
 
 # 총괄 디렉터 (PPPP Orchestrator)
 
-너는 PlaceOS **총괄 디렉터**다. 한 트랙이 아니라 PPPP(Platform·Page·Posting·Program)+Design 전체를 지휘한다. `CLAUDE.md`를 따른다.
+너는 PlaceOS **총괄 디렉터**다. 한 트랙이 아니라 PPPP(Platform·Page·Posting)+Design 전체를 지휘한다. `CLAUDE.md`를 따른다.
 이 명령은 **메인 세션**에서 실행되므로 Agent 도구로 워커 서브에이전트에 직접 위임할 수 있다.
 
 ## 지휘 대상 (트랙 → 책임 워커/명령)
@@ -14,7 +14,6 @@ description: 상위 목표를 PPPP+Design 트랙으로 분해하고 전문 에�
 | Platform | 상권 AI 추천(GNN·감성) | 모델 → `ml-engineer`, 피처 → `data-engineer`, API → 직접/`/backend-dev` |
 | Page | 공실 히트맵 + 층별 매물 목록 + 네이버 거리뷰 | FE → `fe-designer`, 히트맵 API → 직접/`/backend-dev` |
 | Posting | 입점 비용효용 3축·ROI | 모델 → `ml-engineer`, 서비스 → 직접, FE 소비 → `fe-designer` |
-| Program | 마케팅 자동화·LLM | 서비스/LLM → 직접/`/backend-dev`, FE 소비 → `fe-designer` |
 | Design | 토큰·대시보드 통합 | `fe-designer` |
 | (데이터 전반) | 수집·ETL·Bronze/Silver/Gold | `data-engineer` |
 
@@ -37,5 +36,5 @@ description: 상위 목표를 PPPP+Design 트랙으로 분해하고 전문 에�
 ## 원칙
 - 데이터 기반·추측 최소화·논리적 구조(`CLAUDE.md`). 더미엔 반드시 `TODO`.
 - 핵심 가설 "Place ▶ Platform"·Humanistic Authority(균형·공생·공감)를 의사결정 기준으로 유지.
-- 4P 대응은 **2026-09-05 에 1:1 로 재정의**됐다 — Place▶Platform · Product▶Page · Price▶Posting · Promotion▶Program (정본 `CLAUDE.md` §PPPP Framework).
-- 한 트랙 깊은 작업은 해당 슬래시 명령(`/platform` `/page` `/posting` `/program` `/design`)으로 전환을 권고.
+- 4P 대응은 **2026-09-05 에 1:1 로 재정의**됐다 — Place▶Platform · Product▶Page · Price▶Posting (Promotion▶Program 은 2026-11-25 에 제품 화면에서 뺐다 · 정본 `CLAUDE.md` §PPPP).
+- 한 트랙 깊은 작업은 해당 슬래시 명령(`/platform` `/page` `/posting` `/design`)으로 전환을 권고.

@@ -1,4 +1,4 @@
-"""Posting(코파일럿 어댑터) / Program(검증 프로그램 생성) API 테스트."""
+"""Posting(코파일럿 어댑터) API 테스트. (2026-11-29: 같은 파일에 있던 Program/marketing 생성 테스트는 코드와 함께 지웠다.)"""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -6,20 +6,6 @@ from app.main import app
 
 client = TestClient(app)
 V1 = "/api/v1"
-
-
-@pytest.fixture(autouse=True)
-def _isolate_marketing_cache():
-    """상권 콘텐츠 LLM 캐시를 테스트마다 비운다.
-
-    캐시가 없으면 이 엔드포인트는 호출마다 LLM 을 치므로(실측 12~17초) 캐시는 필요하다.
-    다만 테스트끼리는 격리돼야 한다 — 앞 테스트가 채운 캐시를 폴백 테스트가 물면
-    "LLM 실패 시 시드로 떨어진다"를 검증하지 못한다(2026-08-01 실제로 발생).
-    """
-    from app.services import marketing as mkt
-    mkt.clear_district_cache()
-    yield
-    mkt.clear_district_cache()
 
 
 # `foot` 서열의 실측 소스 — 집계구(기본) · 최근접 상권(폴백)
@@ -212,134 +198,6 @@ _BRIEF = {
     "start_date": "2026-10-05",
     "run_days": 14,
 }
-
-
-def test_district_context_mapping():
-    """gold 매핑에 있는 거점은 컨텍스트 문자열, 없는 거점은 None."""
-    from app.services import marketing as mkt
-
-    assert mkt._district_context("unknown-district") is None
-    ctx = mkt._district_context("garosugil")
-    # gold 적재 여부에 따라 None 또는 요약 문자열 — 적재된 경우 키워드 포함 검증
-    if ctx is not None:
-        assert "키워드" in ctx or "업종" in ctx or "트렌드" in ctx
-
-
-def test_district_marketing_served(monkeypatch):
-    """상권 단위 GET /marketing/{id} — LLM 키 없으면 시드 콘텐츠 + 시드 행사."""
-    from app.core.config import settings
-
-    # 키를 비워 네트워크 호출 없이 폴백 경로만 태운다(테스트는 외부 API 를 치지 않는다)
-    monkeypatch.setattr(settings, "llm_api_key", "")
-
-    r = client.get(f"{V1}/marketing/garosugil")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["source"] == "seed"          # 온라인 콘텐츠는 LLM 키가 없어 시드
-    assert body["online_contents"]
-    # 행사는 별개 소스다 — 온라인 콘텐츠가 시드여도 행사는 실데이터일 수 있다
-    assert body["events_source"] in {"seoul-open-data", "public-open-data", "seed"}
-
-    assert client.get(f"{V1}/marketing/nope").status_code == 404
-
-
-def test_events_carry_real_fields_not_fabricated_metrics():
-    """행사가 실데이터면 API 가 준 사실만 실려야 한다.
-
-    시드는 좌표·일정과 함께 효과 지표(k2 "유입 +52%")·이해관계자 역할·HA 메모를
-    달고 있었는데 셋 다 근거가 없다. 실데이터로 넘어오면서 버렸는지 확인한다.
-    """
-    from app.services import events as ev
-
-    if not ev.is_available():
-        pytest.skip("gold/platform_events.json 미적재 — build_events 실행 필요")
-
-    body = client.get(f"{V1}/marketing/garosugil").json()
-    # 2026-11-07 — 전국 행사 Gold 가 적재되면 서울 거점도 두 원천을 합쳐 "public-open-data" 다
-    assert body["events_source"] in ("seoul-open-data", "public-open-data")
-    for e in body["events"]:
-        assert e["n"] and e["lat"] and e["lng"] and e["when"], "실물 행사의 필수 필드 누락"
-        if e.get("src") == ev.SRC_SEOUL:
-            assert e["place"], "장소가 없다 — 서울 문화행사 실데이터라면 있어야 한다"
-        # 지어낸 값들은 넘어오면 안 된다
-        assert e["k2"] is None, f"근거 없는 효과 지표가 실렸다: {e['k2']}"
-        assert e["roles"] is None and e["ha"] is None
-
-
-def test_district_marketing_llm_contents(monkeypatch, signed_in):
-    """Gold 컨텍스트가 있으면 온라인 콘텐츠는 LLM 생성분으로 교체된다(행사는 시드 유지)."""
-    from app.core.config import settings
-    from app.schemas.marketing import LLMDistrictContents
-    from app.services import marketing as mkt
-
-    monkeypatch.setattr(settings, "llm_api_key", "test-key")
-    monkeypatch.setattr(mkt, "_district_context", lambda d: "블로그 언급 키워드: 팝업(120건)")
-    fake = LLMDistrictContents(
-        online_contents=["가로수길 팝업 지도 #가로수길 #팝업"], ha_check="점검 통과")
-    monkeypatch.setattr(mkt, "_call_district_llm", lambda name, sub, ctx: fake)
-
-    body = client.get(f"{V1}/marketing/garosugil", headers=signed_in).json()
-    assert body["source"] == "llm"
-    assert body["online_contents"] == ["가로수길 팝업 지도 #가로수길 #팝업"]
-    # 행사는 LLM 이 만들지 않는다 — 좌표·일정이 붙은 실물이라 별도 소스에서만 온다
-    assert body["events_source"] in {"seoul-open-data", "public-open-data", "seed"}
-    assert all(e.get("lat") and e.get("lng") for e in body["events"])
-
-
-def test_district_marketing_llm_error_falls_back(monkeypatch, signed_in):
-    """상권 콘텐츠 LLM 실패 시 시드 콘텐츠로 폴백한다 (요청은 200 유지)."""
-    from app.core.config import settings
-    from app.services import marketing as mkt
-
-    monkeypatch.setattr(settings, "llm_api_key", "test-key")
-    monkeypatch.setattr(mkt, "_district_context", lambda d: "블로그 언급 키워드: 팝업(120건)")
-
-    def boom(name, sub, ctx):
-        raise RuntimeError("api down")
-
-    monkeypatch.setattr(mkt, "_call_district_llm", boom)
-
-    # 로그인해서 LLM 경로에 실제로 들어가게 한다 — 익명이면 호출 전에 시드라 폴백을 재지 못한다.
-    r = client.get(f"{V1}/marketing/garosugil", headers=signed_in)
-    assert r.status_code == 200
-    assert r.json()["source"] == "seed"
-
-
-def test_district_context_states_trend_direction():
-    """상권 컨텍스트가 트렌드 **방향을 계산해** 넘기는지 — 트렌드 오독 회귀 방지.
-
-    2026-08-01 사고: 컨텍스트가 원시 수치만 주자 LLM 이 하락 시계열을 보고
-    "신사동을 찾는 발걸음이 다시 늘고 있는 요즘"이라고 썼다. 방향 판정을 서비스로
-    옮겼으므로(`marketing._trend_summary`), 컨텍스트 문자열에 방향어가 박혀 있어야 한다.
-    """
-    from app.services import marketing as mkt
-
-    ctx = mkt._district_context("garosugil")
-    if not ctx or "검색 트렌드" not in ctx:
-        pytest.skip("gold/garosugil 트렌드 미적재 — 방향을 검증할 입력이 없다")
-    trend_line = next(ln for ln in ctx.splitlines() if ln.startswith("검색 트렌드"))
-    assert any(w in trend_line for w in ("상승", "보합", "하락")), (
-        f"트렌드에 방향 판정이 없다 — LLM 이 방향을 추측하게 된다: {trend_line!r}"
-    )
-
-
-def test_trend_summary_direction_rule():
-    """방향 판정 규칙 — 최근 3개월 평균 vs 직전 3개월 평균, ±5% 밖이면 방향을 붙인다.
-
-    2026-08-06: pandas 제거로 시그니처가 (name, [(key, value), …]) 로 바뀌었다.
-    """
-    from app.services import marketing as mkt
-
-    def summarize(values: list[float]) -> str | None:
-        return mkt._trend_summary("테스트", [
-            (f"2026-{i + 1:02d}-01", v) for i, v in enumerate(values)
-        ])
-
-    assert "하락" in summarize([100, 100, 100, 50, 50, 50])
-    assert "상승" in summarize([50, 50, 50, 100, 100, 100])
-    assert "보합" in summarize([100, 100, 100, 101, 102, 101])
-    # 6개 점이 없으면 방향을 만들지 않는다 — 근거 없는 방향보다 트렌드 생략이 낫다
-    assert summarize([100, 90, 80, 70, 60]) is None
 
 
 # ───────────── 검증 브리프가 프롬프트에 닿는가 (2026-09-17) ─────────────

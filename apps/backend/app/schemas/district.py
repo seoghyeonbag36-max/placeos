@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from app.schemas.marketing import HAFinding
-
 
 class DistrictSummary(BaseModel):
     id: str
@@ -212,61 +210,3 @@ class Posting(BaseModel):
     # (매출 재료가 없는 도시 고양·파주). None 이면 답할 수 있다. 있으면 `scenarios` 의 세 tier 가 모두
     # 자료 부족이라 화면이 회수기간을 머리 값으로 쓰지 않는다(services/districts.payback_unavailable_reason).
     payback_unavailable_reason: str | None = None
-
-
-class MarketingEvent(BaseModel):
-    """상권 행사. 실데이터(서울 문화행사)와 시드가 같은 스키마로 흐른다.
-
-    실데이터로 넘어오면서 시드의 `k2`(효과 지표 "유입 +52%")·`roles`·`ha` 는
-    선택 필드가 됐다 — 셋 다 근거 없이 적은 값이라 실데이터에는 없다.
-    실데이터 전용 필드(place/org/fee/…)도 시드에는 없으므로 선택이다.
-    """
-    id: str
-    n: str
-    lat: float
-    lng: float
-    ic: str
-    when: str
-    # ── 시드에만 있는 필드(근거 없는 값이라 실데이터로 승계하지 않음) ──
-    k2: str | None = None
-    desc: str | None = None
-    roles: list[str] | None = None
-    ha: str | None = None
-    # ── 실데이터에만 있는 필드 ──
-    category: str | None = None
-    place: str | None = None
-    org: str | None = None
-    fee: str | None = None
-    target: str | None = None
-    link: str | None = None
-    distance_m: int | None = None
-    # 원천(2026-11-07) — "seoul-culture"(서울 문화행사) | "culture-portal"(문화포털) | "tourapi"(관광공사 축제)
-    src: str | None = None
-
-
-class DistrictEvents(BaseModel):
-    """GET /marketing/events — 상권 행사만(LLM 없이). Program 지도의 오프라인 홍보 장소."""
-    district_id: str
-    events: list[MarketingEvent]
-    # "seoul-open-data"(서울 문화행사 실데이터) | "public-open-data"(전국 행사 Gold 가 덮음 — 2026-11-07)
-    # | "seed"(Gold 미적재 폴백) | "none"(이 거점에 원천 없음). 실데이터인데 0건이면 예정 행사가 없다.
-    # 끝난 행사는 서빙 시점(오늘, KST)에 빠진다(services/events).
-    events_source: str = "seed"
-    events_note: str | None = None
-
-
-class Marketing(BaseModel):
-    district_id: str
-    events: list[MarketingEvent]
-    online_contents: list[str]
-    # 행사 출처: "seoul-open-data"(실데이터) | "seed"(Gold 미적재 폴백).
-    # 실데이터인데 목록이 비어 있으면 그 거점에 예정 공공 문화행사가 없다는 뜻이다.
-    # "none" 은 이 도시에 원천이 없다는 뜻이고 사유는 events_note 에 있다.
-    events_source: str = "seed"
-    events_note: str | None = None
-    # 온라인 콘텐츠의 출처 — "llm"(Gold 컨텍스트 기반 생성) | "seed"(시드 폴백).
-    # 기본값을 둬 기존 소비자(프론트·테스트)와 호환된다.
-    source: str = "seed"
-    # HA 후처리 검증 결과(services/ha_guard.py). violation 이 있는데 source 가 "seed" 면
-    # **LLM 이 생성은 했으나 검증에 걸려 폐기된 것**이다 — 키 미설정·Gold 미적재와 다르다.
-    ha_findings: list[HAFinding] = []

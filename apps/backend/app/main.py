@@ -21,7 +21,7 @@ from app.services import latency as latency_service
 
 app = FastAPI(
     title="PlaceOS API",
-    description="물리적 상권의 디지털 트윈 플랫폼 (Place ▶ Platform · Product ▶ Page · Price ▶ Posting · Promotion ▶ Program)",
+    description="물리적 상권의 디지털 트윈 플랫폼 (Place ▶ Platform · Product ▶ Page · Price ▶ Posting)",
     version="0.1.0",
 )
 

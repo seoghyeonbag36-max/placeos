@@ -152,8 +152,8 @@ def _keywords(rows: list[tuple[str, str, float]], limit: int = 24) -> dict:
 def _trends(rows: list[tuple[str, str, float]]) -> list[dict]:
     """검색 트렌드 방향 — 최근 3개월 평균 vs 직전 3개월 평균.
 
-    판정 규칙과 임계(±5%)는 `marketing._trend_summary` 와 **같은 값**을 쓴다.
-    두 화면이 같은 계열을 두고 다른 방향을 말하면 안 된다.
+    판정 임계(±5%)는 `marketing._TREND_FLAT_BAND` 한 곳에 둔다.
+    (2026-11-29: 같은 판정을 쓰던 Program 의 생성 컨텍스트 `_trend_summary` 는 Program 코드와 함께 지웠다.)
     """
     series: dict[str, list[tuple[str, float]]] = {}
     for kd, k, v in rows:

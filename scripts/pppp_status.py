@@ -1255,150 +1255,6 @@ def posting_track(total: int) -> Track:
     return t
 
 
-# ─────────────────────────── Program ───────────────────────────
-
-def _context_kinds() -> dict[str, int]:
-    """program_content_context.csv 의 kind 접두별 보유 거점 수."""
-    import csv
-
-    out: dict[str, int] = {}
-    for p in _gold_glob("*/program_content_context.csv"):
-        try:
-            with p.open(encoding="utf-8-sig", newline="") as f:
-                kinds = {(r.get("kind") or "").split(":")[0] for r in csv.DictReader(f)}
-        except OSError:
-            continue
-        for k in kinds:
-            out[k] = out.get(k, 0) + 1
-    return out
-
-
-# 행사 판정 실패를 삼키지 않기 위한 자리(`_KPI_ERROR` 와 같은 계열 · 2026-11-07).
-_EVENTS_ERROR: str = ""
-
-
-def _program_events() -> dict | None:
-    """오늘(KST) 기준으로 **서빙되는** 행사 — 거점별 1건 이상인 거점 수(서울 / 서울 밖)와, 서빙 목록에 남은
-    끝난 행사 수. 못 세면 None.
-
-    판정은 `events.for_district`(서빙 경로 그 자체)를 그대로 부른다 — 끝난 행사 필터를 여기 옮겨 적으면
-    한쪽만 고쳐졌을 때 조용히 어긋난다(`_foot_breakdown` 과 같은 이유). Gold JSON 만 읽는다(네트워크 없음).
-    ⚠ 이 값은 **날이 갈수록 떨어진다** — 행사 Gold 는 수집한 날의 스냅샷이고 끝난 행사는 서빙에서 빠진다.
-    떨어졌다면 수집기(서울 문화행사 · culture_portal · tourapi_festivals)와 build_national_events 를 다시 돌릴 때다.
-    """
-    global _EVENTS_ERROR
-    _EVENTS_ERROR = ""
-    try:
-        sys.path.insert(0, str(ROOT / "apps" / "backend"))
-        from app.services import districts as _d
-        from app.services import events as _ev
-
-        today = _ev.today_kst()
-        out: dict = {"today": today.isoformat(), "seoul": [0, 0], "other": [0, 0],
-                     "served": 0, "ended": 0, "unloaded": 0}
-        for d in getattr(_d, "PAGES", None) or _d.DISTRICTS:
-            rows = _ev.for_district(d["id"], today=today)
-            if rows is None:
-                out["unloaded"] += 1
-                rows = []
-            bucket = out["seoul"] if _d.page_city(d).id == "seoul" else out["other"]
-            bucket[1] += 1
-            bucket[0] += bool(rows)
-            out["served"] += len(rows)
-            out["ended"] += sum(1 for e in rows if _ev.is_ended(e, today))
-        return out
-    except Exception as exc:
-        _EVENTS_ERROR = _exc_line(exc)
-        print(f"⚠ 행사 서빙 판정 실패 — {_EVENTS_ERROR}", file=sys.stderr)
-        return None
-
-
-def _read(rel: str) -> str:
-    p = ROOT / rel
-    return p.read_text(encoding="utf-8") if p.exists() else ""
-
-
-def program_track(total: int) -> Track:
-    """2026-11-22 사용자 정의 — Program = 「개업 후 계약을 맺은 공실에 대한 네트워킹·오프라인 마케팅」
-    (→ docs/decision-program-post-opening-2026-11-22.md).
-
-    네트워킹 · 오프라인 마케팅 솔루션(실행 카드 · 행사 연계 · 실행 기록) 두 기능이 **코드에 배선됐는지**를 센다.
-    그전 게이트 — 생성 엔진 · 화면 · HA 검증 / 검증 브리프·지표 계약 / 입력 계약 3층 / 출력 분리 / 지원 프로그램 · 공고 원천 3종 배선 /
-    가설 검증 · 목표선 = Posting 손익분기 / 상권 콘텐츠 컨텍스트 / 검색 트렌드 라벨 — 은 걷었다: 그 기능(검증 계획 생성 · 지원 공고 ·
-    그 입력 자료)이 Program 에서 제외돼 화면이 부르지 않는다. 서버 코드(/marketing/generate · /program/support · /marketing/sites)도 지웠다.
-    그전 정의(2026-09-17 검증하려는 창업자 · 11-07 네 기능)의 게이트는 git 이력에 있다.
-    """
-    t = Track("Program", "Phase 6-2 (계약·개업한 자리)")
-    kinds = _context_kinds()
-
-    # 2026-11-25 제품에서 Program 화면을 제거했다. 아래 게이트는 남아 있는 API·데이터 계약을 측정한다.
-    hub_src = _read("apps/frontend/src/pages/CampaignStudio.tsx")
-    app_src = _read("apps/frontend/src/App.tsx")
-    hub_retired = "pages/CampaignStudio" not in app_src and 'track: "program"' not in app_src
-    t.gates.append(Gate(
-        "Program 화면 종료", 1.0 if hub_retired else 0.0,
-        "지도 레일에서 Program 화면과 진입점을 제거했다."
-        if hub_retired else "지도 레일에 Program 화면 또는 진입점이 남아 있다.",
-    ))
-
-    api_src = _read("apps/frontend/src/lib/api.ts")
-    net_schema = _read("apps/backend/app/schemas/program.py")
-    import re as _re
-    net_block = net_schema.split("class ProgramNetwork", 1)[0] if "class ProgramNetwork" in net_schema else ""
-    no_contact = bool(net_schema) and not _re.search(r"^\s+(phone|tel|email|contact)\w*\s*:", net_schema, _re.M)
-    net_ok = ("def network(" in _read("apps/backend/app/services/program_network.py")
-              and bool(net_block) and no_contact and "getProgramNetwork" in api_src and 'stage="founder"' in hub_src)
-    t.gates.append(Gate(
-        "네트워킹 · 연락처 없음 계약", 1.0 if net_ok else 0.0,
-        "공식 행사·네트워크 공고 + 함께 모이는 업종 + 개업 뒤 이웃과 이야기할 것 + 교육·상담 기관 → GET /program/network"
-        "(개업한 자리라 단계 founder). 응답 스키마에 연락처 필드가 없다(가게 연락처 수집·연락 대행 금지 — 정보통신망법 제50조). "
-        "사용자끼리 잇기는 파일럿 뒤(결정 D3)"
-        if net_ok else "미배선이거나 계약 위반 — 네트워킹 서비스·스키마·화면 호출(단계 founder)이 없거나, 스키마에 연락처 필드가 있다",
-    ))
-
-    plan_src = _read("apps/backend/app/services/program_plan.py")
-    cards_src = _read("apps/frontend/src/components/program/ExecutionCards.tsx")
-    plan_ok = ('mode: str = "actual_open"' in plan_src and 'mode: "actual_open"' in cards_src
-               and "<select" not in cards_src and "getExecutionPlan" in api_src)
-    t.gates.append(Gate(
-        "실행 카드 · 개업 뒤(actual_open)", 1.0 if plan_ok else 0.0,
-        "GET /program/plan 기본값과 화면 호출이 actual_open(개업 뒤)이고 검증 방식 고르기가 없다 — 카드는 근거가 있는 것만(행사·빈 시간대·"
-        "이웃 업종·자체 접점), 예산·예상 매출은 짓지 않고, 측정은 같은 탭의 실행 기록에 적는다"
-        if plan_ok else "미배선 — 실행 카드가 개업 뒤만 부르지 않거나(검증 방식 고르기가 남음) 서버 기본값이 개업 뒤가 아니다",
-    ))
-
-    dem = kinds.get("demand", 0)
-    t.gates.append(Gate(
-        "상권 수요신호 결합", dem / total if total else 0.0,
-        f"{dem}/{total}거점 — TRDAR 시간대·연령·성별. 실행 카드의 「빈 시간대」(유동 대비 매출이 가장 빈 시간대)가 이 표로 선다",
-    ))
-
-    ev = _program_events()
-    if ev is None:
-        t.gates.append(Gate("행사 신선도 (끝난 행사 0건 서빙)", 0.0,
-                            f"판정 실패 — {_EVENTS_ERROR}. 이 0 은 판정 실패로 떨어진 값이라 인용하지 말 것"))
-        t.gates.append(Gate("지역 행사 커버리지 (오늘 기준)", 0.0, f"판정 실패 — {_EVENTS_ERROR}"))
-        return t
-    t.gates.append(Gate(
-        "행사 신선도 (끝난 행사 0건 서빙)", 1.0 if ev["ended"] == 0 else 0.0,
-        f"오늘 {ev['today']}(KST) 기준 서빙 행사 {ev['served']:,}건 중 끝난 행사 {ev['ended']}건. 11-07 에는 서빙 749건 중 "
-        "498건(66.5%)이 이미 끝난 채 「예정 행사」로 실렸다 — 서빙 시점 필터(events.for_district)로 막았다"
-        + (f" · ⚠ 두 Gold 모두 미적재로 본 거점 {ev['unloaded']}" if ev["unloaded"] else ""),
-    ))
-    (s_hit, s_n), (o_hit, o_n) = ev["seoul"], ev["other"]
-    n = s_n + o_n
-    t.gates.append(Gate(
-        "지역 행사 커버리지 (오늘 기준)", (s_hit + o_hit) / n if n else 0.0,
-        f"끝나지 않은 행사가 1건 이상 실린 거점 — 서울 {s_hit}/{s_n} · 서울 밖 {o_hit}/{o_n}"
-        "(서울 문화행사 Gold 반경 + 전국 Gold 거점 중심 3km). 11-07 전에는 서울 밖이 0 이었다. "
-        "⚠ **관측 전용 — 진행률 평균에 넣지 않는다.** 행사는 끝나면 서빙에서 빠지므로 이 값은 날이 갈수록 떨어지는 스냅샷이다"
-        "(배선이 후퇴해서가 아니다). 진행률 게이트로 세면 같은 코드가 날짜만 바뀌어도 내려가 계약 테스트가 날짜에 따라 깨진다. "
-        "떨어지면 행사 수집기(서울 문화행사 · culture_portal · tourapi_festivals)와 build_national_events 를 다시 돌릴 때다",
-        observe=True,
-    ))
-    return t
-
-
 # ─────────────────────────── 출력 ───────────────────────────
 
 def _bar(pct: float, width: int = 20) -> str:
@@ -1407,7 +1263,7 @@ def _bar(pct: float, width: int = 20) -> str:
 
 
 # ─────────────────────── KPI③ 고객 검증 (PMF) ───────────────────────
-# 위 4트랙은 KPI①(실력)·배선 게이트다. KPI③ 고객 검증(창업자 파일럿 5~10곳 · 1인 조직)은
+# 위 세 트랙은 KPI①(실력)·배선 게이트다. KPI③ 고객 검증(창업자 파일럿 5~10곳 · 1인 조직)은
 # **여기서 셀 수 없다** — 파일럿 사용량은 산출물이 아니라 계정 DB 에 살고, 이 스크립트는 네트워크를 타지 않는다.
 # 번호: 2026-09-16 재정의 전에는 PMF 가 KPI② 였다. 지금은 ② = 표면 성능 · ③ = 고객 검증이고(CLAUDE.md),
 # 대상은 2026-09-13 주요 고객 재정의대로 「B2B」가 아니라 창업자·피벗/이전 사업자다(2026-10-19 정리).
@@ -1657,7 +1513,8 @@ def print_support_kpi(sk: dict) -> None:
 
 def main() -> int:
     total = _hubs()
-    tracks = [page_track(total), platform_track(), posting_track(total), program_track(total)]
+    # 2026-11-29: Program 트랙(`program_track`)은 Program 코드와 함께 지웠다(화면은 11-25 · PR #276).
+    tracks = [page_track(total), platform_track(), posting_track(total)]
 
     if "--json" in sys.argv:
         print(json.dumps({
@@ -1726,23 +1583,22 @@ def main() -> int:
     rank = " > ".join(f"{t.name} {t.pct:.0f}%" + ("(판정 실패로 떨어진 값)" if t.judgement_error else "")
                       for t in sorted(tracks, key=lambda x: -x.pct))
     print(f"진행률 순위: {rank}")
-    # 네 트랙이 다 100% 가 되면 이 줄은 순위로서 아무 말도 하지 않는다. 그리고 그때가
+    # 세 트랙이 다 100% 가 되면 이 줄은 순위로서 아무 말도 하지 않는다. 그리고 그때가
     # **이 숫자가 가장 위험한 순간**이다 — "PPPP 완료"로 인용되기 때문이다. 그래서
     # 무엇이 이 숫자 밖에 있는지를 숫자 바로 옆에 적는다(2026-09-05).
     if all(t.pct >= 99.95 for t in tracks):
         obs = [(t.name, g) for t in tracks for g in t.gates if g.observe]
-        print("⚠ 네 트랙 모두 100% — **게이트 배선이 끝났다는 뜻이지 제품이 끝났다는 "
+        print("⚠ 세 트랙 모두 100% — **게이트 배선이 끝났다는 뜻이지 제품이 끝났다는 "
               "뜻이 아니다.** 이 숫자 밖에 있는 것:")
         print("   · KPI③ 고객 검증(창업자 파일럿) · KPI① 빈 층 판정 — 아래 블록. 진행률에 포함되지 않는다")
         for name, g in obs:
             print(f"   · [{name}] {g.name} — 현재 {g.value:.1%} (상한 판정, 평균에서 제외)")
         print("   · 서빙 보류 도시 — measured_pages.SERVED_CITIES 밖의 거점은 "
               "게이트가 세지 않는다 (scripts/chain_status.py --all)")
-    # 의존 방향: Page 의 공실 유닛이 Posting·Program 의 재료이고, Program 의 대상은
-    # 'Posting(창업)할 기업'이라 Posting 이 앞선다. Co.I(공실에 어떤 업종이 들어와야
-    # 하는지)는 별도 단계가 아니라 Platform 의 업종추천 그 자체다 — 독립 트랙으로 세면
-    # 이미 서빙 중인 것을 새로 만들려 하게 된다.
-    print("작업 순서: Platform > Page > Posting > Program  (의존 방향 · 진행률과 무관)")
+    # 의존 방향: Page 의 공실 유닛이 Posting 의 재료다(2026-11-29: Program 은 트랙에서 빠졌다).
+    # Co.I(공실에 어떤 업종이 들어와야 하는지)는 별도 단계가 아니라 Platform 의 업종추천
+    # 그 자체다 — 독립 트랙으로 세면 이미 서빙 중인 것을 새로 만들려 하게 된다.
+    print("작업 순서: Platform > Page > Posting  (의존 방향 · 진행률과 무관)")
     dec = sum(t.declared for t in tracks)
     tot = sum(len(t.gates) for t in tracks)
     print(f"게이트 {tot}개 중 선언 {dec}개 — 선언이 많을수록 이 숫자를 믿을 이유가 줄어든다.")

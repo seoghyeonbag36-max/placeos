@@ -46,22 +46,17 @@ def test_canonical_progress_names_current_state_and_remaining_work() -> None:
 
 
 def test_feature_docs_name_source_contracts_targets_and_tests() -> None:
-    """Posting·Program 기능 문서는 소스/대상 파일/통과 테스트를 명시해야 한다."""
+    """Posting 기능 문서는 소스/대상 파일/통과 테스트를 명시해야 한다.
+
+    (2026-11-29: Program 기능 문서 단언은 Program 코드와 함께 걷었다 — 그 문서가 이름 대던 테스트(`test_program_renewal`)가 없다.
+    문서 `docs/feature-program.md` 는 이력으로 남는다.)
+    """
     posting = _read("docs/feature-posting.md")
-    program = _read("docs/feature-program.md")
 
     assert "finding-posting-unit-area-sources-2026-08-29.md" in posting
     assert "data/validation/posting_unit_area_sources.py" in posting
     assert "test_no_public_source_is_eligible_for_existing_private_units" in posting
     assert "test_partial_public_stock_cannot_promote_the_existing_area_contract" in posting
-
-    # 2026-11-22: Program 은 「개업 후 계약을 맺은 공실의 네트워킹·오프라인 마케팅」 두 기능만 남았고, 검증 브리프 계약(ProgramBrief ·
-    # program_brief.py · /marketing/generate)은 지웠다. 지금 문서가 이름 대야 하는 것은 두 기능의 정본(§0-Z)과 그것을 고정하는 테스트다.
-    assert "§0-Z" in program and "decision-program-post-opening-2026-11-22.md" in program
-    assert "test_network_is_for_the_opened_space_not_before_contract" in program
-    assert "test_plan_defaults_to_after_opening_and_measures_into_the_ledger" in program
-    assert "npm run build" in program
-    assert not (ROOT / "apps/backend/app/services/program_brief.py").exists(), "지운 검증 브리프 서비스가 되살아났다"
 
 
 def test_status_and_index_link_to_the_new_evidence() -> None:
@@ -70,9 +65,7 @@ def test_status_and_index_link_to_the_new_evidence() -> None:
     index = _read("docs/README.md")
 
     assert "공식 공개 소스를 다시 탐색했지만 적격 후보는 0건" in status
-    # 화면 종료와 남아 있는 실행 카드 계약을 각각 검사한다.
-    assert "Program 화면 종료" in status
-    assert "실행 카드 · 개업 뒤(actual_open)" in status
+    # (2026-11-29: Program 트랙 게이트 「Program 화면 종료」 · 「실행 카드 · 개업 뒤」는 트랙과 함께 지웠다.)
     assert "finding-posting-unit-area-sources-2026-08-29.md" in index
     # 2026-10-19: PMF 는 09-16 재정의로 KPI③ 이다(② = 표면 성능). 번호만 옮겼다.
     assert "기술 계약 통과와 KPI③" in index
@@ -151,10 +144,10 @@ def test_status_and_index_link_to_the_new_evidence() -> None:
     from data.config.page_hubs import ACTIVE_HUBS
 
     no_seoul_src = sum(1 for h in ACTIVE_HUBS.values() if not cities.by_id(h.city).has_trdar)
-    seoul_only = {"3-Tier 입력 3종 실데이터화 (수집 가능한 것)": r"foot (\d+)/(\d+)",
-                  "상권 수요신호 결합": r"^(\d+)/(\d+)거점"}
+    # 2026-11-29: 「상권 수요신호 결합」은 Program 트랙의 게이트였고 트랙과 함께 지웠다 — 서울 전용 소스에 기대는 칸은 하나 남았다.
+    seoul_only = {"3-Tier 입력 3종 실데이터화 (수집 가능한 것)": r"foot (\d+)/(\d+)"}
     gates = {t["name"]: t["gates"] for t in status["tracks"]}
-    for track in ("Posting", "Program"):
+    for track in ("Posting",):
         short = [g for g in gates[track] if not g["observe"] and g["value"] < 1.0]
         for g in short:
             if g["name"] in {"상권 콘텐츠 컨텍스트", "검색 트렌드 라벨 (HA 안전장치)"}:

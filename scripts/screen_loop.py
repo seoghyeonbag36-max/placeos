@@ -153,7 +153,7 @@ class TabSpec:
     detail_click: bool = False  # 목록 첫 행을 눌러 상세패널까지 본다
 
 
-# 탭 순서 = PPPP 순서 (Platform → Page → Posting → Program). App.tsx NAV 와 같다.
+# 탭 순서 = PPPP 순서 (Platform → Page → Posting). App.tsx NAV 와 같다. (2026-11-29: Program 탭은 화면과 함께 지웠다.)
 #
 # 거점 <select> 를 고르는 법:
 #   · Page      MapShell 이 `className="hub-select"` 를 직접 준다.
@@ -161,8 +161,6 @@ class TabSpec:
 #   · Posting   select 가 셋(상권·자리·전략)인데 **optgroup 을 내는 것은 DistrictPicker
 #               뿐**이다(도시로 묶는다). 순서(nth)로 집으면 필드가 하나 늘 때 조용히
 #               다른 select 를 고른다.
-#   · Program   화면에 select 가 하나뿐이고, DistrictPicker 가 아니라 손으로 그린
-#               것이라 optgroup 이 없다("— 결합 안 함 —" 빈 옵션 때문에 못 바꿨다).
 TABS: tuple[TabSpec, ...] = (
     TabSpec(
         key="platform", label="Platform", root=".platconsole",
@@ -211,22 +209,6 @@ TABS: tuple[TabSpec, ...] = (
             Node(".postconsole .results .tiers .tier", min_count=1, why="3-Tier 결론 카드"),
             Node(".postconsole .results .rsrc", why="비용 기준·출처 문장"),
         ),
-    ),
-    TabSpec(
-        key="program", label="Program", root=".progstudio",
-        hub_select=".progstudio select",
-        # 거점을 골라도 API 를 부르지 않는다(생성할 때 프롬프트에 결합된다) → 게이트 없음.
-        gate=None,
-        nodes=(
-            # ⚠ 패널 수는 `.panel` 로 센다. 결과 패널(`<Card className="panel">`)에는
-            #   **제목 요소가 없다** — 제목은 입력 폼에만 있어서 `.ptitle` 로 2개를
-            #   요구하면 생성을 부르기 전에는 절대 채워지지 않는다. 그런데 이 루프는
-            #   Program 생성을 부르지 않기로 스스로 정했다(§경계) → 명세가 자기 경계와
-            #   모순이었다(2026-09-07 첫 실전 실행에서 드러났다).
-            Node(".progstudio .panel", min_count=2, why="입력·결과 패널 두 개"),
-            Node(".progstudio .panel .ptitle", why="입력 패널 제목"),
-        ),
-        extra_options=1,   # "— 결합 안 함 —"
     ),
 )
 TABS_BY_KEY = {t.key: t for t in TABS}
