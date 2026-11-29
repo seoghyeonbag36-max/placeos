@@ -1,0 +1,406 @@
+{
+  "district": "garosugil",
+  "industry": "cafe",
+  "passed": 22,
+  "failed": 0,
+  "checks": [
+    {
+      "id": "P1 레일 세 트랙 · PPPP 순서 · 보임",
+      "ok": true,
+      "detail": [
+        [
+          "Platform",
+          true
+        ],
+        [
+          "Page",
+          true
+        ],
+        [
+          "Proposal",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "P2 Platform → 「상권 정체성」",
+      "ok": true,
+      "detail": {
+        "visible": true,
+        "aria-current": "page"
+      }
+    },
+    {
+      "id": "P2 Page → 「지도 데이터 레이어」",
+      "ok": true,
+      "detail": {
+        "visible": true,
+        "aria-current": "page"
+      }
+    },
+    {
+      "id": "P2 Proposal → 「입점 계산」",
+      "ok": true,
+      "detail": {
+        "visible": true,
+        "aria-current": "page"
+      }
+    },
+    {
+      "id": "P3a 허브 탭 「지도」(데스크톱 · #/home 바로 열기)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "id": "P3b 허브 탭 「지도」(휴대폰 · #/home 바로 열기)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "id": "P3c 상권 소개 「지도에서 자세히」(#/district/garosugil)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "id": "P3d 빈 자리 목록 「지도」(#/spaces)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ]
+      }
+    },
+    {
+      "id": "P4 흐름 상권으로 연다(Platform · Page)",
+      "ok": true,
+      "detail": {
+        "expected": "garosugil",
+        "platform": "garosugil",
+        "page": "garosugil"
+      }
+    },
+    {
+      "id": "P5 랜딩 세 질문이 펼쳐져 보임",
+      "ok": true,
+      "detail": {
+        "tracks": [
+          "platform",
+          "page",
+          "posting"
+        ],
+        "visible": [
+          true,
+          true,
+          true
+        ],
+        "in_closed_details": 0
+      }
+    },
+    {
+      "id": "P6a 홈 주 버튼 「지도에서 내 자리 보기」(desktop)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore?track=page&district=garosugil&building=1168010800100060013-1",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ],
+        "panel": true,
+        "aria-current": "page",
+        "building_selected": true
+      }
+    },
+    {
+      "id": "P6b 지도 미리보기 「지도에서 이어 보기」(desktop)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore?track=page&district=garosugil&building=1168010800100060013-1",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ],
+        "panel": true,
+        "aria-current": "page",
+        "building_selected": true
+      }
+    },
+    {
+      "id": "P6c 지도 미리보기 칩 「상권 Platform」(desktop)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore?track=platform&district=garosugil",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ],
+        "panel": true,
+        "aria-current": "page"
+      }
+    },
+    {
+      "id": "P6a 홈 주 버튼 「지도에서 내 자리 보기」(mobile)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore?track=page&district=garosugil&building=1168010800100060013-1",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ],
+        "panel": true,
+        "aria-current": "page",
+        "building_selected": true
+      }
+    },
+    {
+      "id": "P6b 지도 미리보기 「지도에서 이어 보기」(mobile)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore?track=page&district=garosugil&building=1168010800100060013-1",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ],
+        "panel": true,
+        "aria-current": "page",
+        "building_selected": true
+      }
+    },
+    {
+      "id": "P6c 지도 미리보기 칩 「상권 Platform」(mobile)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore?track=platform&district=garosugil",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ],
+        "panel": true,
+        "aria-current": "page"
+      }
+    },
+    {
+      "id": "P7 상권 소개 주 버튼 「이 상권 세 단계로 따져 보기」(desktop · #/district/garosugil)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore?track=platform&district=garosugil",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ],
+        "aria-current": "page",
+        "platform_district": "garosugil",
+        "button": {
+          "sw": 520,
+          "cw": 520,
+          "lines": 1
+        },
+        "steps_line": true
+      }
+    },
+    {
+      "id": "P7 상권 소개 주 버튼 「이 상권 세 단계로 따져 보기」(mobile · #/district/garosugil)",
+      "ok": true,
+      "detail": {
+        "hash": "#/explore?track=platform&district=garosugil",
+        "rail": [
+          [
+            "Platform",
+            true
+          ],
+          [
+            "Page",
+            true
+          ],
+          [
+            "Proposal",
+            true
+          ]
+        ],
+        "aria-current": "page",
+        "platform_district": "garosugil",
+        "button": {
+          "sw": 350,
+          "cw": 350,
+          "lines": 1
+        },
+        "steps_line": true
+      }
+    },
+    {
+      "id": "P7 상권 소개 주 버튼 · 세 단계 한 줄 — 글자 한 줄(320px 휴대폰)",
+      "ok": true,
+      "detail": {
+        "button": {
+          "sw": 280,
+          "cw": 280,
+          "lines": 1
+        },
+        "steps_line": {
+          "sw": 280,
+          "cw": 280,
+          "lines": 1
+        }
+      }
+    },
+    {
+      "id": "P7 하단 영역이 본문을 가리지 않는다(글자 150% · 360px 휴대폰)",
+      "ok": true,
+      "detail": {
+        "cta_h": 136,
+        "gap": 41,
+        "last": "지도에서 자세히",
+        "last_hit_cta": false
+      }
+    },
+    {
+      "id": "P7 하단 영역이 본문을 가리지 않는다(글자 125% · 320px 휴대폰)",
+      "ok": true,
+      "detail": {
+        "cta_h": 130,
+        "gap": 41,
+        "last": "지도에서 자세히",
+        "last_hit_cta": false
+      }
+    },
+    {
+      "id": "P8 네이버 지도 타일이 표시되고 요청 실패가 없다",
+      "ok": true,
+      "detail": {
+        "painted": true,
+        "failed_tiles": []
+      }
+    }
+  ],
+  "console_errors": [],
+  "api_5xx": []
+}
