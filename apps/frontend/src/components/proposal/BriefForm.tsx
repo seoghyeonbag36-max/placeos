@@ -286,7 +286,7 @@ export default function BriefForm({ context, onSaved }: { context: BriefContext;
     <section className="bf-box is-l16" aria-label="자동으로 넣지 않는 값">
       <h4>자동으로 넣지 않는 값 — 참고만</h4>
       {P && (P.requiredDaily != null || P.industryFoodRate != null) ? <ul>
-        {P.requiredDaily != null && <li><span>하루 필요 판매량(Plan · 이 자리 조건)</span><b>{n0(P.requiredDaily)}개</b></li>}
+        {P.requiredDaily != null && <li><span>하루 필요 판매량(Plan · {P.place ?? "Plan 에서 계산한 자리"} 조건)</span><b>{n0(P.requiredDaily)}개</b></li>}
         {P.industryFoodRate != null && <li><span>업종 평균 식재료비 비율(농식품부 2025)</span><b>{P.industryFoodRate}%</b></li>}
       </ul> : <p>Plan 에서 메뉴 · 고정비를 적으면 하루 필요 판매량 같은 계산 값이 여기에 참고로 보여요.</p>}
       <p>PlaceOS 가 계산하거나 추정한 값이라 희망서 칸에 넣지 않아요. 조건은 창업자가 정하고, PlaceOS 는 대신 쓰거나 권하지 않아요.</p>

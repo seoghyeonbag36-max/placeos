@@ -21,8 +21,10 @@ export interface PlanSummary {
   fixedMonthly: number | null;
   /** 장비 이름 */
   equipment: string[];
-  /** Plan 이 이 자리 월세로 계산한 하루 필요 판매량 — 참고만(L16) */
+  /** Plan 이 계산한 자리의 하루 필요 판매량 — 참고만(L16) */
   requiredDaily: number | null;
+  /** 그 계산을 한 자리(「○○빌딩 1F」) — Proposal 의 자리와 다를 수 있어 참고 줄에 같이 적는다. 모르면 null */
+  place: string | null;
   /** 업종 평균 식재료비 비율(% · 농식품부 2025) — 참고만 */
   industryFoodRate: number | null;
   updatedAt: number;
@@ -59,6 +61,7 @@ export function loadPlanSummary(): PlanSummary | null {
       fixedMonthly: num(v.fixedMonthly),
       equipment: strs(v.equipment),
       requiredDaily: num(v.requiredDaily), industryFoodRate: num(v.industryFoodRate),
+      place: typeof v.place === "string" && v.place.trim() ? v.place.trim() : null,
       updatedAt: num(v.updatedAt) ?? 0,
     };
   } catch { return memory; }

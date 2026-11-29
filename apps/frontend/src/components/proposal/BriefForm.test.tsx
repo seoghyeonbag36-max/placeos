@@ -17,7 +17,7 @@ vi.mock("@/lib/briefPdf", async (importOriginal) => ({
 
 const PLAN: PlanSummary = {
   v: 1, ownership: "independent", menuNames: ["아메리카노"], openDays: 26, hoursPerDay: 10, avgPrice: 5200, costRate: 0.31,
-  fixedMonthly: 620, equipment: ["에스프레소 머신"], requiredDaily: 87, industryFoodRate: 35.2, updatedAt: 1,
+  fixedMonthly: 620, equipment: ["에스프레소 머신"], requiredDaily: 87, industryFoodRate: 35.2, place: "합성빌딩 2F", updatedAt: 1,
 };
 
 const context = (over: Partial<BriefContext> = {}): BriefContext => ({
@@ -82,6 +82,7 @@ describe("입점 희망서 작성", () => {
     expect(values).not.toContain("300");      // 매물 월세
     const l16 = screen.getByRole("region", { name: "자동으로 넣지 않는 값" });
     expect(l16.textContent).toContain("87개");
+    expect(l16.textContent).toContain("합성빌딩 2F 조건");   // 어느 자리로 계산한 값인지 같이 적는다(Proposal 의 자리와 다를 수 있다)
     expect(l16.textContent).toContain("35.2%");
     expect(screen.getByText(/이 매물\(건물주가 적은 값\)/).textContent).toContain("보증금 5,000만");
     // 나만 보는 칸은 Plan 값으로 채우되 PDF 에 넣지 않는다고 말한다

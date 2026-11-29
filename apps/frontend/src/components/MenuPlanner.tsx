@@ -44,9 +44,11 @@ const FILL_FIELDS = [
  *   · 재료값 — 메뉴마다 재료로 1개 원가를 계산해 「원가 칸에 넣기」 · 장비값 — 구입가 ÷ 쓸 햇수 ÷ 12 를 월 고정비에 더한다
  *   · 월 영업일 · 하루 영업 시간 · 고정비(인건비 · 관리비 · 기타) — 예시는 칸 안의 흐린 글씨(placeholder)로만, 출처가 있는 평균이면 그 값으로
  */
-export default function MenuPlanner({ rent, rentSource, scenarios, industry, detailKey }: {
+export default function MenuPlanner({ rent, rentSource, scenarios, industry, detailKey, place }: {
   /** 계산에 쓴 월 임대료(만원) — 왼쪽에서 고른 자리 */
   rent?: number | null; rentSource?: string | null; scenarios?: Record<string, TierScenario> | null;
+  /** 그 자리 이름(「○○빌딩 1F」) — Proposal 참고 줄이 「어느 자리로 계산한 값인지」 말하게 요약에 싣는다(2026-11-29) */
+  place?: string | null;
   /** 왼쪽 「업종」 입력 · 세부 업종 — 업종 평균을 어느 업종으로 볼지 처음 고르는 데만 쓴다 */
   industry?: string | null; detailKey?: string | null;
 }) {
@@ -155,6 +157,7 @@ export default function MenuPlanner({ rent, rentSource, scenarios, industry, det
     avgPrice: mix ? Math.round(mix.avgPrice) : null, costRate: mix ? mix.costRate : null,
     fixedMonthly: fixedSum, equipment: equipNames,
     requiredDaily: bep?.dailySales ?? null, industryFoodRate: foodRate?.value ?? null,
+    place: bep && place?.trim() ? place.trim() : null,
   }) : null;
   useEffect(() => { if (summaryJson) savePlanSummary(JSON.parse(summaryJson)); }, [summaryJson]);
 

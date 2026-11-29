@@ -54,7 +54,7 @@ describe("Proposal — 입점 희망서 작성이 채우는 값", () => {
   it("흐름 답 · 같은 층 건물주 확인 매물 · Plan 요약으로 채우고, 매물 금액은 내 희망 금액에 넣지 않는다", async () => {
     flow();
     savePlanSummary({ ownership: "franchise", menuNames: ["아메리카노", "라떼"], openDays: 26, hoursPerDay: 10, avgPrice: 5200, costRate: 0.31,
-      fixedMonthly: 620, equipment: [], requiredDaily: 87, industryFoodRate: null });
+      fixedMonthly: 620, equipment: [], requiredDaily: 87, industryFoodRate: null, place: null });
     const listings = vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 2, notice: "", items: [
       listing({ id: "L3", floor: 3, unit_label: "301호" }),
       listing({ id: "L2", floor: 2, unit_label: "201호" }),

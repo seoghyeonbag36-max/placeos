@@ -4,7 +4,7 @@ import { clearPlanSummary, loadPlanSummary, PLAN_SUMMARY_KEY, savePlanSummary } 
 
 const base = {
   ownership: "franchise" as const, menuNames: ["아메리카노", "라떼"], openDays: 26, hoursPerDay: 10,
-  avgPrice: 5200, costRate: 0.31, fixedMonthly: 620, equipment: ["에스프레소 머신"], requiredDaily: 87, industryFoodRate: 35.2,
+  avgPrice: 5200, costRate: 0.31, fixedMonthly: 620, equipment: ["에스프레소 머신"], requiredDaily: 87, industryFoodRate: 35.2, place: "합성빌딩 1F",
 };
 
 afterEach(() => { clearPlanSummary(); window.sessionStorage.clear(); });
@@ -23,11 +23,11 @@ describe("Plan 요약", () => {
   it("모양이 깨진 칸만 비운다 — 한 칸 때문에 전부 잃지 않는다", () => {
     window.sessionStorage.setItem(PLAN_SUMMARY_KEY, JSON.stringify({
       v: 1, ownership: "??", menuNames: ["  김밥 ", 3, ""], openDays: -1, hoursPerDay: "10", avgPrice: 4000, costRate: 1.4,
-      fixedMonthly: null, equipment: "오븐", requiredDaily: 50, industryFoodRate: 33, updatedAt: 1,
+      fixedMonthly: null, equipment: "오븐", requiredDaily: 50, industryFoodRate: 33, place: 7, updatedAt: 1,
     }));
     expect(loadPlanSummary()).toEqual({
       v: 1, ownership: "independent", menuNames: ["김밥"], openDays: null, hoursPerDay: null, avgPrice: 4000, costRate: null,
-      fixedMonthly: null, equipment: [], requiredDaily: 50, industryFoodRate: 33, updatedAt: 1,
+      fixedMonthly: null, equipment: [], requiredDaily: 50, industryFoodRate: 33, place: null, updatedAt: 1,
     });
   });
 
