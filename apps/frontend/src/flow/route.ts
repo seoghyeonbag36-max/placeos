@@ -70,8 +70,10 @@ export const isFlowHash = (hash: string) => hash.startsWith("#/");
  * ⛔ 기존 진입로 셋(허브 탭 · R2 「지도에서 자세히」 · R3 「지도」)은 쿼리 없이 `#/explore` 그대로 간다(PPPP 화면 보존 규칙). */
 
 /** 지도 탐색 레일의 트랙 — 흐름 홈의 세 단계(PLATFORM·PAGE·POSTING)와 1:1 */
-export type ExploreTrack = "platform" | "page" | "posting";
-export const EXPLORE_TRACKS: readonly ExploreTrack[] = ["platform", "page", "posting"];
+/** 지도 탐색 레일의 트랙(레일 순서). 2026-11-29: `proposal`(입점 희망서 · 새 화면)을 Page 와 Plan 사이에 더했다 —
+ *  `posting` 은 그전 Proposal(입점 계산)의 키 그대로이고 레일 이름만 **Plan** 이다(옛 주소 `track=posting` 은 계속 계산 화면을 연다). */
+export type ExploreTrack = "platform" | "page" | "proposal" | "posting";
+export const EXPLORE_TRACKS: readonly ExploreTrack[] = ["platform", "page", "proposal", "posting"];
 
 export interface ExploreTarget { track: ExploreTrack | null; district: string | null; building: string | null }
 

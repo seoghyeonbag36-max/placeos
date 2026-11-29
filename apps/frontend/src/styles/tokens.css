@@ -44,6 +44,10 @@
   --track-page:     #753DA6; --track-page-pressed:     #61338A; --track-page-soft:     #F6F0FB;
   --track-posting:  #A23C9F; --track-posting-pressed:  #863284; --track-posting-soft:  #FBF0FB;
   --track-program:  #7E2F53; --track-program-pressed:  #622541; --track-program-soft:  #FBF0F5;
+  /* Proposal(입점 희망서 · 2026-11-29 신설) — 트랙 화면이 빠진 Program 의 자두색을 물려받는다(값 같음).
+     --track-program 은 남긴다: HourlyComparison · InteriorPlanner 가 아직 그 이름으로 읽는다.
+     레일 순서 Platform → Page → Proposal → Plan(키 posting) 에서 이웃 Page(#753DA6)·Plan(#A23C9F)과 명도대비가 1.24 를 넘는다. */
+  --track-proposal: #7E2F53; --track-proposal-pressed: #622541; --track-proposal-soft: #FBF0F5;
 
   /* ── 실측 출처 색 (2026-09-13) ──────────────────────────────────────────────
      R-ONE·대장 같은 **실측 출처**를 말하는 초록. 종전에는 Posting 출처 배지·Page R-ONE 배지·

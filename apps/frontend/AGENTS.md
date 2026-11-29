@@ -1,8 +1,10 @@
 # AGENTS.md — apps/frontend (React + TypeScript + Vite)
 
-> **2026-11-25 사용자 결정** — Program을 제품 화면에서 제거한다. 화면 보존 규칙과 검증은
-> Platform · Page · Proposal(기존 Posting), 기존 지도 진입로, 랜딩의 세 질문에 적용한다. 상권 소개 주 버튼은
-> 「이 상권 세 단계로 따져 보기」이며, 위 안내는 「Platform → Page → Proposal」이다. (2026-11-29: Program 코드도 삭제했다 — CampaignStudio · components/program · 서버 /program·/marketing.)
+> **2026-11-29 사용자 지시** — 레일이 넷이다: Platform · Page · **Proposal**(새 화면 `pages/ProposalConsole` · 트랙 키 `proposal` —
+> 입점 희망서를 PlaceOS 에 입력한 값으로 채워 PDF 로 저장 · 매칭 · 계약 현황) · **Plan**(그전 Proposal = 계산 화면 `PostingConsole` · 키 `posting`).
+> 화면 보존 규칙과 검증은 이 네 트랙, 기존 지도 진입로, 랜딩의 네 질문에 적용한다. 상권 소개 주 버튼은 「이 상권 네 단계로 따져 보기」이며,
+> 위 안내는 「Platform → Page → Proposal → Plan」이다 → docs/decision-proposal-plan-split-2026-11-29.md.
+> (이력: 2026-11-25 Program 화면 제거 · 11-29 Program 코드 삭제 — CampaignStudio · components/program · 서버 /program·/marketing.)
 
 루트 [AGENTS.md](../../AGENTS.md) 를 먼저 읽는다. 이 문서는 이 디렉터리에만 더 얹는 규칙이다.
 

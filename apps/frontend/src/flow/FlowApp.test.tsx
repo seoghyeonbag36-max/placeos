@@ -374,7 +374,7 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     const link = screen.queryByRole("button", { name: "파주·고양·서울 손님 흐름에서 보기" });
     expect(!!link).toBe(city === "paju" || city === "goyang");
     expect(screen.getByRole("button", { name: "지도에서 자세히" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "이 상권 세 단계로 따져 보기" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "이 상권 네 단계로 따져 보기" })).toBeTruthy();
     if (link) {
       fireEvent.click(link);
       await waitFor(() => expect(window.location.hash).toBe("#/corridor/paju-goyang-seoul"));
@@ -422,7 +422,7 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(screen.queryByText(/상권 순위를 아직 못 드려요/)).toBeNull();
   });
 
-  it("상권 소개의 주 버튼은 PPPP 세 화면(그 상권 · Platform)으로 바로 간다 — 2026-11-01, 종전 「빈 자리 보기」", async () => {
+  it("상권 소개의 주 버튼은 PPPP 화면(그 상권 · Platform)으로 바로 간다 — 2026-11-01, 종전 「빈 자리 보기」", async () => {
     stub();
     window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu" }));
     open("/district/seongsu");
@@ -430,9 +430,9 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(await screen.findByRole("heading", { level: 1, name: "성수동 카페거리는 카페 중심 상권이에요" })).toBeTruthy();
     expect(screen.getByText("14~17시")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "빈 자리 보기" })).toBeNull();
-    // 문구 A(11-01) — 버튼은 창업자의 말, 세 단계의 이름은 버튼 위 한 줄
-    expect(screen.getByText("Platform → Page → Proposal")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "이 상권 세 단계로 따져 보기" }));
+    // 문구 A(11-01) — 버튼은 창업자의 말, 단계의 이름은 버튼 위 한 줄(2026-11-29 넷 — Proposal 새로 · 계산은 Plan)
+    expect(screen.getByText("Platform → Page → Proposal → Plan")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "이 상권 네 단계로 따져 보기" }));
     expect(window.location.hash).toBe("#/explore?track=platform&district=seongsu");
   });
 
@@ -838,8 +838,10 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
       expect(within(tracks).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
         "#/explore?track=platform&district=seongsu",
         "#/explore?track=page&district=seongsu&building=B1",
+        "#/explore?track=proposal&district=seongsu&building=B1",
         "#/explore?track=posting&district=seongsu&building=B1",
       ]);
+      expect(within(tracks).getAllByRole("link").map((a) => a.textContent)).toEqual(["상권 Platform", "빈 자리 Page", "입점 희망 Proposal", "계획 Plan"]);
       await waitFor(() => expect(naver.live().filter((o) => o.kind === "Marker" && o.map === naver.map())).toHaveLength(2));
       expect(naver.map()!.options.draggable).toBe(false);
       // 탭 「지도」는 그대로 #/explore 다

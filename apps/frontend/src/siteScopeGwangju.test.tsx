@@ -48,12 +48,12 @@ describe("광주광역시 전용 사이트", () => {
     expect(createPageWorkspace().districtId).toBe("gj-chungjang");
   });
 
-  it("랜딩에는 광주 거점 수와 세 질문이 보인다", async () => {
+  it("랜딩에는 광주 거점 수와 네 질문이 보인다", async () => {
     const { default: Landing } = await import("@/pages/Landing");
     render(<Landing />);
     expect(screen.getByText(/광주광역시 40개 상권의 공실/)).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "서울 상권 보기" })[0].getAttribute("href")).toBe("https://placeos.co.kr/?region=seoul");
     const how = document.getElementById("how");
-    expect(how?.querySelectorAll("[data-track]").length).toBe(3);
+    expect(how?.querySelectorAll("[data-track]").length).toBe(4);
   });
 });

@@ -43,14 +43,14 @@ const TAB_LOAD = { timeout: 20000 };
 const MULTI_TAB = { timeout: 60000 };
 
 describe("App — 레일과 지도 셸 (2026-09-13)", MULTI_TAB, () => {
-  it("레일에는 PlaceOS 로고와 PPPP 세 트랙, 맨 아래 「의견 보내기」·「계정」이 있다 — 서울·거점 탭도 보고서 단추도 없다", async () => {
+  it("레일에는 PlaceOS 로고와 트랙 넷(2026-11-29), 맨 아래 「의견 보내기」·「계정」이 있다 — 서울·거점 탭도 보고서 단추도 없다", async () => {
     mount(true);
     const rail = screen.getByRole("navigation", { name: "주요 화면" });
     expect(rail.textContent).toContain("PlaceOS");
     expect(rail.textContent).not.toMatch(/SpaceOS/);
     const tracks = Array.from(rail.querySelectorAll("button[data-track]")).map((b) => b.textContent);
-    // 레일 순서는 PPPP 프레임워크 순서 그대로다(2026-09-26).
-    expect(tracks).toEqual(["Platform", "Page", "Proposal"]);
+    // 레일 순서(2026-09-26 · 2026-11-29 사용자 지시로 넷 — Proposal(입점 희망서) 새로 · 계산은 이름만 Plan)
+    expect(tracks).toEqual(["Platform", "Page", "Proposal", "Plan"]);
     // 의견 보내기·계정은 트랙 바로 아래(맨 아래)에 있다. 「상권 분석 보고서」 단추는 2026-11-22 에 지웠다(PPPP 보고서는 뺀다).
     const labels = Array.from(rail.querySelectorAll("button")).map((b) => b.textContent);
     expect(labels).toEqual([...tracks, "의견 보내기", "계정"]);
@@ -69,7 +69,7 @@ describe("App — 레일과 지도 셸 (2026-09-13)", MULTI_TAB, () => {
     await screen.findByRole("button", { name: "검토 건물 후보 저장" }, TAB_LOAD);
     const map = naver.map();
     expect(map).not.toBeNull();
-    for (const [tab, panel] of [["Platform", "상권 정체성"], ["Proposal", "입점 계산"]] as const) {
+    for (const [tab, panel] of [["Platform", "상권 정체성"], ["Proposal", "입점 희망서"], ["Plan", "입점 계산"]] as const) {
       fireEvent.click(screen.getByRole("button", { name: tab }));
       const aside = await screen.findByRole("complementary", { name: panel }, TAB_LOAD);
       // 패널은 지도 호스트 **안에** 뜬다 — 지도 없는 대시보드로 되돌아가면 여기가 운다.
@@ -87,7 +87,7 @@ describe("App — 레일과 지도 셸 (2026-09-13)", MULTI_TAB, () => {
       { match: /postings$/, body: [] },
     ]);
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Proposal" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan" }));
     await screen.findByRole("complementary", { name: "입점 계산" }, TAB_LOAD);
     const hub = (await screen.findAllByRole("combobox"))[0] as HTMLSelectElement;
     await waitFor(() => expect(hub.querySelectorAll("option").length).toBeGreaterThan(1));
@@ -198,7 +198,7 @@ describe("App — Page에서 입점 검토", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Page" }).getAttribute("aria-current")).toBe("page"));
     expect(document.querySelector(".b-detail .b-name")!.textContent).toBe("검토 건물");
     window.history.forward();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Proposal" }).getAttribute("aria-current")).toBe("page"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Plan" }).getAttribute("aria-current")).toBe("page"));
     expect(naver.map()).toBe(map);
   });
 

@@ -12,6 +12,7 @@
 /* 칸으로 옮긴 덩어리(.mh-slot — MapSlot)도 같은 트랙 색을 쓴다 */
 :is(.trackmap, .mh-slot)[data-track="platform"] { --tm-accent: var(--track-platform); --tm-soft: var(--track-platform-soft); }
 :is(.trackmap, .mh-slot)[data-track="page"]     { --tm-accent: var(--track-page);     --tm-soft: var(--track-page-soft); }
+:is(.trackmap, .mh-slot)[data-track="proposal"] { --tm-accent: var(--track-proposal); --tm-soft: var(--track-proposal-soft); }
 :is(.trackmap, .mh-slot)[data-track="posting"]  { --tm-accent: var(--track-posting);  --tm-soft: var(--track-posting-soft); }
 :is(.trackmap, .mh-slot)[data-track="program"]  { --tm-accent: var(--track-program);  --tm-soft: var(--track-program-soft); }
 

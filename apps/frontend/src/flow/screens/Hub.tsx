@@ -73,11 +73,13 @@ function SavedList({ items, limit, onRemove }: { items: SavedResult[]; limit?: n
 
 /* ── 홈의 지도 미리보기(2026-10-24 · §5-5) ────────────────────────────────── */
 
-/** 홈의 세 단계 ↔ 지도 탐색 레일의 세 트랙(1:1) — 칩 하나가 그 트랙을 같은 상권으로 연다 */
+/** 지도 탐색 레일의 트랙(2026-11-29 넷 — 레일 순서) — 칩 하나가 그 트랙을 같은 상권으로 연다 */
 const TRACK_CHIPS: { track: ExploreTrack; name: string; en: string }[] = [
   { track: "platform", name: "상권", en: "Platform" },
   { track: "page", name: "빈 자리", en: "Page" },
-  { track: "posting", name: "입점 희망", en: "Proposal" },
+  // 2026-11-29 — 네 단계: 입점 희망서(Proposal · 새로) · 계산(Plan · 그전 Proposal 의 키 posting)
+  { track: "proposal", name: "입점 희망", en: "Proposal" },
+  { track: "posting", name: "계획", en: "Plan" },
 ];
 
 /**
@@ -103,7 +105,7 @@ function MapPreview({ districtId, spaceId, spaceLabel, at, results }: {
   const pins: MiniMapPin[] = [...(at ? [{ lat: at.lat, lng: at.lng, mine: true }] : []), ...savedHere];
   const building = at?.buildingId ?? null;
   const href = (track: ExploreTrack) =>
-    `#${explorePath({ track, district: districtId, building: track === "page" || track === "posting" ? building : null })}`;
+    `#${explorePath({ track, district: districtId, building: track === "page" || track === "proposal" || track === "posting" ? building : null })}`;
   return (
     <section className="fl-mapcard" aria-labelledby={titleId}>
       <MiniMap center={center} pins={pins} zoom={16} still lazy
