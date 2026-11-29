@@ -17,7 +17,6 @@ afterEach(() => { cleanup(); removeNaverStub(); clearToken(); });
 function mount(matched: boolean) {
   const units = postings("garosugil", 2).map((u, i) => ({ ...u, id: matched && i === 1 ? "vu-g1" : `other-${i}` }));
   const api = installFetchStub([
-    { match: /program\/campaigns$/, body: [] },
     { match: /commercial-districts$/, body: [district("garosugil", { name: "가로수길" })] },
     { match: /heatmap\/buildings\?/, body: buildings([{ id: "g1", name: "검토 건물", status: "empty" }]) },
     { match: /heatmap\/rent\?/, body: rentHeatmap("garosugil") },

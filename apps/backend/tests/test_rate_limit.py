@@ -29,7 +29,7 @@ PASSWORD = "hunter2hunter"
 
 @pytest.fixture
 def db():
-    """SQLite 인메모리 계정층. `get_db` 오버라이드는 이전 값을 복원한다(conftest.signed_in 과 같은 이유)."""
+    """SQLite 인메모리 계정층. `get_db` 오버라이드는 이전 값을 복원한다(옛 conftest.signed_in 과 같은 이유 — 그 픽스처는 2026-11-29 에 지웠다)."""
     engine = create_engine("sqlite:///:memory:",
                            connect_args={"check_same_thread": False}, poolclass=StaticPool)
     session_factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)

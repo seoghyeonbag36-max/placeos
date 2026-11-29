@@ -115,13 +115,8 @@ class Settings(BaseSettings):
     kakao_login_redirect_uri: str = ""
     # CORS 허용 오리진
     cors_origins: list[str] = ["http://localhost:5173"]
-    # LLM API (PPPP 마케팅 콘텐츠 생성)
-    llm_api_key: str = ""
-    # Program 은 가게 단위로 대량 생성하는 워크로드라 Sonnet 이 기본이다
-    # (docs/api-keys-and-specs.md·.env.example 과 동일 기준 — 2026-08-01 정합).
-    # 품질이 더 필요한 거점 시연에서는 .env 의 LLM_MODEL 로 claude-opus-5 를 덮어쓴다.
-    llm_model: str = "claude-sonnet-5"
-    # (2026-11-22) 조직 단위 상위 모델 설정(LLM_PREMIUM_MODEL · LLM_PREMIUM_ORG_IDS)은 제거했다 — 쓰던 `POST /marketing/generate` 가 없다.
+    # (2026-11-29) Program 코드와 함께 LLM 설정(`llm_api_key` · `llm_model`)과 기업마당 키(`bizinfo_*`)를 지웠다 — 쓰는 곳이 없다.
+    # .env·Cloud Run 에 남은 `LLM_API_KEY` · `LLM_MODEL` · `BIZINFO_*` 는 `extra="ignore"` 라 무시된다(값은 발급처에서 폐기할 것).
     # 외부 AI 창업 코파일럿 (Posting) — 미설정 시 내부 3-Tier 폴백
     posting_copilot_url: str = ""
     posting_copilot_key: str = ""
@@ -136,17 +131,11 @@ class Settings(BaseSettings):
     # 카카오 Local 키는 Platform 벤치마킹 후보 탐색용으로 다시 읽는다.
     # Program 대상이 검증하려는 창업자로 바뀌면서 /marketing/places·/reviews는 삭제됐다.
     # 네이버 검색 키는 여전히 서버 설정에서 제외한다. → docs/feature-program.md §0-V
-    # (2026-11-07) Program 리뉴얼 — 「지원 프로그램」·「네트워킹」이 공고를 **서버에서** 부른다.
-    # 공고는 매일 바뀌어 Gold 스냅샷으로는 「모집 중」이 낡는다(스케줄러가 돌지 않는다).
-    # 셋 다 비면 해당 원천만 「지금 확인할 수 없음」으로 물러난다 — 기동은 막지 않는다.
-    #   data_go_kr_service_key   K-Startup 공고(15125364)·정부24 혜택(15113968) — 수집기와 같은 공용 키(디코딩 키)
-    #   bizinfo_support_api_key  기업마당 지원사업정보 API(bizinfoApi.do) 인증키
-    #   bizinfo_event_api_key    기업마당 행사정보 API(bizinfoEventApi.do) 인증키 — 지원사업정보와 키가 따로 나온다
+    # 공공데이터포털 공용 키(디코딩 키) — 건축HUB 대장 실시간 조회(services/building_ledger_live) 등이 쓴다.
+    # (2026-11-29: 이 키로 K-Startup·정부24 공고를 부르던 Program 의 `program_sources` 와 기업마당 키는 지웠다.)
     # 로컬은 data/.env 하나면 된다(위 env_file 순서). 배포판에는 data/.env 가 없어 Cloud Run 에
     # `--update-env-vars` 로 넣는다(--set-env-vars 금지) → docs/deploy-cloud-run.md
     data_go_kr_service_key: str = ""
-    bizinfo_support_api_key: str = ""
-    bizinfo_event_api_key: str = ""
 
     @model_validator(mode="after")
     def _guard_prod_secrets(self) -> "Settings":

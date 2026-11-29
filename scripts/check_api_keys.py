@@ -229,25 +229,6 @@ if key:
 else:
     report("카카오 로컬", False, "KAKAO_REST_API_KEY 미설정")
 
-# ── 8. Anthropic Claude API (모델 목록 조회 — 과금 없는 인증 확인) ──
-key = backend.get("LLM_API_KEY", "")
-if key and key.startswith("sk-ant"):
-    status, body = fetch(
-        "https://api.anthropic.com/v1/models",
-        headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
-    if status == 200:
-        try:
-            n = len(json.loads(body).get("data", []))
-            report("Anthropic Claude API", True, f"인증 성공 (사용 가능 모델 {n}개)")
-        except Exception:
-            report("Anthropic Claude API", True, "인증 성공")
-    elif status == 401:
-        report("Anthropic Claude API", False, "인증 실패 — 키가 유효하지 않음")
-    else:
-        report("Anthropic Claude API", None, f"HTTP {status}: {body[:120]}")
-else:
-    report("Anthropic Claude API", False, "LLM_API_KEY 미설정 또는 형식 오류")
-
 # ── 9. NCP Maps (백엔드 Geocoding) ───────────────────────────────
 kid = backend.get("NAVER_MAPS_KEY_ID", "")
 sec = backend.get("NAVER_MAPS_CLIENT_SECRET", "")

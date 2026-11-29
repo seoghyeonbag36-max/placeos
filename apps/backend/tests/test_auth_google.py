@@ -51,7 +51,7 @@ def _override_get_db():
 @pytest.fixture(autouse=True)
 def _fresh_schema():
     """스키마를 새로 만들고, 끝나면 **이전 오버라이드를 되돌린다** — test_auth.py 는 모듈 최상단에서
-    전역으로 걸어 두므로 지워 버리면 뒤에 도는 테스트가 진짜 DB 를 찾는다(conftest.signed_in 과 같은 이유)."""
+    전역으로 걸어 두므로 지워 버리면 뒤에 도는 테스트가 진짜 DB 를 찾는다(옛 conftest.signed_in 과 같은 이유 — 그 픽스처는 2026-11-29 에 지웠다)."""
     Base.metadata.create_all(bind=_engine)
     previous = app.dependency_overrides.get(get_db)
     app.dependency_overrides[get_db] = _override_get_db

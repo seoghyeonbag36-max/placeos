@@ -10,7 +10,6 @@ psycopg2-binary==2.9.9
 redis==5.0.8
 celery==5.4.0
 httpx==0.27.2
-anthropic==0.117.0
 bcrypt==4.2.0
 # [crypto] — 구글 로그인 ID 토큰(RS256) 서명 확인에 cryptography 가 필요하다(services/google_auth.py, 2026-10-05).
 pyjwt[crypto]==2.9.0

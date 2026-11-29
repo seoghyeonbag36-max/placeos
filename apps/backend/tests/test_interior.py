@@ -26,7 +26,7 @@ USER = SimpleNamespace(user=SimpleNamespace(id="u-test-only"), org=SimpleNamespa
 
 @pytest.fixture
 def sessions():
-    """하루 한도를 세는 계정층 DB — SQLite 인메모리(conftest.signed_in 과 같은 방식)."""
+    """하루 한도를 세는 계정층 DB — SQLite 인메모리(옛 conftest.signed_in 과 같은 방식 — 그 픽스처는 2026-11-29 에 지웠다)."""
     engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(bind=engine)
     yield sessionmaker(bind=engine, autoflush=False, autocommit=False)
