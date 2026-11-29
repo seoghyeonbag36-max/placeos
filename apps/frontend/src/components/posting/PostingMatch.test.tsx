@@ -1,5 +1,7 @@
 /**
  * Proposal › 첫 쪽 「매칭 · 계약 현황」(MatchStatus) · 마지막 쪽 「입점 희망서 제출」(BriefSubmit) — 2026-11-26 순서.
+ * ⚠ 2026-11-29: MatchStatus 는 새 Proposal 화면(pages/ProposalConsole)의 「매칭 · 계약 현황」으로 옮겼고, BriefSubmit 은 화면에서 내려갔다
+ *   (계산 화면은 이름이 Plan · 희망서는 「입점 희망서 작성」 PDF 가 대신한다). BriefSubmit 의 동작은 코드가 남아 있는 동안 아래가 그대로 잠근다.
  * 정의(11-22) 「공실을 확인한 창업자가 건물주에게 입점 희망서를 전달하고, 매칭·계약을 논의한다」가 화면에 보이고, 희망서는 계산을 마친 뒤 쓴다.
  * 못 박는 것: 흐름 세 단계가 첫 쪽에 늘 보인다 · 첫 쪽은 쓰기 · 보내기 대신 마지막 쪽으로 보낸다(매물 목록을 부르지 않는다) ·
  * 로그인 전에는 보내기 대신 로그인 안내 · 희망서가 건물주에게 보여야 보낼 수 있다 · 「보내기」는 문의를 열고(question) **그 대화의 건물주에게만**
@@ -52,7 +54,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); window.sessionStorage.clear()
 
 /* ── 첫 쪽 「매칭 · 계약 현황」 ── */
 
-it("매칭 · 계약 현황(로그인 전) — 흐름 세 단계가 보이고, 희망서는 마지막 단계에서 쓴다고 말하며 매물 · 계정 경로를 부르지 않는다", async () => {
+it("매칭 · 계약 현황(로그인 전) — 흐름 세 단계가 보이고, 희망서는 「입점 희망서 작성」(PDF)에서 쓴다고 말하며 매물 · 계정 경로를 부르지 않는다", async () => {
   const listings = vi.spyOn(api, "listDirectListings");
   const brief = vi.spyOn(api, "getMyBrief");
   const box = vi.spyOn(api, "getDirectInbox");
@@ -62,12 +64,13 @@ it("매칭 · 계약 현황(로그인 전) — 흐름 세 단계가 보이고, �
   expect(steps.textContent).toContain("입점 희망서");
   expect(steps.textContent).toContain("건물주에게 전달");
   expect(steps.textContent).toContain("매칭 · 계약 논의");
-  expect(steps.textContent).toContain("마지막 단계 「입점 희망서 제출」");
+  // 2026-11-29 — 희망서는 새 Proposal 의 「입점 희망서 작성」에서 PDF 로 만든다(그전: Plan 마지막 쪽 「입점 희망서 제출」)
+  expect(steps.textContent).toContain("「입점 희망서 작성」에서 PlaceOS 에 입력한 정보로 양식을 채우고 PDF 로 저장해요");
   expect(within(screen.getByLabelText("내 입점 희망서")).getByRole("link", { name: /로그인하기/ }).getAttribute("href")).toBe("#/me");
-  // 첫 쪽에서는 쓰지도 보내지도 않는다 — 희망서 쓰기 링크 · 보내기 버튼이 없고, 마지막 쪽으로 가는 버튼만 있다
+  // 이 쪽에서는 쓰지도 보내지도 않는다 — 희망서 쓰기 링크 · 보내기 버튼이 없고, 「입점 희망서 작성」 쪽으로 가는 버튼만 있다
   expect(screen.queryByRole("link", { name: /입점 희망서 쓰기/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "입점 희망서 보내기" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "입점 희망서 제출로 →" }));
+  fireEvent.click(screen.getByRole("button", { name: "입점 희망서 작성으로 →" }));
   expect(onWrite).toHaveBeenCalledTimes(1);
   expect(screen.getByLabelText("건물주라면").textContent).toContain("받은 입점 희망서 보기");
   expect(screen.getByRole("note").textContent).toContain("중개를 하지 않으며");

@@ -210,14 +210,16 @@ python -u scripts/screen_loop.py --hubs yeonnam --canary    # 없는 셀렉터�
 그런 탭은 이제 없다 — 217d469 가 네비를 갈면서 **`"지도"` → `"Page"`** 가 됐고, 별도로
 **`"거점"`**(HubExplorer) 이 새로 생겼다. 낡은 이름으로 `get_by_role` 을 부르면 30초 타임아웃만
 난다. ⚠ **2026-09-13 네비가 또 바뀌었다: `Platform · Page · Posting` 셋뿐이다**(Program 은 2026-11-25 에 빠졌고 Posting 의 화면 이름은 `Proposal` 이다)
-(`서울`·`거점` 삭제). 세 탭 모두 지도(MapHost) 위에 뜨므로 **어느 탭이든 `.map-canvas` 가 보여야 한다.**
+(`서울`·`거점` 삭제). ⚠ **2026-11-29 부터 다시 넷: `Platform · Page · Proposal · Plan`** — `Proposal` 은 새 입점 희망서 화면(aside 「입점 희망서」),
+계산 화면은 레일 이름이 `Plan`(aside 「입점 계산」 · 트랙 키 `posting`)이다. 모든 탭이 지도(MapHost) 위에 뜨므로 **어느 탭이든 `.map-canvas` 가 보여야 한다.**
 명세: `docs/screen-spec-pppp-2026-09-13.html`.
 
 | 탭 | 컴포넌트 | 무엇 |
 |---|---|---|
 | `Platform` | TrackMapFrame > PlatformConsole | 좌측 패널(aside "상권 정체성") + 지도에 실측 범위 점선·자리별 업종 칩 |
 | `Page` | MapShell | 공실·유동·**임대시세(금액 칩·층별 평당 표)**·밀도 + 건물 패널 + 층 스택·거리뷰 |
-| `Posting` | TrackMapFrame > PostingConsole | 패널(aside "입점 계산") + 지도에 자리별 "월 ○○만" 칩 |
+| `Proposal` | TrackMapFrame > ProposalConsole | 패널(aside "입점 희망서") — 입점 희망서 작성(빈칸 채우기 · PDF 미리보기 · 저장) · 매칭 · 계약 현황(2026-11-29) |
+| `Plan` | TrackMapFrame > PostingConsole | 패널(aside "입점 계산") + 지도에 자리별 "월 ○○만" 칩 (그전 레일 이름 Posting → Proposal) |
 
 지도는 더 이상 MapShell 이 만들지 않는다 — `MapHost` 가 앱 전체에서 하나만 만들어 들고,
 탭 전환 때 `visibility` 로 숨긴다. 그래서 **탭을 옮겨도 언마운트되지 않는다**(카메라 유지).

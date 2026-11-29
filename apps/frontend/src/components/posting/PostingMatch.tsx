@@ -1,6 +1,11 @@
 /**
  * Proposal(구 Posting) 안의 입점 희망서 두 쪽 — 첫 쪽 「매칭 · 계약 현황」(`MatchStatus`) · 마지막 쪽 「입점 희망서 제출」(`BriefSubmit`).
  *
+ * ⚠ 2026-11-29 사용자 「방금 만든 html 파일대로 PlaceOS 홈페이지에 배포」 — 레일이 Platform → Page → **Proposal(새 화면)** → **Plan(이 계산
+ * 화면의 새 이름)** 이 됐다. `MatchStatus` 는 새 Proposal(pages/ProposalConsole)의 「매칭 · 계약 현황」 쪽으로 옮겼고, 「입점 희망서 제출」 쪽은
+ * 「입점 희망서 작성」(PDF 로 만들어 저장 · 건물주에게는 창업자가 직접 건넨다 — components/proposal/BriefForm)이 대신한다. `BriefSubmit` 은
+ * 화면에서 내려갔지만 지우지 않았다(직거래 층 · 테스트 그대로) → docs/decision-proposal-plan-split-2026-11-29.md. 아래는 11-26 기록이다.
+ *
  * 정의(2026-11-22 사용자): **공실을 확인한 창업자가 건물주에게 입점 희망서를 전달하고, 이후 건물주와 창업자가 매칭·계약을 논의한다.**
  * 11-22 에는 이 흐름 전체(희망서 · 건물주 확인 매물 · 보내기 · 대화)를 첫 쪽 「입점 희망서 · 계약」 한 장에 두었다 — 그러면 희망서에 들어갈
  * 숫자(면적 · 층 · 월세 상한 · 요구 판매량)를 계산하기 **전에** 희망서를 쓰게 된다. 2026-11-26 사용자 지시 「Proposal 입점 희망서에 맞는
@@ -14,12 +19,12 @@
  * 보내기 · 제안 · 계약 어디에도 돈이 붙지 않는다.
  * 계정 DB 표가 없는 배포(Neon 마이그레이션 전)에서는 각 칸이 「준비 중」으로 물러나고 흐름 설명은 그대로 보인다.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   createDirectInquiry, getDirectInbox, getMyBrief, getMyBriefFit, listDirectListings, setBriefDisclosure,
   type DirectApiError, type DirectBriefResponse, type DirectBriefSelf, type DirectInquirySummary, type DirectListingCard,
 } from "@/lib/api";
-import { loadToken, SESSION_CHANGED_EVENT } from "@/lib/session";
+import { useSessionToken } from "@/hooks/useSessionToken";
 import { httpStatus, useLoad, type Load } from "@/flow/data";
 import { priceLine } from "@/flow/direct";
 import { DIRECT_NOTICE_FALLBACK } from "@/components/direct/DirectNotice";
@@ -33,16 +38,6 @@ const OFFER_LABEL: Record<string, string> = {
   withdrawn: "조건 제안 거둠", superseded: "새 조건 제안으로 바뀜",
 };
 const PY_TO_M2 = 3.305785;
-
-function useSessionToken(): string | null {
-  const [token, setToken] = useState(() => loadToken());
-  useEffect(() => {
-    const on = () => setToken(loadToken());
-    window.addEventListener(SESSION_CHANGED_EVENT, on);
-    return () => window.removeEventListener(SESSION_CHANGED_EVENT, on);
-  }, []);
-  return token;
-}
 
 const statusOf = (err: unknown): number | null =>
   (err && typeof err === "object" && "status" in err && typeof (err as DirectApiError).status === "number")
@@ -120,7 +115,7 @@ function BriefStatus({ token, brief, onWrite }: {
   if (!token) body = <p>로그인하면 보낸 입점 희망서와 건물주와의 대화가 여기에 모여요. 이름·이메일은 건물주에게 보이지 않아요. <a href="#/me">로그인하기 →</a></p>;
   else if (brief.status === "loading") body = <p role="status">불러오는 중…</p>;
   else if (brief.status === "error") body = <Failure err={brief.error} what="입점 희망서" />;
-  else if (!brief.data.brief) body = <p>아직 입점 희망서가 없어요. 자리와 비용을 계산한 뒤 마지막 단계 「입점 희망서 제출」에서 쓰고 보내요.</p>;
+  else if (!brief.data.brief) body = <p>PlaceOS 안에서 건물주에게 보이는 입점 희망서는 아직 없어요. 「입점 희망서 작성」에서 PDF 를 만들어 직접 건네거나, <a href="#/brief">내 입점 희망서</a>를 써 두면 희망 상권 건물주가 보고 먼저 제안할 수 있어요.</p>;
   else {
     const b = brief.data.brief;
     chip = <BriefChip b={b} />;
@@ -131,7 +126,7 @@ function BriefStatus({ token, brief, onWrite }: {
       <h4>내 입점 희망서 {chip}</h4>
       {body}
       {onWrite && <p className="pm-actions">
-        <button type="button" className="pm-btn" onClick={onWrite}>입점 희망서 제출로 →</button>
+        <button type="button" className="pm-btn" onClick={onWrite}>입점 희망서 작성으로 →</button>
       </p>}
     </div>
   );
@@ -328,7 +323,7 @@ function ThreadsCard({ token, refresh }: { token: string | null; refresh: number
       {!token && <p>로그인하면 건물주와 주고받는 문의·방문 예약·조건 제안과 계약 진행 방법을 여기서 이어 볼 수 있어요.</p>}
       {token && inbox.status === "loading" && <p role="status">불러오는 중…</p>}
       {token && inbox.status === "error" && <Failure err={inbox.error} what="문의함" />}
-      {token && inbox.status === "ready" && rows.length === 0 && <p>아직 진행 중인 대화가 없어요. 마지막 단계 「입점 희망서 제출」에서 희망서를 보내거나, 건물주의 제안을 받으면 여기에 보여요.</p>}
+      {token && inbox.status === "ready" && rows.length === 0 && <p>아직 진행 중인 대화가 없어요. 건물주가 PlaceOS 에 올린 빈 자리에 문의하거나, 건물주의 제안을 받으면 여기에 보여요.</p>}
       {rows.length > 0 && (
         <ul className="pm-list">{rows.map((t) => (
           <li key={t.id} className="pm-thread">
@@ -361,8 +356,8 @@ export function MatchStatus({ refresh = 0, onWrite }: { refresh?: number; onWrit
   return (
     <section className="pmatch" aria-label="매칭 · 계약 현황">
       <ol className="pm-steps" aria-label="Proposal 흐름">
-        <li><b>입점 희망서</b><span>자리와 비용을 계산한 뒤 마지막 단계 「입점 희망서 제출」에서 업종·면적·층·예산을 적어요 — 이름·연락처는 건물주에게 보이지 않아요</span></li>
-        <li><b>건물주에게 전달</b><span>그 자리 건물주가 직접 올린 빈 자리에 보내거나, 희망 상권의 건물주가 보고 먼저 제안해요</span></li>
+        <li><b>입점 희망서</b><span>「입점 희망서 작성」에서 PlaceOS 에 입력한 정보로 양식을 채우고 PDF 로 저장해요 — 이름·연락처는 직접 넣을 때만 들어가요</span></li>
+        <li><b>건물주에게 전달</b><span>저장한 PDF 를 그 자리 건물주에게 직접 건네요 — 건물주가 PlaceOS 에 올린 빈 자리면 문의로 이어 갈 수도 있어요</span></li>
         <li><b>매칭 · 계약 논의</b><span>조건표로 맞춰 보고 문의·방문·조건 제안을 주고받아요 — 진행 상황은 이 화면에 모이고, 계약은 두 사람이 직접</span></li>
       </ol>
       <BriefStatus token={token} brief={brief} onWrite={onWrite} />

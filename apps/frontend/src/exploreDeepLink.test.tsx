@@ -80,7 +80,7 @@ describe("지도 탐색 주소 — explorePath · parseExplore", () => {
   });
 });
 
-describe("깊은 링크로 연 지도 탐색 — PPPP 세 화면 그대로, 첫 화면과 선택만 다르다", { timeout: 60000 }, () => {
+describe("깊은 링크로 연 지도 탐색 — PPPP 화면(2026-11-29 넷) 그대로, 첫 화면과 선택만 다르다", { timeout: 60000 }, () => {
   it("Page 트랙 · 상권 · 건물로 연다 — 레일은 Page 가 현재이고 그 건물이 골라져 있다", async () => {
     stub();
     open("#/explore?track=page&district=seongsu&building=B1");
@@ -91,7 +91,7 @@ describe("깊은 링크로 연 지도 탐색 — PPPP 세 화면 그대로, 첫 
     expect(screen.getByRole("button", { name: "Page" }).getAttribute("aria-current")).toBe("page");
     // 레일 넷은 그대로다
     const rail = screen.getByRole("navigation", { name: "주요 화면" });
-    expect(Array.from(rail.querySelectorAll("button[data-track]")).map((b) => b.textContent)).toEqual(["Platform", "Page", "Proposal"]);
+    expect(Array.from(rail.querySelectorAll("button[data-track]")).map((b) => b.textContent)).toEqual(["Platform", "Page", "Proposal", "Plan"]);
   });
 
   it("상권을 싣지 않으면 흐름의 상권으로 · 트랙을 싣지 않거나 모르는 트랙이면 첫 화면 규칙(Platform)대로", async () => {

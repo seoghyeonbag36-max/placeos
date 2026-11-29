@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import PostingConsole, { type PostingDraft } from "./PostingConsole";
 import { installFetchStub, type ApiCall } from "@/test/fetchStub";
 import { district, postings, simulateResult } from "@/test/fixtures";
 
-// 오른쪽 칸 순서 — 2026-11-26 사용자 지시 「Proposal 입점 희망서에 맞는 Proposal 순서 수정」: 첫 쪽은 「매칭 · 계약 현황」, 희망서 쓰기 · 보내기는
-// 계산(시뮬레이션 결과 → … → 비용 비교 및 결정)을 마친 뒤 마지막 쪽 「입점 희망서 제출」에서 한다. 그전 11-22 에는 「입점 희망서 · 계약」이 맨 앞에서
-// 쓰기 · 보내기까지 했고, 11-10 사용자 요청은 「시뮬레이션 결과」가 첫 화면이었다. 왼쪽 입력 칸은 그대로다
-const POSTING_PAGES = ["매칭 · 계약 현황", "시뮬레이션 결과", "상권 맞춤 인테리어", "주변 업종 지도", "찾아오는 길", "위험 확인", "메뉴 설정", "비용 비교 및 결정", "입점 희망서 제출"];
+// 오른쪽 칸 순서 — 2026-11-29 사용자 지시(「기존 proposal 을 plan 으로 변경하고 page 랑 plan 사이 proposal 을 새로 추가」 → 「방금 만든 html 파일대로
+// 배포」): 이 화면은 레일 이름이 **Plan** 이 됐고, 11-26 에 앞뒤에 두었던 「매칭 · 계약 현황」 · 「입점 희망서 제출」은 새 Proposal 화면
+// (pages/ProposalConsole — 「입점 희망서 작성」 PDF · 「매칭 · 계약 현황」)으로 옮겼다. 그래서 첫 화면은 다시 「시뮬레이션 결과」다(11-10 사용자 요청과 같다).
+// 왼쪽 입력 칸은 그대로다
+const POSTING_PAGES = ["시뮬레이션 결과", "상권 맞춤 인테리어", "주변 업종 지도", "찾아오는 길", "위험 확인", "메뉴 설정", "비용 비교 및 결정"];
 
 // 테스트 전용 합성 응답 — 실제는 /travel/access 의 카카오 Local · TMAP 보행 경로 · 서울 열린데이터
 const ACCESS = {
@@ -61,25 +62,24 @@ describe("단계형 비용 검토", () => {
     expect(await screen.findByText("전제(0)")).toBeTruthy();
   });
 
-  it("오른쪽 쪽 순서는 매칭 · 계약 현황 → 시뮬레이션 결과 → … → 비용 비교 및 결정 → 입점 희망서 제출이고, 첫 화면은 「매칭 · 계약 현황」이다(계산은 뒤에서 그대로 돈다)", async () => {
+  it("Plan 오른쪽 쪽은 시뮬레이션 결과 → … → 비용 비교 및 결정이고 첫 화면은 「시뮬레이션 결과」다 — 희망서 두 쪽은 새 Proposal 로 옮겼다(2026-11-29)", async () => {
     const api = installApi();
     render(<PostingConsole guided drafts={new Map()} districtId="garosugil" />);
     const nav = screen.getByRole("navigation", { name: "비용 검토" });
     expect([...nav.querySelectorAll("button")].map((b) => b.textContent)).toEqual(POSTING_PAGES);
-    expect(screen.getByRole("button", { name: "매칭 · 계약 현황" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("list", { name: "Proposal 흐름" }).textContent).toContain("건물주에게 전달");   // 정의가 첫 화면에 보인다
-    // 첫 쪽은 현황만 — 건물주 매물 목록(보낼 곳)은 마지막 쪽을 열 때 부른다
-    expect(api.count(/\/direct\/listings/)).toBe(0);
+    expect(screen.getByRole("button", { name: "시뮬레이션 결과" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("list", { name: "Proposal 흐름" })).toBeNull();
     await waitFor(() => expect(api.count(/simulate-revenue$/)).toBe(1));
-    fireEvent.click(screen.getByRole("button", { name: "시뮬레이션 결과" }));
     expect(screen.getByPlaceholderText("만원 — 비우면 0 전제")).toBeTruthy();
     expect(await screen.findByText("전제(0)")).toBeTruthy();
-    // 「시뮬레이션 결과」에는 세 가격대 비용 · 회수기간만 — 결론(Verdict) · 저장 · program 버튼은 다른 쪽이다
+    // 「시뮬레이션 결과」에는 세 가격대 비용 · 회수기간만 — 결론(Verdict) · 저장 버튼은 다른 쪽이다
     expect(screen.getByRole("heading", { name: "세 가격대의 비용과 회수기간" })).toBeTruthy();
     expect(screen.queryByText("어떤 비용과 전략으로 입점할까요?")).toBeNull();
     // 인테리어는 둘째 쪽 — 열면 그린다
     fireEvent.click(screen.getByRole("button", { name: "상권 맞춤 인테리어" }));
     expect(screen.getByRole("heading", { name: "인테리어 참고안" })).toBeTruthy();
+    // 건물주 매물(보낼 곳)을 부르지 않는다 — 희망서는 Proposal 에서 PDF 로 만들어 창업자가 직접 건넨다
+    expect(api.count(/\/direct\/listings/)).toBe(0);
   });
 
   it("위험 확인 · 메뉴 설정 · 비용 비교 및 결정 쪽이 시뮬레이션 결과를 이어받는다", async () => {
@@ -112,24 +112,23 @@ describe("단계형 비용 검토", () => {
     expect(screen.queryByText(/검증 program|가설 검증/)).toBeNull();
   });
 
-  it("「비용 비교 및 결정」 다음은 마지막 쪽 「입점 희망서 제출」 — 계산한 자리를 참고로 잇고, 보낼 곳을 그때 부른다 · 첫 쪽에서도 그리로 간다", async () => {
+  it("「비용 비교 및 결정」 끝의 「이 자리로 입점 희망서 쓰기(Proposal) →」는 새 Proposal 화면을 연다 — 넘겨받지 않으면 버튼이 없다(2026-11-29)", async () => {
     const api = installApi();
-    render(<PostingConsole guided drafts={new Map()} districtId="garosugil" />);
-    fireEvent.click(screen.getByRole("button", { name: "입점 희망서 제출로 →" }));     // 첫 쪽(현황)에서 마지막 쪽으로
-    expect(screen.getByRole("button", { name: "입점 희망서 제출" }).getAttribute("aria-current")).toBe("page");
-    fireEvent.click(screen.getByRole("button", { name: "시뮬레이션 결과" }));
+    const onOpenProposal = vi.fn();
+    const view = render(<PostingConsole guided drafts={new Map()} districtId="garosugil" onOpenProposal={onOpenProposal} />);
     await waitFor(() => expect(api.count(/simulate-revenue$/)).toBe(1));
     await screen.findByText("전제(0)");
     fireEvent.click(screen.getByRole("button", { name: "비용 비교 및 결정" }));
-    fireEvent.click(screen.getByRole("button", { name: "이 자리로 입점 희망서 제출 →" }));
-    expect(screen.getByRole("button", { name: "입점 희망서 제출" }).getAttribute("aria-current")).toBe("page");
-    const here = screen.getByRole("group", { name: "이 자리" });
-    expect(here.textContent).toContain("garosugil 1번 자리");                  // 픽스처 첫 자리 — 시뮬레이션에서 고른 그 자리
-    expect(here.textContent).toContain("R-ONE 임대료 × 층 계수로 본 추정 · 실제 호가 아님");
-    expect(here.textContent).toContain("희망서에 저절로 들어가지 않아요");
-    await waitFor(() => expect(api.count(/\/direct\/listings/)).toBe(1));
-    fireEvent.click(screen.getByRole("button", { name: "매칭 · 계약 현황 보기 →" }));
-    expect(screen.getByRole("button", { name: "매칭 · 계약 현황" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("button", { name: "이 자리로 입점 희망서 쓰기(Proposal) →" }));
+    expect(onOpenProposal).toHaveBeenCalledTimes(1);
+    // 이 화면 안에는 희망서 쪽이 없다 — 옛 「입점 희망서 제출」 · 「매칭 · 계약 현황」 쪽 메뉴도, 매물 목록 호출도 없다
+    expect(screen.queryByRole("button", { name: "입점 희망서 제출" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "매칭 · 계약 현황" })).toBeNull();
+    expect(api.count(/\/direct\/listings/)).toBe(0);
+    view.unmount();
+    render(<PostingConsole guided drafts={new Map()} districtId="garosugil" />);
+    fireEvent.click(screen.getByRole("button", { name: "비용 비교 및 결정" }));
+    expect(screen.queryByRole("button", { name: /입점 희망서 쓰기/ })).toBeNull();
   });
 
   it("Posting 「업종」을 바꾸면 상권 맞춤 인테리어의 공간 키워드가 그 업종 기본값으로 바뀐다", async () => {
@@ -190,6 +189,13 @@ describe("단계형 비용 검토", () => {
     const second = render(<PostingConsole guided drafts={drafts} districtId="garosugil" />);
     expect(screen.getByRole("button", { name: "시뮬레이션 결과" }).getAttribute("aria-current")).toBe("page");
     second.unmount();
+    // 2026-11-29 새 Proposal 로 옮긴 두 쪽(「매칭 · 계약 현황」 · 「입점 희망서 제출」)을 연 채 저장된 초안도 첫 화면으로 연다
+    for (const gone of ["match", "submit"]) {
+      drafts.set(key, { ...saved, page: gone });
+      const view = render(<PostingConsole guided drafts={drafts} districtId="garosugil" />);
+      expect(screen.getByRole("button", { name: "시뮬레이션 결과" }).getAttribute("aria-current"), gone).toBe("page");
+      view.unmount();
+    }
     drafts.set(key, { ...saved, page: "interior" });
     render(<PostingConsole guided drafts={drafts} districtId="garosugil" />);
     expect(screen.getByRole("button", { name: "상권 맞춤 인테리어" }).getAttribute("aria-current")).toBe("page");

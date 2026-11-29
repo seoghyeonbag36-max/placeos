@@ -13,13 +13,13 @@
  *   2. 적지 않는 것: 공실 예측 정확도(LSTM 두 축은 확인 대기) · 업종 추천 적중률 · 고객 수·파일럿 실적 · 요금.
  *   3. 「못 하는 것」 절을 빼지 않는다. 시범 운영 단계에서 가장 믿을 만한 문장이 거기에 있다.
  *   4. 금지 표현: AI 기반 · 혁신적인 · 원스톱 · 올인원 · 차세대 · 최적의 · 완벽한 (tests/Landing.test.tsx 가 잠근다).
- *   5. PPPP 세 질문(#how) 절을 빼거나 접지 않는다 — 2026-10-21 PPPP 화면 보존 규칙(src/ppppScreens.test.tsx 가 잠근다).
+ *   5. PPPP 질문(#how · 2026-11-29 부터 넷) 절을 빼거나 접지 않는다 — 2026-10-21 PPPP 화면 보존 규칙(src/ppppScreens.test.tsx 가 잠근다).
  *
  * 이동은 해시다 — 앱 전체가 해시 라우팅이다(App.tsx). 「시작하기」는 질문 흐름의 첫 질문(`#/start`, 화면설계서 5판 —
  * 로그인 없이 끝까지 간다), 「로그인」은 `#login`(App 이 Home 을 낸다).
  */
 import productShot from "@/design/assets/product-floor-stack.png";
-import { IconKey, IconPin, IconSpark } from "@/components/TrackIcons";
+import { IconDoc, IconKey, IconPin, IconSpark } from "@/components/TrackIcons";
 import { GOALS } from "@/lib/businessProfile";
 import { landingFacts } from "@/lib/landingFacts";
 import { SITE_SCOPE_KEY, scopeHref } from "@/lib/siteScope";
@@ -29,10 +29,12 @@ import "./Landing.css";
 // 이 탭의 범위(서울 기본 · 고양·파주 전용 — lib/siteScope)가 말하는 지역 이름과 거점 수. 모듈이 불릴 때 한 번 정해진다.
 const FACTS = landingFacts();
 
-type Track = "platform" | "page" | "posting";
+type Track = "platform" | "page" | "proposal" | "posting";
 
-/** 세 질문 — 전통 4P 와 1:1 (Place▶Platform · Product▶Page · Price▶Proposal). 순서를 바꾸지 말 것.
- *  2026-11-22 사용자 정의로 문구를 옮겼다 — 창업자와 건물주가 같은 세 단계를 각자의 자리에서 쓴다(docs/decision-pppp-owner-founder-2026-11-22.md).
+/** 네 질문 — 지도 탐색 레일과 같은 순서(Platform → Page → Proposal → Plan). 순서를 바꾸지 말 것.
+ *  2026-11-22 사용자 정의로 문구를 옮겼다 — 창업자와 건물주가 같은 단계를 각자의 자리에서 쓴다(docs/decision-pppp-owner-founder-2026-11-22.md).
+ *  2026-11-29 사용자 지시로 넷이 됐다 — 입점 희망서(Proposal · 새로)를 Page 와 계산 사이에 두고, 그전 Proposal(계산 · 키 posting)은 이름만 Plan
+ *  (docs/decision-proposal-plan-split-2026-11-29.md).
  *  본문에 적는 것은 화면에 **있는** 것뿐이다 — 인스타그램은 수집하지 않고 검색 링크만 있어 적지 않는다(PlatformConsole). */
 const STEPS: { track: Track; name: string; question: string; body: string; icon: JSX.Element }[] = [
   {
@@ -46,9 +48,14 @@ const STEPS: { track: Track; name: string; question: string; body: string; icon:
     body: "건물주가 자기 건물의 빈 층 정보와 층별 배치도 사진을 올리면, 공공데이터로 그린 개략 배치도가 건물주가 올린 실제 배치도로 바뀝니다. 창업자는 공실 히트맵과 건물·층별 목록에서 비어 있는 자리를 찾아봅니다.",
   },
   {
-    track: "posting", name: "Proposal", icon: <IconKey />,
+    track: "proposal", name: "Proposal", icon: <IconDoc />,
     question: "이 자리, 어떤 조건으로 건물주에게 전하지?",
-    body: "고른 층의 비용과 회수 기간을 계산한 뒤, 입점 희망서(업종·면적·층·예산)를 건물주에게 전합니다. 건물주와 창업자는 문의·방문 예약·조건 제안을 주고받고, 계약은 두 사람이 직접 합니다. PlaceOS 는 중개하지 않고 수수료를 받지 않습니다.",
+    body: "고른 자리와 PlaceOS 에 입력한 정보로 입점 희망서(자리·희망 임대 조건·업종·설비)의 빈칸을 채우고, PDF 로 만들어 미리 본 뒤 저장해 건물주에게 직접 건넵니다. 건물주와 창업자는 문의·방문 예약·조건 제안을 주고받고, 계약은 두 사람이 직접 합니다. PlaceOS 는 중개하지 않고 수수료를 받지 않습니다.",
+  },
+  {
+    track: "posting", name: "Plan", icon: <IconKey />,
+    question: "이 자리, 계산해 보면 남을까?",
+    body: "고른 층의 비용과 회수 기간, 메뉴·고정비로 하루에 몇 개를 팔아야 하는지 따져 봅니다. 계산한 값은 내 판단의 참고이고, 입점 희망서에 저절로 들어가지 않습니다.",
   },
 ];
 
@@ -130,7 +137,7 @@ export default function Landing() {
 
         <section className="lp-section lp-overview" aria-labelledby="lp-results">
           <div className="lp-wrap">
-            {/* 2026-11-28 디자인 정리: 단어 네 개짜리 「살펴보고 얻는 것」 목록을 걷었다 — 바로 아래 이용 순서와 아래 세 질문이 같은 이야기를 이미 한다.
+            {/* 2026-11-28 디자인 정리: 단어 네 개짜리 「살펴보고 얻는 것」 목록을 걷었다 — 바로 아래 이용 순서와 아래 네 질문이 같은 이야기를 이미 한다.
                 제목은 이어지는 이용 순서에 맞췄다(라벨 「주요 이용 순서」와 목록은 Help.test 가 잠근다). */}
             <h2 id="lp-results">이렇게 이용합니다</h2>
             {/* 2026-11-19 사용자 결정(랜딩 점검 #3): 이용 순서는 접지 않고 펼쳐 둔다. 10-17 간소화가 <details> 로 접었다(「보기」 토글 → 정적 라벨). */}
@@ -146,12 +153,12 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* ⛔ PPPP 세 질문은 접지 않는다(2026-10-21 PPPP 화면 보존 규칙). 10-17 간소화가 이 절을 「기능 자세히 보기」
+        {/* ⛔ PPPP 질문(2026-11-29 부터 넷)은 접지 않는다(2026-10-21 PPPP 화면 보존 규칙). 10-17 간소화가 이 절을 「기능 자세히 보기」
             <details> 안에 넣어 첫 화면에서 Platform·Page·Posting·Program 이 사라졌고, 10-21 에 되돌렸다. */}
         <section className="lp-section lp-section-alt" id="how" aria-labelledby="lp-how">
           <div className="lp-wrap">
-            <h2 id="lp-how">세 가지 질문이 한&nbsp;줄로 이어집니다</h2>
-            <p className="lp-sub">상권을 읽고, 빈 자리를 찾고, 입점 희망서로 건물주에게 전하는 순서입니다. 창업자와 건물주가 같은 세 단계를 각자의 자리에서 씁니다</p>
+            <h2 id="lp-how">네 가지 질문이 한&nbsp;줄로 이어집니다</h2>
+            <p className="lp-sub">상권을 읽고, 빈 자리를 찾고, 입점 희망서로 건물주에게 전하고, 그 자리를 계산해 보는 순서입니다. 창업자와 건물주가 같은 단계를 각자의 자리에서 씁니다</p>
             <ol className="lp-steps">
               {STEPS.map((s, i) => (
                 <li key={s.track} className="lp-step" data-track={s.track}>
@@ -167,7 +174,7 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 직거래 연결 층(2026-11-18) — 건물주 소개를 **더한다**. 위 #how 의 PPPP 세 질문은 그대로 펼쳐 둔다(PPPP 화면 보존 규칙). */}
+        {/* 직거래 연결 층(2026-11-18) — 건물주 소개를 **더한다**. 위 #how 의 PPPP 질문은 그대로 펼쳐 둔다(PPPP 화면 보존 규칙). */}
         <section className="lp-section" id="owners" aria-labelledby="lp-owners">
           <div className="lp-wrap">
             <h2 id="lp-owners">건물주이신가요? 빈 자리를 직접 올리세요</h2>

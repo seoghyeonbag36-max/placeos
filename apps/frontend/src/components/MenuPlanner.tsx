@@ -7,6 +7,7 @@ import {
   mergeIntoBlanks, perHour,
   type EquipmentRow, type IngredientRow, type MenuRow,
 } from "@/lib/menuPlan";
+import { savePlanSummary } from "@/lib/planSummary";
 import "./PostingSteps.css";
 
 const TIER_NAME: Record<string, string> = { premium: "고급화", value: "가성비", factory: "기능중심" };
@@ -141,6 +142,21 @@ export default function MenuPlanner({ rent, rentSource, scenarios, industry, det
   const putFoodIntoCosts = () => setRows((rs) => rs.map((r) => { const sub = ingredientsTotal(r.ingredients); return sub ? { ...r, cost: String(Math.round(sub.total)) } : r; }));
   const foodMix = category?.food_mix ?? null;
   const foodRate = valueOf("food_cost_rate");
+
+  // 2026-11-29 — Proposal 「입점 희망서 작성」이 빈칸(주로 파는 것 · 운영 형태)과 「나만 보는 칸」을 채울 수 있게 이 탭에 요약을 남긴다.
+  // 서버로 보내지 않는다(lib/planSummary · sessionStorage). 아무것도 적지 않은 채 다시 열린 화면(트랙을 바꾸면 내려갔다 다시 선다)은 앞 요약을 덮지 않는다.
+  const menuNames = rows.map((r) => r.name.trim()).filter(Boolean);
+  const equipNames = equipment.map((e) => e.name.trim()).filter(Boolean);
+  const touched = franchise || menuNames.length > 0 || equipNames.length > 0 || !!mix
+    || [days, hours, labor, utilities, other, royalty, adFee].some((v) => v.trim() !== "");
+  const asNum = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
+  const summaryJson = touched ? JSON.stringify({
+    ownership: own, menuNames, openDays: asNum(days), hoursPerDay: asNum(hours),
+    avgPrice: mix ? Math.round(mix.avgPrice) : null, costRate: mix ? mix.costRate : null,
+    fixedMonthly: fixedSum, equipment: equipNames,
+    requiredDaily: bep?.dailySales ?? null, industryFoodRate: foodRate?.value ?? null,
+  }) : null;
+  useEffect(() => { if (summaryJson) savePlanSummary(JSON.parse(summaryJson)); }, [summaryJson]);
 
   const missingInputs = [
     !days.trim() && "월 영업일(1~31)", !labor.trim() && "인건비", !utilities.trim() && "관리비 · 공과금", !other.trim() && "기타 월 고정비",

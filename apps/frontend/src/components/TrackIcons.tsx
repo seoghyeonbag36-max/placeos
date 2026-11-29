@@ -42,6 +42,17 @@ export function IconKey() {
 }
 
 /* 계정 — 사람 머리와 어깨 */
+/* Proposal — 건물주에게 건네는 입점 희망서(접힌 귀퉁이가 있는 문서 · 2026-11-29) */
+export function IconDoc() {
+  return (
+    <svg {...SVG}>
+      <path d="M6.5 3.5h7.5l4 4v13H6.5z" />
+      <path d="M14 3.5v4h4" />
+      <path d="M9.2 12h6M9.2 15h6M9.2 18h3.6" />
+    </svg>
+  );
+}
+
 export function IconUser() {
   return (
     <svg {...SVG}>

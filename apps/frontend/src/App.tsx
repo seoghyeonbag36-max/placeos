@@ -6,7 +6,7 @@ import SocialCallback from "@/pages/SocialCallback";
 import { hasSocialCallback } from "@/lib/socialLogin";
 import Landing from "@/pages/Landing";
 import Help from "@/pages/Help";
-import { IconFeedback, IconKey, IconPin, IconSpark, IconUser } from "@/components/TrackIcons";
+import { IconDoc, IconFeedback, IconKey, IconPin, IconSpark, IconUser } from "@/components/TrackIcons";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ExploreStepHeader, ExploreStepFooter } from "@/components/ExploreStep";
 import type { PostingDraft } from "@/pages/PostingConsole";
@@ -33,14 +33,16 @@ const clearLegacyPlan = () => {
   try { window.sessionStorage.removeItem("placeos.flow.plan.v1"); } catch { /* 지울 것이 없다 */ }
 };
 
-// 세 트랙 화면은 전부 지도 위 오버레이다. 지도 SDK 는 MapHost 가 받지만, 화면마다
+// 트랙 화면(2026-11-29 넷)은 전부 지도 위 오버레이다. 지도 SDK 는 MapHost 가 받지만, 화면마다
 // 거리뷰·층 스택·차트 같은 무거운 자식이 있어 청크를 나눈다.
 const loadMapShell = () => import("@/pages/MapShell");
 const loadPlatform = () => import("@/pages/PlatformConsole");
 const loadPosting = () => import("@/pages/PostingConsole");
+const loadProposal = () => import("@/pages/ProposalConsole");
 const MapShell = lazy(loadMapShell);
 const PlatformConsole = lazy(loadPlatform);
 const PostingConsole = lazy(loadPosting);
+const ProposalConsole = lazy(loadProposal);
 // 계정 화면 3종(B9)은 누를 때만 받는다 — 첫 화면(지도) 번들에 싣지 않는다.
 const Login = lazy(() => import("@/pages/Login"));
 const Signup = lazy(() => import("@/pages/Signup"));
@@ -103,7 +105,7 @@ const PRELOAD_DELAY_MS = 1500;
  * 지도에서 제외된 건물 수는 공개 대상이 아니다(2026-07-26). 데이터 자체도
  * X-Admin-Token 이 있어야 오므로 해시를 안다고 값이 보이지는 않는다.
  */
-type View = "platform" | "map" | "posting";
+type View = "platform" | "map" | "proposal" | "posting";
 
 /* 레일이 **어느 트랙인지 색으로** 말한다(2026-09-06). 값은 CSS 가 --track-* 토큰에서
    가져오고(App.css), 여기서는 **이름만** 넘긴다(색 하드코딩 금지 — design skill 규칙).
@@ -120,7 +122,11 @@ const NAV: { key: View; label: string; icon: JSX.Element; track: TrackKey }[] = 
   //   화면이 어긋나지 않게.
   { key: "platform", label: "Platform", icon: <IconSpark />, track: "platform" },
   { key: "map", label: "Page", icon: <IconPin />, track: "page" },
-  { key: "posting", label: "Proposal", icon: <IconKey />, track: "posting" },
+  // 2026-11-29 사용자 「방금 만든 html 파일대로 PlaceOS 홈페이지에 배포」 — 레일이 넷이 됐다: Page 와 계산 사이에 **Proposal**(입점 희망서 —
+  //   PlaceOS 에 입력한 값으로 채우고 PDF 로 저장 · pages/ProposalConsole)을 새로 두고, 그전 Proposal(입점 계산)은 이름만 **Plan** 으로 바꿨다.
+  //   트랙 키 `posting` 은 그대로다(옛 주소 `track=posting` · 저장한 계산 · 색이 그대로 간다) → docs/decision-proposal-plan-split-2026-11-29.md
+  { key: "proposal", label: "Proposal", icon: <IconDoc />, track: "proposal" },
+  { key: "posting", label: "Plan", icon: <IconKey />, track: "posting" },
 ];
 
 /** 지도 탐색이 여는 해시(2026-10-13 · 화면설계서 5판 §10). 계정 창을 닫으면 여기로 돌아온다 — 해시를 비우면
@@ -132,7 +138,7 @@ const NAV: { key: View; label: string; icon: JSX.Element; track: TrackKey }[] = 
 export const EXPLORE_HASH = "#/explore";
 
 /** 쿼리의 트랙 → 레일 화면 key(Page 트랙의 화면 key 만 "map" 이다 — 위 NAV 주석) */
-const TRACK_VIEW: Record<ExploreTrack, View> = { platform: "platform", page: "map", posting: "posting" };
+const TRACK_VIEW: Record<ExploreTrack, View> = { platform: "platform", page: "map", proposal: "proposal", posting: "posting" };
 
 /**
  * 지도 탐색 — 3·4판의 지도 + 세 트랙 화면(5판 §10). 5판부터 **로그인 없이도** 연다(token = null).
@@ -168,7 +174,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   // Posting 트랙으로 건물까지 실어 왔으면 그 건물의 입점 계산으로 연다(Page 「입점 검토」와 같은 인계 — 유닛이 없으면 화면이 말한다)
   const [postingSelection, setPostingSelection] = useState<(BuildingSelection & { requestId: number }) | undefined>(() => {
     const districtId = target?.district ?? openedFlow.districtId;
-    if (target?.track !== "posting" || !target.building || !districtId) return undefined;
+    if ((target?.track !== "posting" && target?.track !== "proposal") || !target.building || !districtId) return undefined;
     const at = openedFlow.spaceAt;
     const name = at && at.buildingId === target.building && at.name ? at.name : "고른 건물";
     return { districtId, buildingId: target.building, buildingName: name, requestId: 1 };
@@ -178,7 +184,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   const setView = useCallback((next: View, selection?: Partial<BuildingSelection>) => {
     updateView(next);
     const track = NAV.find((item) => item.key === next)!.track as ExploreTrack;
-    const postingTarget = next === "posting" ? postingSelection : undefined;
+    const postingTarget = next === "posting" || next === "proposal" ? postingSelection : undefined;
     const path = explorePath({ track, district: selection?.districtId ?? postingTarget?.districtId ?? pageWorkspace.districtId,
       building: selection?.buildingId ?? postingTarget?.buildingId ?? pageWorkspace.selectedId });
     if (window.location.hash !== `#${path}`) {
@@ -326,7 +332,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
       if (!next) return;
       updateView(next.track ? TRACK_VIEW[next.track] : "platform");
       if (next.district && next.district !== districtId) setDistrictId(next.district);
-      if (next.track === "posting" && next.district && next.building) {
+      if ((next.track === "posting" || next.track === "proposal") && next.district && next.building) {
         const { district: selectedDistrict, building } = next;
         setPostingSelection((previous) => previous?.districtId === selectedDistrict && previous.buildingId === building
           ? previous : { districtId: selectedDistrict, buildingId: building, buildingName: "고른 건물",
@@ -427,9 +433,20 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
           )}
           {view === "map" && <MapShell workspace={pageWorkspace} onWorkspaceChange={changePageWorkspace} onReview={reviewBuilding}
             myIndustry={myIndustry} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
+          {view === "proposal" && (
+            <TrackMapFrame track="proposal" label="입점 희망서" header={<ExploreStepHeader track="proposal" onNavigate={navigateStep} />}
+              footer={<ExploreStepFooter onPrevious={() => setView("map")} onNext={() => setView("posting")} nextLabel="이 자리 비용 계산하기(Plan)" />}>
+              {/* 채울 자리 — Page 「이 자리 비용 확인」 · 「입점 검토」로 넘긴 자리(층까지). Page 에서 그 뒤 다른 건물을 골랐으면 그 건물(층은 모른다) */}
+              <ProposalConsole guided districtId={districtId}
+                selection={pageWorkspace.selectedId && pageWorkspace.selectedId !== (postingSelection?.districtId === districtId ? postingSelection.buildingId : null)
+                  ? { districtId, buildingId: pageWorkspace.selectedId, buildingName: "고른 건물", requestId: 0 }
+                  : postingSelection?.districtId === districtId ? postingSelection : undefined}
+                industryLabel={workIndustry?.label ?? customIndustry ?? null} />
+            </TrackMapFrame>
+          )}
           {view === "posting" && (
             <TrackMapFrame track="posting" label="입점 계산" header={<ExploreStepHeader track="posting" onNavigate={navigateStep} />}
-              footer={<ExploreStepFooter onPrevious={() => setView("map")} />}>
+              footer={<ExploreStepFooter onPrevious={() => setView("proposal")} />}>
               {customIndustry ? <div className="fitcard"><h2>{customIndustry} · 입점 비용 검토</h2>
                 <p>이 업종의 매출·순익·회수기간 자동 계산은 미지원입니다. ‘입점 준비’에서 직접 확인한 계약 금액을 비교하세요.</p>
                 <Button onClick={() => setView("map")}>지도에서 후보 찾기</Button>
@@ -437,7 +454,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
               </div> : <PostingConsole guided drafts={postingDrafts} selection={postingSelection?.districtId === districtId ? postingSelection : undefined} districtId={districtId} onDistrictChange={setDistrictId}
                 defaultIndustry={workIndustry?.input}
                 defaultDetailKey={(profile?.goal === "pivot" ? profile.targetIndustryDetailKey : profile?.industryDetailKey) ?? undefined}
-                industryRequest={postingIndustry} />}
+                industryRequest={postingIndustry} onOpenProposal={() => setView("proposal")} />}
             </TrackMapFrame>
           )}
         </Suspense>

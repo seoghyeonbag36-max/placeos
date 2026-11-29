@@ -14,6 +14,8 @@ export const colors = {
     page:     { base: "#753DA6", pressed: "#61338A", soft: "#F6F0FB" },
     posting:  { base: "#A23C9F", pressed: "#863284", soft: "#FBF0FB" },
     program:  { base: "#7E2F53", pressed: "#622541", soft: "#FBF0F5" },
+    // Proposal(입점 희망서 · 2026-11-29) — 화면이 빠진 Program 색을 물려받았다. 레일 키 posting 의 이름은 Plan 이다
+    proposal: { base: "#7E2F53", pressed: "#622541", soft: "#FBF0F5" },
   },
   // 실측 출처(R-ONE·대장) 색 — 임대시세 금액·출처 배지 (2026-09-13, 화면설계서 2판 §토큰)
   source: { real: { base: "#0F7A55", soft: "#E3F5EE", line: "#B7E3D2" } },
@@ -49,5 +51,5 @@ export const colors = {
   semantic: { success: "#22B07D", warning: "#EFA50F", danger: "#E03E36", info: "#0EA5B7" },
 } as const;
 export type Colors = typeof colors;
-// PPPP 트랙 키 — CLAUDE.md 의 프레임워크 순서와 같다(Platform → Page → Posting → Program).
+// 트랙 키 — 레일 순서는 Platform → Page → Proposal → Plan(키 posting · 2026-11-29). program 은 화면이 빠졌지만 색 이름은 남았다.
 export type TrackKey = keyof typeof colors.track;

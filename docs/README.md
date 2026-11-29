@@ -19,6 +19,7 @@ Claude Code(CLI) 기반 PlaceOS 개발 가이드. PPPP 프레임워크 4기능�
 | [decision-infra-layer-2026-08-25.md](decision-infra-layer-2026-08-25.md) | **결정·구현 기록** — PPPP 게이트가 세지 않는 층(DB·인증·과금·오케스트레이션) |
 | [decision-owner-direct-matching-2026-11-18.md](decision-owner-direct-matching-2026-11-18.md) | **결정·구현 기록** — 건물주 직거래 연결 층(확인 매물·문의·방문 예약). 성사·중개 수수료 없이 정액 광고·구독 + 정보 판매. 법적 불변식 L1~L10 |
 | [decision-founder-brief-2026-11-21.md](decision-founder-brief-2026-11-21.md) | **결정·구현 기록** — 입점 희망서(3단계 공개 · 신용 점수 없음) · 건물주 제안 · 조건 제안서·팝업 신청 · 계약 진행 방법(직접/제휴 중개사 정액) · 1층 밖 쏠림 계측. 불변식 L11~L16 · Program 재정의는 다음 PR |
+| [decision-proposal-plan-split-2026-11-29.md](decision-proposal-plan-split-2026-11-29.md) | **결정·구현 기록** — 레일 넷: Proposal(새 화면 · 입점 희망서를 PlaceOS 에 입력한 값으로 빈칸만 채워 PDF 로 저장 · 매칭 · 계약 현황) · Plan(그전 Proposal = 계산 화면 · 키 `posting`). 계산 값은 참고만(L16) · 대신 보내지 않음 |
 | [prep-sgis-application.md](prep-sgis-application.md) | SGIS 집계구 경계 취득 기록 (막힘 5 해소 · 재신청 절차 보존) |
 
 ### 계획 (plan-*) — 무엇을 어떤 순서로 할 것인가

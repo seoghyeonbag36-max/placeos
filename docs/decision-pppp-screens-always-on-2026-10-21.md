@@ -151,3 +151,16 @@ R2·R3 버튼은 `go()` 가 JS 안에서 이벤트를 쏘아 두 갱신이 한 �
   바꾸고, 「네 단계」의 이름은 버튼 위 한 줄 **「Platform → Page → Posting → Program」**(253px)으로 보인다. 이동 목적지는 그대로다.
 - 가드: `ppppScreens.test.tsx` ⑨ · 실화면 P7 · `FlowApp.test` 「상권 소개의 주 버튼은 PPPP 네 화면…」. 결정 기록 →
   docs/decision-region-rank-groups-r2-pppp-2026-11-01.md
+
+## 8. 2026-11-29 — 레일이 다시 넷(Proposal 신설 · 계산 화면은 Plan)
+
+사용자 지시: 「기존 proposal을 plan으로 변경하고 page랑 plan 사이 proposal을 새로 추가」(예시 HTML) → 「방금 만든 html 파일대로 PlaceOS 홈페이지에 배포해줘」.
+
+- 11-25 에 Program 을 뺀 뒤 세 트랙(Platform · Page · Proposal)이던 레일이 **넷**이 됐다 — Platform · Page · **Proposal**(새 화면 `ProposalConsole` · 트랙 키 `proposal` ·
+  입점 희망서 PDF · 매칭 · 계약 현황) · **Plan**(그전 Proposal = 계산 화면 `PostingConsole` · 트랙 키 `posting` 그대로 · 레일 이름만 바뀜).
+- 「제외」는 없다 — 그전 세 구현 화면은 그대로 서고, 화면 하나를 **더했다**. 진입로 셋은 그대로 `#/explore`, R2 주 버튼은 그대로 그 상권 · Platform.
+  글자만 「이 상권 네 단계로 따져 보기」 · 버튼 위 「Platform → Page → Proposal → Plan」(11-01 의 「Platform → Page → Posting → Program」 253px 과 길이가 비슷하다 —
+  320px 휴대폰 한 줄은 실화면 P7 이 잰다). 랜딩 `#how` 는 네 질문.
+- 예시 HTML 에서 지운 지도는 **앱에서는 그대로** 둔다 — 그 지시는 예시 파일에 대한 것이었고, 지도 탐색의 지도를 빼면 이 규칙에 걸린다.
+- 같은 PR 에서 고친 것: 루트 CLAUDE.md 절 · AGENTS.md · 가드 `ppppScreens.test.tsx`(네 트랙 · 네 구현 모듈 표식 · 랜딩 네 질문) · 실화면 검사(`TRACKS` · `PANELS` · `R2_CTA` · `R2_STEPS` · P5) ·
+  이 절. 결정 기록 → docs/decision-proposal-plan-split-2026-11-29.md

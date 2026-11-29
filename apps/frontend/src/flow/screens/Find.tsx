@@ -684,9 +684,9 @@ const archetypePhrase = (a: string) => a.replace(/중심형$/, "중심").replace
  *  문구는 같은 날 사용자가 고른 안 A — 창업자의 말(「따져 보기」)로 쓰고, 「세 단계」가 무엇인지는 버튼 위 한 줄(PPPP_STEPS)이 밝힌다.
  *  181px 이라 320px 폰(버튼 안 폭 248px)에서도 한 줄이다(Pretendard 17px 실측). 앞서 쓴 「Platform·Page·Posting·Program 보기」(285px)는
  *  320px 에서 「보기」가 다음 줄로 접혔고, 영어 이름만 늘어놓아 안내로 읽히지 않았다 */
-const PPPP_CTA = "이 상권 세 단계로 따져 보기";
-/** 버튼 위 한 줄 — 「세 단계」의 이름. 다음 화면(지도 탐색) 레일의 순서·이름 그대로다 */
-const PPPP_STEPS = "Platform → Page → Proposal";
+const PPPP_CTA = "이 상권 네 단계로 따져 보기";
+/** 버튼 위 한 줄 — 「네 단계」의 이름. 다음 화면(지도 탐색) 레일의 순서·이름 그대로다(2026-11-29 넷 — Proposal 새로 · 계산은 Plan) */
+const PPPP_STEPS = "Platform → Page → Proposal → Plan";
 
 export function District({ id }: { id: string }) {
   const { state, update } = useFlow();
