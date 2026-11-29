@@ -1,39 +1,11 @@
 """테스트 공통 설정.
 
-## 기본 스위트는 외부 API 를 치지 않는다
-
-크레딧 충전(2026-08-01) 전까지 `LLM_API_KEY` 는 사실상 죽은 키였고, LLM 경로는 항상
-폴백으로 흘러 테스트가 네트워크를 타지 않았다. 키가 살아나자 `/marketing/{id}` 를
-호출하는 테스트들이 **실호출로 바뀌었다** — 매번 12~17초가 걸리고 크레딧이 나가며,
-실제로 `test_postings_and_marketing` 이 응답을 기다리다 프로세스째 멎었다.
-
-개별 테스트가 각자 `monkeypatch.setattr(settings, "llm_api_key", "")` 하는 방식은
-빠뜨리기 쉽다(실제로 test_districts.py 가 빠뜨려 있었다). 그래서 여기서 전역으로 끈다.
-
-실호출 검증은 `test_llm_live.py` 가 `PLACEOS_LIVE_LLM=1` opt-in 으로만 수행한다 —
-그 경우 이 픽스처는 키를 건드리지 않는다.
+(2026-11-29: Program 코드와 함께 LLM 키를 전역으로 비우던 픽스처 · LLM 실호출 opt-in(`PLACEOS_LIVE_LLM`) · 로그인 헤더 픽스처
+`signed_in` 을 지웠다 — 앱에 LLM 호출 경로가 없고 그 픽스처를 받는 테스트도 없다.)
 """
 from __future__ import annotations
 
-import os
-
 import pytest
-
-# SPACEOS_* 는 2026-09-12 PlaceOS 개명 전 이름 — 쓰던 셸을 깨지 않으려 폴백으로 남긴다
-_LIVE = (os.getenv("PLACEOS_LIVE_LLM") or os.getenv("SPACEOS_LIVE_LLM")) == "1"
-
-
-@pytest.fixture(autouse=True)
-def _no_network_llm(monkeypatch):
-    """LLM 키를 비워 기본 스위트가 외부 API 를 치지 못하게 한다.
-
-    테스트가 본문에서 다시 `llm_api_key` 를 세팅하는 것은 그대로 동작한다
-    (autouse 픽스처가 먼저 돌고, 본문의 monkeypatch 가 나중에 덮어쓴다).
-    """
-    if _LIVE:
-        return
-    from app.core.config import settings
-    monkeypatch.setattr(settings, "llm_api_key", "", raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -103,54 +75,6 @@ def _fresh_rate_limits():
     rate_limit.reset()
     yield
     rate_limit.reset()
-
-
-@pytest.fixture
-def signed_in():
-    """로그인한 요청의 헤더 — `POST /marketing/generate` 의 LLM 경로는 로그인 호출에만 열린다.
-
-    LLM 경로를 보는 테스트는 이 픽스처를 받아 `headers=signed_in` 으로 부른다. 익명은
-    LLM 키가 있어도 스텁이다(test_program_llm_gate.py).
-
-    SQLite 인메모리에 실제로 가입시켜 토큰을 받는다 — 신원 해석(`get_optional_principal`)을
-    목으로 바꾸면 "로그인하면 열린다"는 계약 자체를 재지 못한다. `get_db` 오버라이드는
-    **이전 값을 복원**한다: test_auth.py 가 모듈 최상단에서 전역으로 걸어 두므로, 여기서
-    지워 버리면 뒤에 도는 계정층 테스트가 진짜 DB 를 찾는다.
-    """
-    from fastapi.testclient import TestClient
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
-    from sqlalchemy.pool import StaticPool
-
-    from app.core.db import Base, get_db
-    from app.main import app
-
-    engine = create_engine("sqlite:///:memory:",
-                           connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    session_factory = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-
-    def _db():
-        db = session_factory()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    Base.metadata.create_all(bind=engine)
-    previous = app.dependency_overrides.get(get_db)
-    app.dependency_overrides[get_db] = _db
-    try:
-        resp = TestClient(app).post("/api/v1/auth/signup", json={
-            "org_name": "Gate Test Org", "email": "gate@example.com",
-            "password": "hunter2hunter"})
-        assert resp.status_code == 201, resp.text
-        yield {"Authorization": f"Bearer {resp.json()['access_token']}"}
-    finally:
-        if previous is None:
-            app.dependency_overrides.pop(get_db, None)
-        else:
-            app.dependency_overrides[get_db] = previous
-        Base.metadata.drop_all(bind=engine)
 
 
 # ── 직거래 연결 층(2026-11-18) 공용 환경 ─────────────────────────────────────

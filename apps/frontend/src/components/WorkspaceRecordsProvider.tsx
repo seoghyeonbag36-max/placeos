@@ -6,8 +6,7 @@ import type { WorkspaceRecords } from "@/lib/workspaceRecordTypes";
 export default function WorkspaceRecordsProvider({ districtId, children }: { districtId: string; children: ReactNode }) {
   const [data, setData] = useState<WorkspaceRecords>({});
   const capture = useCallback((update: RecordUpdate) => {
-    const scope = update.stage === "campaign" ? update.data.conditions.district_id : update.data.districtId;
-    if (scope !== districtId && !(update.stage === "campaign" && scope === null)) return;
+    if (update.data.districtId !== districtId) return;
     setData(previous => JSON.stringify(previous[update.stage]) === JSON.stringify(update.data) ? previous : { ...previous, [update.stage]: update.data });
   }, [districtId]);
   const value = useMemo(() => ({ districtId, data, capture }), [districtId, data, capture]);
