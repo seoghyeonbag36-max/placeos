@@ -80,8 +80,6 @@ interface PostingConsoleProps {
   defaultDetailKey?: string;
   /** Platform 업종 바꾸기 표 「이 업종으로 입점 계산 →」. 있으면 `defaultIndustry` 보다 앞선다. */
   industryRequest?: { input: string; requestId: number };
-  /** 「비용 비교 및 결정」 끝의 「이 자리로 입점 희망서 쓰기」 — 지도 탐색의 Proposal 트랙을 연다(2026-11-29) */
-  onOpenProposal?: () => void;
 }
 interface Calculation {
   result: SimulateResult;
@@ -102,14 +100,14 @@ export interface PostingDraft {
   page: string;
 }
 
-export default function PostingConsole({ selection, districtId, onDistrictChange, onResultChange, defaultIndustry, defaultDetailKey, industryRequest, guided, drafts, onOpenProposal }: PostingConsoleProps = {}) {
+export default function PostingConsole({ selection, districtId, onDistrictChange, onResultChange, defaultIndustry, defaultDetailKey, industryRequest, guided, drafts }: PostingConsoleProps = {}) {
   const draftKey = `${districtId ?? DEFAULT_DISTRICT}|${selection ? `${selection.districtId}:${selection.buildingId}:${selection.unitId ?? ""}:${selection.requestId}` : "direct"}|${industryRequest?.requestId ?? 0}|${defaultIndustry ?? ""}|${defaultDetailKey ?? ""}`;
   return <PostingSession key={draftKey} guided={guided} drafts={drafts} draftKey={draftKey}
     selection={selection} districtId={districtId} onDistrictChange={onDistrictChange} onResultChange={onResultChange}
-    defaultIndustry={defaultIndustry} defaultDetailKey={defaultDetailKey} industryRequest={industryRequest} onOpenProposal={onOpenProposal} />;
+    defaultIndustry={defaultIndustry} defaultDetailKey={defaultDetailKey} industryRequest={industryRequest} />;
 }
 
-function PostingSession({ selection, districtId: sharedDistrict, onDistrictChange, onResultChange, defaultIndustry, defaultDetailKey, industryRequest, guided = false, drafts, draftKey = "direct", onOpenProposal }: PostingConsoleProps) {
+function PostingSession({ selection, districtId: sharedDistrict, onDistrictChange, onResultChange, defaultIndustry, defaultDetailKey, industryRequest, guided = false, drafts, draftKey = "direct" }: PostingConsoleProps) {
   const [draft] = useState(() => drafts?.get(draftKey));
   // 첫 화면은 「시뮬레이션 결과」(2026-11-10 사용자 요청 — 오른쪽 칸 순서: 시뮬레이션 결과 → 상권 맞춤 인테리어 → 주변 업종 지도 →
   // 찾아오는 길 → 위험 확인 → 메뉴 설정 → 비용 비교 및 결정(그 안에 이 자리로 개업 후 Program 열기)). 11-09 에는 인테리어가 첫 화면이었다.
@@ -597,8 +595,8 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
               districtId, payload: { input: calculation.input, result, unitName: unit?.n ?? null, handoff: postingResult } })} />}
           <SavedResults kind="posting" refreshKey={savedTick} render={(it) => <SavedPostingView item={it} />} />
           {inSlots && <p className="pstep-pointer">후보를 3곳까지 담아 계약 조건 · 답사 체크리스트로 비교하려면 화면 오른쪽 위 「입점 준비」를 쓰세요.</p>}
-          {/* 2026-11-29 — 결정했으면 Proposal 에서 그 자리 건물주에게 건넬 입점 희망서를 쓴다(PDF 로 저장) */}
-          {onOpenProposal && <p className="pstep-next"><Button type="button" onClick={onOpenProposal}>이 자리로 입점 희망서 쓰기(Proposal) →</Button></p>}
+          {/* 2026-11-29 사용자 지시 「plan 마지막에 이 자리로 입점 희망서 쓰기(Proposal) 삭제」 — 이 쪽 끝의 Proposal 버튼을 뺐다.
+              입점 희망서는 레일 「Proposal」 · 단계 머리 「3 Proposal」로 연다(같은 자리가 이어진다) */}
         </div> },
       ]} />
     </div></div>

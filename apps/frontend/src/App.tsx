@@ -454,7 +454,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
               </div> : <PostingConsole guided drafts={postingDrafts} selection={postingSelection?.districtId === districtId ? postingSelection : undefined} districtId={districtId} onDistrictChange={setDistrictId}
                 defaultIndustry={workIndustry?.input}
                 defaultDetailKey={(profile?.goal === "pivot" ? profile.targetIndustryDetailKey : profile?.industryDetailKey) ?? undefined}
-                industryRequest={postingIndustry} onOpenProposal={() => setView("proposal")} />}
+                industryRequest={postingIndustry} />}
             </TrackMapFrame>
           )}
         </Suspense>
