@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import PostingConsole, { type PostingDraft } from "./PostingConsole";
 import { installFetchStub, type ApiCall } from "@/test/fetchStub";
 import { district, postings, simulateResult } from "@/test/fixtures";
@@ -112,23 +112,17 @@ describe("단계형 비용 검토", () => {
     expect(screen.queryByText(/검증 program|가설 검증/)).toBeNull();
   });
 
-  it("「비용 비교 및 결정」 끝의 「이 자리로 입점 희망서 쓰기(Proposal) →」는 새 Proposal 화면을 연다 — 넘겨받지 않으면 버튼이 없다(2026-11-29)", async () => {
+  it("「비용 비교 및 결정」 끝에는 희망서로 넘기는 버튼이 없다 — 2026-11-29 사용자 지시로 「이 자리로 입점 희망서 쓰기(Proposal)」를 뺐다", async () => {
     const api = installApi();
-    const onOpenProposal = vi.fn();
-    const view = render(<PostingConsole guided drafts={new Map()} districtId="garosugil" onOpenProposal={onOpenProposal} />);
+    render(<PostingConsole guided drafts={new Map()} districtId="garosugil" />);
     await waitFor(() => expect(api.count(/simulate-revenue$/)).toBe(1));
     await screen.findByText("전제(0)");
     fireEvent.click(screen.getByRole("button", { name: "비용 비교 및 결정" }));
-    fireEvent.click(screen.getByRole("button", { name: "이 자리로 입점 희망서 쓰기(Proposal) →" }));
-    expect(onOpenProposal).toHaveBeenCalledTimes(1);
-    // 이 화면 안에는 희망서 쪽이 없다 — 옛 「입점 희망서 제출」 · 「매칭 · 계약 현황」 쪽 메뉴도, 매물 목록 호출도 없다
-    expect(screen.queryByRole("button", { name: "입점 희망서 제출" })).toBeNull();
+    expect(screen.getByText("어떤 비용과 전략으로 입점할까요?")).toBeTruthy();
+    // 희망서로 가는 버튼(11-29 「이 자리로 입점 희망서 쓰기(Proposal)」 · 11-26 「이 자리로 입점 희망서 제출」)이 없고, 옛 희망서 쪽 메뉴도 없다
+    expect(screen.queryByRole("button", { name: /입점 희망서 (쓰기|제출)/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "매칭 · 계약 현황" })).toBeNull();
     expect(api.count(/\/direct\/listings/)).toBe(0);
-    view.unmount();
-    render(<PostingConsole guided drafts={new Map()} districtId="garosugil" />);
-    fireEvent.click(screen.getByRole("button", { name: "비용 비교 및 결정" }));
-    expect(screen.queryByRole("button", { name: /입점 희망서 쓰기/ })).toBeNull();
   });
 
   it("Posting 「업종」을 바꾸면 상권 맞춤 인테리어의 공간 키워드가 그 업종 기본값으로 바뀐다", async () => {

@@ -12,7 +12,7 @@
 |---|---|---|
 | 레일 | Platform · Page · **Proposal**(입점 계산 · 키 `posting`) | Platform · Page · **Proposal**(새 화면) · **Plan**(그전 Proposal — 이름만) |
 | 새 Proposal(`pages/ProposalConsole`) | — | 「입점 희망서 작성」 · 「매칭 · 계약 현황」 두 쪽 |
-| Plan(`pages/PostingConsole`) | 매칭 · 계약 현황 → 시뮬레이션 결과 → … → 비용 비교 및 결정 → 입점 희망서 제출 | 시뮬레이션 결과 → 상권 맞춤 인테리어 → 주변 업종 지도 → 찾아오는 길 → 위험 확인 → 메뉴 설정 → 비용 비교 및 결정(끝에 「이 자리로 입점 희망서 쓰기(Proposal) →」) |
+| Plan(`pages/PostingConsole`) | 매칭 · 계약 현황 → 시뮬레이션 결과 → … → 비용 비교 및 결정 → 입점 희망서 제출 | 시뮬레이션 결과 → 상권 맞춤 인테리어 → 주변 업종 지도 → 찾아오는 길 → 위험 확인 → 메뉴 설정 → 비용 비교 및 결정(끝에 버튼 없음 — 아래 「같은 날 뒤」) |
 | 「입점 희망서 제출」(PlaceOS 안에서 건물주 확인 매물에 보내기 · `BriefSubmit`) | Plan 마지막 쪽 | **화면에서 내림**(사용자 2번 — 「보내기가 아닌 PDF 작성」) · 코드 · 테스트는 남김 |
 | 상권 소개 주 버튼 | 「이 상권 세 단계로 따져 보기」 · 위 「Platform → Page → Proposal」 | 「이 상권 네 단계로 따져 보기」 · 위 「Platform → Page → Proposal → Plan」 |
 | 랜딩 `#how` | 세 질문 | 네 질문(Proposal = 입점 희망서 · Plan = 계산) |
@@ -54,6 +54,15 @@
 - **직거래(L11~L18)** — 위 「넣지 않는 것」 · 대신 보내지 않음 · 수수료 없음 · 「중개」는 부정문으로만 · 권리금 칸 없음 · 신용 점수 없음. 받는 개인정보는 늘지 않았다(PDF 는 이 브라우저에서 만들고 서버로 가지 않는다 · Plan 요약은 이 탭에만).
 - **화면 안의 기능 축소** — Plan 마지막 쪽 「입점 희망서 제출」(PlaceOS 안에서 보내기)을 내린 것은 사용자 2번 지시다. `BriefSubmit` 코드 · 테스트는 남겼다(되살리거나 지우는 것은 사용자 결정). PlaceOS 안의 희망서(`#/brief` · 희망 상권 건물주가 봄)와 문의 · 방문 · 조건 제안(매물 상세 · `#/inbox`)은 그대로이고, Proposal 머리의 「PlaceOS 에 입점 희망서 올리기」 · 「매칭 · 계약 현황」이 그리로 잇는다.
 
+## 같은 날 뒤 — Plan 끝의 Proposal 버튼 삭제
+
+> 사용자(배포 화면을 보고): 「plan 마지막에 이 자리로 입점 희망서 쓰기(Proposal) 삭제」
+
+- Plan 「비용 비교 및 결정」 끝의 「이 자리로 입점 희망서 쓰기(Proposal) →」 버튼과 그 배선(`PostingConsole` 의 `onOpenProposal`)을 뺐다.
+  입점 희망서는 레일 「Proposal」 · 단계 머리 「3 Proposal」로 연다 — Page 에서 넘긴 자리(건물 · 층)는 그대로 이어진다.
+- 화면 **안의** 버튼 하나를 사용자가 그 턴에 명시해 줄인 것이라 PPPP 화면 보존 규칙의 「제외」가 아니다(레일 · 진입로 · 랜딩 질문 · 네 화면 그대로).
+- 가드: `pages/PostingConsole.guided.test.tsx` 「끝에는 희망서로 넘기는 버튼이 없다」.
+
 ## 정하지 않은 것
 
 - 글꼴을 넣은(글자를 고를 수 있는) PDF — 서버 생성 또는 글꼴 부분 집합 내장.
@@ -63,4 +72,4 @@
 ## 가드
 
 `ppppScreens.test.tsx`(네 트랙 · 네 구현 모듈 · 진입로 · 랜딩 네 질문) · `pages/ProposalConsole.test.tsx` · `components/proposal/BriefForm.test.tsx` ·
-`lib/briefPdf.test.ts` · `lib/planSummary.test.ts` · `pages/PostingConsole.guided.test.tsx`(Plan 쪽 순서 · 「이 자리로 입점 희망서 쓰기」) · 실화면 `scripts/pppp_screens_check.py`.
+`lib/briefPdf.test.ts` · `lib/planSummary.test.ts` · `pages/PostingConsole.guided.test.tsx`(Plan 쪽 순서 · 끝에 희망서 버튼 없음) · 실화면 `scripts/pppp_screens_check.py`.

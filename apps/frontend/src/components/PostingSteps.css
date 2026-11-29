@@ -35,7 +35,6 @@
 .pstep .is-pos{color:var(--source-real);font-weight:700} .pstep .is-neg{color:var(--danger);font-weight:700}
 .pstep-pointer{margin:0;font-size:12.5px;background:var(--surface-sunken);border-radius:var(--radius-md);padding:var(--sp-2) var(--sp-3)}
 @media (max-width:420px){.pstep-fields{grid-template-columns:minmax(0,1fr)}}
-.pstep-next{margin:0;display:flex;justify-content:flex-end}
 /* 메뉴 설정 — 운영 형태 · 업종 평균 · 재료값 · 장비값(2026-11-26) */
 .pstep-h{margin:var(--sp-2) 0 0;font-size:14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px var(--sp-2)}
 .pstep-h small{font-size:var(--fs-caption);font-weight:400;color:var(--text-subtle)}
