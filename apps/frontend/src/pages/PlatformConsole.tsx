@@ -28,6 +28,8 @@ import type { BuildingSelection } from "@/lib/workspaceState";
 import { VACANCY_LABEL } from "@/lib/vacancyLabels";
 import "./PlatformConsole.css";
 import ConsolePages from "@/components/ConsolePages";
+import StepFlow, { type StepDef } from "@/components/step/StepFlow";
+import { useMapLayout } from "@/components/mapLayoutContext";
 import { useRecordCapture } from "@/lib/workspaceRecords";
 import InstagramPanel from "@/components/InstagramPanel";
 import { instagramSearchNote } from "@/lib/instagram";
@@ -77,7 +79,7 @@ function approxVacancyPct(fc: VacancyForecast | null, hub?: DistrictSummary): nu
 const dirMark = (d: string) => (d === "up" ? "▲" : d === "down" ? "▼" : "—");
 
 export default function PlatformConsole({ districtId: sharedDistrict, onDistrictChange, onOpenInPage,
-  business = null, industries = null, onOpenBusiness, onTryIndustry, onOpenPage, guided = false }: {
+  business = null, industries = null, onOpenBusiness, onTryIndustry, onOpenPage, onNext, guided = false }: {
   guided?: boolean;
   /** 네 트랙이 공유하는 상권(App). 주면 제어 모드, 안 주면 화면이 스스로 든다(단독 렌더·테스트). */
   districtId?: string;
@@ -93,7 +95,10 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
   onTryIndustry?: (input: string) => void;
   /** 상세 카드 「이 상권 공실 3D로 보기 → Page」. 상권은 네 트랙이 공유하니 트랙만 옮긴다. */
   onOpenPage?: () => void;
+  /** 한 페이지씩(guided) 마지막 단계 「빈 자리 찾기」 — Platform → Page(2026-11-30) */
+  onNext?: () => void;
 } = {}) {
+  const [sheetStep, setSheetStep] = useState("pick");
   const [districts, setDistricts] = useState<DistrictSummary[]>([]);
   const [districtsLoaded, setDistrictsLoaded] = useState(false);
   const [ownDistrict, setOwnDistrict] = useState(sharedDistrict ?? DEFAULT_DISTRICT);
@@ -103,9 +108,11 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
   // 자리 비교 후보 — 지도 칩과 목록 체크박스가 **같은 상태**를 본다(그래서 여기로 올렸다).
   // 상권이 바뀌면 비운다: 다른 상권의 자리를 비교 후보로 남기지 않는다.
   const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
-  const toggleSite = (id: string) => setSelectedSiteIds((ids) => ids.includes(id)
+  // 지도의 자리 칩을 누르면 휴대폰 시트가 접혀 있어도 반으로 올라온다(2026-11-30)
+  const raiseSheet = useMapLayout()?.raiseSheet;
+  const toggleSite = (id: string) => { raiseSheet?.(); setSelectedSiteIds((ids) => ids.includes(id)
     ? ids.filter((selected) => selected !== id)
-    : ids.length < 3 ? [...ids, id] : ids);
+    : ids.length < 3 ? [...ids, id] : ids); };
   // 상권 비교(2026-10-24) — 상권을 바꿔 가며 2~3곳을 담고 나란히 본다(흐름 R1-c 와 같은 줄). 위 자리 비교와 달리
   // 상권을 바꿔도 남는다 — 상권을 바꾸는 것이 곧 담는 방법이다. 새로고침하면 비워진다(Page 후보 비교와 같다).
   const [districtPicks, setDistrictPicks] = useState<string[]>([]);
@@ -276,10 +283,8 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
   // 선택한 상권의 기존 T분류만 표시한다. 분류가 없으면 추정하지 않는다.
   const selectedType = outlines?.hubs.find((o) => o.id === districtId);
 
-  return (
-    <div className="platconsole"><div className="wrap">
-      <ConsolePages enabled={guided} label="상권 살펴보기" pages={[
-        { id: "summary", label: "상권 요약", description: "내 업종과 상권의 특징을 먼저 확인하세요.", content: <>
+  // ── 화면 조각 — 종전(한 화면에 쪽 목록 · 단독 렌더)과 한 페이지씩(지도 무대 위 패널 · 2026-11-30 화면설계서 6판 6-2)이 같이 쓴다 ──
+  const pickBody = <>
       <IndustryFitCard business={business} industries={industries} districtId={districtId} districts={districts}
         onDistrictChange={setDistrictId} onOpenBusiness={onOpenBusiness} onTryIndustry={onTryIndustry} />
 
@@ -346,8 +351,8 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
           onClose={() => setComparingDistricts(false)} />
       )}
 
-        </> },
-        { id: "identity", label: "상권 특징", description: "상권의 특징과 실측 현황을 확인하세요.", content: <>
+  </>;
+  const identityBody = <>
       <Verdict
         eyebrow="PlaceOS · Platform" conversion="PLACE ▶ PLATFORM"
         question="이 상권은 어떤 곳인가요?"
@@ -357,9 +362,8 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
         identity={prof?.district_id === districtId ? prof.identity : null} fitForRent={fit}
         picked={pickedHere} pickDisabled={!pickedHere && districtPicks.length >= COMPARE_MAX} onTogglePick={togglePick}
         onOpenPage={onOpenPage} />}
-        </> },
-        { id: "evidence", label: "추천과 상세 근거", description: "자리별 추천과 분석의 근거·한계를 살펴보세요.", content: <>
-
+  </>;
+  const profStatus = <>
       {profErr && (
         <div className="err">
           <strong>상권 분석 정보를 제공할 수 없습니다.</strong>
@@ -374,12 +378,14 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
         </div>
       )}
       {!profErr && !prof && <div className="loading">상권 정체성 불러오는 중…</div>}
-
-      {prof?.identity && <IdentitySection ident={prof.identity} hub={hub} />}
+  </>;
+  const keywordNode = <>
       {prof?.district_id === districtId && prof.identity && (
         <KeywordSearchSection words={prof.identity.keywords.words.map((w) => w.word)} districtName={hub?.name ?? districtId}
           instagramNote={instagramSearchNote(prof.identity.instagram)} />
       )}
+  </>;
+  const openingsNode = <>
       {openingsHere && (
         <OpeningsSection key={districtId} openings={openingsHere} districtName={hub?.name ?? districtId} mySite={mySite}
           selectedIds={selectedSiteIds} onToggle={toggleSite} onClear={() => setSelectedSiteIds([])}
@@ -390,6 +396,8 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
           onOpenInPage={onOpenInPage ? (site) => onOpenInPage(siteToBuilding(districtId, site)) : undefined} />
       )}
 
+  </>;
+  const foldNode = <>
       {/* 근거 — 위 두 답을 만든 모델의 성능과 한계. 지표가 아니라 **답**이 먼저 오도록 접어 둔다 */}
       <Fold title="공실 전망과 추천 업종"
         summary={modelFoldSummary(fc, rec)}>
@@ -399,7 +407,58 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
         </div>
       </Fold>
 
+  </>;
+  const sentimentNode = <>
       <SentimentSection zones={zones} hub={hub} />
+  </>;
+  const evidenceBody = <>
+    {profStatus}
+      {prof?.identity && <IdentitySection ident={prof.identity} hub={hub} />}
+    {keywordNode}
+    {openingsNode}
+    {foldNode}
+    {sentimentNode}
+  </>;
+
+  if (guided) {
+    // 한 페이지에 한 질문(2026-11-30 · 화면설계서 6판 6-2 · 사용자 승인) — 지도는 무대로 남고 패널 하나가 질문을 차례로 묻는다
+    const bizLabel = findIndustry(industryList, workIndustryKey(business))?.label ?? null;
+    const bizLine = <div className="platstep-biz"><p>내 업종 <b>{bizLabel ?? "아직 정하지 않았어요"}</b></p>
+      {onOpenBusiness && <button type="button" className="platstep-btn" onClick={onOpenBusiness}>{bizLabel ? "업종 바꾸기" : "내 사업 정하기"}</button>}</div>;
+    const sheetSteps: StepDef[] = [
+      // 업종(내 사업)은 이 단계 맨 위 한 줄로 둔다 — 순위 카드가 이미 그 업종 기준이라 따로 한 단계로 물을 것이 없고, 첫 답(업종 기준 상권 순위)이 한 번 덜 눌러서 나온다(5판 §2)
+      { id: "pick", body: "pick", title: "어느 상권이 맞을까요?", hint: "내 업종 기준 상권 순위예요. 지도에서 고르거나 아래에서 바꿔 보세요. 2~3곳을 담아 나란히 볼 수도 있어요." },
+      { id: "identity", body: "identity", title: "이 상권은 어떤 곳이에요?", hint: "상권의 성격과 실측 현황이에요." },
+      { id: "audience", body: "audience", title: "누가, 언제 오나요?", hint: "업종 구성과 방문 고객 · 시간대예요." },
+      { id: "voice", body: "voice", title: "밖에서는 뭐라고 불리나요?", hint: "블로그 · 카페글 · 뉴스 언급과 검색 트렌드예요. 긍정 · 부정 평가는 아니에요." },
+      { id: "sites", body: "sites", title: "어울리는 업종과 근거는요?", hint: "자리별 추천과 분석의 근거 · 한계예요. 추천 점수는 성공 확률이 아니에요." },
+      { id: "done", body: "done", title: "이 상권에서 빈 자리를 찾아볼까요?", hint: head.verdict, cta: "빈 자리 찾기", hideCta: !onNext },
+    ];
+    const sheetBodies = {
+      pick: <>{bizLine}{pickBody}</>,
+      identity: identityBody,
+      audience: <>{profStatus}{prof?.identity && <IdentitySection ident={prof.identity} hub={hub} part="audience" />}</>,
+      voice: <>{profStatus}{prof?.identity && <IdentitySection ident={prof.identity} hub={hub} part="voice" />}
+{keywordNode}</>,
+      sites: <>{openingsNode}{foldNode}{sentimentNode}</>,
+      done: <p className="platstep-done">{head.verdict}</p>,
+    };
+    return <div className="platconsole"><div className="wrap">
+      <StepFlow track="platform" label="상권 살펴보기" variant="sheet" steps={sheetSteps} bodies={sheetBodies} activeId={sheetStep} onChange={setSheetStep} onDone={onNext} />
+    </div></div>;
+  }
+
+  return (
+    <div className="platconsole"><div className="wrap">
+      <ConsolePages enabled={guided} label="상권 살펴보기" pages={[
+        { id: "summary", label: "상권 요약", description: "내 업종과 상권의 특징을 먼저 확인하세요.", content: <>
+        {pickBody}
+        </> },
+        { id: "identity", label: "상권 특징", description: "상권의 특징과 실측 현황을 확인하세요.", content: <>
+        {identityBody}
+        </> },
+        { id: "evidence", label: "추천과 상세 근거", description: "자리별 추천과 분석의 근거·한계를 살펴보세요.", content: <>
+        {evidenceBody}
         </> },
       ]} />
     </div></div>
@@ -652,7 +711,9 @@ function modelFoldSummary(fc: VacancyForecast | null, rec: IndustryRecommend | n
 
 /* ───────────────── ① 이 상권은 어떤 플랫폼인가 (원자료) ───────────────── */
 
-function IdentitySection({ ident, hub }: { ident: NonNullable<PlatformProfile["identity"]>; hub?: DistrictSummary }) {
+/** 한 페이지씩 보일 때(2026-11-30) 지금 단계가 보이는 부분 — 「audience」 = 유형 · 지표 · 업종 구성 · 누가 · 언제 / 「voice」 = 밖에서 뭐라고 불리나. 안 주면 한 장 전체(종전) */
+type IdentityPart = "audience" | "voice";
+function IdentitySection({ ident, hub, part }: { ident: NonNullable<PlatformProfile["identity"]>; hub?: DistrictSummary; part?: IdentityPart }) {
   const { categories: cats, keywords, trends, demand } = ident;
   const total = cats.total || 1;
   const ungroupedN = cats.ungrouped.reduce((s, u) => s + u.n, 0);
@@ -662,10 +723,10 @@ function IdentitySection({ ident, hub }: { ident: NonNullable<PlatformProfile["i
   const maxAge = Math.max(...(demand.ages ?? []).map((a) => a.share), 1);
 
   return (
-    <Fold title="상권 특성 자세히 보기"
+    <Fold title="상권 특성 자세히 보기" open={part ? true : undefined}
       summary={<>업종 {cats.total.toLocaleString()}곳 / {cats.groups.length}군 · 시간대 {bands.length}구간
         · 키워드 {keywords.words.length}개 · 트렌드 {trends.length}계열</>}>
-      <div className="herotop">
+      {part !== "voice" && <div className="herotop">
         <div>
           <div className="herolabel">이 상권의 유형</div>
           <div className="heroarch">{ident.archetype ?? "판정할 업종 근거가 없다"}</div>
@@ -686,11 +747,11 @@ function IdentitySection({ ident, hub }: { ident: NonNullable<PlatformProfile["i
             )}
           </div>
         )}
-      </div>
+      </div>}
 
       <div className="herogrid">
         {/* 무엇이 모여 있나 */}
-        <div className="panel">
+        {part !== "voice" && <div className="panel">
           <h3>무엇이 모여 있나<small>업종 구성 {cats.total.toLocaleString()}곳</small></h3>
           <div className="stack">
             {cats.groups.map((g, i) => (
@@ -731,10 +792,10 @@ function IdentitySection({ ident, hub }: { ident: NonNullable<PlatformProfile["i
               </details>
             )}
           </div>
-        </div>
+        </div>}
 
         {/* 누가·언제 오나 */}
-        <div className="panel">
+        {part !== "voice" && <div className="panel">
           <h3>누가 · 언제 오나<small>방문 고객과 시간대</small></h3>
           {demand.ages && demand.ages.length > 0 && (
             <div className="ages">
@@ -777,10 +838,10 @@ function IdentitySection({ ident, hub }: { ident: NonNullable<PlatformProfile["i
               </div>
             </>
           )}
-        </div>
+        </div>}
 
         {/* 밖에서 뭐라고 불리나 */}
-        <div className="panel">
+        {part !== "audience" && <div className="panel">
           <h3>밖에서 뭐라고 불리나<small>블로그 언급 · 검색 트렌드 · 인스타그램</small></h3>
           <div className="kwcloud">
             {keywords.words.map((w) => (
@@ -817,7 +878,7 @@ function IdentitySection({ ident, hub }: { ident: NonNullable<PlatformProfile["i
               ))}
             </div>
           )}
-        </div>
+        </div>}
       </div>
 
     </Fold>

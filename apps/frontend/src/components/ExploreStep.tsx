@@ -4,18 +4,19 @@ import "./ExploreStep.css";
 // 2026-11-22 사용자 정의 — Platform: 창업자·건물주 모두에게 상권의 온라인(SNS·IT) 데이터 · Page: 건물주가 올린 공실·배치도 사진을 창업자가 탐색
 // 2026-11-29 사용자 「방금 만든 html 파일대로 PlaceOS 홈페이지에 배포」 — 네 단계: Page 와 계산 사이에 **Proposal**(입점 희망서 · 새로)을 두고,
 // 그전 Proposal(입점 계산 · 트랙 키 posting)은 이름만 **Plan** 이 됐다 → docs/decision-proposal-plan-split-2026-11-29.md
+// 같은 날 뒤 사용자 지시로 Plan 은 **계약 이후** 서비스가 됐다(인테리어 · 메뉴 → 시뮬레이션 → 결정 → 건물주 공유) → docs/decision-plan-after-contract-2026-11-29.md
 const STEPS = [
   { track: "platform", label: "Platform", name: "상권", title: "어떤 상권에서 시작할까요?", description: "상권의 온라인 데이터(블로그·카페글·뉴스 언급, 검색 트렌드)와 어울리는 업종을 살펴보세요. 창업자도 건물주도 같은 자료를 봅니다." },
   { track: "page", label: "Page", name: "빈 자리", title: "어느 자리를 검토할까요?", description: "지도에서 건물과 층을 확인하세요. 건물주가 배치도 사진을 올린 층은 개략 배치도 대신 실제 배치도가 보입니다." },
   { track: "proposal", label: "Proposal", name: "입점 희망", title: "어떤 조건으로 건물주에게 전할까요?", description: "고른 자리의 건물주에게 건넬 입점 희망서를 PlaceOS 에 입력한 정보로 채워 PDF 로 저장하고, 매칭 · 계약이 어디까지 왔는지 봅니다." },
-  { track: "posting", label: "Plan", name: "계획", title: "이 자리, 계산해 보면 어떤가요?", description: "고른 자리의 비용과 회수기간, 메뉴 · 고정비, 위험을 따져 보세요. 계산한 값은 입점 희망서에 저절로 들어가지 않습니다." },
+  { track: "posting", label: "Plan", name: "계획", title: "계약한 이 자리, 어떻게 열까요?", description: "계약을 맺은 뒤의 계획이에요. 상권 맞춤 인테리어와 메뉴를 정하고, 그걸 바탕으로 한 시뮬레이션으로 비용을 비교해 정한 뒤, 건물주가 미리 알도록 안내서로 건네세요." },
 ] as const;
 
 const CONNECTIONS: Record<ExploreTrack, { label: string; input: string; output: string }> = {
   platform: { label: "Platform ▶ Page", input: "상권의 온라인 데이터와 업종을 살펴봅니다.", output: "선택한 상권·건물을 Page에서 이어서 확인합니다." },
-  page: { label: "Page ▶ Proposal", input: "상권 안의 건물·층과 건물주가 올린 빈 자리를 확인합니다.", output: "고른 건물 · 층은 Proposal 입점 희망서의 「계약하고 싶은 자리」로 이어지고, ‘이 자리 비용 확인’을 누르면 Plan 에서 비용을 계산합니다." },
-  proposal: { label: "Proposal ▶ Plan", input: "PlaceOS 에 입력한 정보로 입점 희망서의 빈칸을 채우고, PDF 로 만들어 미리 본 뒤 저장합니다.", output: "건물주에게는 직접 건네요 — PlaceOS 는 대신 보내지 않고 수수료도 없습니다. 이 자리의 비용은 Plan 에서 계산합니다." },
-  posting: { label: "Plan", input: "선택한 자리의 계약 조건과 비용 · 회수기간 · 메뉴를 따져 봅니다.", output: "계산을 저장해 다른 자리나 계약 조건과 비교하고, 결정했으면 Proposal 에서 입점 희망서를 씁니다." },
+  page: { label: "Page ▶ Proposal", input: "상권 안의 건물·층과 건물주가 올린 빈 자리를 확인합니다.", output: "고른 건물 · 층은 Proposal 입점 희망서의 「계약하고 싶은 자리」로 이어져요. ‘이 자리로 입점 희망서 쓰기’로 넘어가고, 계약을 맺은 뒤의 인테리어 · 메뉴 · 비용은 Plan 에서 정합니다." },
+  proposal: { label: "Proposal ▶ Plan", input: "PlaceOS 에 입력한 정보로 입점 희망서의 빈칸을 채우고, PDF 로 만들어 미리 본 뒤 저장합니다.", output: "건물주에게는 직접 건네요 — PlaceOS 는 대신 보내지 않고 수수료도 없습니다. 계약을 맺은 뒤의 인테리어 · 메뉴 · 비용은 Plan 에서 정합니다." },
+  posting: { label: "Plan", input: "계약한 자리의 인테리어와 메뉴를 정하고, 계약 때 상의한 조건(권리금 등)을 넣어 비용 · 회수기간을 시뮬레이션합니다.", output: "계산을 저장해 비교하고 정한 뒤, 인테리어 · 시설 이동 · 공사 내용을 건물주가 미리 알도록 안내서로 만들어 직접 건넵니다." },
 };
 
 /** 건물주·창업자가 각자의 자리에서 이어 가는 길 — 레일·진입로는 그대로 두고 **더한다**(PPPP 화면 보존 규칙). */

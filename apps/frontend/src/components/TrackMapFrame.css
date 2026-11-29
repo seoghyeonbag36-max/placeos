@@ -113,7 +113,7 @@
     display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-5); align-items: center;
     grid-template-areas: "count steps" "title steps" "desc steps";
     padding: var(--sp-3) var(--sp-4);
-    /* 오른쪽 위 「입점 준비」 버튼(FounderPlanner · 고정 위치) 자리를 비운다 */
+    /* 오른쪽 위 「내 사업」 칩(BusinessSetup · 고정 위치) 자리를 비운다 */
     padding-right: 200px;
   }
   .mh-head .explore-step-header .explore-step-count { grid-area: count; margin: 0 0 2px; }

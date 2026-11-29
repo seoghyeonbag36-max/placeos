@@ -150,3 +150,15 @@
 /* 오른쪽 칸 쪽 목록(2026-11-10 — 8쪽). 공용 가로 탭은 넘치면 옆으로 밀려 뒤 4쪽이 안 보인다 — Posting 은 줄을 바꿔 순서 전체를 보인다 */
 .postconsole .console-pages-nav:not(.is-side){flex-wrap:wrap;overflow-x:visible;gap:6px}
 .postconsole .console-pages-nav:not(.is-side) button{min-height:34px;padding:6px 12px;font-size:12.5px}
+
+/* 시뮬레이션 결과 — 이 계산의 바탕(인테리어 · 메뉴 · 계약 조건 · 2026-11-29) · 한 페이지씩 화면의 계산 버튼(2026-11-30) */
+.postconsole .posting-basis { margin: 0 0 var(--sp-4); }
+.postconsole .posting-basis h3 { margin: 0 0 var(--sp-2); font-size: 15px; }
+.postconsole .posting-basis ul { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: grid; gap: 6px; }
+.postconsole .posting-basis li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 12px; border: 1px solid var(--line-alt, var(--line)); border-radius: var(--radius-md); font-size: 13.5px; }
+.postconsole .posting-basis li > b:first-child { flex: 0 0 120px; }
+.postconsole .posting-basis li > span { flex: 1 1 200px; color: var(--text-secondary, #4E5968); }
+.postconsole .posting-basis p { margin: 0; font-size: 12.5px; color: var(--muted); }
+.postconsole .posting-basis-go { font: inherit; font-size: 12.5px; font-weight: 700; margin-left: auto; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--track-posting); cursor: pointer; }
+.postconsole .results-actions { display: grid; gap: 4px; margin: 0 0 var(--sp-4); }
+.postconsole .results-actions .run { width: 100%; }

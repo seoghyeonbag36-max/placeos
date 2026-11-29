@@ -99,6 +99,29 @@ export function parseExplore(hash: string): ExploreTarget | null {
 
 export const isExploreHash = (hash: string) => parseExplore(hash) !== null;
 
+/** 지도 없는 단계 화면(Proposal · Plan — 2026-11-30)의 단계. 주소 쿼리 `step`(1부터) — 없거나 이상하면 null */
+export function stepOf(hash: string): number | null {
+  const query = hash.split("?")[1];
+  if (!query) return null;
+  const n = Number(new URLSearchParams(query).get("step"));
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+/** 지도 탐색 주소의 `track` 쿼리(없으면 null) — 단계 화면이 「이 주소가 내 트랙의 것인가」를 가를 때 쓴다 */
+export function trackOfHash(hash: string): string | null {
+  const query = hash.split("?")[1];
+  return query ? new URLSearchParams(query).get("track") : null;
+}
+
+/** 주소에 `step` 을 적거나(n 이 숫자) 뗀다(null). 다른 쿼리(track · district · building)는 그대로 둔다 */
+export function hashWithStep(hash: string, step: number | null): string {
+  const [path, query = ""] = hash.split("?");
+  const q = new URLSearchParams(query);
+  if (step == null) q.delete("step"); else q.set("step", String(step));
+  const next = q.toString();
+  return next ? `${path}?${next}` : path;
+}
+
 /** 흐름 안에서 몇 화면째인가 — 기록(history.state)에 싣는다. 주소로 바로 열었거나 랜딩 링크로 들어왔으면 0 */
 const depth = (): number => (window.history.state as { flowDepth?: number } | null)?.flowDepth ?? 0;
 const url = (path: string) => `${window.location.pathname}${window.location.search}#${path}`;

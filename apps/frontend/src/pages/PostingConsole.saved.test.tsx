@@ -12,6 +12,7 @@ import PostingConsole from "@/pages/PostingConsole";
 import { clearToken, saveToken } from "@/lib/session";
 import { installFetchStub, type ApiCall } from "@/test/fetchStub";
 import { district, postings, simulateResult } from "@/test/fixtures";
+import { goToStep } from "@/test/planSteps";
 
 afterEach(() => clearToken());
 
@@ -36,13 +37,16 @@ function mount(economics = false) {
   return api;
 }
 
-const tiersReady = () => waitFor(() => expect(document.querySelector(".results .tiers")).not.toBeNull());
+const tiersReady = async () => { await goToStep("세 가지 방법으로 계산했어요"); await waitFor(() => expect(document.querySelector(".results .tiers")).not.toBeNull()); };
+/** 저장 버튼 · 저장한 결과 목록은 「비용 비교 및 결정」 단계에 있다 */
+const decideStep = () => goToStep("어느 쪽으로 정할까요?");
 
 describe("PostingConsole — 결과 저장", () => {
   it("로그인하면 계산 결과를 저장하고, 목록에서 세 가격대를 다시 본다", async () => {
     saveToken("test-token");
     const api = mount();
     await tiersReady();
+    await decideStep();
 
     fireEvent.click(screen.getByRole("button", { name: "결과 저장" }));
     expect(await screen.findByText(/저장했습니다/)).toBeTruthy();
@@ -64,6 +68,7 @@ describe("PostingConsole — 결과 저장", () => {
     clearToken();
     mount();
     await tiersReady();
+    await decideStep();
     expect(screen.queryByRole("button", { name: "결과 저장" })).toBeNull();
     expect(screen.queryByRole("region", { name: "저장한 결과" })).toBeNull();
   });
@@ -71,6 +76,7 @@ describe("PostingConsole — 결과 저장", () => {
   it.each([false, true])("저장한 결과의 자리·입력·계산·출처를 보존하고 비용 화면에서 다시 읽는다 (운영 계산 %s)", async (economics) => {
     saveToken("test-token");
     const api = mount(economics);
+    await decideStep();
     await screen.findByRole("button", { name: "결과 저장" });
     fireEvent.click(screen.getByRole("button", { name: "결과 저장" }));
     await screen.findByText(/저장했습니다/);
@@ -97,6 +103,7 @@ describe("PostingConsole — 10-28 이전 저장 결과 (사용자 결정 (b))",
     ]);
     render(<PostingConsole />);
     await tiersReady();
+    await decideStep();
     const list = screen.getByRole("region", { name: "저장한 결과" });
     fireEvent.click(await within(list).findByRole("button", { name: "보기" }));
     const saved = within(list.querySelector(".saved-body") as HTMLElement);

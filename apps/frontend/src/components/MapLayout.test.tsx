@@ -8,6 +8,7 @@ import MapHost from "@/components/MapHost";
 import MapSlot from "@/components/MapSlot";
 import TrackMapFrame from "@/components/TrackMapFrame";
 import ConsolePages from "@/components/ConsolePages";
+import { useMapLayout } from "@/components/mapLayoutContext";
 import { installNaverStub, removeNaverStub } from "@/test/naverStub";
 
 vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: () => Promise.resolve(), describeNaverMapError: String }));
@@ -84,5 +85,74 @@ describe("F-20 지도 탐색 칸 배치 — 머리 · 왼쪽 · 지도 · 오른
     fireEvent.click(screen.getByRole("button", { name: "오프라인 마케팅 솔루션" }));
     expect(screen.getByText("마케팅 본문")).toBeTruthy();
     expect(slot("right").contains(screen.getByText("마케팅 본문"))).toBe(true);
+  });
+});
+
+describe("휴대폰 하단 시트의 높이 셋(2026-11-30 · 화면설계서 6판) — 접힘 · 반 · 전체", () => {
+  // 실제 높이(dvh · px)는 CSS 라 jsdom 이 못 본다 — 여기서는 상태(클래스)와 조작을 본다. 화면 높이는 실화면 검사 몫이다.
+  const grab = () => screen.getByRole("button", { name: /시트 높이 바꾸기/ });
+  const sheet = () => [...host().classList].find((c) => c.startsWith("is-sheet-"));
+  const renderHost = () => render(<MapHost active><TrackMapFrame track="platform" label="상권 정체성"><p>상권 요약</p></TrackMapFrame></MapHost>);
+  // jsdom 에는 PointerEvent 가 없어 clientY 가 사라진다 — 끌기 테스트가 좌표를 받게 MouseEvent 로 대신한다
+  beforeEach(() => { Object.defineProperty(window, "PointerEvent", { configurable: true, writable: true, value: class extends MouseEvent {} }); });
+
+  it("기본은 반이고, 손잡이를 누르면 접힘 → 반 → 전체 순으로 돈다 — 지금 높이를 이름으로 말한다", async () => {
+    renderHost();
+    await screen.findByRole("complementary", { name: "상권 정체성" });
+    expect(sheet()).toBe("is-sheet-half");
+    expect(grab().getAttribute("aria-label")).toBe("시트 높이 바꾸기 · 지금 반");
+    fireEvent.click(grab());
+    expect(sheet()).toBe("is-sheet-full");
+    expect(grab().getAttribute("aria-label")).toBe("시트 높이 바꾸기 · 지금 전체");
+    fireEvent.click(grab());
+    expect(sheet()).toBe("is-sheet-peek");
+    expect(grab().getAttribute("aria-label")).toBe("시트 높이 바꾸기 · 지금 접힘");
+    fireEvent.click(grab());
+    expect(sheet()).toBe("is-sheet-half");
+  });
+
+  it("↑ ↓ 키로 한 칸씩 바꾸고 끝에서는 멈춘다", async () => {
+    renderHost();
+    await screen.findByRole("complementary", { name: "상권 정체성" });
+    fireEvent.keyDown(grab(), { key: "ArrowUp" });
+    expect(sheet()).toBe("is-sheet-full");
+    fireEvent.keyDown(grab(), { key: "ArrowUp" });
+    expect(sheet()).toBe("is-sheet-full");
+    fireEvent.keyDown(grab(), { key: "ArrowDown" });
+    fireEvent.keyDown(grab(), { key: "ArrowDown" });
+    expect(sheet()).toBe("is-sheet-peek");
+    fireEvent.keyDown(grab(), { key: "ArrowDown" });
+    expect(sheet()).toBe("is-sheet-peek");
+  });
+
+  it("위로 끌면 한 칸 높이고 아래로 끌면 한 칸 낮춘다 — 끌고 난 뒤의 click 은 한 번 더 돌리지 않는다", async () => {
+    renderHost();
+    await screen.findByRole("complementary", { name: "상권 정체성" });
+    fireEvent.pointerDown(grab(), { clientY: 400 });
+    fireEvent.pointerUp(grab(), { clientY: 300 });      // 위로 100px
+    fireEvent.click(grab());                            // 끌기가 끝난 뒤 브라우저가 내는 click
+    expect(sheet()).toBe("is-sheet-full");
+    fireEvent.pointerDown(grab(), { clientY: 300 });
+    fireEvent.pointerUp(grab(), { clientY: 420 });      // 아래로 120px
+    fireEvent.click(grab());
+    expect(sheet()).toBe("is-sheet-half");
+    // 짧게 움직인 것은 끌기가 아니라 누르기다
+    fireEvent.pointerDown(grab(), { clientY: 300 });
+    fireEvent.pointerUp(grab(), { clientY: 310 });
+    fireEvent.click(grab());
+    expect(sheet()).toBe("is-sheet-full");
+  });
+
+  it("raiseSheet 는 접힌 시트만 반으로 올린다 — 이미 반 · 전체면 그대로(핀을 눌렀을 때 쓴다)", async () => {
+    function Pin() { const layout = useMapLayout(); return <button type="button" onClick={() => layout?.raiseSheet()}>핀</button>; }
+    render(<MapHost active><TrackMapFrame track="platform" label="상권 정체성"><Pin /></TrackMapFrame></MapHost>);
+    await screen.findByRole("complementary", { name: "상권 정체성" });
+    fireEvent.click(grab()); fireEvent.click(grab());   // 전체 → 접힘
+    expect(sheet()).toBe("is-sheet-peek");
+    fireEvent.click(screen.getByRole("button", { name: "핀" }));
+    expect(sheet()).toBe("is-sheet-half");
+    fireEvent.click(grab());                            // 전체
+    fireEvent.click(screen.getByRole("button", { name: "핀" }));
+    expect(sheet()).toBe("is-sheet-full");
   });
 });

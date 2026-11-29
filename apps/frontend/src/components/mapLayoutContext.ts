@@ -18,6 +18,8 @@ export interface MapLayout {
   slots: Record<MapSlotName, HTMLElement>;
   /** 좌우 칸을 걷고 지도를 넓게 본다 — 트랙 화면의 「접기」가 부른다 */
   setCollapsed: (collapsed: boolean) => void;
+  /** 휴대폰 하단 시트가 접혀(peek) 있으면 반으로 올린다 — 지도의 핀을 눌렀을 때 그 답이 시트에 보이게(2026-11-30). 이미 반 · 전체면 그대로 */
+  raiseSheet: () => void;
 }
 
 export const MapLayoutCtx = createContext<MapLayout | null>(null);

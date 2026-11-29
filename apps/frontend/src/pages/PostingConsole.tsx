@@ -1,18 +1,18 @@
-import NearbyCompetition from "@/components/NearbyCompetition";
 import InteriorPlanner from "@/components/InteriorPlanner";
 import { useRecordCapture } from "@/lib/workspaceRecords";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { BuildingSelection, ProgramHandoff } from "@/lib/workspaceState";
-import DistrictPicker, { CaveatNote } from "@/components/DistrictPicker";
-import AreaBepPlanner from "@/components/AreaBepPlanner";
-import TransitAccessPanel from "@/components/TransitAccessPanel";
-import PostingRiskCheck from "@/components/PostingRiskCheck";
 import MenuPlanner from "@/components/MenuPlanner";
+import PlanShare from "@/components/posting/PlanShare";
+import { usePlanSummary } from "@/hooks/usePlanSummary";
+import { emptyInteriorState, type InteriorPlanState } from "@/lib/planNotice";
+import type { PlanSummary } from "@/lib/planSummary";
+import { floorFromUnitId, splitSpaceLabel } from "@/lib/proposalPlace";
 import {
-  BASIS_LABEL, TIER_UNAVAILABLE_LABEL, tierAvailable, getPostings, getBuildingTwin, listDistricts, recommendIndustry, simulateRevenue,
+  BASIS_LABEL, TIER_UNAVAILABLE_LABEL, tierAvailable, getPostings, getBuildingTwin, listDistricts, simulateRevenue,
 } from "@/lib/api";
 import type {
-  DistrictSummary, IndustryRec, Posting, SavedResult, SimulateResult, TierScenario,
+  DistrictSummary, Posting, SavedResult, SimulateResult, TierScenario,
 } from "@/lib/api";
 import { Button } from "@/design/components/Button";
 import { Card } from "@/design/components/Card";
@@ -20,22 +20,24 @@ import { mapLabelHTML, shortManwon } from "@/design/components/mapMarkerHtml";
 import { colors } from "@/design/tokens/colors";
 import SavedResults, { SaveResultButton } from "@/components/SavedResults";
 import Verdict, { type Ground } from "@/components/Verdict";
-import { IndustryDetailSelect, IndustryOperatingFields, IndustryEconomicsResult, IndustryCompetitionPanel } from "@/components/IndustryDetailFields";
+import { IndustryEconomicsResult } from "@/components/IndustryDetailFields";
 import { useFitMap, useMapMarkers, type MapMarkerItem } from "@/components/useMapMarkers";
 import "./PostingConsole.css";
-import ConsolePages from "@/components/ConsolePages";
-import MapSlot from "@/components/MapSlot";
-import { useMapLayout } from "@/components/mapLayoutContext";
+import StepFlow, { type StepDef } from "@/components/step/StepFlow";
 
 /**
- * Posting 콘솔 — "이 자리에 들어가면 얼마가 남나"에 답하는 화면.
+ * Plan 콘솔 — **계약을 맺은 뒤**, 그 자리를 어떻게 꾸미고 얼마가 드는지 정하고 건물주에게 알리는 화면.
  *
- * 백엔드 `POST /ai/simulate-revenue`(services/posting)는 2026-07-18 부터 있었지만
- * **이걸 부르는 화면이 없었다** — `simulateRevenue()` 는 api.ts 에 정의만 되어 있고
- * 호출부가 0건이었다. ProgramStudio 가 `/marketing/generate` 에 표면을 준 것과 같은
- * 자리다(2026-08-29).
+ * 2026-11-30 사용자 승인(화면설계서 6판 6-1): 지도 위 패널 + 쪽 목록이 아니라 **지도 없이 한 페이지에 한 질문**씩 넘어간다(components/step/StepFlow · 11단계).
+ * 2026-11-29 사용자 지시로 이 화면의 뜻이 바뀌었다: 그전에는 계약 **전에** 「이 자리에 들어가면 얼마가 남나」를 계산하는 화면이었다.
+ * 지금은 Proposal(입점 희망서)로 건물주와 계약 이야기를 마친 뒤의 서비스다.
+ *   쪽 순서: 상권 맞춤 인테리어 → 메뉴 설정 → 시뮬레이션 결과(계약 때 상의한 권리금 등을 넣는다) → 비용 비교 및 결정 → 건물주 공유
+ *   · 주변 업종 지도 · 찾아오는 길은 Page(건물 상세)로 옮겼다 — 자리를 고르기 전에 보는 것이라서.
+ *   · 위험 확인 쪽과 왼쪽 입력 칸(자리 · 업종 · 비용 조건)은 뺐다. 권리금처럼 계약 때 정한 값은 「시뮬레이션 결과」 쪽 입력 칸으로 옮겼다.
+ *   · 결정한 인테리어 · 시설 이동 · 공사는 「건물주 공유」에서 PDF 안내서로 만들어 건물주가 미리 알게 한다(창업자가 직접 건넨다).
+ * → docs/decision-plan-after-contract-2026-11-29.md
  *
- * 이 화면이 여는 것 둘:
+ * 백엔드 `POST /ai/simulate-revenue`(services/posting)는 2026-07-18 부터 있었다. 이 화면이 여는 것 둘:
  *   ① **권리금(prem) 입력 계약** — 공개 통계가 없고 임대인·기존 임차인과의 협상값이라
  *      그 자리에 들어갈 기업만 안다. 입력란이 없어 지금까지 늘 `absent`(0 전제)로만
  *      계산돼 왔다. 계약은 입력란이 있어야 성립한다.
@@ -58,16 +60,25 @@ const TIER_LABEL: Record<string, { name: string; sub: string }> = {
 };
 
 const won = (v: number) => `${Math.round(v).toLocaleString()}만원`;
-/** 권리금·전략·업종을 바꾼 뒤 이 시간만큼 입력이 멈추면 다시 계산한다(2026-11-07 「계산 결과가 바로 나오게」). */
+const n0 = (v: number) => Math.round(v).toLocaleString("ko-KR");
+/** 권리금·업종을 바꾼 뒤 이 시간만큼 입력이 멈추면 다시 계산한다(2026-11-07 「계산 결과가 바로 나오게」). */
 const AUTO_RUN_MS = 600;
-/** 2026-11-07 에 빠진 탭(「검증 리포트」 · 「계산 결과」). 그 탭을 연 채 저장된 초안은 입력 탭으로 연다. */
-// 「program」은 2026-11-10 「비용 비교 및 결정」 안으로 합쳐 없어진 쪽이다
-// 「match」·「submit」은 2026-11-29 새 Proposal 화면(pages/ProposalConsole — 「매칭 · 계약 현황」·「입점 희망서 작성」)으로 옮겨 이 화면(Plan)에서 빠진 쪽이다
-const RETIRED_PAGES = new Set(["report", "result", "program", "match", "submit"]);
+/** 이 화면에서 빠진 쪽 — 그 쪽을 연 채 저장된 초안은 첫 화면(상권 맞춤 인테리어)으로 연다.
+ *  「report」·「result」 2026-11-07 · 「program」 11-10 「비용 비교 및 결정」 안으로 합침 · 「match」·「submit」 11-29 새 Proposal 화면으로 옮김 ·
+ *  「nearby」(주변 업종 지도) · 「access」(찾아오는 길) 11-29 Page 로 옮김 · 「risk」(위험 확인) 11-29 뺌 */
+const RETIRED_PAGES = new Set(["report", "program", "match", "submit", "nearby", "access", "risk"]);
+
+/** 단계(= 질문) 순서 — 2026-11-30 한 페이지씩. 저장한 초안의 옛 쪽 이름(interior · input · share)은 가까운 단계로 옮겨 연다 */
+const STEP_IDS = ["place", "mood", "twin", "scope", "menu", "ops", "prem", "result", "decide", "facility", "notice"] as const;
+type StepId = (typeof STEP_IDS)[number];
+const LEGACY_PAGE: Record<string, StepId> = { interior: "mood", input: "result", share: "facility" };
+const initialStep = (page?: string): StepId => {
+  if (!page || RETIRED_PAGES.has(page)) return "place";
+  return LEGACY_PAGE[page] ?? ((STEP_IDS as readonly string[]).includes(page) ? (page as StepId) : "place");
+};
 
 interface PostingConsoleProps {
   onResultChange?: (handoff: ProgramHandoff | undefined) => void;
-  guided?: boolean;
   drafts?: Map<string, PostingDraft>;
   draftKey?: string;
   selection?: BuildingSelection & { requestId: number };
@@ -77,7 +88,6 @@ interface PostingConsoleProps {
   onDistrictChange?: (id: string) => void;
   /** 「내 사업」 업종의 입력어(화면설계서 3판). 업종칸의 기본값이다 — 상권·자리를 바꾸면 빈칸이 아니라 이 값으로 돌아간다. */
   defaultIndustry?: string;
-  defaultDetailKey?: string;
   /** Platform 업종 바꾸기 표 「이 업종으로 입점 계산 →」. 있으면 `defaultIndustry` 보다 앞선다. */
   industryRequest?: { input: string; requestId: number };
 }
@@ -91,38 +101,27 @@ interface Calculation {
 export interface PostingDraft {
   unitId: string;
   industry: string;
-  detailKey: string;
-  operating: Record<string, string>;
   prem: string;
-  strategy: string;
   calculation: Calculation | null;
   previous: Calculation | null;
   page: string;
 }
 
-export default function PostingConsole({ selection, districtId, onDistrictChange, onResultChange, defaultIndustry, defaultDetailKey, industryRequest, guided, drafts }: PostingConsoleProps = {}) {
-  const draftKey = `${districtId ?? DEFAULT_DISTRICT}|${selection ? `${selection.districtId}:${selection.buildingId}:${selection.unitId ?? ""}:${selection.requestId}` : "direct"}|${industryRequest?.requestId ?? 0}|${defaultIndustry ?? ""}|${defaultDetailKey ?? ""}`;
-  return <PostingSession key={draftKey} guided={guided} drafts={drafts} draftKey={draftKey}
+export default function PostingConsole({ selection, districtId, onDistrictChange, onResultChange, defaultIndustry, industryRequest, drafts }: PostingConsoleProps = {}) {
+  const draftKey = `${districtId ?? DEFAULT_DISTRICT}|${selection ? `${selection.districtId}:${selection.buildingId}:${selection.unitId ?? ""}:${selection.requestId}` : "direct"}|${industryRequest?.requestId ?? 0}|${defaultIndustry ?? ""}`;
+  return <PostingSession key={draftKey} drafts={drafts} draftKey={draftKey}
     selection={selection} districtId={districtId} onDistrictChange={onDistrictChange} onResultChange={onResultChange}
-    defaultIndustry={defaultIndustry} defaultDetailKey={defaultDetailKey} industryRequest={industryRequest} />;
+    defaultIndustry={defaultIndustry} industryRequest={industryRequest} />;
 }
 
-function PostingSession({ selection, districtId: sharedDistrict, onDistrictChange, onResultChange, defaultIndustry, defaultDetailKey, industryRequest, guided = false, drafts, draftKey = "direct" }: PostingConsoleProps) {
+function PostingSession({ selection, districtId: sharedDistrict, onDistrictChange, onResultChange, defaultIndustry, industryRequest, drafts, draftKey = "direct" }: PostingConsoleProps) {
   const [draft] = useState(() => drafts?.get(draftKey));
-  // 첫 화면은 「시뮬레이션 결과」(2026-11-10 사용자 요청 — 오른쪽 칸 순서: 시뮬레이션 결과 → 상권 맞춤 인테리어 → 주변 업종 지도 →
-  // 찾아오는 길 → 위험 확인 → 메뉴 설정 → 비용 비교 및 결정(그 안에 이 자리로 개업 후 Program 열기)). 11-09 에는 인테리어가 첫 화면이었다.
-  // 자리 · 비용 입력은 늘 그려 둔다(keepMounted) — 지도 탐색에서는 왼쪽 칸에 서 있어 어느 쪽을 보면서도 자리를 바꿀 수 있다
-  // 2026-11-22 사용자 정의 — Posting = 「공실을 확인한 창업자가 건물주에게 입점 희망서를 전달하고, 건물주와 매칭·계약을 논의한다」.
-  // 사용자 지적(「Posting 이 화면에 구현되지 않은 것으로 보인다」)으로 첫 화면을 「입점 희망서 · 계약」으로 옮겼다(위 11-10 순서를 대신한다).
-  // 2026-11-26 사용자 지시 「Proposal 입점 희망서에 맞는 Proposal 순서 수정」 — 첫 쪽에서 희망서를 쓰면 그 숫자(면적 · 층 · 월세 상한 ·
-  // 요구 판매량)를 계산하기 전에 쓰게 된다. 그래서 첫 쪽은 「매칭 · 계약 현황」(희망서 상태 · 건물주와의 대화)으로 두고, 쓰고 보내는 일은
-  // 계산을 마친 뒤 마지막 쪽 「입점 희망서 제출」로 옮겼다 → docs/decision-proposal-brief-last-2026-11-26.md. 쪽 id 「match」는 그대로다(저장한 초안 호환).
-  // Page 에서 「이 자리로 입점 계산」으로 넘어오면(선택 인계) 종전처럼 「시뮬레이션 결과」를 연다(아래 인계 처리).
-  // 저장된 초안이 이미 없어진 계산 탭(「계산 결과」 등)을 열고 있었으면 그 계산을 이어 보게 「시뮬레이션 결과」로 연다.
-  // 2026-11-29: 이 화면은 레일 이름 **Plan** 이 됐고 「매칭 · 계약 현황」·「입점 희망서 제출」은 새 Proposal 화면으로 옮겼다 — 첫 화면은 「시뮬레이션 결과」.
-  const [page, setPage] = useState(() => (draft?.page ? (RETIRED_PAGES.has(draft.page) ? "input" : draft.page) : "input"));
+  // 첫 화면은 「상권 맞춤 인테리어」(2026-11-29 사용자 지시 — Plan 은 계약 이후의 서비스: 인테리어 → 메뉴 설정 → 시뮬레이션 결과 → 비용 비교 및 결정 → 건물주 공유).
+  // 이 화면은 레일 이름 **Plan** 이고 「매칭 · 계약 현황」·「입점 희망서 제출」은 새 Proposal 화면으로 옮겼다. Page 에서 「이 자리 비용 확인」으로 넘어와도
+  // 첫 화면은 같다 — 자리는 인계된 자리(selection)로 이미 정해져 있고, 시뮬레이션 결과 쪽에서 계약 조건을 넣어 계산한다.
+  // 저장된 초안이 이미 없어진 쪽(RETIRED_PAGES)을 열고 있었으면 첫 화면으로 연다.
+  const [page, setPage] = useState<StepId>(() => initialStep(draft?.page));
   const top = useRef<HTMLDivElement>(null);
-  const layout = useMapLayout();
   const restored = useRef(!!draft?.calculation);
   const [districts, setDistricts] = useState<DistrictSummary[]>([]);
   const [ownDistrict, setOwnDistrict] = useState(selection?.districtId ?? sharedDistrict ?? DEFAULT_DISTRICT);
@@ -138,11 +137,10 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
   const baseIndustry = industryRequest?.input ?? defaultIndustry ?? "";
   const baseSource = industryRequest ? "Platform 에서 고른 업종으로 채웠습니다" : defaultIndustry ? "내 사업 기준으로 채웠습니다" : "";
   const [industry, setIndustry] = useState(draft?.industry ?? baseIndustry);
-  const [detailKey, setDetailKey] = useState(draft?.detailKey ?? (industryRequest ? "" : defaultDetailKey ?? ""));
-  const [operating, setOperating] = useState<Record<string, string>>(draft?.operating ?? {});
   const [prem, setPrem] = useState(draft?.prem ?? "");
-  const [strategy, setStrategy] = useState(draft?.strategy ?? "");
-  const [recs, setRecs] = useState<IndustryRec[] | null>(null);
+  // 상권 맞춤 인테리어에서 정한 것(전략 · 키워드 · 배치 · 공사 범위) — 시뮬레이션 결과의 「바탕」 · 건물주 공유가 읽는다
+  const [interior, setInterior] = useState<InteriorPlanState>(emptyInteriorState);
+  const plan = usePlanSummary();
 
   const [calculation, setCalculation] = useState<Calculation | null>(draft?.calculation ?? null);
   const [previous, setPrevious] = useState<Calculation | null>(draft?.previous ?? null);
@@ -156,8 +154,8 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    drafts?.set(draftKey, { unitId, industry, detailKey, operating, prem, strategy, calculation, previous, page });
-  }, [drafts, draftKey, unitId, industry, detailKey, operating, prem, strategy, calculation, previous, page]);
+    drafts?.set(draftKey, { unitId, industry, prem, calculation, previous, page });
+  }, [drafts, draftKey, unitId, industry, prem, calculation, previous, page]);
 
   const unit = useMemo(() => units.find((u) => u.id === unitId), [units, unitId]);
   const resolved = calculation?.result.resolved_inputs;
@@ -167,13 +165,8 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
   const [inventoryScope, setInventoryScope] = useState({ districtId, selection });
   if (inventoryScope.districtId !== districtId || inventoryScope.selection !== selection) {
     setInventoryScope({ districtId, selection });
-    setUnits([]); setUnitsFor(null); setUnitId(""); setRecs(null); setErr(null);
-    setOperating({}); setCalculation(null); setPrevious(null); setBusy(false);
-  }
-  const [recommendedUnit, setRecommendedUnit] = useState(unit);
-  if (recommendedUnit !== unit) {
-    setRecommendedUnit(unit);
-    setRecs(null);
+    setUnits([]); setUnitsFor(null); setUnitId(""); setErr(null);
+    setCalculation(null); setPrevious(null); setBusy(false);
   }
 
   // 화면 머리(결론 1줄 + 근거 3줄). 계산 결과가 바뀔 때만 다시 짠다.
@@ -200,8 +193,7 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
   useEffect(() => () => { requestSerial.current += 1; }, []);
 
   // 입력을 바꾸면 잠시 뒤 스스로 다시 계산한다 — 결과는 입력 바로 아래에 있다(2026-11-07).
-  // 타이머는 최신 run 을 ref 로 부른다(닫힌 state 를 읽지 않게). 버튼으로 계산하거나 자리·상권을 바꾸면 대기 중인 자동 계산은 걷는다.
-  // 업종 세부 운영 조건(detailKey)은 여러 칸을 다 채워야 계산되므로 자동 계산하지 않고 버튼으로 계산한다.
+  // 타이머는 최신 run 을 ref 로 부른다(닫힌 state 를 읽지 않게). 버튼으로 계산하거나 자리를 바꾸면 대기 중인 자동 계산은 걷는다.
   const autoTimer = useRef<number | undefined>(undefined);
   const runRef = useRef<(opts?: { quiet?: boolean }) => Promise<void>>(async () => {});
   useEffect(() => { runRef.current = run; });
@@ -222,16 +214,9 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
     lastCalculation.current = null;
   }
 
-  function chooseDistrict(id: string) {
-    clearCalculation(); setUnits([]); setUnitId(""); setRecs(null); setHandoffNote("");
-    setIndustry(baseIndustry); setPrem(""); setStrategy(""); setDistrictId(id);
-    setOperating({}); setDetailKey(industryRequest ? "" : defaultDetailKey ?? "");
-  }
-
   function chooseUnit(id: string) {
-    clearCalculation(); setRecs(null); setErr(null);
-    setIndustry(baseIndustry); setPrem(""); setStrategy(""); setUnitId(id);
-    setOperating({}); setDetailKey(industryRequest ? "" : defaultDetailKey ?? "");
+    clearCalculation(); setErr(null);
+    setIndustry(baseIndustry); setPrem(""); setUnitId(id);
     setHandoffNote("");
   }
 
@@ -270,23 +255,12 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
         if (draft && !p.some((u) => u.id === draft.unitId)) {
           restored.current = false;
           lastCalculation.current = null;
-          setCalculation(null); setPrevious(null); setPage("input");
+          setCalculation(null); setPrevious(null); setPage("place");
         }
       })
       .catch((e) => { if (live) setErr(String(e)); });
     return () => { live = false; };
   }, [districtId, selection, draft]);
-
-  // 자리를 고르면 그 좌표로 GNN 업종 추천을 물어 온다 — 업종 입력의 출발점이다.
-  // (Platform 이 자리마다 답하는 것과 같은 질의다. 여기서는 그 답을 비용 계산에 넘긴다.)
-  useEffect(() => {
-    if (!unit) return;
-    let live = true;
-    recommendIndustry({ district_id: districtId, lat: unit.lat, lon: unit.lng })
-      .then((r) => { if (live && r.model !== "gnn-stub") setRecs(r.recommendations); })
-      .catch(() => { if (live) setRecs(null); });   // 404 = 400m 안에 노드 없음
-    return () => { live = false; };
-  }, [unit, districtId]);
 
   // 자리가 정해지면 우선 **입력 없이** 한 번 돌려 빈 화면을 만들지 않는다.
   // 이때 prem 은 보내지 않으므로 결과가 `absent`(0 전제)로 온다 — 그 사실은 화면이 밝힌다.
@@ -309,22 +283,15 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
         district_id: districtId,
         unit_id: unitId,
         industry_type: industry.trim() || undefined,
-        strategy: strategy || undefined,
         prem: Number.isFinite(parsed as number) ? (parsed as number) : undefined,
       };
-      if (detailKey) {
-        input.industry_detail_key = detailKey;
-        input.operating_inputs = Object.fromEntries(Object.entries(operating).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, Number(v)]));
-        if (Object.values(input.operating_inputs).some((v) => !Number.isFinite(v))) throw new Error("운영 조건에 유효한 숫자를 입력해 주세요.");
-        input.prem = undefined; input.strategy = undefined;
-      }
       const r = await simulateRevenue(input);
       if (serial !== requestSerial.current) return;
       // 서버가 유닛을 찾지 못하면 첫 유닛으로 폴백할 수 있어 응답도 대조한다.
       if (r.district_id !== input.district_id || r.unit_id !== input.unit_id) throw new Error("선택한 자리와 계산 응답이 일치하지 않습니다.");
       const before = lastCalculation.current;
       const sameScope = before && before.input.district_id === input.district_id && before.input.unit_id === input.unit_id
-        && !detailKey && before.input.industry_type === input.industry_type && before.input.strategy === input.strategy
+        && before.input.industry_type === input.industry_type && before.input.strategy === input.strategy
         && before.input.prem !== input.prem && before.result.source === r.source && before.result.inputs_quarter === r.inputs_quarter
         && Object.entries(r.scenarios).every(([key, tier]) => before.result.scenarios[key]?.basis === tier.basis);
       setPrevious(sameScope ? before : null);
@@ -342,22 +309,20 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
   }
 
   // ── 지도 (2026-09-13 「네 트랙 모두 지도 전체화면」) ─────────────────────────
-  // 계산할 수 있는 자리를 지도에 **월임대료 칩**으로 건다. 드롭다운 한 줄로만 보이던 자리가
-  // "어디에 있고 얼마인지"로 먼저 읽힌다. 칩을 누르면 드롭다운에서 고른 것과 똑같이 동작한다.
+  // 계산할 수 있는 자리를 지도에 **월임대료 칩**으로 건다. 칩을 누르면 「시뮬레이션 결과」의 자리 목록에서 고른 것과 똑같이 동작한다.
   // 금액은 목록의 `unit.rent`(R-ONE × 면적 × 층 계수) 그대로다 — 지도에서 따로 계산하지 않는다.
-  const markers = useMemo<MapMarkerItem[]>(() => page === "nearby" ? [] : units.map((u) => ({
+  const markers = useMemo<MapMarkerItem[]>(() => units.map((u) => ({
     id: u.id, lat: u.lat, lng: u.lng, zIndex: u.id === unitId ? 200 : 70,
     html: mapLabelHTML({
       text: `월 ${shortManwon(u.rent)}`, sub: `${u.area}평`,
       color: colors.track.posting.base, active: u.id === unitId,
     }),
-  })), [units, unitId, page]);
+  })), [units, unitId]);
   useMapMarkers(markers, chooseUnit);
   const hubCenter = districts.find((d) => d.id === districtId)?.center;
-  useFitMap(page === "nearby" ? null : districtId, units, hubCenter ? { lat: hubCenter[0], lng: hubCenter[1] } : null);
+  useFitMap(districtId, units, hubCenter ? { lat: hubCenter[0], lng: hubCenter[1] } : null);
 
   const changedInput = calculation && (calculation.input.industry_type !== (industry.trim() || undefined)
-    || calculation.input.strategy !== (strategy || undefined)
     || calculation.input.prem !== (prem.trim() === "" ? undefined : Number(prem))
     || calculation.input.area_py_override !== undefined);
   const postingResult: ProgramHandoff | undefined = effectiveUnit ? {
@@ -366,7 +331,7 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
     districtId, districtName: districts.find(d => d.id === districtId)?.name,
     unitId: effectiveUnit.id, unitName: effectiveUnit.n, lat: effectiveUnit.lat, lng: effectiveUnit.lng,
     area: effectiveUnit.area, floor: effectiveUnit.floor, rent: effectiveUnit.rent,
-    industry: industry.trim() || null, strategy: strategy || null, inputsSource: effectiveUnit.inputs_source,
+    industry: industry.trim() || null, strategy: null, inputsSource: effectiveUnit.inputs_source,
     calculation: calculation && !changedInput ? { input: calculation.input, result: calculation.result } : undefined,
   } : undefined;
   const resultSnapshot = JSON.stringify(postingResult);
@@ -376,129 +341,72 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
   }, [onResultChange, resultSnapshot]);
   const tiers = result ? Object.entries(result.scenarios) : [];
 
-  // 지도 탐색의 칸 배치 안인가(MapHost) — 입력이 왼쪽 칸으로 가면 안내 문구도 그 자리를 가리킨다
-  const inSlots = layout !== null;
+  // 「건물주 공유」가 미리 채울 건물 · 층 — 모르면 빈칸(지어내지 않는다)
+  const split = effectiveUnit ? splitSpaceLabel(effectiveUnit.n) : { building: "", floor: "" };
+  const shareFloor = floorFromUnitId(unitId) || split.floor;
+  const sharePlace = effectiveUnit ? (shareFloor ? split.building : effectiveUnit.n) : "";
 
-  return (
-    <div className="postconsole" ref={top}><div className="wrap">
-      {err && (
-        <div className="err">
-          <strong>계산에 실패했습니다.</strong>
-          <div className="errdetail">{err.includes("선택한 자리와 계산 응답이 일치하지 않습니다.")
-            ? "선택한 자리와 계산 응답이 일치하지 않습니다. 자리를 다시 선택해 주세요."
-            : "입력 조건을 확인하고 잠시 후 다시 시도해 주세요."}</div>
-        </div>
-      )}
-
-      <ConsolePages enabled={guided} label="비용 검토" activeId={page} onChange={setPage} keepMounted={["input"]} pages={[
-        { id: "input", label: "시뮬레이션 결과", description: inSlots
-          ? "왼쪽에서 자리와 비용 조건을 고르고 「시뮬레이션」을 누르면 세 가격대(고급화 · 가성비 · 기능중심)의 비용과 회수기간이 여기에 나옵니다."
-          : "조건을 입력하면 바로 아래에 세 가격대(고급화 · 가성비 · 기능중심)의 비용과 회수기간이 나옵니다.", content: <>
-        {/* ── 입력 ── 2026-11-08 칸 배치: 지도 탐색에서는 **왼쪽 칸**에 선다(결과는 오른쪽 칸 · 지도는 가운데).
-            다른 탭(주변 업종 · 인테리어 · 찾아오는 길)을 봐도 입력은 왼쪽에 그대로 남는다. 단독 렌더는 예전 자리(MapSlot). */}
-        <MapSlot name="left" className="postconsole posting-side" track="posting">
-        {/* 「시뮬레이션」을 누르면 결과가 나오는 오른쪽 「시뮬레이션 결과」를 연다(자동 재계산은 쪽을 옮기지 않는다) */}
-        <form className="panel" onSubmit={(e) => { e.preventDefault(); setPage("input"); run(); }}>
-          <div className="ptitle">1. 자리와 업종 선택</div>
-          {handoffNote && <div className="posting-handoff" role="status">{handoffNote}</div>}
-
-          <label className="field">
-            <span className="flabel">상권</span>
-            <DistrictPicker districts={districts} value={districtId}
-              onChange={chooseDistrict} suffix={(d) => d.gu} />
-            <CaveatNote district={districts.find((d) => d.id === districtId)} />
-          </label>
-
-          <label className="field">
-            <span className="flabel">
-              자리 <em>실측 {units.length}곳</em>
-            </span>
-            <select value={unitId} onChange={(e) => chooseUnit(e.target.value)} disabled={!units.length}>
-              {!unitId && <option value="">계산할 자리를 선택하세요</option>}
-              {units.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.n} · {u.area}평 · {u.floor}
-                </option>
-              ))}
-            </select>
-            {unit && (
-              <span className="fhint">
-                임대료 {won(unit.rent)}/월 · 직전 업종 {unit.was || "미상"}
-                {unit.foot ? ` · 유동 ${unit.foot}` : ""}
-              </span>
-            )}
-          </label>
-
-          <label className="field">
-            <span className="flabel">업종</span>
-            <input value={industry} onChange={(e) => { setIndustry(e.target.value); setDetailKey(""); setOperating({}); clearCalculation(); scheduleRun(); }}
-              placeholder="예: 카페 (비우면 자리 기본값)" />
-            {recs && recs.length > 0 && (
-              <span className="chips">
-                {recs.map((r) => (
-                  <button type="button" key={r.industry}
-                    className={"chip" + (industry === r.industry ? " on" : "")}
-                    onClick={() => { setIndustry(r.industry); setDetailKey(""); setOperating({}); clearCalculation(); scheduleRun(); }}>
-                    {r.industry} {Math.round(r.score * 100)}%
-                  </button>
-                ))}
-                <i className="chipnote">이 자리의 추천 점수 · 성공 확률 아님</i>
-              </span>
-            )}
-            {baseIndustry && industry === baseIndustry && (
-              <span className="fhint">{baseSource} — 바꿀 수 있습니다</span>
-            )}
-          </label>
-
-          {effectiveUnit && <AreaBepPlanner key={`${districtId}:${unit!.id}`} unit={effectiveUnit} operating={operating} industry={industry} />}
-          <IndustryDetailSelect value={detailKey} onChange={(key, option) => {
-            setDetailKey(key); setOperating({}); clearCalculation();
-            if (option) setIndustry(option.label);
-          }} />
-          {detailKey && <IndustryOperatingFields detailKey={detailKey} values={operating}
-            onChange={(key, value) => { setOperating((v) => ({ ...v, [key]: value })); clearCalculation(); }} />}
-          {!detailKey && <>
-          <div className="ptitle posting-input-step">2. 비용 조건 입력</div>
-          <label className="field">
-            <span className="flabel">권리금 <em>직접 입력</em></span>
-            <input value={prem} inputMode="numeric"
-              onChange={(e) => { setPrem(e.target.value.replace(/[^\d]/g, "")); scheduleRun(); }}
-              placeholder="만원 — 비우면 0 전제" />
-            <span className="fhint">
-              협의한 금액을 입력하세요. 비워 두면 <b>0원으로 가정</b>해 계산합니다.
-            </span>
-          </label>
-
-          <details className="posting-advanced"><summary>세부 조건 · 전략 선택</summary>
-          <label className="field">
-            <span className="flabel">전략</span>
-            <select value={strategy} onChange={(e) => { setStrategy(e.target.value); scheduleRun(); }}>
-              <option value="">세 전략 비교</option>
-              <option value="premium">고급화</option>
-              <option value="value">가성비</option>
-              <option value="factory">기능중심</option>
-            </select>
-          </label>
-
-          </details>
-          </>}
-
-          <Button className="run" type="submit" disabled={busy || !unitId}>
-            {busy ? "계산 중…" : "시뮬레이션"}
-          </Button>
-          {!detailKey && <span className="fhint">권리금·전략·업종을 바꾸면 바로 다시 계산합니다.</span>}
-        </form>
-        </MapSlot>
-
-        {/* ── 결과 — 「시뮬레이션 결과」(2026-11-10 사용자 요청): 세 가격대(고급화 · 가성비 · 기능중심)의 비용과 회수기간만 둔다.
-            결론(Verdict) · 결과 저장은 「비용 비교 및 결정」, Program 버튼(11-22 「이 자리로 개업 후 Program 열기」)은 「비용 비교 및 결정」 맨 아래, 세부 업종 경쟁점은 「주변 업종 지도」로 옮겼다.
-            세부 업종을 고르면 세 가격대 대신 그 업종 운영 시나리오가 계산 결과다 — 그래서 그것만은 여기에 남는다. ── */}
+  // 「건물주 공유」 PDF 의 머리(건물 · 층)는 인계된 자리에서 미리 채운다 — 모르면 빈칸
+  const interiorPart = page === "mood" || page === "twin" || page === "scope" ? page : "mood";
+  const have = !!unitId && units.length > 0;
+  const steps: StepDef[] = [
+    { id: "place", body: "setup", title: "계약하신 자리가 맞나요?", hint: "꾸미기 → 메뉴 → 계산 → 결정 → 건물주에게 알리기 순서로 이어져요. 자리와 업종을 확인해 주세요.",
+      ready: have, reason: "계약한 자리를 골라 주세요" },
+    { id: "mood", body: "interior", title: "어떤 분위기로 꾸밀까요?", hint: "키워드를 누르면 가구가 알아서 다시 놓여요. 가격대 방향도 골라 주세요." },
+    { id: "twin", body: "interior", title: "가구를 직접 놓아 보세요", hint: "평면과 3D 로 끌어 옮길 수 있어요. 규칙으로 놓은 개략안이라 실측 도면은 아니에요.", wide: true },
+    { id: "scope", body: "interior", title: "공사는 어디까지 하세요?", hint: "건물주에게 알릴 내용에도 들어가요. 모르면 비워 두세요." },
+    { id: "menu", body: "menu", title: "어떤 메뉴를 파세요?", hint: "대표 메뉴의 판매가와 원가를 넣어요. 업종 평균은 참고로만 — 누를 때만 빈칸에 들어가요.", wide: true },
+    { id: "ops", body: "menu", title: "하루 장사는 어떻게 되나요?", hint: "장비와 영업 조건, 고정비를 알려 주세요. 하루 몇 개를 팔아야 본전인지 계산해요.", wide: true },
+    { id: "prem", body: "prem", title: "계약 때 건물주와 상의한 게 있나요?", hint: "권리금처럼 정한 금액이 있으면 넣어 주세요. 비우면 0원으로 가정해요.", cta: "계산해 보기" },
+    { id: "result", body: "result", title: "세 가지 방법으로 계산했어요", hint: "인테리어와 메뉴에서 정한 것을 바탕으로, 상권 평균으로 본 추정이에요.", wide: true },
+    { id: "decide", body: "decide", title: "어느 쪽으로 정할까요?", hint: "결론을 보고 계산을 저장해 나란히 비교한 뒤 정하세요.", cta: "정했어요 · 건물주에게 알리기" },
+    { id: "facility", body: "share", title: "건물 안에서 옮기거나 바꾸는 게 있나요?", hint: "건물주가 미리 알 수 있게 필요한 설비와 공사를 표시해 주세요. 앞에서 정한 것은 함께 들어가요.", cta: "다음 · 안내서 만들기" },
+    { id: "notice", body: "share", title: "건물주가 미리 알도록 건네세요", hint: "인테리어·시설 사전 안내서예요. PDF 로 만들어 직접 건네요 — PlaceOS 는 대신 보내지 않고, 내 계산 값은 들어가지 않아요.", hideCta: true },
+  ];
+  // 계산 단계로 들어가는 순간 최신 입력으로 다시 계산한다 — 권리금을 막 고치고 넘어가도 낡은 결과를 보이지 않는다
+  function goStep(id: string) {
+    if (id === "result") { cancelAutoRun(); if (!calculation || changedInput) void run({ quiet: true }); }
+    setPage(id as StepId);
+  }
+  const bodies = {
+    setup: <form className="panel posting-contract" onSubmit={(e) => { e.preventDefault(); goStep("mood"); }}>
+      <label className="field">
+        <span className="flabel">계약한 자리 <em>실측 {units.length}곳</em></span>
+        <select value={unitId} onChange={(e) => chooseUnit(e.target.value)} disabled={!units.length}>
+          {!unitId && <option value="">계산할 자리를 선택하세요</option>}
+          {units.map((u) => (
+            <option key={u.id} value={u.id}>{u.n} · {u.area}평 · {u.floor}</option>
+          ))}
+        </select>
+        {unit && <span className="fhint">임대료 {won(unit.rent)}/월 · 직전 업종 {unit.was || "미상"}{unit.foot ? ` · 유동 ${unit.foot}` : ""}</span>}
+      </label>
+      <label className="field">
+        <span className="flabel">업종</span>
+        <input value={industry} onChange={(e) => { setIndustry(e.target.value); clearCalculation(); scheduleRun(); }} placeholder="예: 카페 (비우면 자리 기본값)" />
+        {baseIndustry && industry === baseIndustry && <span className="fhint">{baseSource} — 바꿀 수 있습니다</span>}
+      </label>
+    </form>,
+    interior: <InteriorPlanner key={`${districtId}:${unitId}`} part={interiorPart} handoff={postingResult} district={districtId} industry={industry} onState={setInterior} />,
+    menu: <MenuPlanner part={page === "ops" ? "ops" : "menu"} rent={effectiveUnit?.rent ?? null} rentSource={effectiveUnit?.inputs_source?.rent ?? null} scenarios={result?.scenarios ?? null}
+      industry={industry} place={effectiveUnit ? `${effectiveUnit.n} ${effectiveUnit.floor}`.trim() : null} />,
+    prem: <form className="panel posting-contract" onSubmit={(e) => { e.preventDefault(); goStep("result"); }}>
+      <label className="field">
+        <span className="flabel">권리금 <em>계약 때 정한 값 · 직접 입력</em></span>
+        <input value={prem} inputMode="numeric"
+          onChange={(e) => { setPrem(e.target.value.replace(/[^\d]/g, "")); scheduleRun(); }}
+          placeholder="만원 — 비우면 0 전제" />
+        <span className="fhint">건물주 · 기존 임차인과 협의한 금액을 입력하세요. 비워 두면 <b>0원으로 가정</b>해 계산합니다.</span>
+      </label>
+    </form>,
+    result: <>
+      <SimulationBasis interior={interior} plan={plan} prem={prem} onGo={(to) => goStep(to === "interior" ? "mood" : "menu")} />
+      <div className="results-actions"><Button type="button" className="run" disabled={busy || !unitId} onClick={() => run()}>{busy ? "계산 중…" : "시뮬레이션"}</Button>
+        <span className="fhint">권리금 · 업종을 바꾸면 바로 다시 계산합니다.</span></div>
         <div className="results">
-          <div className="posting-result-heading"><h2>{detailKey ? "업종별 운영 시나리오" : "세 가격대의 비용과 회수기간"}</h2><p>처음 필요한 돈 · 매달 나가는 돈 · 투자 회수까지</p></div>
+          <div className="posting-result-heading"><h2>세 가격대의 비용과 회수기간</h2><p>처음 필요한 돈 · 매달 나가는 돈 · 투자 회수까지</p></div>
           {result?.unavailable_reason && <p role="status">{result.unavailable_reason}</p>}
-          {result?.economics && <IndustryEconomicsResult result={result.economics} />}
           {!result && !busy && <div className="empty">자리를 고르면 계산한다.</div>}
-          {result && !result.economics && result.calculation_status !== "unavailable" && (
+          {result && result.calculation_status !== "unavailable" && (
             <>
               {calculation && <div className="posting-input-summary">
                 계산에 사용한 입력: {calculation.input.industry_type || "자리 기본 업종"} · 권리금 {calculation.input.prem === undefined ? "미입력 · 0 전제" : won(calculation.input.prem)} · {TIER_LABEL[calculation.input.strategy ?? ""]?.name ?? "세 전략 비교"}
@@ -544,7 +452,8 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
 
               <div className="tiers">
                 {tiers.map(([key, s]) => (
-                  <TierCard key={key} tierKey={key} s={s} before={previous?.result.scenarios[key]} />
+                  <TierCard key={key} tierKey={key} s={s} before={previous?.result.scenarios[key]}
+                    mine={!!interior.strategy && TIER_LABEL[key]?.name === interior.strategy} />
                 ))}
               </div>
               {previous && calculation && <p className="posting-comparison-note">직전 계산 대비 · 동일 자리·업종·전략·기준분기 · 권리금 {previous.input.prem === undefined ? "미입력(0 전제)" : won(previous.input.prem)} → {calculation.input.prem === undefined ? "미입력(0 전제)" : won(calculation.input.prem)}. 차이는 두 서버 계산 결과를 비교한 값입니다.</p>}
@@ -555,34 +464,15 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
             </>
           )}
         </div>
-        </> },
-        { id: "interior", label: "상권 맞춤 인테리어", description: "고른 자리의 3D 디지털 트윈에서 키워드로 가구를 놓고, 테이블 · 의자를 골라 직접 배치하세요.", content:
-          guided && <InteriorPlanner key={`${districtId}:${unitId}`} handoff={postingResult} district={districtId} industry={industry} /> },
-        { id: "nearby", label: "주변 업종 지도", description: "업종을 확인하고 「조회」를 누르면 공실 주변 50~100m의 같은 업종과 체인점을 보여 줍니다.", content:
-          page === "nearby" && <>
-            {detailKey && <IndustryCompetitionPanel districtId={districtId} detailKey={detailKey} />}
-            {unit ? <NearbyCompetition key={`${districtId}:${unit.id}`} districtId={districtId} lat={unit.lat} lng={unit.lng} industry={industry} detailKey={detailKey} /> : <p>먼저 자리를 선택하세요.</p>}
-          </> },
-        // 「검증 리포트」 탭은 Posting 에서 뺐다(2026-11-07 사용자 요청). 종합 리포트는 지도 탐색의 「검증 리포트」(App.tsx)와 Program 에 그대로 있다.
-        // 2026-11-10 사용자 요청 — 공실까지 지하철역 · 버스정류장에서 걸어서 몇 분인지(TMAP 보행 경로) 보인다. 쪽을 열면 바로 조회한다.
-        // 쪽 나눔이 없는 단독 렌더(guided 아님)는 모든 쪽이 한꺼번에 그려져 「연 것」이 아니다 — 그때는 종전대로 펼칠 때만 조회한다
-        { id: "access", label: "찾아오는 길", description: "검토하는 공실까지 지하철역 · 버스정류장에서 걸어서 얼마나 걸리는지와 주변 교통을 확인하세요.", content:
-          unit ? <TransitAccessPanel key={`${districtId}:${unit.id}:${unit.lat}:${unit.lng}`}
-            destination={{ lat: unit.lat, lng: unit.lng }} destinationName={unit.n} openOnMount={guided} walkSummary /> : <p>자리를 먼저 선택해 주세요.</p> },
-        { id: "risk", label: "위험 확인", description: "이 자리를 떨어뜨릴 이유가 있는지, 계약 전에 더 확인할 것은 무엇인지 시뮬레이션 결과와 입력의 출처로 가릅니다.", content:
-          <PostingRiskCheck result={result} strategy={calculation?.input.strategy} industry={calculation?.input.industry_type ?? industry}
-            busy={busy} stale={!!changedInput} /> },
-        { id: "menu", label: "메뉴 설정", description: "업종 평균(출처 포함)을 참고해 대표 메뉴의 판매가 · 원가(재료값) · 장비값 · 영업 조건을 넣고, 하루 몇 개를 팔아야 본전인지 계산합니다.", content:
-          <MenuPlanner rent={effectiveUnit?.rent ?? null} rentSource={effectiveUnit?.inputs_source?.rent ?? null} scenarios={result?.scenarios ?? null}
-            industry={industry} detailKey={detailKey} place={effectiveUnit ? `${effectiveUnit.n} ${effectiveUnit.floor}`.trim() : null} /> },
-        { id: "decide", label: "비용 비교 및 결정", description: "이 자리의 결론을 보고, 계산을 저장해 다른 자리 · 조건과 나란히 비교한 뒤 정하세요.", content: <div className="pstep">
+    </>,
+    decide: <div className="pstep">
           <Verdict
             eyebrow="PlaceOS · Plan" conversion="PRICE ▶ PLAN"
-            question="어떤 비용과 전략으로 입점할까요?"
+            question="계약한 이 자리, 어떤 비용과 전략으로 열까요?"
             verdict={head.verdict} grounds={head.grounds.slice(0, 3).map(({ label, value }) => ({ label, value }))}
           />
           {/* 결과 저장(2026-10-06) — 새로고침하면 사라지던 계산을 본인 계정에 남긴다. 고른 것만 남긴다. 2026-11-10 이 쪽으로 옮겼다 */}
-          {result && !result.economics && result.calculation_status !== "unavailable" && <SaveResultButton disabled={busy || !calculation || !!changedInput} onSaved={() => setSavedTick((n) => n + 1)}
+          {result && result.calculation_status !== "unavailable" && <SaveResultButton disabled={busy || !calculation || !!changedInput} onSaved={() => setSavedTick((n) => n + 1)}
             build={() => calculation && {
               kind: "posting",
               title: `${districts.find((d) => d.id === calculation.input.district_id)?.name ?? calculation.input.district_id}`
@@ -590,17 +480,55 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
               districtId: calculation.input.district_id,
               payload: { input: calculation.input, result: calculation.result, unitName: unit?.n ?? null, handoff: postingResult },
             }} />}
-          {result?.economics?.status === "calculated" && calculation && <SaveResultButton disabled={busy || !!changedInput} onSaved={() => setSavedTick((n) => n + 1)}
-            build={() => ({ kind: "posting", title: `${districts.find((d) => d.id === districtId)?.name ?? districtId} · ${result.economics!.label} 운영 시나리오`,
-              districtId, payload: { input: calculation.input, result, unitName: unit?.n ?? null, handoff: postingResult } })} />}
           <SavedResults kind="posting" refreshKey={savedTick} render={(it) => <SavedPostingView item={it} />} />
-          {inSlots && <p className="pstep-pointer">후보를 3곳까지 담아 계약 조건 · 답사 체크리스트로 비교하려면 화면 오른쪽 위 「입점 준비」를 쓰세요.</p>}
-          {/* 2026-11-29 사용자 지시 「plan 마지막에 이 자리로 입점 희망서 쓰기(Proposal) 삭제」 — 이 쪽 끝의 Proposal 버튼을 뺐다.
-              입점 희망서는 레일 「Proposal」 · 단계 머리 「3 Proposal」로 연다(같은 자리가 이어진다) */}
-        </div> },
-      ]} />
+        </div>,
+    share: <PlanShare key={`${districtId}:${unitId}`} part={page === "notice" ? "notice" : "facility"} place={sharePlace} floor={shareFloor} interior={interior}
+      onGo={(to) => goStep(to === "interior" ? "mood" : "menu")} />,
+  };
+
+  return (
+    <div className="postconsole" ref={top}><div className="wrap">
+      {err && (
+        <div className="err">
+          <strong>계산에 실패했습니다.</strong>
+          <div className="errdetail">{err.includes("선택한 자리와 계산 응답이 일치하지 않습니다.")
+            ? "선택한 자리와 계산 응답이 일치하지 않습니다. 자리를 다시 선택해 주세요."
+            : "입력 조건을 확인하고 잠시 후 다시 시도해 주세요."}</div>
+        </div>
+      )}
+
+      {/* Page 에서 넘어온 자리를 확인했는지 · 못 찾았는지 — 어느 쪽에 있든 보이게 쪽 목록 위에 둔다(그전에는 왼쪽 입력 칸에 있었다) */}
+      {handoffNote && <div className="posting-handoff" role="status">{handoffNote}</div>}
+
+      <StepFlow track="posting" label="입점 계산" steps={steps} bodies={bodies} activeId={page} onChange={goStep}
+        onDone={undefined} />
     </div></div>
   );
+}
+
+/** 「시뮬레이션 결과」 맨 위 — 이 계산이 무엇을 바탕으로 했는지(앞 단계에서 정한 것 · 계약 조건). 아직 안 정했으면 그 쪽으로 가는 길을 준다 */
+function SimulationBasis({ interior, plan, prem, onGo }: {
+  interior: InteriorPlanState; plan: PlanSummary | null; prem: string; onGo: (page: "interior" | "menu") => void;
+}) {
+  const go = (page: "interior" | "menu", label: string) => <button type="button" className="posting-basis-go" onClick={() => onGo(page)}>{label}</button>;
+  return <section className="posting-basis" aria-label="이 시뮬레이션의 바탕">
+    <h3>이 시뮬레이션의 바탕</h3>
+    <ul>
+      <li><b>상권 맞춤 인테리어</b>
+        <span>{interior.strategy
+          ? <>가격대 방향 <b>{interior.strategy}</b> · 공간 키워드 {interior.keywords.length}개 · 공사 범위 {interior.scope || "미정"}</>
+          : "아직 정하지 않았어요"}</span>
+        {go("interior", "인테리어 보기")}</li>
+      <li><b>메뉴 설정</b>
+        <span>{plan?.avgPrice != null
+          ? <>평균 객단가 {n0(plan.avgPrice)}원{plan.requiredDaily != null && <> · 이 조건으로 하루 <b>{n0(plan.requiredDaily)}개</b> 팔면 본전</>}</>
+          : "아직 적지 않았어요"}</span>
+        {go("menu", "메뉴 설정 보기")}</li>
+      <li><b>계약 조건</b>
+        <span>권리금 {prem.trim() ? <b>{Number(prem).toLocaleString("ko-KR")}만원</b> : "미입력 · 0 전제"}</span></li>
+    </ul>
+    <p>세 가격대 가운데 인테리어에서 고른 방향에는 표시가 붙어요. 비용과 회수기간은 상권 평균을 바탕으로 한 추정이고, 메뉴 설정의 본전 판매량과는 「메뉴 설정」 쪽 표에서 견줘 볼 수 있어요.</p>
+  </section>;
 }
 
 /** 저장한 Posting 결과 — 읽기 전용(components/SavedResults 머리말). 저장 당시의 입력과 세 가격대를 그대로 그린다. */
@@ -631,7 +559,7 @@ function SavedPostingView({ item }: { item: SavedResult }) {
   );
 }
 
-function TierCard({ tierKey, s, before }: { tierKey: string; s: TierScenario; before?: TierScenario }) {
+function TierCard({ tierKey, s, before, mine = false }: { tierKey: string; s: TierScenario; before?: TierScenario; mine?: boolean }) {
   const meta = TIER_LABEL[tierKey] ?? { name: s.name ?? tierKey, sub: s.sub ?? "" };
   // 실측 재료가 없어 계산하지 않은 전략 — 「모른다」다. 숫자를 지어내지 않고 이유를 싣는다(2026-10-28 (b))
   if (!tierAvailable(s)) {
@@ -650,6 +578,7 @@ function TierCard({ tierKey, s, before }: { tierKey: string; s: TierScenario; be
       <div className="thd">
         <span className="tname">{meta.name}</span>
         {s.recommended && <span className="trec">추천</span>}
+        {mine && <span className="trec tmine">내 인테리어 방향</span>}
       </div>
       <div className="tsub">{meta.sub}</div>
 

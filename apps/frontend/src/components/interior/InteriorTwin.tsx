@@ -23,7 +23,7 @@ export default function InteriorTwin({ buildingId, unitId, districtId, floorLabe
     return () => ctrl.abort();
   }, [id, districtId, key]);
 
-  if (!id || !districtId) return <p className="interior3d-note">공실 자리를 먼저 고르면 그 자리의 3D 디지털 트윈으로 내부를 세웁니다 — 「자리와 비용 조건」에서 상권 · 자리를 고르세요.</p>;
+  if (!id || !districtId) return <p className="interior3d-note">공실 자리를 먼저 고르면 그 자리의 3D 디지털 트윈으로 내부를 세웁니다 — 첫 단계(계약하신 자리)에서 자리를 고르세요.</p>;
   const cur = state?.key === key ? state : null;
   if (!cur) return <p className="interior3d-note" role="status">공실 자리의 3D 디지털 트윈을 불러오는 중…</p>;
   if (!cur.twin || cur.twin.ring.length < 3) {

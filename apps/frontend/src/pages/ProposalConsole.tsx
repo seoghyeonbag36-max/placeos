@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import ConsolePages from "@/components/ConsolePages";
-import BriefForm, { type BriefContext, type BriefFill, type BriefListingFacts } from "@/components/proposal/BriefForm";
+import { useCallback, useEffect, useState } from "react";
+import StepFlow, { type StepDef } from "@/components/step/StepFlow";
+import BriefForm, { type BriefContext, type BriefFill, type BriefListingFacts, type BriefPart } from "@/components/proposal/BriefForm";
+import { briefMissing, emptyBrief, type BriefValues } from "@/lib/briefPdf";
 import { MatchStatus } from "@/components/posting/PostingMatch";
 import { useSessionToken } from "@/hooks/useSessionToken";
 import { getMe, listDirectListings, type DirectListingCard } from "@/lib/api";
@@ -23,21 +24,30 @@ import type { BuildingSelection } from "@/lib/workspaceState";
  *   Plan · 메뉴 설정 — 주로 파는 것(메뉴 이름) · 운영 형태 · 나만 보는 칸(객단가 · 원가율 · 고정비 · 영업일)
  *   계정 — 이메일(「계정 이메일 넣기」를 켤 때만)
  * PlaceOS 가 계산 · 추정한 값은 넣지 않는다(L16) — BriefForm 머리말.
+ *
+ * 2026-11-30 사용자 승인(화면설계서 6판 6-1): 지도 위 패널이 아니라 **지도 없이 한 페이지에 한 질문**씩 넘어간다(components/step/StepFlow).
+ * 양식 칸 · PDF · 직거래 규칙은 그대로이고, 한 장짜리 양식을 질문 단위로 나눠 보일 뿐이다(BriefForm `part`) → docs/decision-step-pages-proposal-plan-2026-11-30.md
  */
 export interface ProposalConsoleProps {
-  guided?: boolean;
   districtId: string;
   /** Page · Plan 에서 넘어온 자리(건물 · 층) */
   selection?: BuildingSelection & { requestId: number };
   /** 「내 사업」 업종 이름(해 볼 업종) */
   industryLabel?: string | null;
+  /** 마지막 단계의 「계약을 맺었다면 Plan 으로」 */
+  onOpenPlan?: () => void;
 }
+
+/** 단계(= 질문) — 순서가 곧 화면 순서다. `part` 가 있는 단계는 BriefForm 의 그 부분을, 없는 단계(match)는 자기 본문을 보인다 */
+type StepId = "place" | "shop" | "price" | "term" | "run" | "work" | "party" | "etc" | "review" | "preview" | "match";
 
 const listingFloorText = (floor: number) => (floor < 0 ? `지하 ${-floor}` : String(floor));
 const manwon = (n: number | null | undefined) => (n != null && Number.isFinite(n) && n > 0 ? String(Math.round(n)) : "");
 
-export default function ProposalConsole({ guided = false, districtId, selection, industryLabel }: ProposalConsoleProps) {
-  const [page, setPage] = useState("write");
+export default function ProposalConsole({ districtId, selection, industryLabel, onOpenPlan }: ProposalConsoleProps) {
+  const [page, setPage] = useState<StepId>("place");
+  const [values, setValues] = useState<BriefValues>(emptyBrief);
+  const onValues = useCallback((v: BriefValues) => setValues(v), []);
   const [savedName, setSavedName] = useState<string | null>(null);
   // 이 화면이 열릴 때의 답 — 흐름 · Plan 요약은 이 브라우저에 있다(서버로 보내지 않는다)
   const [flow] = useState(loadFlow);
@@ -105,17 +115,53 @@ export default function ProposalConsole({ guided = false, districtId, selection,
     return { fill, accountEmail: email, listing: facts, plan };
   })();
 
+  const have = (k: keyof BriefValues) => !!String(values[k] ?? "").trim();
+  const steps: StepDef[] = [
+    { id: "place", body: "brief", title: "이 자리로 희망서를 쓸까요?",
+      hint: <>Page 에서 고른 자리예요. 위 버튼을 누르면 PlaceOS 에 입력한 정보로 빈칸을 채워요.
+        {" "}<a href="#/brief">PlaceOS 에 입점 희망서 올리기 →</a> <small>(희망 상권에 확인 매물을 올린 건물주만 봐요)</small></>,
+      ready: have("building") && have("floor"), reason: "건물과 층을 적어야 다음으로 갈 수 있어요" },
+    { id: "shop", body: "brief", title: "어떤 가게를 열어요?", hint: "업종과 주로 파는 것을 알려 주세요. 건물 용도와 이웃 입점사에 맞는지 보는 정보예요.",
+      ready: have("industry"), reason: "업종을 적어 주세요" },
+    { id: "price", body: "brief", title: "얼마를 바라세요?", hint: "창업자가 바라는 조건이에요. 최종 조건은 건물주와 함께 정해요.",
+      ready: have("deposit") && have("rent"), reason: "보증금과 월세를 적어 주세요" },
+    { id: "term", body: "brief", title: "언제부터 쓰고 싶으세요?", hint: "계약 기간과 입주 희망일, 무상 임대가 필요한지 알려 주세요.",
+      ready: have("term") && have("year") && have("month"), reason: "계약 기간과 입주 희망 연 · 월을 골라 주세요" },
+    { id: "run", body: "brief", title: "가게는 어떻게 운영돼요?", hint: "영업 시간과 냄새 · 소음, 필요한 신고 · 허가를 알려 주세요. 모르면 건너뛰어도 돼요.", optional: true },
+    { id: "work", body: "brief", title: "건물에 손댈 일이 있나요?", hint: "필요한 설비와 공사만 표시해요. 없으면 건너뛰어도 돼요.", optional: true },
+    { id: "party", body: "brief", title: "누가 계약하세요?", hint: "연락과 계약서 작성에 필요한 최소한의 정보예요.",
+      ready: have("party") && have("path"), reason: "계약 주체와 계약 방법을 골라 주세요" },
+    { id: "etc", body: "brief", title: "건물주에게 더 하고 싶은 말이 있나요?", hint: "없으면 건너뛰어도 돼요.", optional: true },
+    { id: "review", body: "brief", title: "이대로 만들까요?", hint: "필수 칸을 확인하고 PDF 로 만들어요. 건물주에게는 직접 건네요 — PlaceOS 는 대신 보내지 않고 수수료도 없어요.", hideCta: true },
+    { id: "preview", body: "brief", title: "저장하고 건물주에게 건네세요", hint: "메일 · 인쇄로 직접 건네세요. 건물주에게 보이는 내용만 들어 있어요.", wide: true,
+      cta: "다음 · 매칭 · 계약 현황 보기" },
+    { id: "match", body: "match", title: "건물주와 어디까지 왔나요?", hint: "PlaceOS 안에서 건물주와 주고받은 문의 · 방문 · 조건 제안이에요.",
+      cta: "계약을 맺었다면 · Plan 으로", hideCta: !onOpenPlan },
+  ];
+
+  const aside = (
+    <div className="stepflow-summary">
+      <b>지금까지 적은 것</b>
+      <dl>
+        <dt>자리</dt><dd>{[values.building, values.floor && `${values.floor}층`].filter(Boolean).join(" · ") || "—"}</dd>
+        <dt>업종</dt><dd>{values.industry || "—"}</dd>
+        <dt>보증금 · 월세</dt><dd>{values.deposit || values.rent ? `${values.deposit || "—"} / ${values.rent || "—"} 만원` : "—"}</dd>
+        <dt>필수 칸</dt><dd>{briefMissing(values).length ? `${briefMissing(values).length}칸 남음` : "다 채웠어요"}</dd>
+      </dl>
+    </div>
+  );
+
+  const goPart = (part: BriefPart) => setPage(part as StepId);
+  const bodies = {
+    brief: <BriefForm context={context} onSaved={setSavedName} part={page === "match" ? "preview" : (page as BriefPart)}
+      onValues={onValues} onPdfMade={() => setPage("preview")} onGoPart={goPart} />,
+    match: <>
+      {savedName && <p className="proposal-saved" role="status">입점 희망서 PDF 를 저장했어요 — {savedName}. 건물주에게 메일 · 인쇄로 직접 건네세요.</p>}
+      <MatchStatus onWrite={() => setPage("place")} />
+    </>,
+  };
   return <div className="proposal-console" data-district={districtId}>
-    <ConsolePages enabled={guided} label="입점 희망" activeId={page} onChange={setPage} pages={[
-      { id: "write", label: "입점 희망서 작성",
-        description: "PlaceOS 에 입력한 정보로 양식을 채우고, PDF 로 만들어 미리 본 뒤 컴퓨터에 저장하세요. 건물주에게는 직접 건네요 — PlaceOS 는 대신 보내지 않고 수수료도 없어요.",
-        content: <BriefForm context={context} onSaved={setSavedName} /> },
-      { id: "match", label: "매칭 · 계약 현황",
-        description: "저장한 입점 희망서와, PlaceOS 안에서 건물주와 주고받은 문의 · 방문 · 조건 제안이 어디까지 왔는지 봅니다.",
-        content: <>
-          {savedName && <p className="proposal-saved" role="status">입점 희망서 PDF 를 저장했어요 — {savedName}. 건물주에게 메일 · 인쇄로 직접 건네세요.</p>}
-          <MatchStatus onWrite={() => setPage("write")} />
-        </> },
-    ]} />
+    <StepFlow track="proposal" label="입점 희망서" steps={steps} bodies={bodies} activeId={page}
+      onChange={(id) => setPage(id as StepId)} onDone={onOpenPlan} aside={aside} />
   </div>;
 }

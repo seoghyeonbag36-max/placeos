@@ -25,7 +25,7 @@ import type { NaverMap } from "@/lib/naverTypes";
  * relative 로 덮어써서 inset 이 오프셋으로 해석되고 높이가 0 으로 접힌다
  * (2026-08-01 실측). `width/height:100%` 를 같이 준다.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { endTiming, startTiming } from "@/lib/clientTiming";
 import { loadNaverMaps, describeNaverMapError } from "@/lib/naverMap";
@@ -33,6 +33,31 @@ import { MapLayoutCtx, type MapLayout, type MapSlotName } from "./mapLayoutConte
 import "./MapHost.css";
 
 const SLOT_NAMES: MapSlotName[] = ["head", "left", "right"];
+
+/** 휴대폰 하단 시트의 높이 셋(2026-11-30 · 화면설계서 6판): 접힘(진행 줄만) · 반(기본) · 전체. 높이는 MapHost.css 가 정한다 */
+export type SheetHeight = "peek" | "half" | "full";
+const SHEETS: SheetHeight[] = ["peek", "half", "full"];
+const SHEET_LABEL: Record<SheetHeight, string> = { peek: "접힘", half: "반", full: "전체" };
+
+/** 시트 손잡이 — 누르면 접힘 → 반 → 전체 순으로 돌고, 위로 끌면 한 칸 높이고 아래로 끌면 한 칸 낮춘다. ↑ ↓ 키로도 바꾼다. 휴대폰(≤768px)에서만 보인다 */
+function SheetGrab({ sheet, onChange }: { sheet: SheetHeight; onChange: (next: SheetHeight) => void }) {
+  const startY = useRef<number | null>(null);
+  const dragged = useRef(false);
+  const shift = (dir: 1 | -1) => onChange(SHEETS[Math.max(0, Math.min(SHEETS.length - 1, SHEETS.indexOf(sheet) + dir))]);
+  return <button type="button" className="mh-grab" aria-label={`시트 높이 바꾸기 · 지금 ${SHEET_LABEL[sheet]}`}
+    onPointerDown={(e: ReactPointerEvent<HTMLButtonElement>) => { startY.current = e.clientY; dragged.current = false; }}
+    onPointerUp={(e: ReactPointerEvent<HTMLButtonElement>) => {
+      const y0 = startY.current; startY.current = null;
+      if (y0 == null) return;
+      const dy = e.clientY - y0;
+      if (Math.abs(dy) >= 32) { dragged.current = true; shift(dy < 0 ? 1 : -1); }
+    }}
+    onPointerCancel={() => { startY.current = null; }}
+    onClick={() => { if (dragged.current) { dragged.current = false; return; } onChange(SHEETS[(SHEETS.indexOf(sheet) + 1) % SHEETS.length]); }}
+    onKeyDown={(e: ReactKeyboardEvent<HTMLButtonElement>) => {
+      if (e.key === "ArrowUp") { e.preventDefault(); shift(1); } else if (e.key === "ArrowDown") { e.preventDefault(); shift(-1); }
+    }}><i aria-hidden /></button>;
+}
 
 /** 지도 캔버스 크기가 바뀌었다고 SDK 에 알린다 — 칸 배치에서는 지도가 가운데 칸이라 창 크기·접기마다 크기가 바뀐다.
  *  SDK 판마다 이름이 달라 있는 것을 쓴다(autoResize → setSize → refresh). 없으면 아무것도 하지 않는다. */
@@ -84,6 +109,8 @@ export default function MapHost({ active, children }: { active: boolean; childre
   const rightRef = useRef<HTMLDivElement>(null);
   const [slots, setSlots] = useState<Record<MapSlotName, HTMLElement> | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [sheet, setSheet] = useState<SheetHeight>("half");
+  const raiseSheet = useCallback(() => setSheet((s) => (s === "peek" ? "half" : s)), []);
   // 칸마다 그려진 것이 있는가 — 빈 칸은 그리드에서 걷어 지도가 그 폭을 쓴다(Posting 처럼 왼쪽이 없는 화면 · 화면을 받는 중)
   const [filled, setFilled] = useState<Record<MapSlotName, boolean>>({ head: false, left: false, right: false });
   useLayoutEffect(() => {
@@ -100,7 +127,7 @@ export default function MapHost({ active, children }: { active: boolean; childre
     for (const k of SLOT_NAMES) mo.observe(els[k]!, { childList: true });
     return () => mo.disconnect();
   }, []);
-  const layout = useMemo<MapLayout | null>(() => (slots ? { slots, setCollapsed } : null), [slots]);
+  const layout = useMemo<MapLayout | null>(() => (slots ? { slots, setCollapsed, raiseSheet } : null), [slots, raiseSheet]);
 
   // 지도 칸 크기가 바뀌면(창 크기 · 접기 · 칸이 차고 빔) SDK 에 알린다 — 그대로 두면 지도가 옛 크기로 잘리거나 빈다.
   const frameRef = useRef<HTMLDivElement>(null);
@@ -144,7 +171,7 @@ export default function MapHost({ active, children }: { active: boolean; childre
     return () => { alive = false; };
   }, [everActive]);
 
-  const cls = ["maphost", active ? "" : "is-hidden", collapsed ? "is-collapsed" : "",
+  const cls = ["maphost", active ? "" : "is-hidden", collapsed ? "is-collapsed" : "", `is-sheet-${sheet}`,
     ...SLOT_NAMES.map((k) => (filled[k] ? "" : `mh-no-${k}`))].filter(Boolean).join(" ");
   return (
     <MapHostCtx.Provider value={{ map, ready, error }}>
@@ -153,6 +180,7 @@ export default function MapHost({ active, children }: { active: boolean; childre
         {/* 칸 — 넓은 화면은 그리드(머리 / 왼쪽 · 지도 · 오른쪽), 좁은 화면은 지도 위 패널 하나(MapHost.css).
             트랙 화면이 MapSlot 으로 채운다. React 는 이 세 div 에 자식을 그리지 않는다 — 안은 portal 몫이다. */}
         <div className="mh-panel">
+          <SheetGrab sheet={sheet} onChange={setSheet} />
           <div ref={headRef} className="mh-head" />
           <div ref={leftRef} className="mh-left" />
           <div ref={rightRef} className="mh-right" />

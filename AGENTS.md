@@ -5,6 +5,7 @@
 > `PostingConsole` · 트랙 키 `posting` 그대로). 화면 보존 규칙과 검증은 이 네 트랙, 기존 지도 진입로, 랜딩의 네 질문에 적용한다.
 > 상권 소개 주 버튼은 「이 상권 네 단계로 따져 보기」이며, 위 안내는 「Platform → Page → Proposal → Plan」이다
 > → docs/decision-proposal-plan-split-2026-11-29.md.
+> **2026-11-30 사용자 승인(6-1)** — Proposal · Plan 은 지도 위 패널이 아니라 **지도 없는 한 페이지씩 화면**(`components/step/StepFlow` · 주소 `&step=N`)이다. 지도(MapHost)는 Platform · Page 에서만 켠다. 같은 날 6-2(Platform · Page 도 지도 무대 + 오른쪽 패널 한 칸의 한 페이지씩)와 D2(Page 주 버튼 → Proposal)도 승인됐다 → docs/decision-step-pages-proposal-plan-2026-11-30.md.
 > (이력: 2026-11-25 사용자 결정으로 Program 을 제품 화면에서 제거 · 11-29 Program 코드 삭제 — CampaignStudio · components/program · 서버 /program·/marketing.)
 
 **여기가 작업 루트다.** `.git` 이 이 디렉터리에 있다. 상위 폴더에서는 아무것도 만들지 않는다.

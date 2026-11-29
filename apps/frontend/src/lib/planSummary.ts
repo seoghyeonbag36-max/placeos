@@ -42,7 +42,12 @@ export function savePlanSummary(s: Omit<PlanSummary, "v" | "updatedAt">): void {
   const value: PlanSummary = { ...s, v: 1, updatedAt: Date.now() };
   memory = value;
   try { window.sessionStorage.setItem(PLAN_SUMMARY_KEY, JSON.stringify(value)); } catch { /* 사생활 보호 모드 등 — 메모리 값으로 충분하다 */ }
+  // 같은 탭의 다른 쪽(Plan 「건물주 공유」)이 메뉴를 고치는 대로 따라오게 알린다 — sessionStorage 의 storage 이벤트는 다른 탭에만 간다
+  try { window.dispatchEvent(new Event(PLAN_SUMMARY_EVENT)); } catch { /* 이벤트를 못 보내도 저장은 됐다 */ }
 }
+
+/** 메뉴 설정 요약이 바뀔 때 같은 탭에서 올리는 이벤트(2026-11-29) */
+export const PLAN_SUMMARY_EVENT = "placeos:planSummary";
 
 /** 읽기. 모양이 깨진 칸은 비운다(한 칸 때문에 전부 잃지 않게) */
 export function loadPlanSummary(): PlanSummary | null {

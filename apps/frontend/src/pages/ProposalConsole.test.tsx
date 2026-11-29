@@ -3,14 +3,26 @@
  * 흐름 답(창업자가 적은 것) · 고른 자리 · 그 건물의 소유자 확인 매물(같은 층만) · Plan 메뉴 설정 요약. 다른 건물의 흐름 자리는 섞지 않는다.
  * 아래 건물 · 주소 · 금액은 테스트 전용 합성값이다.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as api from "@/lib/api";
 import type { DirectListingCard } from "@/lib/api";
 import { clearFlow, FLOW_KEY } from "@/flow/state";
 import { clearPlanSummary, savePlanSummary } from "@/lib/planSummary";
 import { floorFromUnitId, floorNumberOf, splitSpaceLabel } from "@/lib/proposalPlace";
+import { makeBriefPdf } from "@/lib/briefPdf";
+import { goToStep, stepTitle } from "@/test/planSteps";
 import ProposalConsole from "./ProposalConsole";
+
+// PDF 그리기(캔버스)는 jsdom 에 없다 — 만들기만 가짜로 바꾼다(양식 모델 · 파일 이름은 진짜)
+vi.mock("@/lib/briefPdf", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/briefPdf")>()), makeBriefPdf: vi.fn() }));
+
+// Proposal 은 **지도 없이 한 페이지에 한 질문**씩 넘어간다(2026-11-30 · 화면설계서 6판 6-1 · 사용자 승인) — 단계 열한 개
+const P = {
+  place: "이 자리로 희망서를 쓸까요?", shop: "어떤 가게를 열어요?", price: "얼마를 바라세요?", term: "언제부터 쓰고 싶으세요?",
+  run: "가게는 어떻게 운영돼요?", work: "건물에 손댈 일이 있나요?", party: "누가 계약하세요?", etc: "건물주에게 더 하고 싶은 말이 있나요?",
+  review: "이대로 만들까요?", preview: "저장하고 건물주에게 건네세요", match: "건물주와 어디까지 왔나요?",
+};
 
 const listing = (over: Partial<DirectListingCard>): DirectListingCard => ({
   id: "L1", title: "합성빌딩 매물", district_id: "garosugil", building_id: "B1", address: "서울 강남구 합성로 1", lat: 37.52, lng: 127.02,
@@ -30,7 +42,11 @@ const flow = (over: Record<string, unknown> = {}) => window.localStorage.setItem
 const input = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
 const fill = () => fireEvent.click(screen.getByRole("button", { name: "입점 희망서 작성 — PlaceOS 에 입력한 정보로 채우기" }));
 
-afterEach(() => { cleanup(); clearFlow(); clearPlanSummary(); window.sessionStorage.clear(); });
+beforeEach(() => {
+  Object.defineProperty(URL, "createObjectURL", { configurable: true, writable: true, value: vi.fn(() => `blob:mock-${Math.random()}`) });
+  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, writable: true, value: vi.fn() });
+});
+afterEach(() => { cleanup(); clearFlow(); clearPlanSummary(); window.sessionStorage.clear(); window.history.replaceState(null, "", "#/explore?track=proposal"); vi.mocked(makeBriefPdf).mockReset(); });
 
 describe("자리 이름 읽기", () => {
   it("층 매물 id 의 층 · 흐름 자리 이름의 건물 · 층", () => {
@@ -50,7 +66,23 @@ describe("자리 이름 읽기", () => {
   });
 });
 
-describe("Proposal — 입점 희망서 작성이 채우는 값", () => {
+describe("Proposal — 한 페이지씩 입점 희망서", () => {
+  it("열한 단계가 이 순서로 이어지고 첫 화면은 「이 자리로 희망서를 쓸까요?」다 — 지도 · 쪽 목록이 없다", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    render(<ProposalConsole districtId="garosugil" />);
+    expect(stepTitle()).toBe(P.place);
+    expect(screen.getByRole("list", { name: "입점 희망서 진행" }).querySelectorAll("li").length).toBe(11);
+    expect(screen.queryByRole("navigation", { name: "입점 희망" })).toBeNull();
+    // 필수 칸이 비면 「다음」이 잠기고 이유를 말한다
+    expect((document.querySelector(".stepflow-next") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("건물과 층을 적어야 다음으로 갈 수 있어요")).toBeTruthy();
+    fireEvent.change(input("건물·주소"), { target: { value: "합성빌딩" } });
+    fireEvent.change(input("층"), { target: { value: "2" } });
+    expect((document.querySelector(".stepflow-next") as HTMLButtonElement).disabled).toBe(false);
+    // PlaceOS 에 올리는 길(#/brief)은 첫 단계에 그대로 있다
+    expect(screen.getByRole("link", { name: /PlaceOS 에 입점 희망서 올리기/ }).getAttribute("href")).toBe("#/brief");
+  });
+
   it("흐름 답 · 같은 층 건물주 확인 매물 · Plan 요약으로 채우고, 매물 금액은 내 희망 금액에 넣지 않는다", async () => {
     flow();
     savePlanSummary({ ownership: "franchise", menuNames: ["아메리카노", "라떼"], openDays: 26, hoursPerDay: 10, avgPrice: 5200, costRate: 0.31,
@@ -60,36 +92,47 @@ describe("Proposal — 입점 희망서 작성이 채우는 값", () => {
       listing({ id: "L2", floor: 2, unit_label: "201호" }),
     ] });
     const me = vi.spyOn(api, "getMe");
-    render(<ProposalConsole guided districtId="garosugil" industryLabel="카페·디저트" />);
+    render(<ProposalConsole districtId="garosugil" industryLabel="카페·디저트" />);
     await waitFor(() => expect(listings).toHaveBeenCalledWith({ building_id: "B1" }));
-    await screen.findByText(/이 매물\(건물주가 적은 값\)/);
     fill();
     expect(input("건물·주소").value).toBe("합성빌딩 · 서울 강남구 합성로 1");
     expect(input("층").value).toBe("2");
     expect(input("호실").value).toBe("201");
     expect(input("전용 면적").value).toBe("66.1");
-    expect(input("보증금(만 원)").value).toBe("3000");      // 흐름 답 — 매물의 5,000 이 아니다
-    expect(input("월세(만 원)").value).toBe("300");         // 흐름의 월세 상한 — 매물의 280 이 아니다
-    expect(input("관리비(만 원)").value).toBe("15");        // 흐름 답이 없어 건물주가 적은 관리비
+    await goToStep(P.shop);
     expect(input("업종").value).toBe("카페·디저트");
     expect(input("주로 파는 것").value).toBe("아메리카노 · 라떼");
     expect((screen.getByRole("radio", { name: "가맹점" }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByRole("radio", { name: "예비 창업자" }) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByRole("region", { name: "자동으로 넣지 않는 값" }).textContent).toContain("87개");
+    await goToStep(P.price);
+    expect(input("보증금(만 원)").value).toBe("3000");      // 흐름 답 — 매물의 5,000 이 아니다
+    expect(input("월세(만 원)").value).toBe("300");         // 흐름의 월세 상한 — 매물의 280 이 아니다
+    expect(screen.getByText(/이 매물\(건물주가 적은 값\)/)).toBeTruthy();   // 건물주가 적은 값은 참고 줄에만
     expect(me).not.toHaveBeenCalled();                     // 로그인 전에는 계정을 부르지 않는다
+    // 관리비는 흐름 답이 없어 건물주가 적은 값
+    expect(input("관리비(만 원)").value).toBe("15");
+    // 입주 시기를 적고 계약 주체까지 가면 처음 창업(흐름의 목적)이 「예비 창업자」로 채워져 있다
+    await goToStep(P.term);
+    fireEvent.click(screen.getByRole("radio", { name: "2년" }));
+    fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
+    fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
+    await goToStep(P.party);
+    expect((screen.getByRole("radio", { name: "예비 창업자" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: /건물주와 직접/ }));
+    await goToStep(P.review);
+    expect(screen.getByRole("region", { name: "자동으로 넣지 않는 값" }).textContent).toContain("87개");
   });
 
   it("Page 에서 다른 건물을 골랐으면 흐름의 자리(이름 · 층)를 섞지 않는다", async () => {
     flow();
     vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
-    render(<ProposalConsole guided districtId="garosugil" selection={{ districtId: "garosugil", buildingId: "B9", buildingName: "다른빌딩", unitId: "vfu-B9-4", requestId: 1 }} />);
+    render(<ProposalConsole districtId="garosugil" selection={{ districtId: "garosugil", buildingId: "B9", buildingName: "다른빌딩", unitId: "vfu-B9-4", requestId: 1 }} />);
     await waitFor(() => expect(api.listDirectListings).toHaveBeenCalledWith({ building_id: "B9" }));
     fill();
     expect(input("건물·주소").value).toBe("다른빌딩");
     expect(input("층").value).toBe("4");
     // 이름을 모르는 선택(「고른 건물」)이면 흐름의 다른 건물 이름을 쓰지 않고 비워 둔다
     cleanup();
-    render(<ProposalConsole guided districtId="garosugil" selection={{ districtId: "garosugil", buildingId: "B9", buildingName: "고른 건물", requestId: 0 }} />);
+    render(<ProposalConsole districtId="garosugil" selection={{ districtId: "garosugil", buildingId: "B9", buildingName: "고른 건물", requestId: 0 }} />);
     fill();
     expect(input("건물·주소").value).toBe("");
     expect(input("층").value).toBe("");
@@ -98,7 +141,7 @@ describe("Proposal — 입점 희망서 작성이 채우는 값", () => {
   it("같은 건물이라도 고른 층의 매물이 없으면 다른 층 매물로 채우지 않는다", async () => {
     flow({ spaceId: "vfu-B1-5", spaceLabel: "합성빌딩 5층" });
     vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 1, notice: "", items: [listing({ floor: 2 })] });
-    render(<ProposalConsole guided districtId="garosugil" />);
+    render(<ProposalConsole districtId="garosugil" />);
     await waitFor(() => expect(api.listDirectListings).toHaveBeenCalled());
     fill();
     expect(input("층").value).toBe("5");
@@ -106,14 +149,71 @@ describe("Proposal — 입점 희망서 작성이 채우는 값", () => {
     expect(input("건물·주소").value).toBe("합성빌딩");
   });
 
-  it("「매칭 · 계약 현황」 쪽이 있고, 거기서 「입점 희망서 작성」으로 돌아간다", async () => {
+  it("건너뛸 수 있는 단계(운영 · 공사 · 기타)에는 「건너뛰기」가 있고 필수 단계에는 없다", async () => {
+    flow();
     vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
-    render(<ProposalConsole guided districtId="garosugil" />);
-    const nav = screen.getByRole("navigation", { name: "입점 희망" });
-    expect([...nav.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["입점 희망서 작성", "매칭 · 계약 현황"]);
-    fireEvent.click(screen.getByRole("button", { name: "매칭 · 계약 현황" }));
-    expect(screen.getByRole("list", { name: "Proposal 흐름" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "입점 희망서 작성으로 →" }));
-    expect(screen.getByRole("button", { name: "입점 희망서 작성" }).getAttribute("aria-current")).toBe("page");
+    render(<ProposalConsole districtId="garosugil" industryLabel="카페" />);
+    fill();
+    expect(screen.queryByRole("button", { name: "건너뛰기" })).toBeNull();
+    await goToStep(P.term);
+    fireEvent.click(screen.getByRole("radio", { name: "2년" }));
+    fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
+    fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
+    fireEvent.click(document.querySelector(".stepflow-next")!);
+    expect(stepTitle()).toBe(P.run);
+    fireEvent.click(screen.getByRole("button", { name: "건너뛰기" }));
+    expect(stepTitle()).toBe(P.work);
+    fireEvent.click(screen.getByRole("button", { name: "건너뛰기" }));
+    expect(stepTitle()).toBe(P.party);
+    expect(screen.queryByRole("button", { name: "건너뛰기" })).toBeNull();
+  });
+
+  it("주소의 step 으로 이대로 만들까요? 를 바로 열면 빈 필수 칸이 목록에 뜨고, 눌러서 그 칸을 묻는 단계로 간다 — PDF 는 잠겨 있다", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    window.history.replaceState(null, "", "#/explore?track=proposal&district=garosugil&step=9");
+    render(<ProposalConsole districtId="garosugil" />);
+    await waitFor(() => expect(stepTitle()).toBe(P.review));
+    expect(document.querySelectorAll(".bf-review li.is-missing").length).toBe(10);
+    expect((screen.getByRole("button", { name: "입점 희망서 PDF 파일 작성" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getAllByRole("button", { name: /비어 있어요 · 적으러 가기/ })[0]);
+    expect(stepTitle()).toBe(P.place);
+  });
+
+  it("다 채우면 PDF → 미리보기 → 매칭 · 계약 현황 → Plan 으로 이어진다", async () => {
+    flow();
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    vi.mocked(makeBriefPdf).mockResolvedValue({ blob: new Blob(["%PDF"]), name: "희망서.pdf", pages: [new Blob(["x"])] });
+    const onOpenPlan = vi.fn();
+    render(<ProposalConsole districtId="garosugil" industryLabel="카페" onOpenPlan={onOpenPlan} />);
+    fill();
+    await goToStep(P.term);
+    fireEvent.click(screen.getByRole("radio", { name: "2년" }));
+    fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
+    fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
+    await goToStep(P.party);
+    // 계약 방법을 안 골랐으면 「다음」이 잠긴다
+    expect((document.querySelector(".stepflow-next") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: /건물주와 직접/ }));
+    await goToStep(P.review);
+    expect(document.querySelectorAll(".bf-review li.is-missing").length).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "입점 희망서 PDF 파일 작성" }));
+    await waitFor(() => expect(stepTitle()).toBe(P.preview));
+    expect(screen.getByRole("img", { name: "입점 희망서 1쪽" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "컴퓨터에 저장 (PDF)" })).toBeTruthy();
+    fireEvent.click(document.querySelector(".stepflow-next")!);
+    expect(stepTitle()).toBe(P.match);
+    // 「매칭 · 계약 현황」 끝에서 계약을 맺었다면 Plan 으로
+    fireEvent.click(document.querySelector(".stepflow-next")!);
+    expect(onOpenPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it("PDF 를 아직 안 만들었으면 미리보기 단계는 만들러 돌아가는 길을 준다 · 주소의 step 으로 바로 열어도 그 단계다", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    window.history.replaceState(null, "", "#/explore?track=proposal&district=garosugil&step=10");
+    render(<ProposalConsole districtId="garosugil" />);
+    await waitFor(() => expect(stepTitle()).toBe(P.preview));
+    expect(screen.getByText(/아직 PDF 를 만들지 않았어요/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "← 이대로 만들까요?로" }));
+    expect(stepTitle()).toBe(P.review);
   });
 });

@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import PostingConsole from "./PostingConsole";
 import { district, postings } from "@/test/fixtures";
 import { installFetchStub, type ApiCall } from "@/test/fetchStub";
+import { goToStep } from "@/test/planSteps";
 
 afterEach(cleanup);
 
@@ -13,7 +14,7 @@ it("Page에서 고른 층의 원천 면적을 계산과 현재 결과에 사용�
   const api = installFetchStub([
     { match: /commercial-districts$/, body: [district("garosugil")] },
     { match: /\/postings$/, body: [unit] },
-    { match: /\/buildings\/b1\/twin/, body: { id: "b1", lat: 37.5, lng: 127,
+    { match: /\/buildings\/b1\/twin/, body: { id: "b1", lat: 37.5, lng: 127, ring: [],
       floors: [{ unit_id: "vfu-test", label: "3F", area_m2: 66.1157, rent_est_manwon: 200, area_source: "flr_ouln" }] } },
     { match: /simulate-revenue$/, body: (_m: RegExpExecArray, call: ApiCall) => ({
       district_id: "garosugil", unit_id: "vfu-test", industry_type: "카페", scenarios: unit.scenarios,
@@ -23,6 +24,7 @@ it("Page에서 고른 층의 원천 면적을 계산과 현재 결과에 사용�
     }) },
   ]);
   render(<PostingConsole selection={{ districtId: "garosugil", buildingId: "b1", buildingName: "합성 건물", unitId: "vfu-test", requestId: 1 }} onResultChange={resultChange} />);
+  await goToStep("세 가지 방법으로 계산했어요");
   await screen.findByText("전제(0)");
   expect(api.matching(/simulate-revenue$/)[0].body).toMatchObject({ unit_id: "vfu-test" });
   expect(screen.queryByPlaceholderText("계약서·도면으로 확인한 면적")).toBeNull();
