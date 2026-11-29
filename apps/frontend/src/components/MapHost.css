@@ -8,7 +8,7 @@
    좁은 화면은 예전처럼 지도가 화면 전체이고, 칸 셋이 지도 위 패널 하나(태블릿 좌측 · 휴대폰 하단 시트)에 차례로 쌓인다.
    칸은 MapHost 가 세우고 트랙 화면이 MapSlot(portal)으로 채운다 → components/mapLayoutContext.ts.
 
-   칸 폭은 :root 에 둔다 — 지도 셸 밖의 떠 있는 버튼(의견 보내기 · 입점 준비)도 칸을 피해야 해서다. */
+   칸 폭은 :root 에 둔다 — 지도 셸 밖의 떠 있는 버튼(「내 사업」 칩)도 칸을 피해야 해서다. */
 :root {
   --mh-gap: 12px;
   --mh-left-w: clamp(264px, 21vw, 340px);
@@ -110,6 +110,26 @@
     left: calc(var(--rail-w, 0px) + var(--mh-panel-w) + 2 * var(--mh-gap));
   }
 }
+/* 시트 손잡이 — 휴대폰 하단 시트에서만 보인다(아래 ≤768px) */
+.maphost .mh-grab { display: none; }
+@media (max-width: 768px) {
+  /* 시트 높이 셋(2026-11-30): 접힘 = 손잡이 + 진행 줄 · 반(기본) · 전체. 지도 위 UI 의 아래 여백도 같은 변수를 따라 움직인다 */
+  .maphost { --mh-sheet-h: 46dvh; }
+  .maphost.is-sheet-peek { --mh-sheet-h: 148px; }
+  .maphost.is-sheet-full { --mh-sheet-h: 88dvh; }
+  .maphost .mh-panel { transition: height .2s ease; }
+  .maphost.is-sheet-peek .mh-panel { overflow: hidden; }
+  .maphost .mh-grab {
+    display: block; position: sticky; top: 0; z-index: 4; flex: none; width: 100%; height: 26px; padding: 0;
+    border: 0; background: var(--bg); cursor: grab; touch-action: none;
+    border-radius: var(--radius-lg, 16px) var(--radius-lg, 16px) 0 0;
+  }
+  .maphost .mh-grab i { display: block; width: 40px; height: 4px; margin: 0 auto; border-radius: 4px; background: var(--line-strong, #C8CED6); }
+  .maphost .mh-grab:focus-visible { outline: 2px solid var(--ui-blue, #3182F6); outline-offset: -2px; }
+  /* 단계 패널이 시트 맨 위에 서고, 단계 머리(Platform → Page → … 설명)는 그 아래로 — 접힌 시트에 진행 줄이 보인다 */
+  .maphost .mh-head { order: 10; }
+  .maphost.is-sheet-peek .mh-head { display: none; }
+}
 @media (max-width: 768px) {
   /* 휴대폰: 하단 시트 — 지도는 시트 위에 보인다 */
   .maphost .mh-panel {
@@ -153,11 +173,6 @@
   .maphost.is-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "map"; }
   .maphost.is-collapsed .mh-left, .maphost.is-collapsed .mh-right { display: none; }
 
-  /* 지도 셸 밖에 떠 있는 버튼이 칸을 가리지 않게 — 입점 준비는 머리 칸 오른쪽 위.
-     의견 보내기는 여기서 뺐다: 레일 「계정」 바로 위로 옮겨 떠 있는 버튼이 없다(App.css 2026-11-08). */
-  body:has(.maphost:not(.mh-no-head)) .founder-trigger {
-    top: calc(2 * var(--mh-gap)); right: calc(2 * var(--mh-gap));
-  }
 }
 /* 태블릿: 오버레이 층이 패널 오른쪽 지도로 줄어 첫 방문 「내 사업」 카드가 200px 대로 짓눌렸다 — 화면 기준으로 띄운다(2026-11-08 리뷰) */
 @media (min-width: 769px) and (max-width: 1199px) {

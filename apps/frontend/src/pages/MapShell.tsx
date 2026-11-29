@@ -17,9 +17,11 @@ import type { NaverOverlay, NaverListener, NaverBounds } from "@/lib/naverTypes"
 //   이 컴포넌트의 루트는 이제 MapHost 안을 채우는 절대배치 레이어다(MapShell.css 참조).
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction, type ReactNode } from "react";
 import { ExploreStepFooter } from "@/components/ExploreStep";
+import StepFlow, { type StepDef } from "@/components/step/StepFlow";
 import CandidateCompare from "@/components/CandidateCompare";
 import { candidateId, loadCandidates, saveCandidates, type ReviewCandidate } from "@/lib/candidateStore";
 import TransitAccessPanel from "@/components/TransitAccessPanel";
+import NearbyCompetitionPanel from "@/components/NearbyCompetitionPanel";
 import StartupFitPanel from "@/components/StartupFitPanel";
 import { DensityPanel, HourlyPanel, RentTrendPanel, SelectedTravel } from "@/components/PageLayerPanels";
 import { createPageWorkspace, type PageWorkspace, type BuildingSelection, type VacancyFilter } from "@/lib/workspaceState";
@@ -254,6 +256,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const layout = useMapLayout();
   const inSlots = layout !== null;
   const setLayoutCollapsed = layout?.setCollapsed;
+  const raiseSheet = layout?.raiseSheet;
   useEffect(() => { setLayoutCollapsed?.(!panelOpen); }, [setLayoutCollapsed, panelOpen]);
   useEffect(() => () => setLayoutCollapsed?.(false), [setLayoutCollapsed]);
   const detailRef = useRef<HTMLDivElement>(null);
@@ -283,6 +286,19 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   // 「이 자리 비용 확인」 · 「입점 검토」로 넘길 빈 층(2026-11-10 사용자 요청) — 고른 건물의 「빈 층 임대료」 표에서 고른다.
   // 층 매물 id(`vfu-`)를 넘기면 Posting 이 그 층의 대장 면적 · 층 임대료로 계산한다. 다른 건물을 고르면 풀린다
   const [costFloor, setCostFloor] = useState<{ bid: string; unitId: string } | null>(null);
+  // 지도의 핀 · 목록에서 건물을 고르면 휴대폰 시트가 접혀 있어도 반으로 올라와 그 답이 보인다(2026-11-30)
+  useEffect(() => { if (workspace.selectedId) raiseSheet?.(); }, [workspace.selectedId, raiseSheet]);
+  // ── 한 페이지씩(2026-11-30 · 화면설계서 6판 6-2 · 사용자 승인) — 지도 무대 위 패널 하나가 질문을 차례로 묻는다(칸 배치일 때) ──
+  // 건물을 골랐으면(목록 · 지도 점 · 다른 트랙에서 넘어옴) 「빈 층」 단계로, 건물 선택이 풀리면 「건물 고르기」로 돌아온다.
+  const [step, setStep] = useState<string>(() => (workspace.selectedId ? "floors" : "list"));
+  const [stepSel, setStepSel] = useState(workspace.selectedId);
+  if (stepSel !== workspace.selectedId) {
+    setStepSel(workspace.selectedId);
+    if (workspace.selectedId && step === "list") setStep("floors");
+    else if (!workspace.selectedId && step !== "list") setStep("list");
+  }
+  // 넘겨받은 건물이 이 상권 목록에 없으면(목록을 받은 뒤) 건물 고르기로 돌아와 그 사실을 보인다(handoff-miss)
+  if (step !== "list" && workspace.selectedId && currentInventory && src === "api" && !selected) setStep("list");
   const chosenFloor = selected && costFloor?.bid === selected.id
     ? (rentByBuilding.get(selected.id) ?? []).find((x) => x.id === costFloor.unitId) ?? null : null;
   // 좁은 화면(<1200px)에서는 칸이 지도 위 패널 하나에 쌓여 상세가 목록 아래에 선다 — 건물을 고르면 상세로 내려 준다
@@ -906,7 +922,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
         )}
         {layer === "rent" && <RentTrendPanel districtId={districtId} />}
   </>;
-  const buildingList = <>
+  const buildingFilters = <>
         <div className="building-filters">
           <label>공실 상태<select aria-label="공실 상태 필터" value={workspace.status}
             onChange={(e) => setWorkspace((w) => ({ ...w, status: e.target.value as VacancyFilter }))}>
@@ -956,6 +972,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               : "창업 여력 있음 · 가능 층이 있는 건물만 보입니다(허가 판정 아님) · 같은 지번의 건물은 함께 보입니다."}
           </p>}
         </div>
+  </>;
+  const buildingItems = <>
         {/* 건수를 **먼저 수로** 말한다 — 네모가 "이 조건의 매물 N건"을 먼저 답하는 것과
             같은 자리다(design/references/INDEX.md §1-4). 뷰포트가 목록을 실제로 줄이고
             있을 때만 분모를 같이 보인다. */}
@@ -1058,18 +1076,25 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
         </div>
 
   </>;
-  const detail = selected ? (
-          <div className="b-detail" ref={detailRef}>
+  // 건물 상세 조각 — 종전 한 덩어리(단독 렌더)와 한 페이지씩(지도 무대 위 패널 · 2026-11-30 화면설계서 6판 6-2)이 같이 쓴다
+  const detailHead = selected ? <>
             <button className="building-back" type="button" onClick={() => setWorkspace((w) => ({ ...w, selectedId: null }))}>← 건물 목록</button>
             <div className="b-name">{selected.name}</div>
             {selected.roadAddr && <div className="b-road">{selected.roadAddr}</div>}
             <div className="row"><span>상태</span><span title={displayOf(selected).rule}>{displayOf(selected).label}</span></div>
             <div className="row"><span>상가 수용 / 영업</span><span>{selected.capacity}호 / {selected.active}호</span></div>
             <div className="row"><span>건물 대표 업종</span><span>{selected.industry || "미상"}</span></div>
+  </> : null;
+  const detailAccess = selected ? <>
             {src === "api" && <SelectedTravel key={selected.id} target={selected.center} name={selected.name} />}
             {src === "api" && <TransitAccessPanel key={`${districtId}:${selected.id}:${selected.center.lat}:${selected.center.lng}`}
               destination={selected.center} destinationName={selected.name} />}
+            {/* 주변 업종 지도 — 2026-11-29 사용자 지시로 Plan 에서 옮겨 왔다(찾아오는 길은 위 패널이 이미 있다) */}
+            {src === "api" && <NearbyCompetitionPanel key={`${districtId}:${selected.id}:nearby`} districtId={districtId}
+              lat={selected.center.lat} lng={selected.center.lng} industry={myIndustry?.input ?? ""} />}
 
+  </> : null;
+  const detailFloors = selected ? <>
             {/* 이 건물의 빈 층이 **각각 월 얼마인가** — 임대시세 레이어의 답이 건물 단위로 내려온 자리.
                 층이 없으면(빈 층 없음 · R-ONE 미제공) 그 사실을 적는다 — 0 원처럼 비워 두지 않는다. */}
             {currentRent && (
@@ -1103,9 +1128,9 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
                 {(rentByBuilding.get(selected.id) ?? []).length > 0 && (
                   <div className="b-floor-pick" role="status">
                     {chosenFloor
-                      ? <>「이 자리 비용 확인」은 <b>{chosenFloor.floor_label}</b>(월 {chosenFloor.monthly_rent.toLocaleString("ko-KR")}만원 · {chosenFloor.area_py.toLocaleString("ko-KR")}평)로 계산합니다.
+                      ? <>「이 자리로 입점 희망서 쓰기」는 <b>{chosenFloor.floor_label}</b>(월 {chosenFloor.monthly_rent.toLocaleString("ko-KR")}만원 · {chosenFloor.area_py.toLocaleString("ko-KR")}평)로 이어갑니다.
                         {" "}<button type="button" className="b-floor-clear" onClick={() => setCostFloor(null)}>층 선택 해제</button></>
-                      : "빈 층을 고르면 「이 자리 비용 확인」이 그 층의 면적 · 임대료로 계산합니다. 고르지 않으면 건물 기준입니다."}
+                      : "빈 층을 고르면 「이 자리로 입점 희망서 쓰기」가 그 층으로 이어갑니다. 고르지 않으면 건물 기준입니다."}
                   </div>
                 )}
                 <div className="b-rec-note">
@@ -1114,6 +1139,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               </div>
             )}
 
+  </> : null;
+  const detailFit = selected ? <>
             {/* 빈 층마다 창업 가능 등급 · 건물주 등록(2026-11-25) — 열 때마다 서버가 건물주 등록을 다시 읽는다 */}
             {src === "api" && <StartupFitPanel key={`${districtId}:${selected.id}`} districtId={districtId} buildingId={selected.id} />}
 
@@ -1145,6 +1172,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               </div>
             )}
 
+  </> : null;
+  const detailLook = selected ? <>
             {src === "api" && <button className="b-twin b-twin-3d" onClick={() => setTwin3dOpen(true)}>3D 트윈으로 보기</button>}
             {/* 「층·호실 상세 · 개략 배치도 · 점포 이력 열기」는 지웠다(2026-11-09 사용자 요청) — 같은 층·호실 · 개략 배치도 · 점포 이력은
                 위 「3D 트윈으로 보기」 대화상자(BuildingTwinDialog)에 그대로 있다 */}
@@ -1153,9 +1182,15 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
             <button className="save-candidate detail-save" type="button" aria-pressed={savedIds.includes(selected.id)}
               disabled={src !== "api" || (!savedIds.includes(selected.id) && candidates.length >= 3)}
               onClick={() => toggleSaved(selected.id)}>{savedIds.includes(selected.id) ? "✓ 후보 저장됨" : "+ 이 건물 후보 저장"}</button>
+  </> : null;
+  const detailReview = selected ? <>
             {onReview && <button className="building-review" disabled={src !== "api"} onClick={() => review(selected)}>
               {chosenFloor ? `${chosenFloor.floor_label}로 입점 검토 →` : "이 건물로 입점 검토 →"}</button>}
             {src !== "api" && <p className="building-hint">샘플 자료는 후보 저장과 입점 계산에 사용할 수 없습니다.</p>}
+  </> : null;
+  const detail = selected ? (
+          <div className="b-detail" ref={detailRef}>
+            {detailHead}{detailAccess}{detailFloors}{detailFit}{detailLook}{detailReview}
           </div>
   ) : null;
   const tray = (
@@ -1165,10 +1200,11 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
           <button type="button" disabled={candidates.length === 0} onClick={() => setCompareOpen(true)}>후보 비교</button>
         </div>
   );
+  const buildingList = <>{buildingFilters}{buildingItems}</>;
   const footer = <>
         {onPreviousStep && <ExploreStepFooter onPrevious={onPreviousStep}
           onNext={() => { if (selected) review(selected); }}
-          nextLabel={chosenFloor ? `이 자리 비용 확인 · ${chosenFloor.floor_label}` : "이 자리 비용 확인"}
+          nextLabel={chosenFloor ? `이 자리로 입점 희망서 쓰기 · ${chosenFloor.floor_label}` : "이 자리로 입점 희망서 쓰기"}
           disabled={!selected || src !== "api" || !currentInventory} />}
   </>;
 
@@ -1254,6 +1290,38 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
       </div>
   );
 
+  const reviewReady = src === "api" && !!currentInventory && !!selected;
+  const pageSteps: StepDef[] = [
+    // 조건(상권 · 검색 · 공실 상태 · 층)과 목록은 **한 단계**다 — 조건을 바꾸면 목록 · 지도가 바로 따라가므로 갈라 두면 조건을 만질 때마다 돌아와야 한다(설계서 6판 G1 · G2 를 합침)
+    { id: "list", body: "list", title: "어느 건물을 볼까요?", hint: "상권 · 건물 이름 · 공실 상태 · 층으로 좁히고, 목록이나 지도의 점을 눌러 건물을 골라요. 마음에 들면 ♡ 로 후보에 저장해요. 지도의 레이어(공실 · 임대시세 · 유동인구 · 인구밀도)는 지도 위에서 바꿔요.",
+      ready: !!selected, reason: "건물을 골라 주세요", cta: "이 건물 보기",
+      secondary: onPreviousStep ? { label: "← 상권(Platform)으로", onClick: onPreviousStep } : undefined },
+    { id: "floors", body: "floors", title: "이 건물의 어느 층이 비었어요?", hint: "빈 층 임대료는 호가가 아닌 추정이에요. 층을 고르면 그 층으로 이어져요." },
+    { id: "fit", body: "fit", title: "이 층에 내 업종이 들어갈 수 있어요?", hint: "허가 판정이 아니에요. 건축물 용도와 행위제한으로 본 거예요." },
+    { id: "access", body: "access", title: "어떻게 오고, 주변엔 뭐가 있어요?", hint: "지하철 · 버스 도보 시간과 주변 같은 업종이에요. 「조회」를 눌러야 점포를 찾아요." },
+    { id: "look", body: "look", title: "눈으로 확인해 볼까요?", hint: "3D 트윈 · 거리뷰 · 층별 공실 이력을 열어 볼 수 있어요.", optional: true },
+    { id: "compare", body: "compare", title: "후보를 나란히 볼까요?", hint: "저장한 후보를 최대 3곳까지 나란히 비교해요.", optional: true },
+    { id: "done", body: "done", title: "이 자리로 정할까요?", cta: "이 자리로 입점 희망서 쓰기", ready: reviewReady,
+      reason: src !== "api" ? "샘플 자료는 입점 희망서로 이어갈 수 없어요" : "건물을 먼저 골라 주세요",
+      hint: selected ? `${selected.name}${chosenFloor ? ` · ${chosenFloor.floor_label}` : ""}` : undefined },
+  ];
+  const needBuilding = <p className="page-step-empty" role="note">먼저 건물을 골라 주세요. 목록이나 지도의 점을 누르면 이어서 볼 수 있어요.</p>;
+  const asDetail = (node: ReactNode) => (selected ? <div className="b-detail">{node}</div> : needBuilding);
+  const pageBodies = {
+    list: <>{districtTools}{buildingFilters}{buildingItems}{tray}{layerPanels}</>,
+    floors: asDetail(<>{detailHead}{detailFloors}</>),
+    fit: asDetail(detailFit),
+    access: asDetail(detailAccess),
+    look: asDetail(detailLook),
+    compare: <>{tray}{candidates.length < 2 && <p className="page-step-empty" role="note">후보를 2곳 이상 저장하면 나란히 비교할 수 있어요.</p>}</>,
+    done: <div className="page-step-done">
+      {selected
+        ? <p>{selected.name}{chosenFloor ? ` · ${chosenFloor.floor_label}(월 ${chosenFloor.monthly_rent.toLocaleString("ko-KR")}만원 · ${chosenFloor.area_py.toLocaleString("ko-KR")}평)` : ""}을(를) 건물주에게 전할 입점 희망서로 이어가요. 층을 고르지 않았으면 건물 기준이에요.</p>
+        : needBuilding}
+      {src !== "api" && <p className="building-hint">샘플 자료는 후보 저장과 입점 희망서에 사용할 수 없습니다.</p>}
+    </div>,
+  };
+
   return (
     <div className={"mapshell" + (inSlots ? " is-slotted" : "")}>
       {/* 지도 캔버스와 인증 실패 안내는 MapHost 가 그린다 — 여기는 오버레이만. */}
@@ -1276,29 +1344,14 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
         {/* 칸 배치(2026-11-08): 머리 칸 = 단계 · 질문 / 왼쪽 칸 = 상권 · 검색 · 건물 목록 / 오른쪽 칸 = 고른 건물 상세 + 레이어 요약.
             참고 시안 Case 1 의 「목록 | 지도 | 상세」 배치다. 접기(‹)는 좌우 칸을 함께 걷는다(MapHost is-collapsed). */}
         {stepHeader && <MapSlot name="head" className="page-head" track="page">{stepHeader}</MapSlot>}
-        <MapSlot name="left" className="mapshell mapshell-slot page-side" track="page">
-          <div id="page-side-panel" hidden={!panelOpen}
-            className={"side-panel page-list-panel" + (selected ? " has-selection" : "")}>
+        {/* 오른쪽 칸 하나 = 단계 패널(왼쪽 칸은 비어 지도가 그 폭을 쓴다). 접기(‹ · Esc)는 그대로 칸을 걷고 지도를 넓힌다. */}
+        <MapSlot name="right" className="mapshell mapshell-slot page-steps" track="page">
+          <section id="page-side-panel" hidden={!panelOpen} className="side-panel page-detail-panel page-steps-panel" aria-label="건물 찾기">
             <div className="page-panel-scroll">
-              <div className="page-side-tools">{districtTools}</div>
               {spHead}
-              {buildingList}
+              <StepFlow track="page" label="빈 자리 찾기" variant="sheet" steps={pageSteps} bodies={pageBodies} activeId={step} onChange={setStep}
+                onDone={() => { if (selected) review(selected); }} />
             </div>
-            {tray}
-          </div>
-        </MapSlot>
-        <MapSlot name="right" className="mapshell mapshell-slot page-detail" track="page">
-          <section className="side-panel page-detail-panel" hidden={!panelOpen} aria-label="건물 상세">
-            <div className="page-panel-scroll">
-              {detail ?? (
-                <div className="page-detail-empty" role="note">
-                  <strong>건물을 고르면 여기에 자세히 나와요</strong>
-                  목록이나 지도에서 건물을 누르면 공실 상태 · 빈 층 임대료 · 이 자리 업종 추천 · 층별 공실과 3D 트윈 · 거리뷰가 이 칸에 펼쳐집니다.
-                </div>
-              )}
-              {layerPanels}
-            </div>
-            {footer}
           </section>
         </MapSlot>
       </> : (

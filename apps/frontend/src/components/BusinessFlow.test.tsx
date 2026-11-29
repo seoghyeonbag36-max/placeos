@@ -141,7 +141,7 @@ describe("「내 사업」 — 화면설계서 3판", { timeout: 60000 }, () => 
     expect(screen.getByRole("button", { name: "데이터 기준·출처", expanded: false })).toBeTruthy();
 
     fireEvent.click(within(table).getByRole("button", { name: "카페·디저트로 입점 계산" }));
-    await screen.findByRole("complementary", { name: "입점 계산" }, TAB_LOAD);
+    await screen.findByRole("region", { name: "입점 계산" }, TAB_LOAD);
     const input = await screen.findByPlaceholderText(/예: 카페 \(비우면/) as HTMLInputElement;
     expect(input.value).toBe("카페");
     expect(screen.getByText(/Platform 에서 고른 업종으로 채웠습니다/)).toBeTruthy();
@@ -154,7 +154,7 @@ describe("「내 사업」 — 화면설계서 3판", { timeout: 60000 }, () => 
     savedBusiness = { status: "set", profile: { goal: "pivot", industryKey: "restaurant", homeDistrictId: "garosugil" } };
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Plan" }));
-    await screen.findByRole("complementary", { name: "입점 계산" }, TAB_LOAD);
+    await screen.findByRole("region", { name: "입점 계산" }, TAB_LOAD);
     const posting = await screen.findByPlaceholderText(/예: 카페 \(비우면/) as HTMLInputElement;
     expect(posting.value, "버릴 업종(음식점)이 기본값으로 채워졌다").toBe("");
     expect(screen.queryByText(/내 사업 기준으로 채웠습니다/)).toBeNull();
@@ -168,7 +168,7 @@ describe("「내 사업」 — 화면설계서 3판", { timeout: 60000 }, () => 
     mount();
     expect(await screen.findByRole("button", { name: /가로수길 · 카페·디저트에서 음식점으로 바꾸기/ }, TAB_LOAD)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Plan" }));
-    await screen.findByRole("complementary", { name: "입점 계산" }, TAB_LOAD);
+    await screen.findByRole("region", { name: "입점 계산" }, TAB_LOAD);
     expect((await screen.findByPlaceholderText(/예: 카페 \(비우면/) as HTMLInputElement).value).toBe("음식점");
     expect(screen.getByText(/내 사업 기준으로 채웠습니다/)).toBeTruthy();
 

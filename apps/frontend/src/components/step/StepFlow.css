@@ -1,0 +1,75 @@
+/* StepFlow — 지도 없는 한 페이지씩 화면(2026-11-30 · 화면설계서 6판). 토큰만 쓴다(Tailwind 없음).
+   트랙 색은 data-track 으로 --sf-accent · --sf-soft 에 받는다(Proposal 자두 · Plan 보라 계열). */
+.stepflow { --sf-accent: var(--track-proposal); --sf-soft: var(--track-proposal-soft);
+  position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface); color: var(--ink);
+  font-size: 15px; line-height: var(--lh-body, 1.6); }
+.stepflow[data-track="posting"] { --sf-accent: var(--track-posting); --sf-soft: var(--track-posting-soft); }
+
+.stepflow-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px 8px; width: 100%; max-width: 640px; margin: 0 auto; box-sizing: border-box; }
+.stepflow.is-wide .stepflow-bar { max-width: 1040px; }
+.stepflow-back { font: inherit; font-size: 24px; line-height: 1; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--text-secondary, #4E5968); cursor: pointer; flex: none; }
+.stepflow-back:not(:disabled):hover { background: var(--surface-sunken, #F2F4F6); }
+.stepflow-back:disabled { opacity: .25; cursor: default; }
+.stepflow-prog { flex: 1; display: flex; gap: 3px; list-style: none; margin: 0; padding: 0; min-width: 0; }
+.stepflow-prog li { flex: 1; height: 4px; border-radius: 4px; background: var(--line-alt, #EEF0F3); overflow: hidden; transition: background .2s; }
+.stepflow-prog li.is-done { background: var(--sf-accent); }
+.stepflow-prog li button, .stepflow-prog li span { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: inherit; }
+.stepflow-prog li button { cursor: pointer; }
+.stepflow-prog li:has(button) { height: 12px; margin-top: -4px; background: none; overflow: visible; }
+.stepflow-prog li:has(button) button { height: 4px; margin-top: 4px; border-radius: 4px; background: var(--sf-accent); }
+.stepflow-count { font-size: 12px; color: var(--muted); min-width: 40px; text-align: right; flex: none; }
+
+.stepflow-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.stepflow-grid { display: grid; grid-template-columns: minmax(0, 640px); justify-content: center; gap: 24px; padding: 8px 20px 28px; box-sizing: border-box; }
+.stepflow.is-wide .stepflow-grid { grid-template-columns: minmax(0, 1040px); }
+@media (min-width: 1100px) { .stepflow.has-aside .stepflow-aside { display: block; } .stepflow.has-aside .stepflow-grid { grid-template-columns: minmax(0, 640px) 280px; } .stepflow.has-aside.is-wide .stepflow-grid { grid-template-columns: minmax(0, 1040px); } }
+.stepflow-col { min-width: 0; }
+.stepflow-title { margin: 14px 0 6px; font-size: 26px; line-height: 1.35; letter-spacing: -.02em; outline: 0; }
+.stepflow-hint { margin: 0 0 20px; color: var(--text-secondary, #4E5968); font-size: 15px; }
+.stepflow-body[hidden] { display: none; }
+.stepflow-aside { display: none; position: sticky; top: 8px; align-self: start; border: 1px solid var(--line-alt, var(--line)); border-radius: var(--radius-lg, 16px); padding: 14px 16px; background: var(--surface-sunken, #F9FAFB); font-size: 13px; }
+
+.stepflow-cta { flex: none; display: grid; gap: 6px; width: 100%; max-width: 640px; margin: 0 auto; padding: 10px 20px calc(16px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box;
+  background: linear-gradient(rgba(255,255,255,0), var(--surface) 28%); }
+.stepflow.is-wide .stepflow-cta { max-width: 1040px; }
+.stepflow-next { font: inherit; font-size: 16px; font-weight: 700; border: 0; border-radius: 14px; padding: 15px; background: var(--sf-accent); color: #fff; cursor: pointer; }
+.stepflow-next:hover:not(:disabled) { filter: brightness(.94); }
+.stepflow-next:disabled { background: var(--line, #E5E8EB); color: var(--muted); cursor: not-allowed; }
+.stepflow-skip { font: inherit; font-size: 14px; font-weight: 600; border: 0; background: none; color: var(--text-secondary, #4E5968); padding: 6px; cursor: pointer; }
+.stepflow-reason { margin: 0; text-align: center; font-size: 12.5px; color: var(--caution-ink, #B54708); }
+.stepflow button:focus-visible { outline: 2px solid var(--sf-accent); outline-offset: 2px; }
+.stepflow-title:focus, .stepflow-title:focus-visible { outline: none; }  /* 단계가 바뀌면 스크린리더용으로 초점만 옮긴다 — 링을 그리지 않는다 */
+.stepflow-summary dl { margin: 8px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; }
+.stepflow-summary dt { color: var(--muted); }
+.stepflow-summary dd { margin: 0; overflow-wrap: anywhere; }
+
+/* 단계 화면은 화면 높이를 가득 쓴다 — 콘솔의 겉 상자(.postconsole · .wrap · .proposal-console)가 높이를 끊지 않게 이어 준다.
+   그래야 본문만 스크롤되고 하단 「다음」 버튼이 늘 화면 아래에 선다 */
+.steppage > .postconsole, .steppage > .proposal-console { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.steppage > .postconsole { padding: 0; }
+.steppage > .postconsole > .wrap { flex: 1; min-height: 0; max-width: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.steppage > .postconsole > .wrap > .stepflow, .steppage > .proposal-console > .stepflow { flex: 1; min-height: 0; height: auto; }
+.steppage > .postconsole { background: var(--surface); }
+@media (max-width: 768px) { .stepflow-title { font-size: 23px; } }
+
+/* 지도 무대 위 패널(Platform · Page — 2026-11-30 화면설계서 6판 6-2) — 패널(.trackmap-scroll)이 스크롤을 쥐고, 진행 줄은 위에 · 「다음」은 아래에 붙어 다닌다 */
+.stepflow[data-track="platform"] { --sf-accent: var(--track-platform); --sf-soft: var(--track-platform-soft); }
+.stepflow[data-track="page"] { --sf-accent: var(--track-page); --sf-soft: var(--track-page-soft); }
+.stepflow.is-sheet { height: auto; min-height: 0; background: transparent; font-size: 14px; }
+.stepflow.is-sheet .stepflow-bar { position: sticky; top: 0; z-index: 3; max-width: none; padding: 6px 2px 6px; background: var(--surface); }
+.stepflow.is-sheet .stepflow-scroll { overflow: visible; }
+.stepflow.is-sheet .stepflow-grid { grid-template-columns: minmax(0, 1fr); padding: 2px 2px 12px; gap: 0; max-width: none; }
+.stepflow.is-sheet .stepflow-title { font-size: 20px; margin: 8px 0 4px; }
+.stepflow.is-sheet .stepflow-hint { font-size: 13.5px; margin-bottom: 14px; }
+.stepflow.is-sheet .stepflow-cta { position: sticky; bottom: 0; z-index: 3; max-width: none; padding: 8px 2px 10px; background: var(--surface); }
+.stepflow.is-sheet .stepflow-next { padding: 12px; font-size: 15px; border-radius: 12px; }
+
+/* Platform · Page 단계 패널의 조각(2026-11-30) */
+.stepflow.is-sheet[data-track="platform"] .stepflow-bar { padding-right: 44px; }   /* 패널 오른쪽 위 접기 버튼(‹) 자리 */
+.platstep-biz { display: grid; gap: 10px; justify-items: start; font-size: 14px; }
+.platstep-biz p { margin: 0; }
+.platstep-btn { font: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--track-platform); cursor: pointer; }
+.platstep-done { margin: 0; font-size: 14px; line-height: 1.6; }
+.page-step-empty { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-sunken, #F2F4F6); color: var(--text-secondary, #4E5968); font-size: 13.5px; }
+.page-step-done p { margin: 0 0 8px; font-size: 14px; line-height: 1.6; }
+.page-steps-panel .page-panel-scroll { padding-bottom: 0; }

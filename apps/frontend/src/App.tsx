@@ -8,7 +8,7 @@ import Landing from "@/pages/Landing";
 import Help from "@/pages/Help";
 import { IconDoc, IconFeedback, IconKey, IconPin, IconSpark, IconUser } from "@/components/TrackIcons";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ExploreStepHeader, ExploreStepFooter } from "@/components/ExploreStep";
+import { ExploreStepHeader } from "@/components/ExploreStep";
 import type { PostingDraft } from "@/pages/PostingConsole";
 import type { TrackKey } from "@/design/tokens/colors";
 import PageDashboard from "@/pages/PageDashboard";
@@ -16,14 +16,13 @@ import AdminCoverage from "@/pages/AdminCoverage";
 import MapHost from "@/components/MapHost";
 import TrackMapFrame from "@/components/TrackMapFrame";
 import BusinessSetup from "@/components/BusinessSetup";
-import FounderPlanner from "@/components/FounderPlanner";
 import AccountDialog, { type AccountScreen } from "@/components/AccountDialog";
 import { Button } from "@/design/components/Button";
 import { getBusinessWorkspace, saveBusinessWorkspace, listDistricts, listIndustries, SESSION_EXPIRED_EVENT, type DistrictSummary, type IndustryOption } from "@/lib/api";
 import { businessChipText, customWorkIndustry, findIndustry, workIndustryKey, type BusinessProfile, type BusinessState } from "@/lib/businessProfile";
 import { createPageWorkspace, type PageWorkspace, type BuildingSelection } from "@/lib/workspaceState";
 import FlowApp from "@/flow/FlowApp";
-import { explorePath, isExploreHash, isFlowHash, parseExplore, type ExploreTrack } from "@/flow/route";
+import { explorePath, hashWithStep, isExploreHash, isFlowHash, parseExplore, stepOf, type ExploreTrack } from "@/flow/route";
 import { clearFlow, flowToBusiness, loadFlow } from "@/flow/state";
 import "./App.css";
 
@@ -196,7 +195,8 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     setPostingSelection((previous) => previous?.districtId === selection.districtId
       && previous.buildingId === selection.buildingId && previous.unitId === selection.unitId
       ? previous : { ...selection, requestId: (previous?.requestId ?? 0) + 1 });
-    setView("posting", selection);
+    // 2026-11-30 사용자 승인(D2): Page 의 주 버튼은 입점 희망서(Proposal)로 잇는다 — Plan 은 계약 이후 서비스라 Proposal 의 끝에서 연다
+    setView("proposal", selection);
   };
   // 세 트랙이 공유하는 상권. 단일 출처는 Page 작업공간이다 — 거점을 바꾸면 Page 의
   // 검색·선택이 비워지는 규칙(MapShell setDistrictId)을 다른 트랙에서 바꿔도 똑같이 지킨다.
@@ -227,9 +227,10 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     if (next.districtId !== districtId) setDistrictId(next.districtId);
     setPageWorkspace(next);
     const route = parseExplore(window.location.hash);
-    if (route?.track === "page") window.history.replaceState(null, "", `#${explorePath({
+    // 한 페이지씩(2026-11-30)의 step 은 그대로 둔다 — 건물 선택을 주소에 맞추다 step 을 떼면 뒤로가기 기록이 어긋난다
+    if (route?.track === "page") window.history.replaceState(null, "", hashWithStep(`#${explorePath({
       track: "page", district: next.districtId, building: next.selectedId,
-    })}`);
+    })}`, stepOf(window.location.hash)));
   }, [districtId, setDistrictId]);
 
   // ── 「내 사업」(화면설계서 3판 공통 프레임) ───────────────────────────────────
@@ -420,49 +421,48 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
 
       {/* 지도는 앱 수명 동안 **하나**다. 탭이 바뀌어도 언마운트하지 않고 오버레이만
           갈아끼운다 — 그래야 사용자가 맞춰 둔 중심·줌이 탭 왕복에도 남는다. */}
-      <MapHost active>
-        <WorkspaceRecordsProvider key={`${districtId}:${token ?? "anonymous"}`} districtId={districtId}>
+      {/* 2026-11-30 사용자 승인(화면설계서 6판 6-1): Proposal · Plan 은 **지도 없이 한 페이지씩** 넘어가는 화면이다 — 지도는 Platform · Page 에서만 켠다.
+          지도 인스턴스는 MapHost 가 그대로 쥐고(숨길 뿐 지우지 않는다) Page 로 돌아오면 카메라 · 후보 · 레이어가 그대로다.
+          기록(WorkspaceRecordsProvider)과 「내 사업」 창은 두 모드가 같이 쓰므로 지도 밖에 둔다. */}
+      <WorkspaceRecordsProvider key={`${districtId}:${token ?? "anonymous"}`} districtId={districtId}>
+      <MapHost active={view === "platform" || view === "map"}>
         <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
           {view === "platform" && (
-            <TrackMapFrame track="platform" label="상권 정체성" header={<ExploreStepHeader track="platform" onNavigate={navigateStep} />}
-              footer={<ExploreStepFooter onNext={() => setView("map")} nextLabel="이 상권에서 빈 자리 찾기" />}>
-              <PlatformConsole guided districtId={districtId} onDistrictChange={setDistrictId} onOpenInPage={openInPage}
+            <TrackMapFrame track="platform" label="상권 정체성" header={<ExploreStepHeader track="platform" onNavigate={navigateStep} />}>
+              <PlatformConsole guided districtId={districtId} onNext={() => setView("map")} onDistrictChange={setDistrictId} onOpenInPage={openInPage}
                 business={profile} industries={Array.isArray(industries) ? industries : null}
                 onOpenBusiness={() => setBizOpen(true)} onTryIndustry={tryIndustry} onOpenPage={() => { setPageWorkspace((w) => ({ ...w, query: "", status: "all", openTwin: true })); setView("map"); }} />
             </TrackMapFrame>
           )}
           {view === "map" && <MapShell workspace={pageWorkspace} onWorkspaceChange={changePageWorkspace} onReview={reviewBuilding}
             myIndustry={myIndustry} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
-          {view === "proposal" && (
-            <TrackMapFrame track="proposal" label="입점 희망서" header={<ExploreStepHeader track="proposal" onNavigate={navigateStep} />}
-              footer={<ExploreStepFooter onPrevious={() => setView("map")} onNext={() => setView("posting")} nextLabel="이 자리 비용 계산하기(Plan)" />}>
-              {/* 채울 자리 — Page 「이 자리 비용 확인」 · 「입점 검토」로 넘긴 자리(층까지). Page 에서 그 뒤 다른 건물을 골랐으면 그 건물(층은 모른다) */}
-              <ProposalConsole guided districtId={districtId}
+        </Suspense>
+      </MapHost>
+      {(view === "proposal" || view === "posting") && (
+        <div className="steppage">
+          <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
+            {view === "proposal" && (
+              /* 채울 자리 — Page 「이 자리 비용 확인」 · 「입점 검토」로 넘긴 자리(층까지). Page 에서 그 뒤 다른 건물을 골랐으면 그 건물(층은 모른다) */
+              <ProposalConsole districtId={districtId} onOpenPlan={() => setView("posting")}
                 selection={pageWorkspace.selectedId && pageWorkspace.selectedId !== (postingSelection?.districtId === districtId ? postingSelection.buildingId : null)
                   ? { districtId, buildingId: pageWorkspace.selectedId, buildingName: "고른 건물", requestId: 0 }
                   : postingSelection?.districtId === districtId ? postingSelection : undefined}
                 industryLabel={workIndustry?.label ?? customIndustry ?? null} />
-            </TrackMapFrame>
-          )}
-          {view === "posting" && (
-            <TrackMapFrame track="posting" label="입점 계산" header={<ExploreStepHeader track="posting" onNavigate={navigateStep} />}
-              footer={<ExploreStepFooter onPrevious={() => setView("proposal")} />}>
-              {customIndustry ? <div className="fitcard"><h2>{customIndustry} · 입점 비용 검토</h2>
-                <p>이 업종의 매출·순익·회수기간 자동 계산은 미지원입니다. ‘입점 준비’에서 직접 확인한 계약 금액을 비교하세요.</p>
+            )}
+            {view === "posting" && (customIndustry ? <div className="fitcard"><h2>{customIndustry} · 입점 비용 검토</h2>
+                <p>이 업종의 매출·순익·회수기간 자동 계산은 미지원입니다. 지도에서 후보를 저장해 「후보 비교」에서 직접 확인한 조건을 비교하세요.</p>
                 <Button onClick={() => setView("map")}>지도에서 후보 찾기</Button>
                 <Button variant="ghost" onClick={() => setBizOpen(true)}>업종 수정</Button>
-              </div> : <PostingConsole guided drafts={postingDrafts} selection={postingSelection?.districtId === districtId ? postingSelection : undefined} districtId={districtId} onDistrictChange={setDistrictId}
+              </div> : <PostingConsole drafts={postingDrafts} selection={postingSelection?.districtId === districtId ? postingSelection : undefined} districtId={districtId} onDistrictChange={setDistrictId}
                 defaultIndustry={workIndustry?.input}
-                defaultDetailKey={(profile?.goal === "pivot" ? profile.targetIndustryDetailKey : profile?.industryDetailKey) ?? undefined}
-                industryRequest={postingIndustry} />}
-            </TrackMapFrame>
-          )}
-        </Suspense>
-        <BusinessSetup state={business} industries={industries} districts={bizDistricts} districtId={districtId}
-          open={bizOpen} onOpenChange={setBizOpen} onStart={startBusiness} onBrowse={browse} saving={saving} />
-        </WorkspaceRecordsProvider>
-      </MapHost>
-      <FounderPlanner selection={postingSelection} />
+                industryRequest={postingIndustry} />)}
+          </Suspense>
+        </div>
+      )}
+      <BusinessSetup state={business} industries={industries} districts={bizDistricts} districtId={districtId}
+        open={bizOpen} onOpenChange={setBizOpen} onStart={startBusiness} onBrowse={browse} saving={saving}
+        showChip={view === "platform" || view === "map"} />
+      </WorkspaceRecordsProvider>
       {saving && <p className="session-note" role="status">사업 정보 저장 중…</p>}
       {saveError && <p className="session-note" role="alert">{saveError}</p>}
       <span className="sr-only" aria-live="polite">{bizAnnounce}</span>

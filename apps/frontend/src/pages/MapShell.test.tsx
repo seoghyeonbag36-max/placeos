@@ -18,6 +18,10 @@ import { DEFAULT_ZOOM } from "@/components/MapHost";
 import { installFetchStub, type FetchStub, type Route } from "@/test/fetchStub";
 import { installNaverStub, removeNaverStub, type NaverStub } from "@/test/naverStub";
 import { renderOnMap } from "@/test/renderMap";
+import { goToStep } from "@/test/planSteps";
+
+// 한 페이지씩(2026-11-30 · 6-2) 단계 제목 — 건물을 고르면 「빈 층」으로 넘어가고, 나머지는 「다음」으로 간다
+const STEP = { list: "어느 건물을 볼까요?", floors: "이 건물의 어느 층이 비었어요?", look: "눈으로 확인해 볼까요?", compare: "후보를 나란히 볼까요?", done: "이 자리로 정할까요?" } as const;
 import { buildings, district, rentHeatmap, rentListing } from "@/test/fixtures";
 import type { RentHeatmap } from "@/lib/api";
 import { createPageWorkspace } from "@/lib/workspaceState";
@@ -59,8 +63,12 @@ function mountClassified() {
     { match: /\/api\/v1\/heatmap\/rent\?district=/, body: rentHeatmap("garosugil") },
     { match: /\/api\/v1\/heatmap\/buildings\?district=/, body: fc },
   ]);
+  openAtList();
   renderOnMap(<MapShell />);
 }
+
+/** 한 페이지씩(2026-11-30 · 6-2): 첫 단계 「어느 건물을 볼까요?」에 조건 · 목록이 같이 있다. 건물을 고르면 「빈 층」 단계로 넘어간다 */
+function openAtList() { window.history.replaceState(null, "", "#/explore?track=page"); }
 
 /** `withBuildings: false` 면 /heatmap/buildings 가 404 → 화면이 로컬 샘플로 폴백한다. */
 function mount(opts: { withBuildings?: boolean; rent?: RentHeatmap; floorVac?: unknown; startupFit?: unknown; onReview?: (selection: { districtId: string; buildingId: string; buildingName: string }) => void } = {}) {
@@ -86,13 +94,14 @@ function mount(opts: { withBuildings?: boolean; rent?: RentHeatmap; floorVac?: u
     );
   }
   api = installFetchStub(routes);
+  openAtList();
   return renderOnMap(<MapShell onReview={opts.onReview} />);
 }
 
 beforeEach(() => { naver = installNaverStub(); });
 // ⚠ 순서가 중요하다 — 남아 있던 패시브 이펙트를 cleanup 으로 먼저 흘려보낸 **뒤에** SDK 를
 //   걷는다. 반대로 하면 언마운트 도중 화면 코드가 `window.naver` 를 못 찾고 죽는다.
-afterEach(() => { cleanup(); removeNaverStub(); });
+afterEach(() => { cleanup(); removeNaverStub(); window.history.replaceState(null, "", "#/explore?track=page"); });
 
 const hubSelect = () => screen.getByRole("combobox", { name: "상권 선택" });
 
@@ -109,6 +118,68 @@ async function polygonMode() {
   map.setZoom(PIN_MAX_ZOOM + 1);
   naver.emit(map, "zoom_changed");
 }
+
+describe("MapShell — 한 페이지씩(2026-11-30 · 화면설계서 6판 6-2)", () => {
+  const TITLES = [STEP.list, STEP.floors, "이 층에 내 업종이 들어갈 수 있어요?", "어떻게 오고, 주변엔 뭐가 있어요?", STEP.look, STEP.compare, STEP.done];
+
+  it("일곱 단계가 이 순서로 이어지고, 건물을 고르기 전에는 「이 건물 보기」가 잠긴다 — 건물을 고르면 「빈 층」으로 넘어간다", async () => {
+    mount();
+    await screen.findByRole("button", { name: "가로수 A 후보 저장" });
+    expect(screen.getByRole("heading", { level: 2, name: TITLES[0] })).toBeTruthy();
+    expect(screen.getByText("1 / 7")).toBeTruthy();
+    // 조건(상권 · 검색 · 공실 상태 · 층)과 목록은 한 단계다 — 조건을 바꾸면 목록 · 지도가 바로 따라간다
+    expect(screen.getByRole("combobox", { name: "공실 상태 필터" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "건물 검색" })).toBeTruthy();
+    expect((document.querySelector(".stepflow-next") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("건물을 골라 주세요")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^가로수 A 카페/ }));
+    expect(await screen.findByRole("heading", { level: 2, name: TITLES[1] })).toBeTruthy();
+    for (let i = 2; i < TITLES.length; i++) {
+      await goToStep(TITLES[i]);
+      expect(screen.getByText(`${i + 1} / 7`)).toBeTruthy();
+    }
+  });
+
+  it("「← 건물 목록」으로 선택을 풀면 건물 고르기로 돌아오고, 고르기 전의 상세 단계는 건물부터 고르라고 말한다", async () => {
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /^가로수 A 카페/ }));
+    await screen.findByRole("heading", { level: 2, name: STEP.floors });
+    fireEvent.click(screen.getByRole("button", { name: "← 건물 목록" }));
+    expect(await screen.findByRole("heading", { level: 2, name: STEP.list })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^가로수 A 카페/ }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("한 페이지씩 화면은 지도를 가운데 두고 단계 패널 한 칸만 오른쪽에 세운다 — 왼쪽 칸은 비어 지도가 그 폭을 쓴다", async () => {
+    mount();
+    await screen.findByRole("button", { name: "가로수 A 후보 저장" });
+    expect(document.querySelector(".maphost")!.className).toMatch(/mh-no-left/);
+    expect(document.querySelector(".mh-right .stepflow")).not.toBeNull();
+    expect(document.querySelector(".mh-left")!.childElementCount).toBe(0);
+  });
+
+  it("건물을 고르면(지도 핀 · 목록) 접혀 있던 휴대폰 시트가 반으로 올라온다 — 이미 반 · 전체면 그대로", async () => {
+    mount();
+    await screen.findByRole("button", { name: "가로수 A 후보 저장" });
+    const grab = () => screen.getByRole("button", { name: /시트 높이 바꾸기/ });
+    const sheet = () => [...document.querySelector(".maphost")!.classList].find((c) => c.startsWith("is-sheet-"));
+    fireEvent.click(grab()); fireEvent.click(grab());       // 반 → 전체 → 접힘
+    expect(sheet()).toBe("is-sheet-peek");
+    fireEvent.click(screen.getByRole("button", { name: /^가로수 A 카페/ }));
+    await waitFor(() => expect(sheet()).toBe("is-sheet-half"));
+  });
+
+  it("주 버튼은 입점 희망서(Proposal)로 잇는다 — 샘플 자료는 잠그고 이유를 말한다(D2)", async () => {
+    const review = vi.fn();
+    mount({ onReview: review });
+    fireEvent.click(await screen.findByRole("button", { name: /^가로수 A 카페/ }));
+    await goToStep(STEP.done);
+    const cta = screen.getByRole("button", { name: "이 자리로 입점 희망서 쓰기" }) as HTMLButtonElement;
+    expect(cta.disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: /비용 확인/ })).toBeNull();
+    fireEvent.click(cta);
+    expect(review).toHaveBeenCalledWith({ districtId: "garosugil", buildingId: "g1", buildingName: "가로수 A" });
+  });
+});
 
 describe("MapShell — 후보 탐색과 비교", () => {
   beforeEach(() => {
@@ -143,10 +214,13 @@ describe("MapShell — 후보 탐색과 비교", () => {
     fireEvent.click((await screen.findByText("가로수 A")).closest("button")!);
     fireEvent.click(await screen.findByRole("button", { name: "가로수 A 1F 후보 저장" }));
     fireEvent.click(screen.getByRole("button", { name: "가로수 A 2F 후보 저장" }));
+    await goToStep(STEP.compare);
     fireEvent.click(screen.getByRole("button", { name: "후보 비교" }));
     expect(screen.getByRole("columnheader", { name: "가로수 A · 1F" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "가로수 A · 2F" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "후보 비교 닫기" }));
+    // 「저장한 후보만」 거르기는 건물 목록 단계에 있다
+    while (!screen.queryByRole("heading", { level: 2, name: STEP.list })) fireEvent.click(screen.getByRole("button", { name: "이전 단계" }));
     fireEvent.click(screen.getByRole("button", { name: "저장한 후보 2" }));
     expect(screen.getAllByText("가로수 A").length).toBeGreaterThan(0);
     expect(screen.queryByText("가로수 B")).toBeNull();
@@ -197,13 +271,18 @@ describe("MapShell — 후보 탐색과 비교", () => {
     const review = vi.fn();
     const view = mount({ onReview: review });
     fireEvent.click(await screen.findByRole("button", { name: /^가로수 A 카페/ }));
-    fireEvent.click(screen.getByRole("button", { name: "이 건물로 입점 검토 →" }));
+    await goToStep(STEP.done);
+    fireEvent.click(screen.getByRole("button", { name: "이 자리로 입점 희망서 쓰기" }));
     expect(review).toHaveBeenCalledWith({ districtId: "garosugil", buildingId: "g1", buildingName: "가로수 A" });
     view.unmount();
     mount({ withBuildings: false, onReview: review });
+    // 샘플 자료는 후보 저장도 잠겨 있다(목록 카드의 저장 버튼)
+    expect((await screen.findByRole("button", { name: "가로수길 A빌딩 후보 저장" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(await screen.findByRole("button", { name: /^가로수길 A빌딩 의류/ }));
-    expect((screen.getByRole("button", { name: "이 건물로 입점 검토 →" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "가로수길 A빌딩 후보 저장" }) as HTMLButtonElement).disabled).toBe(true);
+    await goToStep(STEP.done);
+    // 샘플 자료는 입점 희망서로 이어갈 수 없다 — 버튼이 잠기고 이유를 말한다
+    expect((screen.getByRole("button", { name: "이 자리로 입점 희망서 쓰기" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("샘플 자료는 입점 희망서로 이어갈 수 없어요")).toBeTruthy();
     expect(review).toHaveBeenCalledTimes(1);
   });
 });
@@ -254,6 +333,7 @@ describe("MapShell — API 경로", () => {
   it("3D 트윈은 건물 상세에서 눌러야 받는다 — 첫 렌더에 트윈 fetch 가 없다", async () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: /^가로수 A 카페/, pressed: false }));
+    await goToStep(STEP.look);
     expect(await screen.findByRole("button", { name: "3D 트윈으로 보기" })).toBeTruthy();
     expect(api.count(/\/twin/)).toBe(0);
   });
@@ -350,12 +430,21 @@ describe("MapShell — 임대시세는 금액으로 말한다", () => {
     expect(await screen.findByText(/고르지 않으면 건물 기준입니다/)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "2F 비용 확인" }));
     expect((screen.getByRole("radio", { name: "2F 비용 확인" }) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText(/로 계산합니다/).textContent).toContain("2F");
-    fireEvent.click(screen.getByRole("button", { name: "2F로 입점 검토 →" }));
+    expect(screen.getByText(/로 이어갑니다/).textContent).toContain("2F");
+    await goToStep(STEP.done);
+    expect(screen.getByText(/2F\(월/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "이 자리로 입점 희망서 쓰기" }));
     expect(review).toHaveBeenLastCalledWith({ districtId: "garosugil", buildingId: "g3", buildingName: "가로수 C", unitId: "vfu-g3-2" });
-    // 층 선택을 풀면 종전대로 건물 기준
+    // 층 선택을 풀면 종전대로 건물 기준 — 「빈 층」 단계로 돌아가 풀고 다시 이어간다
+    fireEvent.click(screen.getByRole("button", { name: "이전 단계" }));
+    fireEvent.click(screen.getByRole("button", { name: "이전 단계" }));
+    fireEvent.click(screen.getByRole("button", { name: "이전 단계" }));
+    fireEvent.click(screen.getByRole("button", { name: "이전 단계" }));
+    fireEvent.click(screen.getByRole("button", { name: "이전 단계" }));
+    expect(screen.getByRole("heading", { level: 2, name: STEP.floors })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "층 선택 해제" }));
-    fireEvent.click(screen.getByRole("button", { name: "이 건물로 입점 검토 →" }));
+    await goToStep(STEP.done);
+    fireEvent.click(screen.getByRole("button", { name: "이 자리로 입점 희망서 쓰기" }));
     expect(review).toHaveBeenLastCalledWith({ districtId: "garosugil", buildingId: "g3", buildingName: "가로수 C" });
   });
 
@@ -462,12 +551,16 @@ describe("MapShell — 화면설계서 2판", () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: /^가로수 A 카페/ }));
     expect(screen.getByRole("button", { name: "← 건물 목록" })).toBeTruthy();
+    // 검색칸은 목록 단계에 있다 — 건물을 고른 채 거기로 돌아가도 선택은 남는다
+    fireEvent.click(screen.getByRole("button", { name: "이전 단계" }));
     const search = screen.getByRole("textbox", { name: "건물 검색" });
     search.focus();
     fireEvent.keyDown(search, { key: "Escape" });
-    expect(screen.getByRole("button", { name: "← 건물 목록" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^가로수 A 카페/ }).getAttribute("aria-pressed")).toBe("true");
+    // 검색칸 밖의 Esc 는 한 겹 닫는다 — 선택을 풀고 건물 고르기에 머문다
     fireEvent.keyDown(document.body, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("button", { name: "← 건물 목록" })).toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: /^가로수 A 카페/ }).getAttribute("aria-pressed")).toBe("false"));
+    expect(screen.getByRole("heading", { level: 2, name: STEP.list })).toBeTruthy();
   });
 
   it("PG-07 고른 건물은 호버를 떼도 강조가 남고, 도형을 다시 만들어도 강조가 다시 입혀진다", async () => {
@@ -482,7 +575,8 @@ describe("MapShell — 화면설계서 2판", () => {
     await waitFor(() => expect(g1().options.strokeWeight).toBe(4));
     expect(naver.map()!.moves.some((m) => m.kind === "panTo")).toBe(true);
 
-    // 조건을 바꿔 도형을 새로 만들어도(1동만 남김) 고른 건물 강조가 유지된다.
+    // 조건을 바꿔 도형을 새로 만들어도(1동만 남김) 고른 건물 강조가 유지된다 — 조건은 목록 단계에 있다.
+    fireEvent.click(screen.getByRole("button", { name: "이전 단계" }));
     fireEvent.change(screen.getByRole("combobox", { name: "공실 상태 필터" }), { target: { value: "empty" } });
     await waitFor(() => expect(naver.live().filter((o) => o.kind === "Polygon")).toHaveLength(1));
     expect(g1().options.strokeWeight).toBe(4);

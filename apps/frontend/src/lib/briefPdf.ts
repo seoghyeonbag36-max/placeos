@@ -170,7 +170,14 @@ function newPage(): { c: HTMLCanvasElement; g: Ctx } {
 }
 
 /** 양식을 A4 쪽들로 그린다(넘치면 다음 쪽 · 한 칸 묶음은 쪽에서 자르지 않는다) */
-export function drawBriefPages(model: BriefSection[], opt: { date?: Date; signer?: string } = {}): HTMLCanvasElement[] {
+export interface FormPagesOptions {
+  date?: Date; signer?: string;
+  /** 머리 제목 · 한 줄 설명 · 「확인해 주세요」 글 — 안 주면 입점 희망서 것 */
+  title?: string; subtitle?: string; notes?: readonly string[];
+  /** 맨 아래에 「건물주 확인 (서명)」 줄을 더한다 — 건물주가 읽었다는 표시(2026-11-29 Plan 사전 안내서) */
+  ownerAck?: boolean;
+}
+export function drawBriefPages(model: BriefSection[], opt: FormPagesOptions = {}): HTMLCanvasElement[] {
   const date = opt.date ?? new Date();
   const pages = [newPage()];
   let cur = pages[0];
@@ -178,9 +185,9 @@ export function drawBriefPages(model: BriefSection[], opt: { date?: Date; signer
   const next = () => { cur = newPage(); pages.push(cur); y = PX(MT); };
   let g = cur.g;
   g.textAlign = "center"; g.fillStyle = INK; font(g, 22, true);
-  g.fillText("입 점 희 망 서", PW / 2, y + PT(22) * 0.6); y += PT(22) * 1.35;
+  g.fillText(opt.title ?? "입 점 희 망 서", PW / 2, y + PT(22) * 0.6); y += PT(22) * 1.35;
   font(g, 9); g.fillStyle = MUTED;
-  g.fillText("공실 계약을 위해 창업자가 건물주에게 건네는 최소한의 정보예요   ·   PlaceOS 양식", PW / 2, y + PT(9) * 0.6);
+  g.fillText(opt.subtitle ?? "공실 계약을 위해 창업자가 건물주에게 건네는 최소한의 정보예요   ·   PlaceOS 양식", PW / 2, y + PT(9) * 0.6);
   y += PT(9) * 1.6 + PX(2);
   g.textAlign = "left";
 
@@ -237,8 +244,8 @@ export function drawBriefPages(model: BriefSection[], opt: { date?: Date; signer
 
   font(cur.g, 8.5);
   const nlh = PT(8.5) * 1.45, ind = PX(3.4);
-  const wrapped = BRIEF_NOTES.map((t) => wrapText((s) => cur.g.measureText(s).width, t, WIDTH - ind));
-  const notesH = PT(9.5) * 1.8 + wrapped.reduce((t, w) => t + w.length * nlh + PX(0.6), 0) + PX(9);
+  const wrapped = (opt.notes ?? BRIEF_NOTES).map((t) => wrapText((s) => cur.g.measureText(s).width, t, WIDTH - ind));
+  const notesH = PT(9.5) * 1.8 + wrapped.reduce((t, w) => t + w.length * nlh + PX(0.6), 0) + PX(9) + (opt.ownerAck ? PX(10) : 0);
   if (y + notesH > YMAX) next();
   g = cur.g;
   font(g, 9.5, true); g.fillStyle = INK; g.fillText("확인해 주세요", X0, y + PT(9.5) * 0.6); y += PT(9.5) * 1.8;
@@ -251,6 +258,10 @@ export function drawBriefPages(model: BriefSection[], opt: { date?: Date; signer
   y += PX(6);
   font(g, 10); g.fillStyle = INK; g.textAlign = "right";
   g.fillText(`작성일   ${date.getFullYear()}년  ${date.getMonth() + 1}월  ${date.getDate()}일              작성자   ${opt.signer?.trim() || "____________________"}   (서명)`, X0 + WIDTH, y);
+  if (opt.ownerAck) {
+    y += PX(10);
+    g.fillText("건물주 확인   읽고 알았어요   확인일 ____년 ____월 ____일          건물주 ____________________   (서명)", X0 + WIDTH, y);
+  }
   g.textAlign = "left";
   pages.forEach((p, i) => {
     font(p.g, 8.5); p.g.fillStyle = LINE; p.g.textAlign = "center";
@@ -300,8 +311,14 @@ export interface BriefPdf { blob: Blob; name: string; pages: Blob[] }
 
 /** 양식 값 → PDF(쪽 그림 Blob 들도 같이 — 미리보기에 같은 그림을 쓴다) */
 export async function makeBriefPdf(v: BriefValues, date = new Date()): Promise<BriefPdf> {
+  return makeFormPdf(briefPdfModel(v), briefPdfName(v, date), "입점 희망서", { date, signer: v.name });
+}
+
+/** 칸 묶음 → PDF — 입점 희망서 말고 같은 양식 틀을 쓰는 문서(Plan 「건물주 사전 안내서」)도 이 길로 만든다 */
+export async function makeFormPdf(model: BriefSection[], name: string, pdfTitle: string, opt: FormPagesOptions = {}): Promise<BriefPdf> {
+  const date = opt.date ?? new Date();
   if (document.fonts?.ready) await document.fonts.ready;
-  const canvases = drawBriefPages(briefPdfModel(v), { date, signer: v.name });
+  const canvases = drawBriefPages(model, { ...opt, date });
   const pages: Blob[] = [];
   const images: PdfImage[] = [];
   for (const c of canvases) {
@@ -309,7 +326,7 @@ export async function makeBriefPdf(v: BriefValues, date = new Date()): Promise<B
     pages.push(blob);
     images.push({ bytes: new Uint8Array(await blob.arrayBuffer()), width: c.width, height: c.height });
   }
-  return { blob: buildPdf(images, "입점 희망서", date), name: briefPdfName(v, date), pages };
+  return { blob: buildPdf(images, pdfTitle, date), name, pages };
 }
 
 /** 컴퓨터에 저장 — Chrome · Edge 는 「다른 이름으로 저장」 창(폴더를 고른다), 그 밖은 내려받기 폴더.

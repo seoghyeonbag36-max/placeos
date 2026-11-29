@@ -2,10 +2,9 @@
 import { expect, it } from "vitest";
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { installFetchStub, type ApiCall } from "@/test/fetchStub";
-import { district, postings } from "@/test/fixtures";
-import type { IndustryDetail, IndustryEconomics } from "@/lib/api";
-import PostingConsole from "@/pages/PostingConsole";
+import { installFetchStub } from "@/test/fetchStub";
+import { district } from "@/test/fixtures";
+import type { IndustryDetail } from "@/lib/api";
 import BusinessSetup from "@/components/BusinessSetup";
 import { IndustryCompetitionPanel, IndustryOperatingFields } from "./IndustryDetailFields";
 
@@ -19,13 +18,6 @@ const option: IndustryDetail = {
     { key: "price", label: "객실 단가", unit: "만원", min: 0, max: 100000 },
   ],
 };
-const economics: IndustryEconomics = {
-  detail_key: option.key, label: option.label, status: "calculated", required_inputs: [], input_fields: option.fields,
-  assumptions: { capacity: 10, utilization: .5, days: 30, price: 10 }, provenance: { capacity: "user_input" },
-  source: "user_input_scenario", note: "사용자 입력에 따른 조건부 계산입니다.", formula: "객실 수 × 점유율 × 영업일 × 단가",
-  monthly_revenue: 1500, monthly_cost: 600, monthly_surplus: 900, break_even_revenue: 375, payback_months: 1.1,
-};
-
 // 동작 검증용 합성 응답. 실제 통계값 검증은 백엔드 계약 테스트에서 수행한다.
 const benchmarkOption: IndustryDetail = { ...option, benchmark: {
   values: {
@@ -85,34 +77,8 @@ it("한식 평균이 연결되면 버튼으로 빈칸을 채우고 입력한 좌
   expect((screen.getByRole("spinbutton", { name: /좌석 이용률/ }) as HTMLInputElement).value).toBe("");
 });
 
-it("숙박 운영 입력을 API로 보내고 결과 출처를 표시하며 수정 시 이전 계산을 걷는다", async () => {
-  const api = installFetchStub([
-    { match: /\/ai\/industry-details$/, body: { details: [option] } },
-    { match: /\/commercial-districts$/, body: [district("garosugil")] },
-    { match: /\/garosugil\/postings$/, body: postings("garosugil", 1) },
-    { match: /\/ai\/simulate-revenue$/, body: (_m: RegExpExecArray, call: ApiCall) => {
-      const input = call.body as { operating_inputs?: Record<string, number> };
-      const ready = Object.keys(input.operating_inputs ?? {}).length === 4;
-      return { district_id: "garosugil", unit_id: "garosugil-u1", industry_type: option.label, scenarios: {},
-        source: "user_input_scenario", calculation_status: ready ? "calculated" : "needs_inputs",
-        economics: ready ? economics : { ...economics, status: "needs_inputs", required_inputs: option.fields, monthly_revenue: null } };
-    } },
-  ]);
-  render(<PostingConsole defaultIndustry="숙박" defaultDetailKey="lodging_hotel" />);
-  await screen.findByText(/필요한 입력:/);
-  expect(screen.queryByText("세 전략 모두 회수되지 않는다")).toBeNull();
-  for (const [label, value] of [["객실 수", "10"], ["객실 점유율", "0.5"], ["영업일", "30"], ["객실 단가", "10"]]) {
-    fireEvent.change(screen.getByRole("spinbutton", { name: new RegExp(`^${label}`) }), { target: { value } });
-  }
-  fireEvent.click(screen.getByRole("button", { name: "시뮬레이션" }));
-  await screen.findByText("1.1개월");
-  expect(screen.getByText(/입력 출처: 직접 입력/)).toBeTruthy();
-  expect(api.matching(/\/ai\/simulate-revenue$/).slice(-1)[0]?.body).toMatchObject({
-    industry_detail_key: option.key, operating_inputs: economics.assumptions,
-  });
-  fireEvent.change(screen.getByRole("spinbutton", { name: /객실 점유율/ }), { target: { value: "0.4" } });
-  expect(screen.queryByText("1.1개월")).toBeNull();
-});
+// 「숙박 운영 입력을 API로 보내고 결과 출처를 표시하며 수정 시 이전 계산을 걷는다」는 뺐다 — 2026-11-29 사용자 지시로 Plan 의 왼쪽 입력 칸(세부 업종 · 운영 조건)이 없어졌다.
+// 업종 세부 입력칸 자체(IndustryDetailSelect · IndustryOperatingFields)는 위 테스트가 그대로 지킨다.
 
 it("원천자료가 없는 전시·공연을 경쟁점 0곳으로 표시하지 않는다", async () => {
   installFetchStub([{ match: /\/ai\/industry-competition\?/, body: {

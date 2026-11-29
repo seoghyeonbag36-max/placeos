@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlaceOS 화면설계서 6판 — 트랙을 한 페이지씩 (Proposal · Plan 지도 없이 / Platform · Page 지도와 함께)</title>
+<style>
+:root{--ink:#191F28;--sub:#4E5968;--mute:#8B95A1;--line:#E5E8EB;--bg:#F9FAFB;--card:#fff;--blue:#3182F6;--blue-soft:#E8F3FF;
+  --platform:#0F766E;--page:#7B3FB0;--proposal:#7E2F53;--plan:#B4308F;--warn:#B54708;--warn-soft:#FFF4E5;--ok:#067647;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.65 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1120px;margin:0 auto;padding:40px 20px 120px}
+h1{font-size:30px;line-height:1.3;margin:0 0 8px;letter-spacing:-.02em}
+h2{font-size:22px;margin:56px 0 6px;letter-spacing:-.01em}
+h3{font-size:16px;margin:28px 0 6px}
+p{margin:6px 0}
+.lede{color:var(--sub);max-width:760px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:20px 0;font-size:13px}
+.meta div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.meta b{display:block;color:var(--mute);font-weight:600;font-size:12px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px;margin:10px 0}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#F2F4F6;color:var(--sub);font-size:12.5px}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;background:#F2F4F6;color:var(--sub)}
+.tag.ok{background:#ECFDF3;color:var(--ok)}.tag.warn{background:var(--warn-soft);color:var(--warn)}.tag.no{background:#FEE4E2;color:#B42318}
+.callout{border-left:4px solid var(--blue);background:var(--blue-soft);border-radius:0 12px 12px 0;padding:12px 16px;margin:14px 0}
+.callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+.callout b{display:block;margin-bottom:2px}
+code{background:#F2F4F6;border-radius:6px;padding:1px 6px;font-size:12.5px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.card h3{margin-top:0}
+ol.steps{margin:8px 0;padding-left:20px}
+ol.steps li{margin:3px 0}
+/* ── 프로토타입 ── */
+.lab{display:grid;grid-template-columns:240px 1fr;gap:20px;margin-top:16px;align-items:start}
+@media(max-width:820px){.lab{grid-template-columns:1fr}}
+.ctl{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:grid;gap:8px;position:sticky;top:12px}
+.ctl h4{margin:6px 0 0;font-size:12px;color:var(--mute)}
+.seg{display:grid;gap:6px}
+.seg button{font:inherit;font-size:14px;text-align:left;padding:9px 12px;border:1px solid var(--line);background:#fff;border-radius:12px;cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--c,var(--blue));background:color-mix(in srgb,var(--c,var(--blue)) 9%,#fff);font-weight:700}
+.seg small{display:block;color:var(--mute);font-weight:400;font-size:12px}
+.seg.two{grid-template-columns:1fr 1fr}
+.stage{display:grid;place-items:center;background:#E9ECF0;border-radius:var(--radius);padding:24px;min-height:720px}
+.phone{width:375px;height:700px;background:#fff;border-radius:34px;border:8px solid #1F2937;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.desk{width:100%;max-width:820px;height:560px;background:#fff;border-radius:14px;border:1px solid #CBD2D9;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+.bar button{font:inherit;border:0;background:none;font-size:20px;cursor:pointer;color:var(--sub);width:32px;height:32px;border-radius:50%}
+.bar button:disabled{opacity:.25;cursor:default}
+.bar button:not(:disabled):hover{background:#F2F4F6}
+.prog{flex:1;height:4px;background:#EEF0F3;border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--c);width:0;transition:width .25s}
+.cnt{font-size:12px;color:var(--mute);min-width:34px;text-align:right}
+.body{flex:1;overflow:auto;padding:12px 22px 20px}
+.body h5{font-size:23px;line-height:1.35;margin:10px 0 6px;letter-spacing:-.02em}
+.body .hint{color:var(--sub);font-size:14px;margin:0 0 18px}
+.fld{display:grid;gap:6px;margin:12px 0}
+.fld label{font-size:13px;color:var(--sub);font-weight:600}
+.fld input,.fld select{font:inherit;border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;background:#fff;width:100%}
+.fld input:focus{outline:0;border-color:var(--c)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:inherit;font-size:14px;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;cursor:pointer}
+.chips button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,#fff);font-weight:700;color:var(--c)}
+.src{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;line-height:18px;background:#FEF3E2;color:#B45309;margin-left:4px;vertical-align:1px}
+.ref{font-size:12.5px;color:var(--sub);background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:7px 10px;margin-top:6px}
+.res{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.res.sel{border-color:var(--c);background:color-mix(in srgb,var(--c) 7%,#fff)}
+.res b{font-size:15px}
+.cta{padding:12px 18px 18px;display:grid;gap:8px;background:linear-gradient(#fff0,#fff 30%)}
+.cta button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:14px;padding:15px;background:var(--c);color:#fff;cursor:pointer}
+.cta button.ghost{background:none;color:var(--sub);font-weight:600;font-size:14px;padding:6px}
+.map{position:absolute;inset:0;background:
+  linear-gradient(90deg,#fff3 1px,transparent 1px) 0 0/38px 38px,linear-gradient(#fff3 1px,transparent 1px) 0 0/38px 38px,#DDE7E0}
+.map .road{position:absolute;background:#fff;opacity:.9}
+.pin{position:absolute;transform:translate(-50%,-100%);background:#fff;border:2px solid var(--c);color:var(--c);border-radius:10px;padding:2px 8px;font-size:11.5px;font-weight:800;box-shadow:0 2px 6px #0003;white-space:nowrap}
+.pin.on{background:var(--c);color:#fff}
+.mapwrap{position:absolute;inset:0}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px #0003;display:flex;flex-direction:column;max-height:78%}
+.sheet.side{left:0;right:auto;top:0;width:340px;max-height:none;border-radius:0;box-shadow:6px 0 20px #0002}
+.grab{width:38px;height:4px;background:#D1D6DB;border-radius:4px;margin:8px auto 0}
+.sheet.side .grab{display:none}
+.chiprow{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
+.chiprow span{background:#fff;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;box-shadow:0 1px 4px #0003}
+.chiprow span.on{background:var(--c);color:#fff}
+.stage.deskmode .chiprow{left:352px}
+.note{font-size:12.5px;color:var(--mute);margin-top:10px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h1>PlaceOS 화면설계서 6판 — 트랙을 한 페이지씩</h1>
+<p class="lede">5판이 흐름 앱(<code>#/…</code>)을 「한 화면 한 질문」으로 바꿨다면, 6판은 지도 탐색(<code>#/explore</code>)의 네 트랙을 같은 원칙으로 바꾼다.
+<b>6-1</b> Proposal · Plan 은 지도 오버레이를 없애고 한 페이지씩 넘어가는 화면으로. <b>6-2</b> Platform · Page 는 지도를 남긴 채 한 번에 한 질문만 묻는 화면으로.
+아래 「프로토타입」에서 네 트랙을 눌러 넘겨 볼 수 있다.</p>
+
+<div class="meta">
+  <div><b>판</b>6판 · 2026-11-29 · <span class="tag warn">설계안 — 구현 전 · 사용자 승인 필요</span></div>
+  <div><b>바꾸는 것</b>지도 탐색 네 트랙(Platform · Page · Proposal · Plan)의 화면 구성 · 진행 방식</div>
+  <div><b>그대로인 것</b>데이터 규칙 · 근거 표기 · 직거래 규칙 · 레일의 네 트랙 · 랜딩 네 질문 · 진입로</div>
+  <div><b>기준 화면</b>모바일 375×812 · 데스크톱 1440×900</div>
+  <div><b>참고</b>토스 UX(한 화면 한 질문 · 하단 고정 버튼 · 진행 표시) · 원티드 Montage(카드 · 바텀시트 · 필터 칩) — 근거는 5판 §3</div>
+</div>
+
+<div class="callout warn"><b>구현과 다른 점 (2026-11-30 · 6-1 · 6-2 · D2 승인 후)</b>
+이 설계서는 설계안이다. 구현은 <a href="decision-step-pages-proposal-plan-2026-11-30.md">docs/decision-step-pages-proposal-plan-2026-11-30.md</a> 를 따른다 —
+Page 는 G1 · G2 를 한 단계로 합친 <b>7단계</b>, Platform 은 S1 을 S2 에 합친 <b>6단계</b>, Platform · Page 의 패널은 왼쪽 340px 가 아니라 <b>오른쪽 칸 하나</b>, 「나가기(×)」는 두지 않았고, 시트 세 높이 · 핀을 누르면 반으로 올라오는 동작은 구현 전이다.</div>
+
+<h2 id="s0">0. 한눈에</h2>
+<table>
+<tr><th>트랙</th><th>지도</th><th>화면 틀</th><th>단계 수</th><th>한 화면이 묻는 것</th></tr>
+<tr><td><b style="color:var(--platform)">Platform</b></td><td><span class="tag ok">남김</span> 무대로</td><td>지도 + 바텀시트(모바일) · 왼쪽 패널(데스크톱)</td><td>7</td><td>업종 → 상권 → 상권의 성격 → 누가·언제 → 밖의 평판 → 어울리는 업종 → 결론</td></tr>
+<tr><td><b style="color:var(--page)">Page</b></td><td><span class="tag ok">남김</span> 무대로</td><td>지도 + 바텀시트 · 왼쪽 패널</td><td>8 (G2 는 반복)</td><td>조건 → 건물 → 빈 층 → 들어갈 수 있나 → 가는 길·주변 → 눈으로 보기 → 후보 비교 → 결론</td></tr>
+<tr><td><b style="color:var(--proposal)">Proposal</b></td><td><span class="tag no">없앰</span></td><td>전체 화면 한 페이지 · 가운데 한 단(최대 640px)</td><td>9</td><td>자리 → 업종 → 얼마 → 언제 → 영업 모습 → 공사·설비 → 계약하는 사람 → 확인 → PDF</td></tr>
+<tr><td><b style="color:var(--plan)">Plan</b></td><td><span class="tag no">없앰</span></td><td>전체 화면 한 페이지 · 3D 는 넓게</td><td>11</td><td>자리 → 분위기 → 3D 배치 → 공사 범위 → 메뉴 → 운영 → 계약 때 상의한 것 → 결과 → 결정 → 알릴 것 → PDF</td></tr>
+</table>
+
+<h2 id="s1">1. 6-1 이 유효한가 — 판단</h2>
+<div class="callout"><b>결론: 유효하다. 단 「좋아진다」는 말은 잴 때까지 하지 않는다.</b>
+유효하다고 보는 근거는 화면이 하는 일이지 측정값이 아니다. 퍼널 계측(5판 U2)은 아직 배선되지 않아 개선을 주장할 수치가 없다.</div>
+<table>
+<tr><th>근거</th><th>Proposal</th><th>Plan</th></tr>
+<tr><td>지도가 하는 일이 있나</td><td><span class="tag ok">없다</span> 양식 칸 ~30개 · PDF 미리보기. 지도는 뒤에 깔린 장식이었다(자리는 Page 에서 이미 정해 넘어온다)</td><td><span class="tag ok">거의 없다</span> 월세 칩 몇 개뿐. 인테리어 3D · 메뉴 표 · 결과 카드는 모두 지도와 무관</td></tr>
+<tr><td>지도가 방해하나</td><td>패널 폭이 좁아 양식 한 줄이 두 줄로 꺾이고 PDF 미리보기를 별도 대화상자로 띄워야 했다</td><td>3D 편집기 · 메뉴 표가 좁은 패널에 갇힌다. 한 쪽에 질문 4~6개가 겹친다(5판이 지적한 문제 그대로)</td></tr>
+<tr><td>토스식 단계화가 맞나</td><td><span class="tag ok">맞다</span> 칸마다 「왜 묻는지」가 다르고 앞 단계 값으로 미리 채워진다(출처 칩)</td><td><span class="tag ok">맞다</span> 정하는 순서가 이미 직선이다: 꾸미기 → 메뉴 → 계산 → 결정 → 알림</td></tr>
+<tr><td>잃는 것</td><td>양식 전체를 한눈에 훑기 → <b>마지막 「확인」 페이지가 요약 한 장으로 대신한다</b></td><td>쪽 사이를 자유롭게 오가기 → <b>진행 막대를 눌러 앞 단계로 돌아가고, 값은 그대로 남는다</b></td></tr>
+</table>
+<h3>성공을 어떻게 아나 (KPI 규칙 1·2·4)</h3>
+<ul>
+<li>비교 기준은 <b>지금의 패널 방식</b>이다. 화면마다 진입 · 응답 · 이탈을 <code>client:step_*</code> 표본으로 남기고(5판 §1-5 와 같은 창구), 새 방식과 종전 방식의 <b>차이</b>와 n · 신뢰구간으로만 판정한다. 구간이 겹치면 「구분 불가」.</li>
+<li>첫 지표: Proposal 시작 대비 <b>PDF 저장 완료율</b> · 시작부터 저장까지 걸린 시간 · 단계별 이탈. Plan: 시작 대비 「건물주 공유 PDF」 저장 완료율.</li>
+<li>계측이 들어가기 전에는 「한 페이지씩이라 더 쉬워졌다」를 문서 · 랜딩 · 보고서에 쓰지 않는다.</li>
+</ul>
+
+<h2 id="s2">2. 6-2 가 유효한가 — 판단</h2>
+<div class="callout"><b>결론: 지도를 남기는 조건으로 유효하다. 다만 Page 는 일직선이 아니다.</b>
+Platform · Page 는 「어디」를 고르는 일이라 지도가 질문의 일부다(5판 §1-4 「지도는 어디를 고를 때만」). 그래서 지도는 무대로 두고 <b>질문만 한 번에 하나씩 시트로 묻는다</b>.</div>
+<table>
+<tr><th></th><th>Platform</th><th>Page</th></tr>
+<tr><td>지도의 역할</td><td>상권 외곽선 · 업종별 순위 상권 점. 「상권」을 고를 때 질문 자체</td><td>건물 · 층 핀과 폴리곤 · 4개 레이어(공실 · 임대시세 · 유동인구 · 인구밀도). 건물을 고를 때 질문 자체</td></tr>
+<tr><td>직선으로 되나</td><td>대체로 된다(업종 → 상권 → 소개 → 근거 → 결론). 상권 나란히 보기는 S2 의 곁가지</td><td><b>G2(건물 고르기)는 반복한다</b> — 건물을 보다가 다른 건물로 돌아간다. 나머지(G3~G8)는 한 건물에 대한 직선</td></tr>
+<tr><td>위험</td><td>상권 소개가 길어 한 화면에 안 담긴다 → S3~S5 로 쪼갠다</td><td>지도를 만지는 동안 시트가 가리면 안 된다 → 시트는 <b>접힘 · 반 · 전체</b> 세 높이, 지도 핀을 누르면 시트가 반으로 올라온다</td></tr>
+</table>
+<div class="callout warn"><b>두 트랙의 지도는 「오버레이」가 아니라 「무대」다</b>
+지금은 패널이 지도 위에 얹히고 지도가 패널 폭만큼 잘린다(칸 배치). 6-2 는 지도를 화면 전체에 깔고 시트 하나만 올린다. 지도 카메라 · 레이어 · 후보 저장 상태는 <code>MapHost</code> 가 그대로 지킨다(탭을 옮겨도 지도는 하나).</div>
+
+<h2 id="s3">3. 공통 프레임</h2>
+<div class="cols">
+<div class="card"><h3>페이지 틀 (Proposal · Plan)</h3>
+<ol class="steps">
+<li><b>상단</b>: ← 뒤로 · 진행 막대(눌러서 앞 단계로) · 「3 / 9」 · 나가기(×, 지금까지 적은 것은 이 탭에 남는다)</li>
+<li><b>본문</b>: 질문 한 줄(해요체 · 큰 글씨 23px) → 한 줄 설명 → 입력 1~2개 → 「PlaceOS 값」 참고 줄</li>
+<li><b>하단 고정 버튼</b>: 「다음」 하나. 필수 칸이 비면 비활성 + 이유 한 줄. 보조 「건너뛰기」는 선택 단계에만</li>
+<li>데스크톱: 가운데 한 단(최대 640px). 오른쪽에 「지금까지 적은 것」 요약 카드를 붙인다(1100px 이상일 때만)</li>
+<li>모바일: 하단 탭 숨김. 키보드가 열려도 하단 버튼이 입력 위로 올라온다</li>
+</ol></div>
+<div class="card"><h3>시트 틀 (Platform · Page)</h3>
+<ol class="steps">
+<li><b>지도</b>가 화면 전체. 위에 필터 칩 줄(레이어 · 층 · 업종)</li>
+<li><b>시트</b> 한 장: 질문 한 줄 + 답할 것 하나 + 하단 「다음」. 높이 세 단계(접힘 56px · 반 · 전체)</li>
+<li>시트 머리의 진행 표시는 페이지 틀과 같다(3 / 7). 뒤로 가면 지도 카메라도 그 단계의 위치로 돌아간다</li>
+<li>데스크톱: 시트 대신 <b>왼쪽 340px 패널</b>(지금의 칸 배치와 같은 폭) — 질문 · 시트 내용은 똑같다</li>
+<li>지도를 만지는 중에는 시트를 접는다(핀을 누르면 반으로 올라온다)</li>
+</ol></div>
+<div class="card"><h3>말투 · 컴포넌트</h3>
+<ul>
+<li>해요체 · 체감 단위 먼저(「월 250만 원」보다 「하루 몇 개」) — 5판 §4 용어 치환표를 그대로 쓴다</li>
+<li>출처 칩 · 근거 표기(§8) · L16(PlaceOS 가 계산한 값은 참고 줄에만) 은 그대로</li>
+<li>새로 만드는 컴포넌트: <code>StepPage</code>(틀) · <code>StepSheet</code>(시트) · <code>useStepFlow</code>(단계 · 주소 · 값 보존). 입력 칸 · 선택지 · 칩은 기존 <code>design/components</code></li>
+<li>접근성: 단계 제목에 초점 이동 · <code>aria-current="step"</code> · 하단 버튼 <code>aria-disabled</code> + 이유 연결 · 시트는 접힘에서도 머리가 읽힌다</li>
+</ul></div>
+</div>
+
+<h2 id="s4">4. 트랙별 단계</h2>
+
+<h3 style="color:var(--proposal)">Proposal — 9단계 · 지도 없음</h3>
+<p>지금 한 장짜리 양식(①~⑥ · 약 30칸)을 질문 단위로 나눈다. 입점 희망서 PDF 의 칸 · 문구는 <code>lib/briefPdf.ts</code> 가 단일 출처라 바뀌지 않는다.</p>
+<table>
+<tr><th>#</th><th>질문</th><th>칸</th><th>미리 채우는 값 (출처 칩)</th><th>필수</th></tr>
+<tr><td>P0</td><td>이 자리로 희망서를 쓸까요?</td><td>건물 · 주소 · 층 · 호실 · 면적</td><td>Page 에서 고른 자리 · 건물주 확인 매물이 같은 층에 있으면 그 값 <span class="src">Page</span></td><td>건물 · 층</td></tr>
+<tr><td>P1</td><td>어떤 가게를 열어요?</td><td>업종 · 주로 파는 것 · 개인 / 가맹</td><td>흐름의 업종 · Plan 메뉴 이름(있으면)</td><td>업종</td></tr>
+<tr><td>P2</td><td>얼마를 바라세요?</td><td>보증금 · 월세 · 관리비 · 부가세</td><td>흐름의 월세 상한 · 보증금. 건물주가 적은 값은 <b>참고 줄에만</b>(L16)</td><td>보증금 · 월세</td></tr>
+<tr><td>P3</td><td>언제부터 쓰고 싶으세요?</td><td>계약 기간 · 입주 희망일 · 영업 시작 · 무상 임대</td><td>—</td><td>기간 · 연 · 월</td></tr>
+<tr><td>P4</td><td>가게는 어떻게 운영돼요?</td><td>영업 시간 · 쉬는 날 · 냄새·소음 · 신고·허가</td><td>Plan 의 하루 영업 시간(참고)</td><td>—</td></tr>
+<tr><td>P5</td><td>건물에 손댈 일이 있나요?</td><td>필요 설비 · 공사·간판 · 공사 기간 · 원상복구</td><td>건물주가 적은 설비(참고 줄)</td><td>—</td></tr>
+<tr><td>P6</td><td>누가 계약하세요?</td><td>계약 주체 · 상호 · 이름 · 연락처 · 계약 방법</td><td>흐름의 목적(창업 → 예비 창업자) · 계정 이메일은 켤 때만</td><td>주체 · 방법</td></tr>
+<tr><td>P7</td><td>건물주에게 더 하고 싶은 말이 있나요?</td><td>기타 사항(300자)</td><td>—</td><td>선택 · 건너뛰기 있음</td></tr>
+<tr><td>P8</td><td>이대로 만들까요? <small>(확인 · 결론 화면)</small></td><td>한 장 요약 · 빈 칸 목록(눌러서 그 단계로) · 「확인해 주세요」 4줄</td><td>—</td><td>필수 10칸 충족</td></tr>
+<tr><td>P9</td><td>저장하고 건물주에게 건네세요 <small>(결과 화면)</small></td><td>PDF 쪽 미리보기(전체 폭) · 새 탭에서 열기 · 컴퓨터에 저장</td><td>—</td><td>—</td></tr>
+</table>
+<ul>
+<li>시작 전 한 번: 「PlaceOS 에 입력한 정보로 채울게요」(지금의 자동 채우기 버튼) — 누를 때만 채운다. 누르지 않으면 모든 칸이 비어 시작한다.</li>
+<li>「매칭 · 계약 현황」은 단계가 아니라 <b>P9 다음 화면</b>(또는 상단 보조 링크)이다 — 문의 · 방문 · 조건 제안이 어디까지 왔는지 목록 한 장.</li>
+<li>미리보기는 대화상자(<code>&lt;dialog&gt;</code>)가 아니라 한 페이지다 → 지도 패널 때문에 필요했던 Esc 양보 처리가 사라진다.</li>
+</ul>
+
+<h3 style="color:var(--plan)">Plan — 11단계 · 지도 없음 · 계약 이후</h3>
+<table>
+<tr><th>#</th><th>질문</th><th>무엇을 하나</th><th>재료 · 연결</th></tr>
+<tr><td>N0</td><td>계약하신 자리가 맞나요?</td><td>자리 확인(바꿀 수 있다) · 이 서비스가 하는 일 한 줄(꾸미기 → 메뉴 → 계산 → 결정 → 건물주에게 알리기)</td><td>Page / Proposal 에서 넘어온 자리. 없으면 자리 목록에서 고른다(지금의 「계약한 자리」 선택)</td></tr>
+<tr><td>N1</td><td>어떤 분위기로 꾸밀까요?</td><td>공간 키워드 칩 · 가격대 방향(고급화 / 가성비 / 기능중심)</td><td>업종 기본 키워드(규칙 · 근거 아님 표기 그대로)</td></tr>
+<tr><td>N2</td><td>가구를 직접 놓아 보세요</td><td>3D 디지털 트윈 편집 — <b>이 단계만 화면 전체를 쓴다</b>(평면 · 3D 전환)</td><td><code>InteriorTwin</code> · 테이블 · 의자 디자인</td></tr>
+<tr><td>N3</td><td>공사는 어디까지 하세요?</td><td>공사 범위 · 기존 화장실 · 보존할 구조·제약</td><td>→ 건물주 안내서 ②③에 들어간다</td></tr>
+<tr><td>N4</td><td>어떤 메뉴를 파세요?</td><td>대표 메뉴 판매가 · 원가(재료값) · 판매 비중. 「업종 평균으로 채우기」(누를 때만)</td><td>농식품부 2025 · KOSIS(출처 표기 그대로)</td></tr>
+<tr><td>N5</td><td>하루 장사는 어떻게 되나요?</td><td>월 영업일 · 영업 시간 · 인건비 · 관리비 · 기타 · 개인/가맹 · 장비 · 월 감가상각</td><td>메뉴 설정 계산(<code>menuBep</code>) — 하루 본전 판매량이 이 화면 맨 아래 한 줄로 나온다</td></tr>
+<tr><td>N6</td><td>계약 때 건물주와 상의한 게 있나요?</td><td>권리금(만원) — 서버가 받는 입력은 이것뿐 · 비우면 0 전제</td><td>지금의 「계약 조건」 칸</td></tr>
+<tr><td>N7</td><td>세 가지 방법으로 계산했어요 <small>(결과)</small></td><td>고급화 · 가성비 · 기능중심 카드(나란히) · 「내 인테리어 방향」 표시 · 이 시뮬레이션의 바탕(앞 단계 요약)</td><td><code>/ai/simulate-revenue</code> · 출처 배지 · 자료 부족 전략은 「자료 부족」</td></tr>
+<tr><td>N8</td><td>어느 쪽으로 정할까요? <small>(결정)</small></td><td>결론 한 문장 + 근거 3줄 · 계산 저장 · 저장한 계산과 나란히 비교 · 가격대 방향 확정</td><td><code>Verdict</code> · <code>SaveResultButton</code></td></tr>
+<tr><td>N9</td><td>건물 안에서 옮기거나 바꾸는 게 있나요?</td><td>필요 설비 · 공사·간판 · 옮기거나 바꾸는 시설 · 공사 기간 · 시작 희망 · 원상복구</td><td>N3 · N5 에서 정한 값으로 미리 채움</td></tr>
+<tr><td>N10</td><td>건물주가 미리 알도록 건네세요 <small>(결과)</small></td><td>안내서 요약 → PDF 미리보기(전체 폭) → 저장 · 「건물주 확인」 서명 줄</td><td>투자 · 순익 · 객단가 등 나만 보는 값은 넣지 않는다</td></tr>
+</table>
+<ul>
+<li>N2 가 데스크톱에서 1200px 이상 폭을 쓰는 것이 6-1 의 가장 큰 이득이다(지금은 340~480px 패널).</li>
+<li>N1~N6 은 <b>앞으로만 가는 질문</b>이고, N7 에서 값을 고치고 싶으면 진행 막대를 눌러 돌아간다. 돌아가면 N7 결과는 「입력이 바뀌었어요 — 다시 계산」 상태가 된다(지금의 <code>changedInput</code> 규칙).</li>
+</ul>
+
+<h3 style="color:var(--platform)">Platform — 7단계 · 지도 무대</h3>
+<table>
+<tr><th>#</th><th>질문</th><th>시트에 있는 것</th><th>지도가 하는 일</th></tr>
+<tr><td>S1</td><td>어떤 가게를 열어요?</td><td>「내 사업」 업종 칩(저장돼 있으면 확인만) · 직접 적기</td><td>서울 거점 점(회색)</td></tr>
+<tr><td>S2</td><td>어느 상권이 맞을까요?</td><td>업종 기준 상권 순위 3곳(카드) · 「더 보기」 · 「나란히 보기」 곁가지(2~3곳)</td><td>순위 상권 점이 색으로 켜짐 · 점을 누르면 그 상권 카드가 시트에 뜸</td></tr>
+<tr><td>S3</td><td>이 상권은 어떤 곳이에요?</td><td>상권 소개 4줄 + 한 줄 요약(상권 요약 · 상권 특징)</td><td>그 상권 외곽선으로 확대</td></tr>
+<tr><td>S4</td><td>누가, 언제 오나요?</td><td>방문 고객 · 시간대 · 업종 구성(「무엇이 모여 있나」 · 「누가 · 언제 오나」)</td><td>외곽선 유지 · 시간대 막대는 시트 안</td></tr>
+<tr><td>S5</td><td>밖에서는 뭐라고 불리나요?</td><td>블로그 · 카페글 · 뉴스 언급 · 검색 트렌드. <b>인스타그램은 연결 전이라 카드를 그리지 않는다</b>(11-28 지시 그대로)</td><td>외곽선 유지</td></tr>
+<tr><td>S6</td><td>어울리는 업종과 근거는요?</td><td>내 업종 점수 · GNN 추천 · 「이 점수는 성공 확률이 아니에요」 · 근거와 한계(접힘)</td><td>자리별 추천 점 · 점을 누르면 그 자리 근거</td></tr>
+<tr><td>S7</td><td>이 상권에서 빈 자리를 찾아볼까요? <small>(결론)</small></td><td>한 문장 결론 + 「빈 자리 찾기」(주 버튼 → Page) · 「다른 상권 보기」</td><td>상권 전체</td></tr>
+</table>
+
+<h3 style="color:var(--page)">Page — 8단계 · 지도 무대 · G2 는 반복</h3>
+<table>
+<tr><th>#</th><th>질문</th><th>시트에 있는 것</th><th>지도가 하는 일</th></tr>
+<tr><td>G1</td><td>어떤 조건의 빈 자리를 찾으세요?</td><td>월세 상한 · 층(1층 / 2층 / 3층 이상) · 「창업 가능 층만」 · 「건물주 확인 매물만」</td><td>공실 레이어(기본) 점 · 조건에 맞는 건물만 진하게</td></tr>
+<tr><td>G2</td><td>어느 건물을 볼까요? <small>(반복)</small></td><td>건물 목록(공실 많은 순) · 후보 ♡(최대 3) · 레이어 칩: 공실 / 임대시세 / 유동인구 / 인구밀도</td><td>핀 · 폴리곤 · 레이어 히트맵 — <b>핀을 누르면 시트가 반으로</b></td></tr>
+<tr><td>G3</td><td>이 건물의 어느 층이 비었어요?</td><td>빈 층 임대료 표(라디오로 층 선택) · 건물주 확인 배지 · <b>건물주가 올린 층 배치도 사진</b>(있으면 개략 배치도 대신)</td><td>그 건물 확대</td></tr>
+<tr><td>G4</td><td>이 층에 내 업종이 들어갈 수 있어요?</td><td>입점 점검(대장 용도 × 행위제한) · 「허가 판정이 아니에요」 · 창업 가능 등급</td><td>—</td></tr>
+<tr><td>G5</td><td>어떻게 오고, 주변엔 뭐가 있어요?</td><td>찾아오는 길(지하철 · 버스 도보 시간) · 주변 업종 지도(「조회」를 눌러야 점포 조회 · 반경 50~100m)</td><td>반경 원 · 같은 업종 / 체인 점</td></tr>
+<tr><td>G6</td><td>눈으로 확인해 볼까요?</td><td>3D 트윈 · 거리뷰 · 층별 공실 이력(전체 화면 단계 — 시트 대신 전체 폭)</td><td>접힘</td></tr>
+<tr><td>G7</td><td>후보를 나란히 볼까요? <small>(후보 2곳 이상일 때만)</small></td><td>저장한 후보 비교</td><td>후보 핀만</td></tr>
+<tr><td>G8</td><td>이 자리로 정할까요? <small>(결론)</small></td><td>한 문장 + 「이 자리로 입점 희망서 쓰기」(주 버튼 → Proposal) · 「다른 건물 보기」(G2 로)</td><td>선택한 건물</td></tr>
+</table>
+<div class="callout warn"><b>Page 의 다음 단계가 바뀐다 — 결정이 필요하다</b>
+지금 Page 의 주 버튼 「이 자리 비용 확인」은 Plan 으로 간다. Plan 이 계약 이후 서비스가 됐으므로 6판은 <b>Page → Proposal</b> 로 잇고,
+Plan 의 입구는 Proposal 의 끝(P9 다음 · 「계약을 맺었다면 Plan 으로」)과 레일로 둔다. 이 버튼 이름 · 경로 변경은 이번 설계에 포함한 제안이다.</div>
+
+<h2 id="lab">5. 프로토타입 — 눌러서 넘겨 보기</h2>
+<p>네 트랙을 골라 「다음」을 눌러 보세요. 값은 예시이고 실제 데이터가 아닙니다. 지도는 모양만 낸 그림입니다.</p>
+<div class="lab">
+  <div class="ctl">
+    <h4>트랙</h4>
+    <div class="seg" id="tracks"></div>
+    <h4>화면 크기</h4>
+    <div class="seg two" id="dev"><button data-d="phone" aria-pressed="true">모바일</button><button data-d="desk" aria-pressed="false">데스크톱</button></div>
+    <h4>단계 바로 가기</h4>
+    <div class="seg" id="jump"></div>
+  </div>
+  <div class="stage" id="stage"></div>
+</div>
+<p class="note">Proposal · Plan 은 지도가 없고, Platform · Page 는 지도 위에 시트(데스크톱은 왼쪽 패널) 한 장이 올라옵니다.</p>
+
+<h2 id="s6">6. 주소 · 상태 · 보존</h2>
+<table>
+<tr><th>항목</th><th>설계</th></tr>
+<tr><td>주소</td><td>레일 · 옛 주소는 그대로 <code>#/explore?track=proposal|posting|platform|page&amp;district=…&amp;building=…</code>. 단계는 <code>&amp;step=3</code> 으로 덧붙인다 — 단계마다 기록을 남겨 <b>브라우저 · 휴대폰 뒤로가기가 앞 단계로</b> 간다(5판 §2-3 방식). <code>step</code> 이 없으면 첫 단계, 범위 밖이면 첫 단계.</td></tr>
+<tr><td>값 보존</td><td>단계 값은 한 곳(<code>useStepFlow</code>)에 둔다. Proposal 양식 값 · Plan 초안(<code>PostingDraft</code>) · 메뉴 요약(<code>planSummary</code>)은 지금처럼 <b>이 탭 안에서만</b> 둔다(서버로 안 보냄). 새로고침해도 이어 쓰려면 <code>sessionStorage</code> 만 쓴다 — 처리방침 변경 없음.</td></tr>
+<tr><td>옛 초안 호환</td><td>저장된 <code>page</code> 값(<code>interior</code> · <code>menu</code> · <code>input</code> · <code>decide</code> · <code>share</code>)은 가까운 단계(N1 · N4 · N7 · N8 · N9)로 매핑한다. 모르는 값은 첫 단계(지금의 <code>RETIRED_PAGES</code> 규칙).</td></tr>
+<tr><td>지도(MapHost)</td><td>Proposal · Plan 은 <code>active=false</code>(숨김, 언마운트 아님) — 레일로 Page 에 돌아오면 카메라 · 후보 · 레이어가 그대로다. 지도 SDK 를 이 두 트랙에서는 새로 만들지 않는다(KPI② 지도 로딩 시간에 영향 없음).</td></tr>
+<tr><td>직거래 규칙</td><td>달라지지 않는다 — 대신 보내지 않음 · 수수료 없음 · 「중개」 부정문 · 권리금 칸은 직거래 매물에 없다 · 신용 점수 없음. 새 개인정보를 받지 않는다.</td></tr>
+</table>
+
+<h2 id="s7">7. 지키는 규칙 · 바뀌어야 하는 것 (승인 필요)</h2>
+<div class="callout warn"><b>PPPP 화면 보존 규칙(2026-10-21 · 절대 규칙)과 부딪히는 곳</b>
+규칙은 「지도 탐색의 네 트랙 · 레일 · 진입로 · 랜딩 질문을 빼거나 숨기거나 다른 화면으로 갈아끼우지 않는다」이고, 바꾸려면 <b>사용자의 명시 승인 + 이 절 · 가드 · 결정 문서를 같은 PR</b> 에서 고치라고 한다.
+오늘 11-29 오전 결정 문서는 「지도는 남겼다 — Proposal 화면도 다른 트랙처럼 지도 위 패널」이라고 적었다. 6-1 은 그 결정을 뒤집는다.</div>
+<table>
+<tr><th>규칙</th><th>6판의 처리</th></tr>
+<tr><td>네 화면 · 레일 버튼 · 로그인 없이 열림</td><td><span class="tag ok">그대로</span> 레일의 네 트랙 · 순서 · 이름 · 로그인 없음</td></tr>
+<tr><td>진입로 3종(허브 탭 「지도」 · 「지도에서 자세히」 · 빈 자리 목록 「지도」)은 늘 <code>#/explore</code></td><td><span class="tag ok">그대로</span> 모두 지도 탐색(Platform · Page 는 지도 무대)으로 간다</td></tr>
+<tr><td>랜딩 PPPP 질문(넷)</td><td><span class="tag ok">그대로</span></td></tr>
+<tr><td>「다른 화면(흐름 안 지도 등)으로 갈아끼움」 금지</td><td><span class="tag warn">해당</span> Proposal · Plan 을 지도 패널에서 전체 화면 단계로 바꾸는 것 — 사용자가 이번 턴에 명시한 변경이므로 <b>승인 후 같은 PR 에서 문서화</b></td></tr>
+<tr><td>화면 안 기능을 사용자가 그 턴에 명시해 줄인 것은 「제외」 아님</td><td>Proposal · Plan 의 <b>기능은 하나도 빼지 않는다</b>(옮겨 쪼갤 뿐). 바뀌는 것은 지도 오버레이와 패널 형태</td></tr>
+</table>
+<p><b>같은 PR 에서 고칠 것</b>(구현 시): 루트 <code>CLAUDE.md</code> 보존 절 · <code>ppppScreens.test.tsx</code>(가드 — 기대값 변경은 승인 문서와 함께) · <code>scripts/pppp_screens_check.py</code>(Proposal · Plan 이 <code>complementary</code> 패널로 뜬다는 가정) · <code>App.test.tsx</code> 의 패널 이름 검사 · <code>docs/decision-proposal-plan-split-2026-11-29.md</code> 「지도는 남겼다」 · AGENTS.md · 새 결정 문서.</p>
+
+<h2 id="s8">8. 구현 순서 (제안)</h2>
+<ol class="steps">
+<li><b>공통 틀</b>: <code>StepPage</code> · <code>useStepFlow</code>(주소 · 뒤로가기 · 값 보존) + 단위 테스트. 가드는 아직 안 건드린다.</li>
+<li><b>Proposal</b>(6-1 · 가장 작다): 양식을 P0~P9 로 나눈다. PDF 로직은 그대로. → 실화면 검사 → 결정 문서 · 가드 수정(승인 후).</li>
+<li><b>Plan</b>(6-1): N0~N10. 인테리어 3D 는 전체 폭. 지도 마커(월세 칩)는 삭제.</li>
+<li><b>계측</b>: <code>client:step_*</code> — 1~3 이 나가기 <b>전에</b> 배선해야 비교할 종전 표본이 남는다.</li>
+<li><b>Platform · Page</b>(6-2): 시트 틀(<code>StepSheet</code>) → Platform 7단계 → Page 8단계. 이 순서인 이유: Page 가 가장 복잡하고(G2 반복 · 레이어 4종 · 건물 상세 섹션 10여 개) 지도와 얽혀 있다.</li>
+<li>각 단계는 한 PR 씩, 직전 방식을 <b>설정으로 남겨</b> 계측 비교가 끝날 때까지 되돌릴 수 있게 한다.</li>
+</ol>
+
+<h2 id="s9">9. 미해결 · 사용자 결정</h2>
+<table>
+<tr><th>#</th><th>결정할 것</th><th>제안</th></tr>
+<tr><td>D1</td><td>6-1 을 승인하는가(PPPP 보존 규칙 · 11-29 오전 「지도는 남겼다」 결정을 뒤집음)</td><td>승인하면 6판대로 Proposal 부터 구현</td></tr>
+<tr><td>D2</td><td>Page 의 주 버튼을 「이 자리 비용 확인(→ Plan)」에서 「입점 희망서 쓰기(→ Proposal)」로</td><td>바꾼다 — Plan 이 계약 이후라서</td></tr>
+<tr><td>D3</td><td>6-2 를 6-1 과 같은 PR 묶음에 넣나, 6-1 의 계측 결과를 본 뒤로 미루나</td><td>미룬다 — Platform · Page 는 지도와 얽혀 위험이 크고, 6-1 로 단계 틀을 먼저 검증할 수 있다</td></tr>
+<tr><td>D4</td><td>데스크톱의 「지금까지 적은 것」 요약 카드(1100px 이상)를 넣나</td><td>Proposal · Plan 에만 넣는다(양식 · 계산 값이 쌓이는 트랙)</td></tr>
+<tr><td>D5</td><td>5판 흐름 앱(<code>#/brief</code> · <code>#/premium</code> …)과 6판 Proposal · Plan 이 같은 일을 두 곳에서 한다</td><td>6판이 자리 잡으면 5판의 해당 화면은 6판으로 연결(흐름 앱은 홈 · 상권 · 빈 자리 중심으로 남김). 이번 범위 밖</td></tr>
+<tr><td>D6</td><td>글꼴을 넣은(글자를 고를 수 있는) PDF</td><td>이번 설계 밖(희망서 · 안내서 공통 한계)</td></tr>
+</table>
+</main>
+
+<script>
+const T = {
+  platform:{name:'Platform',sub:'지도 무대 · 7단계',c:'#0F766E',map:true,steps:[
+    {t:'어떤 가게를 열어요?',h:'저장해 둔 업종이에요. 바꿀 수도 있어요.',k:'chips',o:['카페·디저트','음식점','소매','미용·뷰티','주점']},
+    {t:'어느 상권이 맞을까요?',h:'카페·디저트 기준으로 세 곳을 골랐어요.',k:'rank',o:[['가로수길','1위 · 빈 1층 12곳'],['연남동','2위 · 빈 1층 9곳'],['성수동','3위 · 빈 1층 7곳']],pins:1},
+    {t:'이 상권은 어떤 곳이에요?',h:'가로수길은 패션·카페가 모인 골목 상권이에요.',k:'text',o:['업종 구성: 카페 · 의류 · 음식점','주 방문: 20~30대 · 낮 12~18시','공실 4단계 중 부분공실이 많아요']},
+    {t:'누가, 언제 오나요?',h:'방문 고객과 시간대예요.',k:'text',o:['평일 점심 · 주말 오후가 가장 붐벼요','방문 고객 상위 3개 행정동']},
+    {t:'밖에서는 뭐라고 불리나요?',h:'블로그·카페글·뉴스 언급과 검색 트렌드예요.',k:'text',o:['블로그 언급 상위 키워드 3개','검색 트렌드: 최근 12개월 완만한 증가','※ 인스타그램은 아직 연결 전이라 보여 드리지 않아요']},
+    {t:'어울리는 업종과 근거는요?',h:'이 점수는 성공 확률이 아니에요.',k:'rank',o:[['카페·디저트','추천 점수 74%'],['음식점','추천 점수 61%'],['소매','추천 점수 40%']]},
+    {t:'이 상권에서 빈 자리를 찾아볼까요?',h:'가로수길은 카페·디저트와 어울리고 빈 1층이 12곳 있어요.',k:'result',cta:'빈 자리 찾기',alt:'다른 상권 보기'}
+  ]},
+  page:{name:'Page',sub:'지도 무대 · 8단계',c:'#7B3FB0',map:true,steps:[
+    {t:'어떤 조건의 빈 자리를 찾으세요?',h:'월세 상한과 층을 알려 주세요.',k:'form',f:[['월세 상한 (만원)','300'],['층','1층']],chips:['1층','2층','3층 이상']},
+    {t:'어느 건물을 볼까요?',h:'지도의 핀을 눌러도 돼요. 마음에 들면 ♡ 로 저장해요.',k:'rank',o:[['가로수빌딩','빈 층 2 · 월 280만원~'],['신사타워','빈 층 1 · 월 240만원'],['합성플라자','빈 층 3 · 월 190만원~']],pins:1,layers:['공실','임대시세','유동인구','인구밀도']},
+    {t:'이 건물의 어느 층이 비었어요?',h:'층을 고르면 그 층으로 이어져요.',k:'rank',o:[['1층 · 24평','월 280만원 · 건물주 확인'],['2층 · 31평','월 150만원 · 추정']],sel:0},
+    {t:'이 층에 내 업종이 들어갈 수 있어요?',h:'허가 판정이 아니에요. 건축물 용도와 행위제한으로 본 거예요.',k:'text',o:['카페(휴게음식점): 들어갈 수 있어 보여요','확인할 것: 배기 설비 · 이웃 입점사']},
+    {t:'어떻게 오고, 주변엔 뭐가 있어요?',h:'지하철·버스 도보 시간과 주변 같은 업종이에요.',k:'text',o:['지하철역에서 걸어서 약 9분','버스정류장에서 걸어서 약 3분','「조회」를 누르면 반경 100m 같은 업종을 찾아요']},
+    {t:'눈으로 확인해 볼까요?',h:'3D 트윈과 거리뷰를 열어 볼 수 있어요.',k:'text',o:['3D 트윈으로 보기','거리뷰 · 층별 보기','층별 공실 이력']},
+    {t:'후보를 나란히 볼까요?',h:'저장한 후보 2곳이에요.',k:'rank',o:[['가로수빌딩 1층','월 280 · 24평'],['신사타워 1층','월 240 · 18평']]},
+    {t:'이 자리로 정할까요?',h:'가로수빌딩 1층 · 24평 · 월 280만원(추정)',k:'result',cta:'이 자리로 입점 희망서 쓰기',alt:'다른 건물 보기'}
+  ]},
+  proposal:{name:'Proposal',sub:'지도 없음 · 9단계',c:'#7E2F53',map:false,steps:[
+    {t:'이 자리로 희망서를 쓸까요?',h:'Page 에서 고른 자리예요. 맞으면 다음으로 가요.',k:'form',f:[['건물 · 주소','가로수빌딩 · 서울 강남구 신사동 1','Page'],['층','1','Page'],['호실',''],['전용 면적(㎡)','79.3','건물주']]},
+    {t:'어떤 가게를 열어요?',h:'업종과 주로 파는 것을 알려 주세요.',k:'form',f:[['업종','카페·디저트','흐름'],['주로 파는 것','아메리카노 · 디저트','Plan']],chips:['개인 매장','가맹점']},
+    {t:'얼마를 바라세요?',h:'바라는 조건이에요. 최종 조건은 건물주와 함께 정해요.',k:'form',f:[['보증금 (만원)','3000','흐름'],['월세 (만원)','250','흐름'],['관리비 (만원)','']],ref:'이 매물에 건물주가 적은 값: 보증금 5,000만 · 월세 300만 — 내 희망 칸에 저절로 넣지 않아요'},
+    {t:'언제부터 쓰고 싶으세요?',h:'계약 기간과 입주 희망일이에요.',k:'chips2',chips:['1년','2년','3년','5년 이상'],f:[['입주 희망 (연 · 월)','2027 · 3']]},
+    {t:'가게는 어떻게 운영돼요?',h:'이웃 입점사에 맞는지 보는 정보예요.',k:'form',f:[['영업 시간','10시 ~ 21시'],['쉬는 날','월요일']],chips:['냄새·연기','음악·소음','진동(기계)','거의 없어요']},
+    {t:'건물에 손댈 일이 있나요?',h:'필요한 것만 골라 주세요.',k:'chips',o:['배기(후드·덕트)','급수·배수','가스','전력 증설','내부 마감만','간판 설치']},
+    {t:'누가 계약하세요?',h:'연락과 계약서 작성에 필요한 최소한만 받아요.',k:'form',f:[['이름','합성 창업자'],['연락처','전화 · 이메일 중 하나']],chips:['예비 창업자','개인사업자','법인']},
+    {t:'건물주에게 더 하고 싶은 말이 있나요?',h:'없으면 건너뛰어도 돼요.',k:'form',f:[['기타 사항 (300자)','']],skip:true},
+    {t:'이대로 만들까요?',h:'필수 10칸을 다 채웠어요. 건물주에게는 직접 건네요 — PlaceOS 는 대신 보내지 않아요.',k:'result',cta:'입점 희망서 PDF 만들기',alt:'빈 칸 보기'}
+  ]},
+  posting:{name:'Plan',sub:'지도 없음 · 계약 이후 · 11단계',c:'#B4308F',map:false,steps:[
+    {t:'계약하신 자리가 맞나요?',h:'꾸미기 → 메뉴 → 계산 → 결정 → 건물주에게 알리기 순서로 이어져요.',k:'form',f:[['계약한 자리','가로수빌딩 1층 · 24평'],['업종','카페·디저트']]},
+    {t:'어떤 분위기로 꾸밀까요?',h:'키워드를 누르면 가구가 알아서 다시 놓여요.',k:'chips',o:['#우드톤','#창가자리','#초록 식물','#노트북석','#미니멀','#갤러리']},
+    {t:'가구를 직접 놓아 보세요',h:'평면과 3D 로 옮길 수 있어요. 이 단계는 화면을 넓게 써요.',k:'twin'},
+    {t:'공사는 어디까지 하세요?',h:'건물주에게 알릴 내용에도 들어가요.',k:'form',f:[['공사 범위','부분 공사 · 바닥과 천장 유지'],['보존할 구조·제약','출입구 위치는 그대로']]},
+    {t:'어떤 메뉴를 파세요?',h:'업종 평균으로 채울 수도 있어요(누를 때만).',k:'form',f:[['메뉴 1 · 판매가','5000'],['메뉴 1 · 원가','1500']]},
+    {t:'하루 장사는 어떻게 되나요?',h:'월 영업일과 고정비를 알려 주세요.',k:'form',f:[['월 영업일','26'],['인건비 (만원)','0'],['관리비·공과금 (만원)','30']],ref:'이 조건이면 하루 87개를 팔아야 본전이에요(추정)'},
+    {t:'계약 때 건물주와 상의한 게 있나요?',h:'권리금처럼 정한 금액이 있으면 넣어 주세요. 비우면 0원으로 가정해요.',k:'form',f:[['권리금 (만원)','']]},
+    {t:'세 가지 방법으로 계산했어요',h:'상권 평균을 바탕으로 한 추정이에요.',k:'rank',o:[['고급화','회수 22개월'],['가성비 · 내 인테리어 방향','회수 14개월'],['기능중심','회수 11개월']],sel:1},
+    {t:'어느 쪽으로 정할까요?',h:'가성비 방향이 가장 빨리 회수돼요(권리금 0 전제).',k:'result',cta:'이 방향으로 정하기',alt:'계산 저장'},
+    {t:'건물 안에서 옮기거나 바꾸는 게 있나요?',h:'앞에서 정한 값으로 채웠어요. 고쳐도 돼요.',k:'form',f:[['옮기거나 바꾸는 시설','칸막이 철거 · 주방 바닥 방수'],['공사 기간 (주)','4']],chips:['배기(후드·덕트)','급수·배수','원상복구 해요']},
+    {t:'건물주가 미리 알도록 건네세요',h:'인테리어·시설 사전 안내서예요. 투자·순익 같은 내 계산은 들어가지 않아요.',k:'result',cta:'PDF 만들고 저장하기',alt:'미리보기'}
+  ]}
+};
+let tk='proposal', dev='phone', i=0;
+const $=s=>document.querySelector(s);
+function seg(){ $('#tracks').innerHTML=Object.entries(T).map(([k,v])=>`<button data-k="${k}" style="--c:${v.c}" aria-pressed="${k===tk}">${v.name}<small>${v.sub}</small></button>`).join('');
+  $('#tracks').querySelectorAll('button').forEach(b=>b.onclick=()=>{tk=b.dataset.k;i=0;render()});
+  $('#dev').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.d===dev);b.onclick=()=>{dev=b.dataset.d;render()}});
+  const st=T[tk].steps; $('#jump').innerHTML=st.map((s,n)=>`<button data-n="${n}" style="--c:${T[tk].c}" aria-pressed="${n===i}">${n+1}. ${s.t.length>16?s.t.slice(0,16)+'…':s.t}</button>`).join('');
+  $('#jump').querySelectorAll('button').forEach(b=>b.onclick=()=>{i=+b.dataset.n;render()}); }
+function body(s,c){ let h=`<h5>${s.t}</h5><p class="hint">${s.h}</p>`;
+  if(s.k==='chips'||s.k==='chips2'){ h+=`<div class="chips">${(s.chips||s.o).map((x,n)=>`<button class="${n===0?'on':''}" onclick="this.classList.toggle('on')">${x}</button>`).join('')}</div>`; }
+  if(s.k==='form'||s.k==='chips2'){ h+=(s.f||[]).map(f=>`<div class="fld"><label>${f[0]}${f[2]?`<span class="src">${f[2]}</span>`:''}</label><input value="${f[1]}" placeholder="입력"></div>`).join(''); if(s.k==='form'&&s.chips) h+=`<div class="chips" style="margin-top:12px">${s.chips.map(x=>`<button onclick="this.classList.toggle('on')">${x}</button>`).join('')}</div>`; if(s.ref) h+=`<div class="ref">${s.ref}</div>`; }
+  if(s.k==='rank'){ h+=s.o.map((r,n)=>`<div class="res ${s.sel===n?'sel':''}"><b>${r[0]}</b><span>${r[1]}</span></div>`).join(''); }
+  if(s.k==='text'){ h+=s.o.map(x=>`<div class="res"><span>${x}</span></div>`).join(''); }
+  if(s.k==='twin'){ h+=`<div class="res" style="height:${dev==='desk'?210:150}px;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#F2F4F6,#F2F4F6 10px,#fff 10px,#fff 20px);color:var(--sub)">3D 디지털 트윈 편집기<br>(이 단계만 전체 폭)</div>`; }
+  if(s.k==='result'){ h+=`<div class="res sel" style="margin-top:14px"><b>결론</b><span style="text-align:right">${s.h}</span></div>`; }
+  return h; }
+function render(){ seg(); const v=T[tk], s=v.steps[i], n=v.steps.length, c=v.c;
+  const st=$('#stage'); st.classList.toggle('deskmode',dev==='desk');
+  const cta=s.k==='result'?s.cta:(i===n-1?'끝':'다음');
+  const bar=`<div class="bar"><button ${i?'':'disabled'} onclick="go(-1)" aria-label="뒤로">‹</button><div class="prog"><i style="width:${(i+1)/n*100}%"></i></div><span class="cnt">${i+1} / ${n}</span><button aria-label="나가기">×</button></div>`;
+  const foot=`<div class="cta">${s.skip?'<button class="ghost" onclick="go(1)">건너뛰기</button>':''}<button onclick="go(1)">${cta}</button>${s.alt?`<button class="ghost">${s.alt}</button>`:''}</div>`;
+  let inner;
+  if(!v.map){ inner=`<div class="${dev==='phone'?'phone':'desk'}" style="--c:${c}">${bar}<div class="body" style="${dev==='desk'?'width:100%;max-width:640px;margin:0 auto':''}">${body(s,c)}</div>${foot}</div>`; }
+  else { const pins=(s.pins||s.layers||s.k==='rank')?`<span class="pin on" style="left:42%;top:20%">${tk==='platform'?'가로수길':'가로수빌딩'}</span><span class="pin" style="left:66%;top:30%">${tk==='platform'?'연남동':'신사타워'}</span><span class="pin" style="left:26%;top:34%">${tk==='platform'?'성수동':'합성플라자'}</span>`:`<span class="pin" style="left:48%;top:26%">${tk==='platform'?'서울':'조건에 맞는 건물'}</span>`;
+    const chips=s.layers?`<div class="chiprow">${s.layers.map((l,n)=>`<span class="${n===0?'on':''}">${l}</span>`).join('')}</div>`:'';
+    inner=`<div class="${dev==='phone'?'phone':'desk'}" style="--c:${c}"><div class="mapwrap"><div class="map"><div class="road" style="left:0;right:0;top:24%;height:10px"></div><div class="road" style="top:0;bottom:0;left:55%;width:10px"></div><div class="road" style="left:0;right:0;top:38%;height:7px"></div></div>${pins}${chips}</div><div class="sheet ${dev==='desk'?'side':''}"><div class="grab"></div>${bar}<div class="body">${body(s,c)}</div>${foot}</div></div>`; }
+  st.innerHTML=inner; }
+function go(d){ const n=T[tk].steps.length; i=Math.max(0,Math.min(n-1,i+d)); render(); }
+render();
+</script>
+</body>
+</html>

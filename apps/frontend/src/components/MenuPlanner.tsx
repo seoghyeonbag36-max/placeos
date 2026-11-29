@@ -44,7 +44,9 @@ const FILL_FIELDS = [
  *   · 재료값 — 메뉴마다 재료로 1개 원가를 계산해 「원가 칸에 넣기」 · 장비값 — 구입가 ÷ 쓸 햇수 ÷ 12 를 월 고정비에 더한다
  *   · 월 영업일 · 하루 영업 시간 · 고정비(인건비 · 관리비 · 기타) — 예시는 칸 안의 흐린 글씨(placeholder)로만, 출처가 있는 평균이면 그 값으로
  */
-export default function MenuPlanner({ rent, rentSource, scenarios, industry, detailKey, place }: {
+export default function MenuPlanner({ rent, rentSource, scenarios, industry, detailKey, place, part }: {
+  /** 한 페이지씩 보일 때(2026-11-30) 지금 단계가 보이는 부분 — 「메뉴」 = 운영 형태 · 업종 평균 · 메뉴 · 식재료비 / 「운영」 = 장비 · 영업 조건 · 계산 결과. 안 주면 한 장 전체(종전) */
+  part?: "menu" | "ops";
   /** 계산에 쓴 월 임대료(만원) — 왼쪽에서 고른 자리 */
   rent?: number | null; rentSource?: string | null; scenarios?: Record<string, TierScenario> | null;
   /** 그 자리 이름(「○○빌딩 1F」) — Proposal 참고 줄이 「어느 자리로 계산한 값인지」 말하게 요약에 싣는다(2026-11-29) */
@@ -53,6 +55,7 @@ export default function MenuPlanner({ rent, rentSource, scenarios, industry, det
   industry?: string | null; detailKey?: string | null;
 }) {
   const id = useId();
+  const at = (p: "menu" | "ops") => part === undefined || part === p;
   const [rows, setRows] = useState<Row[]>(() => [newRow(), newRow(), newRow()]);
   const [openRow, setOpenRow] = useState<number | null>(null);
   const [equipment, setEquipment] = useState<EquipmentRow[]>(() => [emptyEquipment(), emptyEquipment()]);
@@ -168,6 +171,7 @@ export default function MenuPlanner({ rent, rentSource, scenarios, industry, det
 
   return (
     <section className="pstep" aria-label="메뉴로 본 손익분기">
+      {at("menu") && <>
       <p className="pstep-lede">운영 형태를 고르고, 업종 평균은 참고로만 보세요 — 누를 때만 빈칸에 들어가요.</p>
 
       <div className="pstep-own" role="radiogroup" aria-label="운영 형태">
@@ -265,6 +269,8 @@ export default function MenuPlanner({ rent, rentSource, scenarios, industry, det
         {foodMix && <>식재료비 구성({category!.label} · 표 {foodMix.table} {foodMix.page}쪽 · 사례 {foodMix.n.toLocaleString("ko-KR")}곳): {foodMix.items.filter((it) => it.value >= 1).map((it) => `${it.label} ${it.value}%`).join(" · ")}. {foodMix.note}</>}
       </p>}
 
+      </>}
+      {at("ops") && <>
       <h3 className="pstep-h">장비값 <small>구입가 ÷ 쓸 햇수 ÷ 12 를 한 달 고정비에 더해 계산해요</small></h3>
       <div className="pstep-table" role="group" aria-label="장비값">
         <table>
@@ -305,7 +311,7 @@ export default function MenuPlanner({ rent, rentSource, scenarios, industry, det
           <label htmlFor={`${id}-ad`}><span>광고분담금 <small>만원 · 월</small></span>
             <input id={`${id}-ad`} inputMode="numeric" value={adFee} onChange={(e) => setAdFee(digits(e.target.value))} placeholder="없으면 0" /></label>
         </>}
-        <p className="pstep-rent">월 임대료 {rent != null ? `${n0(rent)}만원` : "—"} <small>{rent != null ? `왼쪽에서 고른 자리 · ${rentSource === "contract" || rentSource === "user_input" ? "입력값" : "시세 추정"}` : "자리를 먼저 고르세요"}</small></p>
+        <p className="pstep-rent">월 임대료 {rent != null ? `${n0(rent)}만원` : "—"} <small>{rent != null ? `계약한 자리 · ${rentSource === "contract" || rentSource === "user_input" ? "입력값" : "시세 추정"}` : "자리를 먼저 고르세요"}</small></p>
       </div>
 
       {!mix ? <p className="pstep-empty" role="status">판매가와 원가(판매가보다 작게)를 한 줄 이상 넣으면 평균 객단가를 냅니다.</p> : (
@@ -330,6 +336,7 @@ export default function MenuPlanner({ rent, rentSource, scenarios, industry, det
           <p className="pstep-foot">판매 1건 = 메뉴 1개로 봤습니다. 원가에는 재료비 · 포장재 · 카드수수료처럼 팔 때마다 드는 돈을 넣으세요. 고정비에 대표자 본인 몫(생활비)은 들어 있지 않아요 — 본전 뒤에 남는 돈에서 가져갑니다. 추정 월매출은 상권 평균 매출(면적 비례)이라 이 메뉴의 실제 수요가 아닙니다 — 가오픈 · 시험 판매로 확인할 값입니다.</p>
         </div>
       )}
+      </>}
     </section>
   );
 }

@@ -21,9 +21,9 @@
 .bf-src { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .bf-sec { border: 1px solid var(--line-alt, var(--line)); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); }
-.bf-sec > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 7px 12px; background: #E8F5F6; color: #08626D; font-weight: 800; font-size: 13.5px; }
-.bf-sec > header span { font-weight: 500; font-size: 12px; color: var(--muted); }
-.bf-sec > header .bf-hright { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 12.5px; color: #08626D; white-space: nowrap; }
+.bf-sec > header, .bf-sec > .bf-sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 7px 12px; background: #E8F5F6; color: #08626D; font-weight: 800; font-size: 13.5px; }
+.bf-sec > header span, .bf-sec > .bf-sec-head span { font-weight: 500; font-size: 12px; color: var(--muted); }
+.bf-sec > header .bf-hright, .bf-sec > .bf-sec-head .bf-hright { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 12.5px; color: #08626D; white-space: nowrap; }
 .bf-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); border-top: 1px solid var(--line-alt, var(--line)); }
 .bf-lab { display: flex; align-items: center; gap: 4px; padding: 8px 10px; background: #F7F9FA; font-size: 12.5px; font-weight: 700; }
 .bf-req { width: 6px; height: 6px; border-radius: 50%; background: #F04438; flex: none; }
@@ -78,7 +78,29 @@
   .bf-row { grid-template-columns: 1fr; }
   .bf-lab { padding: 6px 10px; }
   .bf-grid2 { grid-template-columns: 1fr; }
-  .bf-sec > header { display: block; }
-  .bf-sec > header span { margin-left: 4px; }
-  .bf-sec > header .bf-hright { display: flex; margin: 4px 0 0; }
+  .bf-sec > header, .bf-sec > .bf-sec-head { display: block; }
+  .bf-sec > header span, .bf-sec > .bf-sec-head span { margin-left: 4px; }
+  .bf-sec > header .bf-hright, .bf-sec > .bf-sec-head .bf-hright { display: flex; margin: 4px 0 0; }
 }
+
+/* 한 페이지씩 보일 때(2026-11-30 · components/step/StepFlow) — 질문은 페이지 제목이 하므로 묶음 머리는 숨기고, 버튼은 하단 고정 버튼 모양을 따른다 */
+.bf.is-step { gap: var(--sp-4, 16px); font-size: 14px; }
+.bf.is-step .bf-sec > header, .bf.is-step .bf-sec > .bf-sec-head { display: none; }
+.bf.is-step .bf-sec { border: 0; border-radius: 0; background: none; }
+.bf.is-step .bf-row { grid-template-columns: 1fr; border-top: 0; padding: 4px 0 10px; }
+.bf.is-step .bf-lab { background: none; padding: 0 0 4px; font-size: 13px; color: var(--text-secondary, #4E5968); }
+.bf.is-step .bf-val { padding: 0; }
+.bf.is-step .bf-in { padding: 11px 12px; font-size: 15px; border-radius: 12px; border-width: 1.5px; }
+.bf.is-step .bf-opt { padding: 8px 14px; font-size: 14px; border-radius: 999px; border-width: 1.5px; }
+.bf.is-step .bf-actions { position: static; border-top: 0; padding: 4px 0; }
+.bf.is-step .bf-btn.is-strong { flex: 1 1 100%; padding: 15px; font-size: 16px; border-radius: 14px; }
+.bf-review { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bf-review li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line-alt, var(--line)); border-radius: 12px; font-size: 14px; }
+.bf-review li > span { color: var(--text-secondary, #4E5968); }
+.bf-review li > b { text-align: right; overflow-wrap: anywhere; }
+.bf-review li.is-missing { border-color: #FDA29B; background: #FFF6F5; }
+.bf-review li button { font: inherit; font-size: 13px; font-weight: 700; border: 0; background: none; color: #B42318; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.bf-inline-preview { display: grid; gap: 10px; }
+.bf-inline-preview .bf-pages { max-height: none; overflow: visible; }
+.interior-strategy { display: grid; gap: 4px; margin: 16px 0 0; font-weight: 700; font-size: 14px; }
+.interior-strategy small { font-weight: 400; color: var(--muted); }

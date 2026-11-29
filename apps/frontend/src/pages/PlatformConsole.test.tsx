@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import PlatformConsole from "./PlatformConsole";
 import type { OpeningSite, PlatformProfile } from "@/lib/api";
 import type { BusinessProfile } from "@/lib/businessProfile";
 import { district } from "@/test/fixtures";
 import { installFetchStub } from "@/test/fetchStub";
+import { goToStep } from "@/test/planSteps";
 
 // 테스트 전용 합성 응답이다. TODO: 실제 연동은 getPlatformProfile의 /platform 응답을 사용한다.
 const SOURCE = "테스트 fixture · Gold 공실 + GNN 노드 · 출처 원문";
@@ -75,6 +76,8 @@ describe("PlatformConsole — 선택한 상권 집중", () => {
         { id: "garosugil", rings: [], holes: [], type_code: "T3", type_name: "테스트 유형", type_is_manual: true },
       ] } },
     ]);
+    // 한 페이지씩(2026-11-30 · 6-2): 첫 단계 「어느 상권이 맞을까요?」에 상권 유형 칸이 있다
+    window.history.replaceState(null, "", "#/explore?track=platform");
     const { container } = render(<PlatformConsole guided />);
     const region = await screen.findByRole("region", { name: "선택한 상권 유형" });
     await within(region).findByText("T3 · 테스트 유형");
@@ -97,6 +100,44 @@ describe("PlatformConsole — 선택한 상권 집중", () => {
     const region = screen.getByRole("region", { name: "선택한 상권 유형" });
     expect(within(region).getByText("이 상권의 유형 라벨이 없습니다.")).toBeTruthy();
     expect(within(region).queryByText(/T3/)).toBeNull();
+  });
+});
+
+describe("PlatformConsole — 한 페이지씩(2026-11-30 · 화면설계서 6판 6-2)", () => {
+  const TITLES = ["어느 상권이 맞을까요?", "이 상권은 어떤 곳이에요?", "누가, 언제 오나요?", "밖에서는 뭐라고 불리나요?",
+    "어울리는 업종과 근거는요?", "이 상권에서 빈 자리를 찾아볼까요?"];
+  afterEach(() => { window.history.replaceState(null, "", "#/explore?track=platform"); });
+
+  it("여섯 단계가 이 순서로 이어지고(첫 화면이 내 업종 기준 상권 순위), 마지막 「빈 자리 찾기」가 Page 로 잇는다", async () => {
+    installFetchStub([
+      { match: /\/commercial-districts$/, body: [district("garosugil")] },
+      { match: /\/commercial-districts\/outlines$/, body: { note: null, hubs: [] } },
+    ]);
+    window.history.replaceState(null, "", "#/explore?track=platform");
+    const onNext = vi.fn();
+    render(<PlatformConsole guided onNext={onNext} />);
+    expect(screen.getByRole("heading", { level: 2, name: TITLES[0] })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "상권 살펴보기 진행" }).querySelectorAll("li").length).toBe(TITLES.length);
+    for (let i = 1; i < TITLES.length; i++) {
+      await goToStep(TITLES[i]);
+      expect(screen.getByText(`${i + 1} / 6`)).toBeTruthy();
+    }
+    expect(document.querySelector(".stepflow-next")!.textContent).toBe("빈 자리 찾기");
+    fireEvent.click(screen.getByRole("button", { name: "빈 자리 찾기" }));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("한 단계에는 그 단계의 것만 보인다 — 누가 · 언제는 방문 고객 · 업종 구성, 밖에서는 언급 · 트렌드(뒤섞이지 않는다)", async () => {
+    installFetchStub([
+      { match: /\/commercial-districts$/, body: [district("garosugil")] },
+      { match: /\/commercial-districts\/outlines$/, body: { note: null, hubs: [] } },
+    ]);
+    window.history.replaceState(null, "", "#/explore?track=platform");
+    render(<PlatformConsole guided />);
+    await goToStep(TITLES[2]);
+    expect(screen.queryByRole("heading", { name: /밖에서 뭐라고 불리나/ })).toBeNull();
+    await goToStep(TITLES[3]);
+    expect(screen.queryByRole("heading", { name: /무엇이 모여 있나/ })).toBeNull();
   });
 });
 

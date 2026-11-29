@@ -95,13 +95,13 @@ describe("BuildingTwinDialog", () => {
     expect(document.querySelector(".fstack")).toBeTruthy();
   });
 
-  it("답사 목록에 담으면 그 층이 journey 에 들어가고, 입점 계산은 층을 넘긴다", async () => {
+  it("답사 목록에 담으면 그 층이 journey 에 들어가고, 입점 희망서 쓰기는 층을 넘긴다", async () => {
     const onReview = vi.fn();
     mount(TWIN, { onReview });
     await screen.findByRole("heading", { name: "1F · 공실확정" });
     fireEvent.click(screen.getByRole("button", { name: "답사 목록에 담기" }));
     expect(loadJourney().stops[0]).toMatchObject({ buildingId: "b1", floorLabel: "1F", floorUnitId: "vfu-1", vacClass: "confirmed", monthlyRentEst: 900 });
-    fireEvent.click(screen.getByRole("button", { name: /입점 계산/ }));
+    fireEvent.click(screen.getByRole("button", { name: /입점 희망서 쓰기/ }));
     expect(onReview.mock.calls[0][0].unit_id).toBe("vfu-1");
   });
 

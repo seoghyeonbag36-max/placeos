@@ -184,3 +184,109 @@ describe("입점 희망서 작성", () => {
     expect(within(dialog).queryByRole("status")).toBeNull();
   });
 });
+
+// 한 페이지씩 보일 때(2026-11-30 · components/step/StepFlow) — `part` 가 단계에 맞는 부분만 보인다. 안 주면 위 테스트들처럼 양식 한 장 전체다.
+describe("한 페이지씩 — part", () => {
+  const queryInput = (name: string) => screen.queryByRole("textbox", { name });
+
+  it("단계에 맞는 칸만 보인다 — 다른 단계의 칸은 그리지 않고 묶음 머리도 숨긴다", () => {
+    const { rerender } = render(<BriefForm context={context()} part="price" />);
+    expect(input("보증금(만 원)")).toBeTruthy();
+    expect(input("월세(만 원)")).toBeTruthy();
+    expect(input("관리비(만 원)")).toBeTruthy();
+    expect(queryInput("업종")).toBeNull();
+    expect(queryInput("건물·주소")).toBeNull();
+    expect(screen.queryByRole("radio", { name: "2년" })).toBeNull();          // 계약 기간은 다음 단계
+    expect(screen.queryByRole("button", { name: "입점 희망서 작성 — PlaceOS 에 입력한 정보로 채우기" })).toBeNull();   // 채우기는 첫 단계에만
+    expect(document.querySelector(".bf.is-step")).not.toBeNull();
+    rerender(<BriefForm context={context()} part="term" />);
+    expect(screen.getByRole("radio", { name: "2년" })).toBeTruthy();
+    expect(queryInput("보증금(만 원)")).toBeNull();
+    rerender(<BriefForm context={context()} part="shop" />);
+    expect(input("업종")).toBeTruthy();
+    expect(queryInput("영업 시작 시")).toBeNull();                              // 영업 시간은 「운영」 단계
+    rerender(<BriefForm context={context()} part="run" />);
+    expect(input("영업 시작 시")).toBeTruthy();
+    expect(queryInput("업종")).toBeNull();
+    rerender(<BriefForm context={context()} part="work" />);
+    expect(input("공사 기간(주)")).toBeTruthy();      // 머리 대신 한 행으로
+    expect(document.querySelectorAll('[aria-label="공사 기간(주)"]').length).toBe(1);
+  });
+
+  it("단계를 오가도 적은 값 · 채운 출처가 남는다 — 상태는 양식 하나가 쥔다", () => {
+    const { rerender } = render(<BriefForm context={context()} part="place" />);
+    fill();
+    expect(input("건물·주소").value).toBe("합성빌딩 · 서울 강남구 합성로 1");
+    rerender(<BriefForm context={context()} part="price" />);
+    expect(input("보증금(만 원)").value).toBe("3000");
+    fireEvent.change(input("월세(만 원)"), { target: { value: "200" } });
+    rerender(<BriefForm context={context()} part="place" />);
+    expect(input("건물·주소").value).toBe("합성빌딩 · 서울 강남구 합성로 1");
+    rerender(<BriefForm context={context()} part="price" />);
+    expect(input("월세(만 원)").value).toBe("200");
+    expect(screen.getByText("직접 고침")).toBeTruthy();
+  });
+
+  it("칸 값이 바뀔 때마다 onValues 로 부모에 알린다", () => {
+    const onValues = vi.fn();
+    render(<BriefForm context={context()} part="place" onValues={onValues} />);
+    expect(onValues.mock.lastCall?.[0]).toMatchObject({ building: "" });
+    fireEvent.change(input("건물·주소"), { target: { value: "합성빌딩" } });
+    expect(onValues.mock.lastCall?.[0]).toMatchObject({ building: "합성빌딩" });
+  });
+
+  it("「이대로 만들까요?」는 필수 10칸을 요약하고 빈 칸은 그 단계로 가는 길을 준다 · 확인 글 · 나만 보는 칸 · PDF 버튼이 여기에 있다", () => {
+    const onGoPart = vi.fn();
+    render(<BriefForm context={context()} part="review" onGoPart={onGoPart} />);
+    expect(screen.getByRole("list", { name: "필수 칸 요약" }).querySelectorAll("li").length).toBe(10);
+    expect(document.querySelectorAll(".bf-review li.is-missing").length).toBe(10);
+    expect((screen.getByRole("button", { name: "입점 희망서 PDF 파일 작성" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("list", { name: "확인해 주세요" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "나만 보는 칸" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "자동으로 넣지 않는 값" })).toBeTruthy();
+    const goes = screen.getAllByRole("button", { name: /비어 있어요 · 적으러 가기/ });
+    fireEvent.click(goes[0]);
+    expect(onGoPart).toHaveBeenCalledWith("place");
+    // 그 외 단계에는 확인 글 · PDF 버튼이 없다
+    cleanup();
+    render(<BriefForm context={context()} part="price" />);
+    expect(screen.queryByRole("button", { name: "입점 희망서 PDF 파일 작성" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "확인해 주세요" })).toBeNull();
+  });
+
+  it("PDF 를 만들면 onPdfMade 로 미리보기 단계에 넘기고, 미리보기는 대화상자가 아니라 쪽 그림을 그 자리에 보인다", async () => {
+    vi.mocked(makeBriefPdf).mockResolvedValue({ blob: new Blob(["%PDF"]), name: "희망서.pdf", pages: [new Blob(["x"]), new Blob(["y"])] });
+    vi.mocked(saveBriefPdf).mockResolvedValue("picked");
+    const onPdfMade = vi.fn();
+    const onSaved = vi.fn();
+    const ui = (part: "place" | "term" | "party" | "review" | "preview") =>
+      <BriefForm context={context()} part={part} onPdfMade={onPdfMade} onSaved={onSaved} />;
+    const { rerender } = render(ui("place"));
+    fill();
+    rerender(ui("term"));
+    fireEvent.click(radio("1년"));
+    fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
+    fireEvent.change(input("입주 희망 월"), { target: { value: "1" } });
+    rerender(ui("party"));
+    fireEvent.click(radio("공인중개사를 통해 계약해요"));
+    rerender(ui("review"));
+    expect(document.querySelectorAll(".bf-review li.is-missing").length).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "입점 희망서 PDF 파일 작성" }));
+    await waitFor(() => expect(onPdfMade).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("dialog")).toBeNull();            // 대화상자를 열지 않는다
+    rerender(ui("preview"));
+    expect(screen.getAllByRole("img").map((i) => i.getAttribute("alt"))).toEqual(["입점 희망서 1쪽", "입점 희망서 2쪽"]);
+    expect(screen.getByText(/희망서.pdf · 2쪽/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "컴퓨터에 저장 (PDF)" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith("희망서.pdf"));
+    expect(screen.getAllByText(/컴퓨터에 저장했어요 — 희망서.pdf/).length).toBeGreaterThan(0);
+  });
+
+  it("PDF 를 만들기 전의 미리보기 단계는 돌아가는 길을 준다", () => {
+    const onGoPart = vi.fn();
+    render(<BriefForm context={context()} part="preview" onGoPart={onGoPart} />);
+    expect(screen.getByText(/아직 PDF 를 만들지 않았어요/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "← 이대로 만들까요?로" }));
+    expect(onGoPart).toHaveBeenCalledWith("review");
+  });
+});

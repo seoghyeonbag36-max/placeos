@@ -25,10 +25,12 @@ export interface BusinessSetupProps {
   onStart: (profile: BusinessProfile) => void;
   onBrowse: () => void;
   saving?: boolean;
+  /** 「내 사업」 칩을 그리는가 — 지도가 있는 화면(Platform · Page)에서만. 지도 없는 단계 화면(Proposal · Plan)은 업종을 단계 안에서 묻는다(2026-11-30) */
+  showChip?: boolean;
 }
 
 export default function BusinessSetup({
-  state, industries, districts, districtId, open, onOpenChange, onStart, onBrowse, saving = false,
+  state, industries, districts, districtId, open, onOpenChange, onStart, onBrowse, saving = false, showChip = true,
 }: BusinessSetupProps) {
   const id = useId();
   const cardId = `biz-card-${id}`;
@@ -94,10 +96,10 @@ export default function BusinessSetup({
 
   return (
     <div className="biz">
-      <button ref={chipRef} type="button" className={"biz-chip" + (state.status === "set" ? " is-set" : "")}
+      {showChip && <button ref={chipRef} type="button" className={"biz-chip" + (state.status === "set" ? " is-set" : "")}
         aria-expanded={open} aria-controls={cardId} onClick={() => onOpenChange(!open)} title={chipText}>
         <span className="biz-chip-text">{chipText}</span> <span aria-hidden>▾</span>
-      </button>
+      </button>}
 
       {open && (
         <section id={cardId} className="biz-card" aria-labelledby={`${cardId}-h`}>
