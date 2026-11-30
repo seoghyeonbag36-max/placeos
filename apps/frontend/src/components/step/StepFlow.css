@@ -55,7 +55,9 @@
 /* 지도 무대 위 패널(Platform · Page — 2026-11-30 화면설계서 6판 6-2) — 패널(.trackmap-scroll)이 스크롤을 쥐고, 진행 줄은 위에 · 「다음」은 아래에 붙어 다닌다 */
 .stepflow[data-track="platform"] { --sf-accent: var(--track-platform); --sf-soft: var(--track-platform-soft); }
 .stepflow[data-track="page"] { --sf-accent: var(--track-page); --sf-soft: var(--track-page-soft); }
-.stepflow.is-sheet { height: auto; min-height: 0; background: transparent; font-size: 14px; }
+/* flex: none — 부모(.page-panel-scroll)가 열(column) flex 라, 줄어들 수 있으면(기본 shrink 1 + min-height 0) 패널 높이에 맞춰 눌려 본문이 상자 밖으로
+   넘치고 부모는 넘침을 못 봐 스크롤이 안 됐다(2026-11-30 실화면 · 「다음」이 중간에 떠 있고 아래 내용이 가려짐). 줄어들지 않아야 부모가 스크롤한다 */
+.stepflow.is-sheet { height: auto; min-height: 0; flex: none; background: transparent; font-size: 14px; }
 .stepflow.is-sheet .stepflow-bar { position: sticky; top: 0; z-index: 3; max-width: none; padding: 6px 2px 6px; background: var(--surface); }
 .stepflow.is-sheet .stepflow-scroll { overflow: visible; }
 .stepflow.is-sheet .stepflow-grid { grid-template-columns: minmax(0, 1fr); padding: 2px 2px 12px; gap: 0; max-width: none; }
