@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.auth import User
 from app.models.direct import DirectBrief, DirectInquiry, DirectListing, DirectMessage, DirectOffer
-from app.services import direct_briefs
+from app.services import direct_briefs, direct_documents
 from app.services.direct_listings import DIRECT_NOTICE, DirectError, aware, is_public, title
 
 logger = logging.getLogger(__name__)
@@ -253,6 +253,7 @@ def _summary(db: Session, inquiry: DirectInquiry, role: str) -> dict[str, Any]:
         "listing_id": inquiry.listing_id, "listing_title": title(listing) if listing else "",
         "confirmed_slot": aware(inquiry.confirmed_slot).isoformat() if inquiry.confirmed_slot else None,
         "outcome": inquiry.outcome,
+        "documents": direct_documents.flags(db, inquiry.id),
         "latest_offer_status": latest.status if latest else None,
         "last_message": (last.body[:80] if last else ""),
         "updated_at": aware(inquiry.updated_at).isoformat(),
@@ -288,6 +289,8 @@ def thread(db: Session, user_id: str, inquiry_id: str) -> dict[str, Any]:
         "brokers": brokers_for(listing.district_id if listing else None),
         "brokers_note": BROKERS_NOTE,
         "notice": DIRECT_NOTICE,
+        # 창업자가 이 대화에 올린 문서(Proposal · Plan) — 참여자(이 두 사람)만 본다
+        "document_bodies": direct_documents.for_thread(db, inquiry),
     }
     if role == "owner":
         # 건물주에게 — 그 희망서를 보고 먼저 제안한 대화(①)이거나 창업자가 직접 연 대화(① + ②)일 때만. ③은 절대 싣지 않는다
@@ -428,6 +431,23 @@ def set_outcome(db: Session, user_id: str, inquiry_id: str, outcome: str) -> dic
     direct_briefs.prune_disclosures(db, {(inquiry.founder_user_id, inquiry.owner_user_id)})
     db.commit()
     return thread(db, user_id, inquiry_id)
+
+
+# ── 문서(Proposal · Plan) — 참여자 확인은 여기서, 규칙은 direct_documents 에서 ───────────────
+
+def put_document(db: Session, user_id: str, inquiry_id: str, kind: str, payload: dict[str, Any]) -> dict[str, Any]:
+    inquiry, role = _participant(db, user_id, inquiry_id)
+    return direct_documents.put(db, inquiry, role, kind, payload)
+
+
+def see_document(db: Session, user_id: str, inquiry_id: str, kind: str) -> dict[str, Any]:
+    inquiry, role = _participant(db, user_id, inquiry_id)
+    return direct_documents.mark_seen(db, inquiry, role, kind)
+
+
+def withdraw_document(db: Session, user_id: str, inquiry_id: str, kind: str) -> None:
+    inquiry, role = _participant(db, user_id, inquiry_id)
+    direct_documents.remove(db, inquiry, role, kind)
 
 
 # ── 알림(이메일 먼저 · decision-lightweight-first) ──────────────────────────

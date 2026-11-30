@@ -278,12 +278,12 @@ export function OwnerBriefs() {
   const [popup, setPopup] = useState(false);
   const res = useLoad(token ? `owner-briefs:${token}:${district ?? ""}:${popup}` : null,
     () => listOwnerBriefs(token!, { district_id: district, popup_first: popup || null }));
-  if (!token) return <NeedLogin back="/owner" title="입점 희망서를 보려면 로그인해요" sub="희망 상권에 소유자 확인을 마친 매물이 있으면, 그 상권 창업자의 희망서가 보여요." />;
-  if (res.status === "loading") return <FlowScreen wide back="/owner" title="입점 희망서를 불러오고 있어요"><SkeletonRows n={4} /></FlowScreen>;
+  if (!token) return <NeedLogin back="/owner/proposals" title="입점 희망서를 보려면 로그인해요" sub="희망 상권에 소유자 확인을 마친 매물이 있으면, 그 상권 창업자의 희망서가 보여요." />;
+  if (res.status === "loading") return <FlowScreen wide back="/owner/proposals" title="입점 희망서를 불러오고 있어요"><SkeletonRows n={4} /></FlowScreen>;
   if (res.status === "error") {
     const code = httpStatus(res.error);
     return (
-      <FlowScreen wide back="/owner" title={code === 403 ? "아직 볼 수 있는 희망서가 없어요" : "입점 희망서를 불러오지 못했어요"}>
+      <FlowScreen wide back="/owner/proposals" title={code === 403 ? "아직 볼 수 있는 희망서가 없어요" : "입점 희망서를 불러오지 못했어요"}>
         {code === 403
           ? <ResultView title="희망 상권에 확인 매물이 있어야 보여요"
               body="빈 자리를 직접 올리고 소유자 확인을 받으면, 그 상권을 희망한 창업자의 희망서가 보여요. 창업자의 아이디어·조건을 아무에게나 보이지 않으려는 장치예요."
@@ -296,7 +296,7 @@ export function OwnerBriefs() {
   }
   const data = res.data;
   return (
-    <FlowScreen wide back="/owner" caption="건물주 · 입점 희망서" titleLive
+    <FlowScreen wide back="/owner/proposals" caption="건물주 · 입점 희망서" titleLive
       title={data.n ? `내 매물 상권을 희망한 창업자 ${data.n.toLocaleString("ko-KR")}명` : "조건에 맞는 희망서가 아직 없어요"}
       sub={data.order_note}>
       <div className="fl-chips" role="group" aria-label="걸러 보기">

@@ -116,3 +116,28 @@
 .dr-picker-list small { color: var(--grey-600); }
 .dr-picked { display: grid; gap: var(--sp-2); padding: 12px 14px; border-radius: var(--radius-md); background: var(--grey-50); border: 1px solid var(--grey-200); }
 .dr-picked p { margin: 0; overflow-wrap: anywhere; }
+
+/* ── 건물주 세 탭 · 단계 · 문서(2026-11-30 · 화면설계서 7판) — 토큰만 쓴다 ── */
+.ow-head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }
+.ow-tabs { display: flex; gap: var(--sp-1); flex: 1; min-width: 0; }
+.ow-tab { flex: 1; text-align: center; padding: 9px 0; border-radius: var(--radius-md); background: var(--grey-100); color: var(--grey-700);
+  font-size: .9375rem; font-weight: var(--fw-bold); text-decoration: none; }
+.ow-tab.is-on { color: #fff; background: var(--grey-900); }
+.ow-tab[data-track="page"].is-on { background: var(--track-page); }
+.ow-tab[data-track="proposal"].is-on { background: var(--track-proposal); }
+.ow-tab[data-track="plan"].is-on { background: var(--track-posting); }
+.ow-tab:focus-visible, .ow-role:focus-visible { outline: 2px solid var(--grey-900); outline-offset: 2px; }
+.ow-role { font-size: .8125rem; color: var(--grey-600); text-decoration: underline; white-space: nowrap; }
+.ow-steps { display: flex; gap: 3px; list-style: none; margin: 0 0 var(--sp-3); padding: 0; }
+.ow-steps li { flex: 1; height: 4px; border-radius: 4px; background: var(--grey-100); }
+.ow-steps li.is-done { background: var(--track-page); }
+.ow-stepcount { font-size: .8125rem; color: var(--grey-600); margin: 0 0 var(--sp-2); }
+.ow-doc { border: 1px solid var(--grey-200); border-radius: var(--radius-lg); padding: var(--sp-4); display: grid; gap: var(--sp-4); background: var(--surface); }
+.ow-doc-sec h3 { margin: 0; font-size: 1rem; }
+.ow-doc-sec p { margin: 2px 0 var(--sp-2); font-size: .8125rem; color: var(--grey-600); }
+.ow-doc-sec dl { margin: 0; display: grid; grid-template-columns: minmax(84px, 128px) 1fr; gap: 6px var(--sp-3); font-size: .9375rem; }
+.ow-doc-sec dt { color: var(--grey-600); }
+.ow-doc-sec dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ow-badge { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; font-size: .75rem; font-weight: var(--fw-bold);
+  background: var(--grey-100); color: var(--grey-700); vertical-align: 1px; }
+.ow-badge.is-new { background: var(--track-proposal-soft); color: var(--track-proposal); }

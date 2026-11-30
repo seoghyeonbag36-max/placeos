@@ -230,6 +230,9 @@ def delete_account(db: Session, user: User) -> None:
                 db.execute(delete(DirectOffer).where(DirectOffer.inquiry_id.in_(sent)))
             db.execute(delete(DirectOffer).where(DirectOffer.proposer_user_id == uid))
         if sent:
+            from app.services.direct_documents import remove_for_inquiries
+
+            remove_for_inquiries(db, sent)      # 내가 올린 Proposal · Plan — 표가 없는 DB 에서는 건너뛴다
             db.execute(delete(DirectMessage).where(DirectMessage.inquiry_id.in_(sent)))
             db.execute(delete(DirectInquiry).where(DirectInquiry.id.in_(sent)))
         if has_briefs:

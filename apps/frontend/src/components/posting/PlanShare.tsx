@@ -6,6 +6,8 @@ import {
   emptyNotice, noticeHasContent, noticePdfModel, noticePdfName, type InteriorPlanState, type NoticeValues,
 } from "@/lib/planNotice";
 import { usePlanSummary } from "@/hooks/usePlanSummary";
+import PlanUpload from "@/components/posting/PlanUpload";
+import { noticeDocPayload } from "@/lib/docPayload";
 import "@/components/proposal/BriefForm.css";
 
 /**
@@ -141,6 +143,8 @@ export default function PlanShare({ place, floor, interior, onGo, part }: {
         {busy ? "PDF 만드는 중…" : "건물주 공유 PDF 파일 작성"}</button>
     </div>}
     {status && <p className="bf-status" role="status">{status}</p>}
+
+    {at("notice") && <PlanUpload payload={noticeDocPayload(v, interior, menu)} ready={ready} />}
 
     {pdf && <PdfPreview pdf={pdf} note={status} returnFocus={makeBtn} onClose={() => setPdf(null)} onSave={save}
       title="건물주 공유 PDF 미리보기" altPrefix="인테리어·시설 사전 안내서"

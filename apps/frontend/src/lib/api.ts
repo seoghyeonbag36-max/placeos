@@ -1949,6 +1949,16 @@ export interface DirectInquirySummary {
   listing_id: string; listing_title: string; confirmed_slot: string | null; outcome: string; last_message: string; updated_at: string;
   /** 2026-11-21 — 화면 이름 · 대화를 연 쪽(founder 문의 / owner 희망서를 보고 보낸 제안) · 마지막 조건 제안 상태 */
   kind_label?: string; initiated_by?: "founder" | "owner"; latest_offer_status?: DirectOfferStatus | null;
+  /** 2026-11-30 — 창업자가 이 대화에 올린 Proposal · Plan 이 있나(건물주는 읽었나) — 내용은 싣지 않는다 */
+  documents?: Partial<Record<DirectDocumentKind, { seen: boolean; updated_at: string } | null>>;
+}
+export type DirectDocumentKind = "proposal" | "plan";
+export interface DirectDocumentRow { label: string; value: string }
+export interface DirectDocumentSection { title: string; sub: string; rows: DirectDocumentRow[] }
+/** 창업자가 대화에 올린 문서(입점 희망서 · 계약 뒤 사전 안내서) — 그 대화의 두 사람만 본다 */
+export interface DirectDocument {
+  kind: DirectDocumentKind; kind_label: string; title: string; sections: DirectDocumentSection[];
+  seen: boolean; seen_at: string | null; updated_at: string;
 }
 export interface DirectMessageItem { id: string; mine: boolean; from: "owner" | "founder"; body: string; created_at: string }
 export type DirectOfferStatus = "proposed" | "accepted" | "declined" | "withdrawn" | "superseded";
@@ -1973,6 +1983,8 @@ export interface DirectThread extends DirectInquirySummary {
   brief?: DirectBriefForOwner | null;
   /** 창업자에게만 — 내 희망서가 있나 · 이 건물주에게 ②를 열었나 */
   has_brief?: boolean; brief_disclosed?: boolean;
+  /** 2026-11-30 — 창업자가 올린 Proposal · Plan(없으면 null · 표가 없는 DB 에서도 null) */
+  document_bodies?: Partial<Record<DirectDocumentKind, DirectDocument | null>>;
 }
 export interface DirectInbox { as_owner: DirectInquirySummary[]; as_founder: DirectInquirySummary[]; notice: string }
 export interface DirectTradeoff {
@@ -2113,6 +2125,14 @@ export const directVisit = (token: string, id: string, body: { action: "propose"
   directRequest<DirectThread>("POST", `/inquiries/${encodeURIComponent(id)}/visit`, token, body);
 export const directOutcome = (token: string, id: string, outcome: "contracted" | "not_contracted") =>
   directRequest<DirectThread>("POST", `/inquiries/${encodeURIComponent(id)}/outcome`, token, { outcome });
+/** 창업자 → 이 대화의 건물주 문서. plan 은 「계약했어요」로 끝난 대화에만(서버가 막는다). 다시 올리면 덮어쓴다 */
+export const putDirectDocument = (token: string, inquiryId: string, kind: DirectDocumentKind, doc: { title: string; sections: DirectDocumentSection[] }) =>
+  directRequest<DirectDocument>("PUT", `/inquiries/${encodeURIComponent(inquiryId)}/documents/${kind}`, token, doc);
+/** 건물주가 「읽었어요」 */
+export const seeDirectDocument = (token: string, inquiryId: string, kind: DirectDocumentKind) =>
+  directRequest<DirectDocument>("POST", `/inquiries/${encodeURIComponent(inquiryId)}/documents/${kind}/seen`, token);
+export const withdrawDirectDocument = (token: string, inquiryId: string, kind: DirectDocumentKind) =>
+  directRequest<void>("DELETE", `/inquiries/${encodeURIComponent(inquiryId)}/documents/${kind}`, token);
 export const requestDirectPurchase = (token: string, body: { product: string; target_id: string; depositor_name: string }) =>
   directRequest<DirectPurchaseResult>("POST", "/purchases", token, body);
 export const myDirectPurchases = (token: string) => directRequest<{ items: DirectPurchase[]; payment: string }>("GET", "/me/purchases", token);

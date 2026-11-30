@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.security import CurrentUser, Principal, get_current_user, get_optional_principal
 from app.schemas.direct import (
-    BriefIn, BriefStatusIn, ContractPathIn, FloorPlanIn, InquiryIn, InviteIn, ListingIn, MessageIn, OfferDecisionIn, OfferProposeIn,
+    BriefIn, BriefStatusIn, ContractPathIn, FloorPlanIn, DocumentIn, InquiryIn, InviteIn, ListingIn, MessageIn, OfferDecisionIn, OfferProposeIn,
     OutcomeIn, PurchaseIn, ReportIn, StatusIn, VerificationIn, VisitIn,
 )
 from app.services import (
@@ -356,6 +356,39 @@ def contract_path(inquiry_id: str, body: ContractPathIn, current: CurrentUser = 
         return direct_connect.set_contract_path(db, current.user.id, inquiry_id, body.path)
     except DirectError as exc:
         _raise(exc)
+
+
+@account_router.put("/inquiries/{inquiry_id}/documents/{kind}")
+def put_document(inquiry_id: str, kind: str, body: DocumentIn, current: CurrentUser = Depends(get_current_user),
+                 db: Session = Depends(get_db)) -> dict:
+    """창업자가 이 대화의 건물주에게 입점 희망서(proposal) · 계약 뒤 사전 안내서(plan)를 올린다. 다시 올리면 덮어쓴다."""
+    _ready(db)
+    try:
+        return direct_connect.put_document(db, current.user.id, inquiry_id, kind, body.model_dump())
+    except DirectError as exc:
+        _raise(exc)
+
+
+@account_router.post("/inquiries/{inquiry_id}/documents/{kind}/seen")
+def see_document(inquiry_id: str, kind: str, current: CurrentUser = Depends(get_current_user),
+                 db: Session = Depends(get_db)) -> dict:
+    """건물주가 「읽었어요」 — 합의가 아니라 읽었다는 표시다."""
+    _ready(db)
+    try:
+        return direct_connect.see_document(db, current.user.id, inquiry_id, kind)
+    except DirectError as exc:
+        _raise(exc)
+
+
+@account_router.delete("/inquiries/{inquiry_id}/documents/{kind}", status_code=204)
+def withdraw_document(inquiry_id: str, kind: str, current: CurrentUser = Depends(get_current_user),
+                      db: Session = Depends(get_db)) -> Response:
+    _ready(db)
+    try:
+        direct_connect.withdraw_document(db, current.user.id, inquiry_id, kind)
+    except DirectError as exc:
+        _raise(exc)
+    return Response(status_code=204)
 
 
 @account_router.post("/inquiries/{inquiry_id}/disclose")
