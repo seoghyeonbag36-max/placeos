@@ -58,6 +58,8 @@ TABLE_TO_POLICY_WORD = {
     "direct_offers": "조건 제안서",
     # 층 배치도 사진(2026-11-22 · models/direct.py)
     "direct_floor_plans": "층 배치도 사진",
+    # 건물주에게 전하는 문서 — Proposal · Plan(2026-11-30 · models/direct.py)
+    "direct_documents": "건물주에게 전한 문서",
 }
 
 

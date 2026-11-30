@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import StepFlow, { type StepDef } from "@/components/step/StepFlow";
 import BriefForm, { type BriefContext, type BriefFill, type BriefListingFacts, type BriefPart } from "@/components/proposal/BriefForm";
 import { briefMissing, emptyBrief, type BriefValues } from "@/lib/briefPdf";
+import ProposalSend from "@/components/proposal/ProposalSend";
 import { MatchStatus } from "@/components/posting/PostingMatch";
 import { useSessionToken } from "@/hooks/useSessionToken";
 import { getMe, listDirectListings, type DirectListingCard } from "@/lib/api";
@@ -39,7 +40,7 @@ export interface ProposalConsoleProps {
 }
 
 /** 단계(= 질문) — 순서가 곧 화면 순서다. `part` 가 있는 단계는 BriefForm 의 그 부분을, 없는 단계(match)는 자기 본문을 보인다 */
-type StepId = "place" | "shop" | "price" | "term" | "run" | "work" | "party" | "etc" | "review" | "preview" | "match";
+type StepId = "place" | "shop" | "price" | "term" | "run" | "work" | "party" | "etc" | "review" | "preview" | "send" | "match";
 
 const listingFloorText = (floor: number) => (floor < 0 ? `지하 ${-floor}` : String(floor));
 const manwon = (n: number | null | undefined) => (n != null && Number.isFinite(n) && n > 0 ? String(Math.round(n)) : "");
@@ -134,6 +135,9 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
     { id: "etc", body: "brief", title: "건물주에게 더 하고 싶은 말이 있나요?", hint: "없으면 건너뛰어도 돼요.", optional: true },
     { id: "review", body: "brief", title: "이대로 만들까요?", hint: "필수 칸을 확인하고 PDF 로 만들어요. 건물주에게는 직접 건네요 — PlaceOS 는 대신 보내지 않고 수수료도 없어요.", hideCta: true },
     { id: "preview", body: "brief", title: "저장하고 건물주에게 건네세요", hint: "메일 · 인쇄로 직접 건네세요. 건물주에게 보이는 내용만 들어 있어요.", wide: true,
+      cta: "다음 · 건물주에게 바로 전하기" },
+    // 2026-11-30 사용자 승인(화면설계서 7판 §3-1): PDF 로 직접 건네는 길 옆에 PlaceOS 안에서 바로 전하는 길 — 건물주 확인 매물이 있을 때만 보낼 곳이 있다
+    { id: "send", body: "send", title: "건물주에게 바로 전할까요?", hint: "PDF 로 직접 건네는 길은 그대로예요. 건물주가 PlaceOS 에 올린 자리라면 여기서 바로 전할 수 있어요.",
       cta: "다음 · 매칭 · 계약 현황 보기" },
     { id: "match", body: "match", title: "건물주와 어디까지 왔나요?", hint: "PlaceOS 안에서 건물주와 주고받은 문의 · 방문 · 조건 제안이에요.",
       cta: "계약을 맺었다면 · Plan 으로", hideCta: !onOpenPlan },
@@ -153,8 +157,9 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
 
   const goPart = (part: BriefPart) => setPage(part as StepId);
   const bodies = {
-    brief: <BriefForm context={context} onSaved={setSavedName} part={page === "match" ? "preview" : (page as BriefPart)}
+    brief: <BriefForm context={context} onSaved={setSavedName} part={page === "match" || page === "send" ? "preview" : (page as BriefPart)}
       onValues={onValues} onPdfMade={() => setPage("preview")} onGoPart={goPart} />,
+    send: <ProposalSend values={values} listing={listing} onGoForm={() => setPage("review")} />,
     match: <>
       {savedName && <p className="proposal-saved" role="status">입점 희망서 PDF 를 저장했어요 — {savedName}. 건물주에게 메일 · 인쇄로 직접 건네세요.</p>}
       <MatchStatus onWrite={() => setPage("place")} />

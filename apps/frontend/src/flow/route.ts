@@ -16,7 +16,9 @@ export type RouteName =
   // 직거래 연결 층(2026-11-18) — 건물주 확인 매물 · 건물주 등록·관리 · 문의함 · 정액 상품. PPPP 세 화면을 대신하지 않고 더한다
   | "listings" | "listing" | "owner" | "owner-new" | "owner-listing" | "inbox" | "inquiry" | "plans"
   // 입점 희망서(2026-11-21) — 창업자 희망서 · 건물주가 보는 희망서 목록/한 장. 흐름에 더한 화면이다
-  | "brief" | "owner-briefs" | "owner-brief";
+  | "brief" | "owner-briefs" | "owner-brief"
+  // 역할 선택(2026-11-30 · 7판) — 랜딩 「시작하기」의 도착지 · 건물주 Proposal(받은 것) · 건물주 Plan(계약한 창업자의 사전 안내서)
+  | "role" | "owner-proposals" | "owner-plans" | "owner-plan";
 
 export interface Route { name: RouteName; param: string | null; path: string }
 
@@ -31,6 +33,7 @@ const SIMPLE: Record<string, RouteName> = {
   "/contract": "contract", "/fitout": "fitout", "/budget-check": "budget-check", "/home": "home", "/me": "me", "/explore": "explore",
   "/listings": "listings", "/owner": "owner", "/owner/new": "owner-new", "/inbox": "inbox", "/plans": "plans",
   "/brief": "brief", "/owner/briefs": "owner-briefs",
+  "/role": "role", "/owner/proposals": "owner-proposals", "/owner/plans": "owner-plans",
 };
 
 /** `#/space/vfu-1` → { name: "space", param: "vfu-1" }. 모르는 주소는 null(호출부가 홈으로 돌린다).
@@ -47,6 +50,10 @@ export function parseRoute(hash: string): Route | null {
   const owned = /^\/owner\/listing\/([^/]+)$/.exec(path);
   if (owned) {
     try { return { name: "owner-listing", param: decodeURIComponent(owned[1]), path }; } catch { return null; }
+  }
+  const plan = /^\/owner\/plan\/([^/]+)$/.exec(path);
+  if (plan) {
+    try { return { name: "owner-plan", param: decodeURIComponent(plan[1]), path }; } catch { return null; }
   }
   const brief = /^\/owner\/brief\/([^/]+)$/.exec(path);
   if (brief) {

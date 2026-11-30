@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "./App";
 import { clearToken, saveToken, loadToken } from "@/lib/session";
@@ -131,10 +131,13 @@ it("랜딩의 「시작하기」는 가입 없이 첫 질문을, 「로그인」
   installFetchStub([]);
   render(<App />);
   const start = screen.getAllByRole("link", { name: "시작하기" })[0];
-  // 5판(2026-10-13): 결과까지 가입 0번 — 「시작하기」는 질문 흐름의 첫 질문이다
-  expect(start.getAttribute("href")).toBe("#/start");
+  // 5판(2026-10-13): 결과까지 가입 0번 — 「시작하기」는 질문 흐름으로 간다. 7판(2026-11-30): 그 앞에 입장 선택이 있고, 창업자를 고르면 첫 질문이다
+  expect(start.getAttribute("href")).toBe("#/role");
   // 브라우저가 하는 일: 해시를 바꾸고 hashchange 를 낸다
-  act(() => { window.location.hash = "#/start"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  act(() => { window.location.hash = "#/role"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  expect(await screen.findByRole("heading", { level: 1, name: "어떤 입장에서 오셨나요?" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("radio", { name: /창업자예요/ }));
+  expect(window.location.hash).toBe("#/start");
   expect(await screen.findByRole("heading", FLOW_FIRST_QUESTION)).toBeTruthy();
   expect(screen.queryByRole("heading", LANDING)).toBeNull();
   act(() => { window.location.hash = "#signup"; window.dispatchEvent(new HashChangeEvent("hashchange")); });

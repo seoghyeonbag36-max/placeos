@@ -679,6 +679,20 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     await waitFor(() => expect(window.location.hash).toBe("#/home"));
   });
 
+  it("7판(11-30) — 역할이 건물주인 로그인 사용자가 빈 주소로 오면 건물주 화면이 첫 화면이다 · 역할이 없거나 창업자면 홈이다", async () => {
+    stub();
+    window.localStorage.setItem("placeos.role.v1", "owner");
+    window.history.replaceState(null, "", "/");
+    const first = render(<FlowApp token="tok" />);
+    await waitFor(() => expect(window.location.hash).toBe("#/owner"));
+    first.unmount();
+    window.localStorage.setItem("placeos.role.v1", "founder");
+    window.history.replaceState(null, "", "/");
+    render(<FlowApp token="tok" />);
+    await waitFor(() => expect(window.location.hash).toBe("#/home"));
+    window.localStorage.removeItem("placeos.role.v1");
+  });
+
   it("빈 자리를 고르면 그 자리의 건물·좌표를 같이 적는다 — 홈이 지도 탐색을 그 건물로 연다(10-24)", async () => {
     stub();
     window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu" }));

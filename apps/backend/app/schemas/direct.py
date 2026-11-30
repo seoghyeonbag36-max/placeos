@@ -192,3 +192,29 @@ class FloorPlanIn(BaseModel):
 
     mime: Literal["image/jpeg", "image/png"]
     data: str = Field(min_length=100, max_length=4_200_000)
+
+
+class DocRowIn(BaseModel):
+    """문서 한 줄 — 칸 이름 · 값(글자). 고르는 칸은 브라우저가 글자로 이어 보낸다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(min_length=1, max_length=40)
+    value: str = Field(max_length=700)
+
+
+class DocSectionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=60)
+    sub: str = Field(default="", max_length=160)
+    rows: list[DocRowIn] = Field(min_length=1, max_length=24)
+
+
+class DocumentIn(BaseModel):
+    """창업자가 대화에 올리는 문서(Proposal · Plan) — 양식이 칸마다 짠 줄. 서버는 모양과 크기만 본다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=80)
+    sections: list[DocSectionIn] = Field(min_length=1, max_length=8)

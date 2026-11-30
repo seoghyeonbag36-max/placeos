@@ -274,3 +274,26 @@ class DirectFloorPlan(Base):
     data: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# ── 건물주에게 전하는 문서 — 입점 희망서(Proposal) · 계약 뒤 인테리어·시설 사전 안내서(Plan) (2026-11-30) ──────────
+
+class DirectDocument(Base):
+    """창업자가 **문의(대화) 한 건**에 올리는 문서 — kind=proposal(입점 희망서) · plan(계약 이후 사전 안내서).
+
+    창업자가 PlaceOS 안에서 직접 만든 양식(브라우저가 칸마다 짜 보낸 줄)을 그 대화의 건물주에게만 보여 준다.
+    한 대화에 종류마다 한 장(`inquiry_id`+`kind` 고유) — 다시 올리면 덮어쓴다. 건물주는 읽었다고 표시할 수 있다(`seen_at`).
+    ⛔ 나만 보는 값(투자 · 순익 · 객단가 …)과 PlaceOS 의 계산·추정 값은 양식에서 이미 빠진다(L16) — 서버는 모양과 크기만 본다.
+    ⛔ plan 은 그 대화가 「계약했어요」로 끝난 뒤에만 올릴 수 있다 · 수수료 칸 없음(L1) · 탈퇴하면 대화와 함께 지운다.
+    """
+
+    __tablename__ = "direct_documents"
+    __table_args__ = (UniqueConstraint("inquiry_id", "kind", name="uq_direct_documents_inquiry_kind"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    inquiry_id: Mapped[str] = mapped_column(ForeignKey("direct_inquiries.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

@@ -17,11 +17,11 @@ import ProposalConsole from "./ProposalConsole";
 // PDF 그리기(캔버스)는 jsdom 에 없다 — 만들기만 가짜로 바꾼다(양식 모델 · 파일 이름은 진짜)
 vi.mock("@/lib/briefPdf", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/briefPdf")>()), makeBriefPdf: vi.fn() }));
 
-// Proposal 은 **지도 없이 한 페이지에 한 질문**씩 넘어간다(2026-11-30 · 화면설계서 6판 6-1 · 사용자 승인) — 단계 열한 개
+// Proposal 은 **지도 없이 한 페이지에 한 질문**씩 넘어간다(2026-11-30 · 화면설계서 6판 6-1 · 사용자 승인) — 단계 열둘(7판: 「미리보기」 뒤 「건물주에게 바로 전할까요?」 더함)
 const P = {
   place: "이 자리로 희망서를 쓸까요?", shop: "어떤 가게를 열어요?", price: "얼마를 바라세요?", term: "언제부터 쓰고 싶으세요?",
   run: "가게는 어떻게 운영돼요?", work: "건물에 손댈 일이 있나요?", party: "누가 계약하세요?", etc: "건물주에게 더 하고 싶은 말이 있나요?",
-  review: "이대로 만들까요?", preview: "저장하고 건물주에게 건네세요", match: "건물주와 어디까지 왔나요?",
+  review: "이대로 만들까요?", preview: "저장하고 건물주에게 건네세요", send: "건물주에게 바로 전할까요?", match: "건물주와 어디까지 왔나요?",
 };
 
 const listing = (over: Partial<DirectListingCard>): DirectListingCard => ({
@@ -67,11 +67,11 @@ describe("자리 이름 읽기", () => {
 });
 
 describe("Proposal — 한 페이지씩 입점 희망서", () => {
-  it("열한 단계가 이 순서로 이어지고 첫 화면은 「이 자리로 희망서를 쓸까요?」다 — 지도 · 쪽 목록이 없다", async () => {
+  it("열두 단계가 이 순서로 이어지고 첫 화면은 「이 자리로 희망서를 쓸까요?」다 — 지도 · 쪽 목록이 없다", async () => {
     vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
     render(<ProposalConsole districtId="garosugil" />);
     expect(stepTitle()).toBe(P.place);
-    expect(screen.getByRole("list", { name: "입점 희망서 진행" }).querySelectorAll("li").length).toBe(11);
+    expect(screen.getByRole("list", { name: "입점 희망서 진행" }).querySelectorAll("li").length).toBe(12);
     expect(screen.queryByRole("navigation", { name: "입점 희망" })).toBeNull();
     // 필수 칸이 비면 「다음」이 잠기고 이유를 말한다
     expect((document.querySelector(".stepflow-next") as HTMLButtonElement).disabled).toBe(true);
@@ -200,6 +200,9 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     await waitFor(() => expect(stepTitle()).toBe(P.preview));
     expect(screen.getByRole("img", { name: "입점 희망서 1쪽" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "컴퓨터에 저장 (PDF)" })).toBeTruthy();
+    fireEvent.click(document.querySelector(".stepflow-next")!);
+    expect(stepTitle()).toBe(P.send);       // 7판: 건물주 확인 매물이 없으면 보낼 곳이 없다고 말하고 PDF 길로 돌려보낸다
+    expect(screen.getByText(/이 자리는 건물주가 PlaceOS 에 올린 매물이 아니에요/)).toBeTruthy();
     fireEvent.click(document.querySelector(".stepflow-next")!);
     expect(stepTitle()).toBe(P.match);
     // 「매칭 · 계약 현황」 끝에서 계약을 맺었다면 Plan 으로

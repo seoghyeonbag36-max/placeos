@@ -349,6 +349,10 @@ def remove_listing_rows(db: Session, listing_ids: list[str]) -> None:
     pairs = {(f, o) for f, o in db.execute(select(DirectInquiry.founder_user_id, DirectInquiry.owner_user_id)
                                            .where(DirectInquiry.listing_id.in_(listing_ids))).all()}
     if inquiry_ids:
+        # 문서(Proposal · Plan) 표(d0e1f2a3b4c5)가 아직 없는 DB 에서도 깨지지 않게 표 존재를 본다
+        from app.services.direct_documents import remove_for_inquiries
+
+        remove_for_inquiries(db, inquiry_ids)
         # 조건 제안서 표(b8c9d0e1f2a3)가 아직 없는 DB 에서도 탈퇴가 깨지지 않게 표 존재를 본다
         if inspect(db.connection()).has_table(DirectOffer.__tablename__):
             db.execute(sa_delete(DirectOffer).where(DirectOffer.inquiry_id.in_(inquiry_ids)))

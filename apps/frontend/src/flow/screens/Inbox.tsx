@@ -7,10 +7,11 @@
 import { useState } from "react";
 import {
   decideDirectOffer, directOutcome, directVisit, getDirectInbox, getDirectThread, proposeDirectOffer, sendDirectMessage,
-  setBriefDisclosure, setDirectContractPath,
-  type DirectApiError, type DirectContractPath, type DirectInquirySummary, type DirectOffer, type DirectThread,
+  setBriefDisclosure, setDirectContractPath, seeDirectDocument, withdrawDirectDocument,
+  type DirectApiError, type DirectDocumentKind, type DirectContractPath, type DirectInquirySummary, type DirectOffer, type DirectThread,
 } from "@/lib/api";
 import DirectNotice from "@/components/direct/DirectNotice";
+import DocumentView from "@/components/direct/DocumentView";
 import { BriefCard, TrustFacts } from "@/components/direct/BriefParts";
 import "@/components/direct/direct.css";
 import { useFlow } from "../context";
@@ -18,6 +19,7 @@ import { useLoad } from "../data";
 import { go } from "../route";
 import { Badge, Details, FlowScreen, LoadError, ResultView, Row, RowList, SkeletonRows, TextButton } from "../ui";
 import OfferFields from "@/components/direct/OfferFields";
+import { OwnerTabs } from "./OwnerTabs";
 import { offerInput, offerReady } from "../direct";
 
 const STATUS: Record<DirectInquirySummary["status"], string> = { open: "진행 중", scheduled: "방문 확정", closed: "끝남" };
@@ -115,9 +117,33 @@ export function InquiryThread({ id }: { id: string }) {
       .catch((e: DirectApiError) => setError(e.detail ?? "보내지 못했어요."));
   };
   const path = (p: DirectContractPath) => run(setDirectContractPath(token, t.id, p), "계약 진행 방법을 남겼어요");
+  // 문서(Proposal · Plan) — 읽었어요 · 거두기는 문서만 바꾸므로 끝나면 대화를 다시 받아 온다
+  const docs = t.document_bodies ?? {};
+  const docAction = (p: Promise<unknown>, done: string) => {
+    setError(null);
+    p.then(() => getDirectThread(token, t.id)).then((next) => { setThread(next); toast(done); })
+      .catch((e: DirectApiError) => setError(e.detail ?? "처리하지 못했어요."));
+  };
+  const docSection = (kind: DirectDocumentKind, heading: string) => {
+    const d = docs[kind];
+    if (!d) return null;
+    return (
+      <section aria-label={heading}>
+        <h2 className="fl-h2">{heading}{t.role === "owner" && !d.seen && <span className="ow-badge is-new">안 읽음</span>}</h2>
+        <DocumentView doc={d} />
+        <div className="fl-actions">
+          {t.role === "owner" && !d.seen && <button type="button" className="fl-btn fl-btn-strong" onClick={() => docAction(seeDirectDocument(token, t.id, kind), "읽었다고 표시했어요")}>읽었어요</button>}
+          {t.role === "founder" && <TextButton onClick={() => docAction(withdrawDirectDocument(token, t.id, kind), "건물주에게 올린 문서를 거뒀어요")}>올린 문서 거두기</TextButton>}
+        </div>
+        {kind === "plan" && <p className="fl-source">읽었다는 표시는 알림을 받았다는 뜻이고 공사 승인이 아니에요. 공사 범위 · 원상복구 · 비용 부담은 계약서 특약으로 정하세요.</p>}
+      </section>
+    );
+  };
   return (
-    <FlowScreen back="/inbox" caption={`${t.role === "owner" ? "받은 문의" : "보낸 문의"} · ${kindLabel(t)} · ${STATUS[t.status]}`} title={t.listing_title || "문의"}>
+    <FlowScreen back={t.role === "owner" ? "/owner/proposals" : "/inbox"} banner={t.role === "owner" ? <OwnerTabs current="proposal" /> : undefined} caption={`${t.role === "owner" ? "받은 문의" : "보낸 문의"} · ${kindLabel(t)} · ${STATUS[t.status]}`} title={t.listing_title || "문의"}>
       <div className="fl-actions"><TextButton onClick={() => go(`/listing/${encodeURIComponent(t.listing_id)}`)}>매물 보기</TextButton></div>
+      {docSection("proposal", t.role === "owner" ? "창업자가 전한 입점 희망서(Proposal)" : "건물주에게 전한 입점 희망서(Proposal)")}
+      {docSection("plan", t.role === "owner" ? "계약한 창업자의 Plan(인테리어·시설 사전 안내서)" : "건물주에게 올린 Plan(인테리어·시설 사전 안내서)")}
       {t.initiated_by === "owner" && <p className="fl-note">{t.role === "founder" ? "건물주가 내 입점 희망서를 보고 이 자리를 제안했어요." : "내 입점 희망서 제안으로 시작한 대화예요."}</p>}
 
       {/* 건물주에게만 — 그 창업자의 희망서(① · 창업자가 열었으면 ②). 신용 점수가 아니라 확인 항목 */}

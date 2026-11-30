@@ -15,7 +15,7 @@
  *   4. 금지 표현: AI 기반 · 혁신적인 · 원스톱 · 올인원 · 차세대 · 최적의 · 완벽한 (tests/Landing.test.tsx 가 잠근다).
  *   5. PPPP 질문(#how · 2026-11-29 부터 넷) 절을 빼거나 접지 않는다 — 2026-10-21 PPPP 화면 보존 규칙(src/ppppScreens.test.tsx 가 잠근다).
  *
- * 이동은 해시다 — 앱 전체가 해시 라우팅이다(App.tsx). 「시작하기」는 질문 흐름의 첫 질문(`#/start`, 화면설계서 5판 —
+ * 이동은 해시다 — 앱 전체가 해시 라우팅이다(App.tsx). 「시작하기」는 입장 선택(`#/role` · 7판 2026-11-30 — 건물주 `#/owner` · 창업자 `#/start`)을 거쳐 질문 흐름의 첫 질문(`#/start`, 화면설계서 5판 —
  * 로그인 없이 끝까지 간다), 「로그인」은 `#login`(App 이 Home 을 낸다).
  */
 import productShot from "@/design/assets/product-floor-stack.png";
@@ -99,7 +99,7 @@ export default function Landing() {
           <nav className="lp-bar-actions" aria-label="이용 안내 및 계정">
             <a className="lp-textlink" href="#help">고객센터</a>
             <a className="lp-textlink" href="#login">로그인</a>
-            <a className="lp-btn lp-btn-primary lp-btn-sm" href="#/start">시작하기</a>
+            <a className="lp-btn lp-btn-primary lp-btn-sm" href="#/role">시작하기</a>
           </nav>
         </div>
       </header>
@@ -117,7 +117,7 @@ export default function Landing() {
                 고른 자리의 비용과 회수 기간을 따져 입점 희망서로 건물주에게 먼저 말을 겁니다.
               </p>
               <div className="lp-cta-row">
-                <a className="lp-btn lp-btn-primary" href="#/start">시작하기</a>
+                <a className="lp-btn lp-btn-primary" href="#/role">시작하기</a>
                 <a className="lp-btn lp-btn-ghost" href="#login">이미 계정이 있어요</a>
               </div>
               {/* 2026-11-28: 문은 하나인데 손님이 둘이었다 — 건물주는 네 번째 절에서야 만났다. 첫 화면에서 건물주 소개로 바로 간다. */}
@@ -224,7 +224,7 @@ export default function Landing() {
           <div className="lp-wrap">
             <h2 id="lp-final-h">내 업종으로 상권을 먼저 읽어 보세요</h2>
             <div className="lp-cta-row lp-cta-center">
-              <a className="lp-btn lp-btn-primary" href="#/start">시작하기</a>
+              <a className="lp-btn lp-btn-primary" href="#/role">시작하기</a>
             </div>
             <p className="lp-fine"><span>시범 운영 중</span><span>지금은 결제 없이 사용</span></p>
           </div>

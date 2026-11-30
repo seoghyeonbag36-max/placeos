@@ -30,6 +30,9 @@ import { RentCap, SpaceDetail, Spaces } from "./screens/Space";
 import { ListingDetail, Listings } from "./screens/Direct";
 import { InquiryThread, Inbox } from "./screens/Inbox";
 import { OwnerHome, OwnerListing, OwnerNew } from "./screens/Owner";
+import { OwnerPlan, OwnerPlans, OwnerProposals } from "./screens/OwnerDocs";
+import { RoleGate } from "./screens/Role";
+import { loadRole } from "@/lib/role";
 import { Plans } from "./screens/Plans";
 import { MyBrief, OwnerBriefDetail, OwnerBriefs } from "./screens/Brief";
 import "./flow.css";
@@ -80,6 +83,11 @@ function Screen({ route }: { route: Route }) {
     case "brief": return <MyBrief />;
     case "owner-briefs": return <OwnerBriefs />;
     case "owner-brief": return <OwnerBriefDetail id={route.param!} />;
+    // 역할 선택 · 건물주 Proposal / Plan(2026-11-30 · 화면설계서 7판)
+    case "role": return <RoleGate />;
+    case "owner-proposals": return <OwnerProposals />;
+    case "owner-plans": return <OwnerPlans />;
+    case "owner-plan": return <OwnerPlan id={route.param!} />;
     default: return null;
   }
 }
@@ -106,7 +114,9 @@ export default function FlowApp({ token }: { token: string | null }) {
   //   그때 홈으로 되감으면 App 은 #/home 만 보게 된다 — 10-21 실측: 허브 탭 「지도」가 #/explore → #/home 으로 튕겨
   //   PPPP 네 화면이 열리지 않았다(PPPP 화면 보존 규칙 · src/ppppScreens.test.tsx).
   const unknown = !route && (isFlowHash(hash) || (!!token && (hash === "" || hash === "#")));
-  useEffect(() => { if (unknown) replace("/home"); }, [unknown]);
+  // 빈 주소로 온 로그인한 건물주는 건물주 화면이 첫 화면이다(7판 R0 · 이 브라우저에 역할이 있을 때만). 모르는 흐름 주소는 늘 홈이다
+  const blank = hash === "" || hash === "#";
+  useEffect(() => { if (unknown) replace(blank && loadRole() === "owner" ? "/owner" : "/home"); }, [unknown, blank]);
 
   // 「이어서」가 갈 마지막 화면 — 허브는 빼고 기록한다(렌더 중 파생 상태 갱신: 이펙트 안 setState 를 피한다)
   const [seenPath, setSeenPath] = useState<string | null>(null);
