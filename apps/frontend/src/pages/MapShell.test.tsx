@@ -422,14 +422,14 @@ describe("MapShell — 임대시세는 금액으로 말한다", () => {
     expect(screen.getByRole("button", { name: "임대시세" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("빈 층 임대료 표에서 층을 고르면 입점 검토 · 이 자리 비용 확인이 그 층 매물로 넘어간다(2026-11-10)", async () => {
+  it("빈 층 임대료 표에서 층을 고르면 입점 검토가 그 층 매물로 넘어간다(2026-11-10 · 12-01 층 고르기 이름은 「고르기」 — 비용 계산(Plan)은 화면에서 숨김)", async () => {
     const review = vi.fn();
     mount({ rent: RENT, onReview: review });
     await screen.findByText("가로수 C");
     fireEvent.click(screen.getByRole("button", { name: /^가로수 C 카페/ }));
     expect(await screen.findByText(/고르지 않으면 건물 기준입니다/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "2F 비용 확인" }));
-    expect((screen.getByRole("radio", { name: "2F 비용 확인" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "2F 고르기" }));
+    expect((screen.getByRole("radio", { name: "2F 고르기" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText(/로 이어갑니다/).textContent).toContain("2F");
     await goToStep(STEP.done);
     expect(screen.getByText(/2F\(월/)).toBeTruthy();

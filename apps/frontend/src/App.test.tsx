@@ -22,6 +22,9 @@ async function openPlan() {
 }
 
 vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: () => Promise.resolve(), describeNaverMapError: String }));
+// 2026-12-01 — Plan 은 화면에서만 숨겼다(lib/screenFlags). 이 파일은 숨긴 계산 화면 · 인계의 코드를 계속 검증하므로 설정을 켠 채 돈다.
+//   기본(숨김) 화면은 src/ppppScreens.test.tsx · src/planHidden.test.tsx 가 본다.
+vi.mock("@/lib/screenFlags", async () => (await import("@/test/planOnScreen")).planOnScreen);
 
 let naver: NaverStub;
 beforeEach(() => { naver = installNaverStub(); saveToken("jwt.test.token"); });

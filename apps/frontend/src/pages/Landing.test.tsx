@@ -44,12 +44,15 @@ describe("랜딩 — 말하는 것", () => {
     expect(screen.getByText(/새로 창업 · 지금 상권에서 업종 바꾸기 · 같은 업종으로 상권 옮기기/)).toBeTruthy();
   });
 
-  it("네 질문이 레일 순서(Platform → Page → Proposal → Plan · 2026-11-29)로 이어진다", () => {
+  it("질문이 레일 순서(Platform → Page → Proposal)로 이어진다 — Plan 은 화면에서 숨겼다(2026-12-01 · lib/screenFlags)", () => {
     render(<Landing />);
     // 숨김을 허용하는 { hidden: true } 는 붙이지 않는다(10-17 절을 접으며 붙었고 10-21 에 걷었다). 접힘 자체는 src/ppppScreens.test.tsx 가 본다
     const steps = within(document.getElementById("how")!).getAllByRole("listitem");
-    expect(steps.map((li) => li.getAttribute("data-track"))).toEqual(["platform", "page", "proposal", "posting"]);
-    expect(steps.map((li) => li.querySelector(".lp-step-name")?.textContent)).toEqual(["1. Platform", "2. Page", "3. Proposal", "4. Plan"]);
+    expect(steps.map((li) => li.getAttribute("data-track"))).toEqual(["platform", "page", "proposal"]);
+    expect(steps.map((li) => li.querySelector(".lp-step-name")?.textContent)).toEqual(["1. Platform", "2. Page", "3. Proposal"]);
+    expect(screen.getByRole("heading", { name: /세 가지 질문이 한/ })).toBeTruthy();
+    // 숨긴 화면을 말하지 않는다 — 「계산해 보는 순서」 · Plan 이름
+    expect(document.getElementById("how")!.textContent).not.toMatch(/\bPlan\b|계산해 보는/);
   });
 
   it("「아직 못 하는 것」 절이 있고, 공실 예측을 약속하지 않는다", () => {

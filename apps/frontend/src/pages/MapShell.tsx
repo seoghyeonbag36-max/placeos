@@ -1104,13 +1104,13 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
                   ? <div className="b-rec-note">이 건물에는 금액을 붙일 빈 층 매물이 없다.</div>
                   : (
                     <table className="b-rent-table is-pickable">
-                      <thead><tr><th><span className="sr-only">비용 확인할 층</span></th><th>층</th><th>면적</th><th>평당/월</th><th>월 임대료</th><th>후보</th></tr></thead>
+                      <thead><tr><th><span className="sr-only">입점 희망서에 넣을 층</span></th><th>층</th><th>면적</th><th>평당/월</th><th>월 임대료</th><th>후보</th></tr></thead>
                       <tbody>
                         {rentByBuilding.get(selected.id)!.map((x) => (
                           <tr key={x.id} className={(x.certainty === "probable" ? "is-probable" : "") + (chosenFloor?.id === x.id ? " is-chosen" : "")}
                             onClick={() => setCostFloor({ bid: selected.id, unitId: x.id })}>
                             <td><input type="radio" name={`cost-floor-${selected.id}`} checked={chosenFloor?.id === x.id}
-                              disabled={src !== "api"} aria-label={`${x.floor_label} 비용 확인`}
+                              disabled={src !== "api"} aria-label={`${x.floor_label} 고르기`}
                               onChange={() => setCostFloor({ bid: selected.id, unitId: x.id })} /></td>
                             <td>{x.floor_label}{x.certainty === "probable" && <i title="층 미상 점포가 다른 층에 있으면 빈다"> 추정</i>}</td>
                             <td className="num">{x.area_py.toLocaleString("ko-KR")}평</td>
@@ -1186,7 +1186,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const detailReview = selected ? <>
             {onReview && <button className="building-review" disabled={src !== "api"} onClick={() => review(selected)}>
               {chosenFloor ? `${chosenFloor.floor_label}로 입점 검토 →` : "이 건물로 입점 검토 →"}</button>}
-            {src !== "api" && <p className="building-hint">샘플 자료는 후보 저장과 입점 계산에 사용할 수 없습니다.</p>}
+            {src !== "api" && <p className="building-hint">샘플 자료는 후보 저장과 입점 검토에 사용할 수 없습니다.</p>}
   </> : null;
   const detail = selected ? (
           <div className="b-detail" ref={detailRef}>

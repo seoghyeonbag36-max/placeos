@@ -24,6 +24,7 @@ import { GOALS } from "@/lib/businessProfile";
 import { landingFacts } from "@/lib/landingFacts";
 import { SITE_SCOPE_KEY, scopeHref } from "@/lib/siteScope";
 import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
+import { PLAN_ON_SCREEN, stepCountWord, visibleTracks } from "@/lib/screenFlags";
 import "./Landing.css";
 
 // 이 탭의 범위(서울 기본 · 고양·파주 전용 — lib/siteScope)가 말하는 지역 이름과 거점 수. 모듈이 불릴 때 한 번 정해진다.
@@ -157,10 +158,11 @@ export default function Landing() {
             <details> 안에 넣어 첫 화면에서 Platform·Page·Posting·Program 이 사라졌고, 10-21 에 되돌렸다. */}
         <section className="lp-section lp-section-alt" id="how" aria-labelledby="lp-how">
           <div className="lp-wrap">
-            <h2 id="lp-how">네 가지 질문이 한&nbsp;줄로 이어집니다</h2>
-            <p className="lp-sub">상권을 읽고, 빈 자리를 찾고, 입점 희망서로 건물주에게 전하고, 그 자리를 계산해 보는 순서입니다. 창업자와 건물주가 같은 단계를 각자의 자리에서 씁니다</p>
+            {/* 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) 질문은 셋이다 — 넷째(Plan) 항목은 STEPS 에 그대로 둔다 */}
+            <h2 id="lp-how">{stepCountWord(visibleTracks(STEPS).length)} 가지 질문이 한&nbsp;줄로 이어집니다</h2>
+            <p className="lp-sub">상권을 읽고, 빈 자리를 찾고, {PLAN_ON_SCREEN ? "입점 희망서로 건물주에게 전하고, 그 자리를 계산해 보는" : "입점 희망서로 건물주에게 전하는"} 순서입니다. 창업자와 건물주가 같은 단계를 각자의 자리에서 씁니다</p>
             <ol className="lp-steps">
-              {STEPS.map((s, i) => (
+              {visibleTracks(STEPS).map((s, i) => (
                 <li key={s.track} className="lp-step" data-track={s.track}>
                   <span className="lp-step-badge" aria-hidden>{s.icon}</span>
                   <div>

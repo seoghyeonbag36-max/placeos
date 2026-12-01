@@ -1,4 +1,5 @@
 import type { ExploreTrack } from "@/flow/route";
+import { PLAN_ON_SCREEN, stepCountWord, visibleTracks } from "@/lib/screenFlags";
 import "./ExploreStep.css";
 
 // 2026-11-22 사용자 정의 — Platform: 창업자·건물주 모두에게 상권의 온라인(SNS·IT) 데이터 · Page: 건물주가 올린 공실·배치도 사진을 창업자가 탐색
@@ -14,8 +15,13 @@ const STEPS = [
 
 const CONNECTIONS: Record<ExploreTrack, { label: string; input: string; output: string }> = {
   platform: { label: "Platform ▶ Page", input: "상권의 온라인 데이터와 업종을 살펴봅니다.", output: "선택한 상권·건물을 Page에서 이어서 확인합니다." },
-  page: { label: "Page ▶ Proposal", input: "상권 안의 건물·층과 건물주가 올린 빈 자리를 확인합니다.", output: "고른 건물 · 층은 Proposal 입점 희망서의 「계약하고 싶은 자리」로 이어져요. ‘이 자리로 입점 희망서 쓰기’로 넘어가고, 계약을 맺은 뒤의 인테리어 · 메뉴 · 비용은 Plan 에서 정합니다." },
-  proposal: { label: "Proposal ▶ Plan", input: "PlaceOS 에 입력한 정보로 입점 희망서의 빈칸을 채우고, PDF 로 만들어 미리 본 뒤 저장합니다.", output: "건물주에게는 직접 건네요 — PlaceOS 는 대신 보내지 않고 수수료도 없습니다. 계약을 맺은 뒤의 인테리어 · 메뉴 · 비용은 Plan 에서 정합니다." },
+  page: { label: "Page ▶ Proposal", input: "상권 안의 건물·층과 건물주가 올린 빈 자리를 확인합니다.", output: PLAN_ON_SCREEN
+    ? "고른 건물 · 층은 Proposal 입점 희망서의 「계약하고 싶은 자리」로 이어져요. ‘이 자리로 입점 희망서 쓰기’로 넘어가고, 계약을 맺은 뒤의 인테리어 · 메뉴 · 비용은 Plan 에서 정합니다."
+    : "고른 건물 · 층은 Proposal 입점 희망서의 「계약하고 싶은 자리」로 이어져요. ‘이 자리로 입점 희망서 쓰기’로 넘어갑니다." },
+  // 2026-12-01 — Plan 을 화면에서 숨긴 동안(lib/screenFlags) Proposal 이 마지막 단계다: 「▶ Plan」과 「… Plan 에서 정합니다」를 뺀다
+  proposal: PLAN_ON_SCREEN
+    ? { label: "Proposal ▶ Plan", input: "PlaceOS 에 입력한 정보로 입점 희망서의 빈칸을 채우고, PDF 로 만들어 미리 본 뒤 저장합니다.", output: "건물주에게는 직접 건네요 — PlaceOS 는 대신 보내지 않고 수수료도 없습니다. 계약을 맺은 뒤의 인테리어 · 메뉴 · 비용은 Plan 에서 정합니다." }
+    : { label: "Proposal", input: "PlaceOS 에 입력한 정보로 입점 희망서의 빈칸을 채우고, PDF 로 만들어 미리 본 뒤 저장합니다.", output: "건물주에게는 직접 건네요 — PlaceOS 는 대신 보내지 않고 수수료도 없습니다." },
   posting: { label: "Plan", input: "계약한 자리의 인테리어와 메뉴를 정하고, 계약 때 상의한 조건(권리금 등)을 넣어 비용 · 회수기간을 시뮬레이션합니다.", output: "계산을 저장해 비교하고 정한 뒤, 인테리어 · 시설 이동 · 공사 내용을 건물주가 미리 알도록 안내서로 만들어 직접 건넵니다." },
 };
 
@@ -26,12 +32,15 @@ const OWNER_LINKS: Partial<Record<ExploreTrack, { href: string; label: string }>
 };
 
 export function ExploreStepHeader({ track, onNavigate }: { track: ExploreTrack; onNavigate?: (track: ExploreTrack) => void }) {
-  const index = STEPS.findIndex((step) => step.track === track);
-  const current = STEPS[index];
+  // 화면에 보이는 단계만 센다(2026-12-01 Plan 숨김 — lib/screenFlags). 숨긴 트랙의 머리가 그려지면(설정을 켠 테스트 등) 전부로 센다
+  const shown = visibleTracks(STEPS);
+  const steps = shown.some((step) => step.track === track) ? shown : [...STEPS];
+  const index = steps.findIndex((step) => step.track === track);
+  const current = steps[index];
   const connection = CONNECTIONS[track];
   return <header className="explore-step-header">
-    <p className="explore-step-count">{index + 1} / {STEPS.length} · {current.label.toUpperCase()}</p>
-    <ol aria-label="네 단계 진행 순서">{STEPS.map((step, i) => <li key={step.track}
+    <p className="explore-step-count">{index + 1} / {steps.length} · {current.label.toUpperCase()}</p>
+    <ol aria-label={`${stepCountWord(steps.length)} 단계 진행 순서`}>{steps.map((step, i) => <li key={step.track}
       aria-current={step.track === track ? "step" : undefined}>
       {onNavigate ? <button type="button" onClick={() => onNavigate(step.track)}
         aria-label={`${step.label} · ${step.name}`} aria-current={step.track === track ? "step" : undefined}>

@@ -19,6 +19,10 @@
 
 ## 무엇을 재는가
 
+  ⚠ 2026-12-01 사용자 지시로 Plan(키 posting)은 **화면 설정으로만** 숨긴다 — 기대값은 앱과 같은 설정
+    (apps/frontend/src/lib/screenFlags.ts 의 PLAN_ON_SCREEN)을 읽어 정한다. 끈 동안 아래의 「넷」은 셋(Platform·Page·Proposal) ·
+    「네 단계」는 「세 단계」 · 「→ Plan」 없음이고, P1b 가 옛 주소 track=posting 이 Page 를 여는지 잰다.
+
   P1  #/explore 를 바로 열면(로그인 없이) 레일에 Platform·Page·Proposal·Plan 넷이 레일 순서로 **보인다**(2026-11-29 넷 —
       Proposal(입점 희망서)을 새로 두고 그전 Proposal(입점 계산 · 키 posting)은 이름만 Plan)
   P2  네 버튼이 각자 자기 화면을 연다 — 「상권 정체성」 · 「지도 데이터 레이어」 · 「입점 희망서」 · 「입점 계산」이 **보인다**
@@ -55,6 +59,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.request
@@ -64,16 +69,33 @@ ROOT = Path(__file__).resolve().parents[1]
 FLOW_KEY = "placeos.flow.v1"
 # PLAN_KEY("placeos.flow.plan.v1" · ④ 작게 확인의 검증 계획)는 2026-11-22 에 걷었다 — 홈의 ④ 는 이제 「개업 후」(지도 탐색 Program 입구)라
 # 「다 봤다」를 계약 전 ①~③ 으로만 센다. 그래서 P6 씨앗에 검증 계획을 심을 필요가 없다.
-TRACKS = ["Platform", "Page", "Proposal", "Plan"]
+
+def plan_on_screen() -> bool:
+    """앱과 같은 설정을 읽는다 — apps/frontend/src/lib/screenFlags.ts 의 PLAN_ON_SCREEN(2026-12-01 사용자 지시로 Plan 을 화면에서만 숨김).
+    값을 못 읽으면 검사를 멈춘다(기대값을 짐작하지 않는다)."""
+    src = (ROOT / "apps" / "frontend" / "src" / "lib" / "screenFlags.ts").read_text(encoding="utf-8")
+    m = re.search(r"export const PLAN_ON_SCREEN(?::\s*boolean)?\s*=\s*(true|false)", src)
+    if not m:
+        raise SystemExit("lib/screenFlags.ts 에서 PLAN_ON_SCREEN 을 못 읽었다")
+    return m.group(1) == "true"
+
+
+PLAN_ON = plan_on_screen()
+# 레일 트랙 — 네 트랙(2026-11-29)에서 **설정으로 숨긴 Plan 만** 뺀다(2026-12-01). 셋 중 하나라도 빠지면 실패한다
+ALL_TRACKS = ["Platform", "Page", "Proposal", "Plan"]
+TRACKS = [t for t in ALL_TRACKS if PLAN_ON or t != "Plan"]
 # 레일 버튼 → 그 화면이 섰다는 표지(역할 · 접근성 이름). Page(MapShell)만 TrackMapFrame 패널이 아니라 레이어 묶음이다.
 # 2026-11-30 사용자 승인(화면설계서 6판 6-1): Proposal · Plan 은 지도 위 패널(complementary)이 아니라 **지도 없는 한 페이지씩 화면**(region · components/step/StepFlow)이다
-PANELS = [("Platform", "complementary", "상권 정체성"), ("Page", "group", "지도 데이터 레이어"),
-          ("Proposal", "region", "입점 희망서"), ("Plan", "region", "입점 계산")]
+ALL_PANELS = [("Platform", "complementary", "상권 정체성"), ("Page", "group", "지도 데이터 레이어"),
+              ("Proposal", "region", "입점 희망서"), ("Plan", "region", "입점 계산")]
+PANELS = [p for p in ALL_PANELS if p[0] in TRACKS]
+# 랜딩 #how 의 트랙(data-track) — 레일과 같은 규칙
+LANDING_TRACKS = ["platform", "page", "proposal", "posting"] if PLAN_ON else ["platform", "page", "proposal"]
 SETTLE_MS = 2500
 # 상권 소개(R2) 하단 주 버튼(2026-11-01 사용자 결정) — flow/screens/Find.tsx 의 PPPP_CTA 와 같은 글자
-R2_CTA = "이 상권 네 단계로 따져 보기"
+R2_CTA = "이 상권 네 단계로 따져 보기" if PLAN_ON else "이 상권 세 단계로 따져 보기"
 # 그 버튼 위 한 줄 — 「네 단계」의 이름(Find.tsx 의 PPPP_STEPS). 레일 순서와 같아야 한다
-R2_STEPS = "Platform → Page → Proposal → Plan"
+R2_STEPS = "Platform → Page → Proposal → Plan" if PLAN_ON else "Platform → Page → Proposal"
 # 버튼 글자가 버튼 안에 한 줄로 드는가 — 넘침(scrollWidth > clientWidth)과 줄 수(글자 범위의 줄 사각형 top 개수)
 FIT_JS = ("b => { const r = document.createRange(); r.selectNodeContents(b); "
           "const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top))); "
@@ -234,7 +256,7 @@ def main() -> int:
         pg.goto(base + "/#/explore")
         pg.locator("nav button[data-track]").first.wait_for(timeout=60000)
         state = rail(pg)
-        rep.add("P1 레일 네 트랙 · 레일 순서 · 보임", rail_ok(state), state)
+        rep.add(f"P1 레일 {len(TRACKS)}트랙 · 레일 순서 · 보임" + ("" if PLAN_ON else "(Plan 은 설정으로 숨김)"), rail_ok(state), state)
         for name, role, label in PANELS:
             pg.get_by_role("button", name=name, exact=True).click()
             try:
@@ -246,6 +268,24 @@ def main() -> int:
             rep.add(f"P2 {name} → 「{label}」", ok and current == "page", {"visible": ok, "aria-current": current})
             shot(pg, f"p2-{name.lower()}")
         pg.close()
+
+        # P1b(2026-12-01) — Plan 은 설정(lib/screenFlags)으로만 숨긴다: 숨긴 동안 옛 주소 track=posting 은 Page 를 연다
+        if not PLAN_ON:
+            pg = watch(clean.new_page(), "plan-url")
+            pg.goto(base + f"/#/explore?track=posting&district={target['id']}")
+            pg.locator("nav button[data-track]").first.wait_for(timeout=60000)
+            try:
+                pg.get_by_role("group", name="지도 데이터 레이어").first.wait_for(state="visible", timeout=60000)
+                page_shown = True
+            except Exception:
+                page_shown = False
+            st = settled(pg)
+            current = pg.get_by_role("button", name="Page", exact=True).get_attribute("aria-current")
+            plan_btn = pg.locator("nav button[data-track=posting]").count()
+            rep.add("P1b 옛 주소 track=posting 은 Page 를 연다(Plan 숨김)", page_shown and current == "page" and plan_btn == 0 and rail_ok(st["rail"]),
+                    {**st, "page_panel": page_shown, "aria-current": current, "plan_buttons": plan_btn})
+            shot(pg, "p1b-plan-url")
+            pg.close()
 
         # P3 — 흐름의 진입로. 매번 새 페이지로 주소를 바로 연다(같은 페이지에서 옮기면 튕김이 가려진다)
         def entry(ctx, cid: str, start_hash: str, press) -> None:
@@ -312,7 +352,7 @@ def main() -> int:
         tracks = [steps.nth(i).get_attribute("data-track") for i in range(steps.count())]
         visible = [steps.nth(i).is_visible() for i in range(steps.count())]
         closed = pg.evaluate("() => [...document.querySelectorAll('#how li[data-track]')].filter(li => li.closest('details:not([open])')).length")
-        rep.add("P5 랜딩 네 질문이 펼쳐져 보임", tracks == ["platform", "page", "proposal", "posting"] and all(visible) and closed == 0,
+        rep.add(f"P5 랜딩 질문 {len(LANDING_TRACKS)}개가 펼쳐져 보임", tracks == LANDING_TRACKS and all(visible) and closed == 0,
                 {"tracks": tracks, "visible": visible, "in_closed_details": closed})
         if args.screens:
             pg.locator("#how").screenshot(path=str(out / "p5-landing-how.png"))
@@ -400,7 +440,7 @@ def main() -> int:
             page.close()
         # P7 글자 — 320px 휴대폰(버튼 안 폭 280px). 안 A 를 고른 근거가 이 폭이다 — 버튼 글자(181px)와 세 단계 한 줄(244px)이 한 줄로 든다.
         # 390px 휴대폰(위 mobile)은 넉넉해 그 회귀를 못 잡는다(리뷰 2026-11-01). 첫 판 글자(285px)는 여기서 두 줄이라 360px 을 쟀었다
-        cid = "P7 상권 소개 주 버튼 · 네 단계 한 줄 — 글자 한 줄(320px 휴대폰)"
+        cid = "P7 상권 소개 주 버튼 · 단계 이름 한 줄 — 글자 한 줄(320px 휴대폰)"
         narrow = browser.new_context(viewport={"width": 320, "height": 640}, locale="ko-KR", is_mobile=True, has_touch=True)
         narrow.add_init_script(seed)
         page = watch(narrow.new_page(), cid)

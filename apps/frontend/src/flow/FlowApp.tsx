@@ -17,6 +17,13 @@ import { getAuthProviders, getBusinessWorkspace, saveBusinessWorkspace, type Aut
 import { FlowContext, forgetResume, loginTitle, rememberResume, type FlowCtx, type LoginReason, type ResumeKind } from "./context";
 import { FlowData, FlowDataContext } from "./data";
 import { isFlowHash, parseRoute, replace, useHash, type Route } from "./route";
+import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
+
+/** Plan 을 화면에서 숨긴 동안 건물주 Plan 주소(#/owner/plans…)는 건물주 첫 탭으로 바꿔 연다(기록을 남기지 않는다) */
+function OwnerPlanHidden() {
+  useEffect(() => { replace("/owner"); }, []);
+  return null;
+}
 import { SavedProvider } from "./saved";
 import { businessToFlow, clearFlow, emptyFlow, flowToBusiness, loadFlow, saveFlow, type FlowState } from "./state";
 import { Sheet, Toast, type ToastMsg } from "./ui";
@@ -86,8 +93,9 @@ function Screen({ route }: { route: Route }) {
     // 역할 선택 · 건물주 Proposal / Plan(2026-11-30 · 화면설계서 7판)
     case "role": return <RoleGate />;
     case "owner-proposals": return <OwnerProposals />;
-    case "owner-plans": return <OwnerPlans />;
-    case "owner-plan": return <OwnerPlan id={route.param!} />;
+    // 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) 건물주 Plan 주소는 건물주 첫 탭(Page)으로 연다 — 화면 코드는 그대로
+    case "owner-plans": return PLAN_ON_SCREEN ? <OwnerPlans /> : <OwnerPlanHidden />;
+    case "owner-plan": return PLAN_ON_SCREEN ? <OwnerPlan id={route.param!} /> : <OwnerPlanHidden />;
     default: return null;
   }
 }

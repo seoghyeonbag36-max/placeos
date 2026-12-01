@@ -11,6 +11,7 @@ import { IndustryDetailSelect } from "@/components/IndustryDetailFields";
 import type { DistrictSummary, IndustryOption } from "@/lib/api";
 import { GOALS, businessChipText, toward, type BusinessGoal, type BusinessProfile, type BusinessState } from "@/lib/businessProfile";
 import { isEditableTarget } from "@/lib/keyboard";
+import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 import "./BusinessSetup.css";
 
 export interface BusinessSetupProps {
@@ -158,7 +159,11 @@ export default function BusinessSetup({
           {goal === "pivot" && list && (
             <fieldset className="biz-inds">
               <legend>무엇으로 바꿀지 정했나요? (선택)</legend>
-              <p className="biz-hint">고르면 입점 계산·개업 후 Program 이 이 업종으로 시작합니다. 아직 모르면 비워 두고 Platform 의 업종 순위에서 고르세요.</p>
+              {/* 2026-12-01: 「개업 후 Program」은 11-25 에 화면에서 빠졌다. Plan 을 화면에서 숨긴 동안(lib/screenFlags)은
+                  Platform 업종 순위의 「이 업종으로 입점 계산」도 없어 고르는 곳은 여기뿐이다 — 바꿀 업종은 입점 희망서의 업종으로 간다 */}
+              <p className="biz-hint">{PLAN_ON_SCREEN
+                ? "고르면 입점 계산(Plan)이 이 업종으로 시작합니다. 아직 모르면 비워 두고 Platform 의 업종 순위에서 고르세요."
+                : "고르면 입점 희망서(Proposal)의 업종이 이 업종으로 채워집니다. 아직 모르면 비워 두세요."}</p>
               <div className="biz-ind-grid">
                 <label className={"biz-ind" + (target === null ? " on" : "")}>
                   <input type="radio" name={`${cardId}-target`} value="" checked={target === null}

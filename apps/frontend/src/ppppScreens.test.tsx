@@ -8,14 +8,18 @@
  *   2026-11-29 사용자 지시(「기존 proposal 을 plan 으로 변경하고 page 랑 plan 사이 proposal 을 새로 추가」 → 「방금 만든 html 파일대로
  *   PlaceOS 홈페이지에 배포」)로 **넷**이 됐다 — 그전 세 화면은 하나도 빠지지 않았고(계산 화면은 레일 이름만 Proposal → Plan),
  *   입점 희망서 화면(ProposalConsole)을 더했다. 루트 CLAUDE.md 「PPPP 화면 보존 규칙」 · docs/decision-proposal-plan-split-2026-11-29.md 를 같은 PR 에서 고쳤다.
+ *   2026-12-01 사용자 지시(「SpaceOS plan 파트 데이터는 없애지말고 화면에만 안보이게 설정」)로 Plan(키 posting)은 **화면 설정 한 값**
+ *   (lib/screenFlags.PLAN_ON_SCREEN = false)으로만 숨긴다 — 코드 · API · 저장값은 남기고, 그 값을 켜면 넷으로 돌아온다
+ *   (켠 상태는 src/ppppScreens.planOn.test.tsx 가 잠근다). 아래 PPPP 는 「네 트랙 − 설정으로 숨긴 Plan」이다 — 다른 방법으로 줄이면 여기서 걸린다.
+ *   CLAUDE.md 「PPPP 화면 보존 규칙」 · docs/decision-plan-hidden-2026-12-01.md 를 같은 변경에서 고쳤다.
  * 이 파일이 잠그는 것:
- *   ① 레일에 네 트랙이 레일 순서로 늘 있다(로그인 없이도)
- *   ② 네 버튼이 각자 **자기 구현 모듈**을 그린다 — 같은 패널 이름표를 단 빈 대체 화면으로 갈아끼우면 여기서 걸린다
+ *   ① 레일에 트랙이 레일 순서로 늘 있다(로그인 없이도) — 2026-12-01 부터 Platform · Page · Proposal 셋(Plan 은 설정으로 숨김)
+ *   ② 레일 버튼이 각자 **자기 구현 모듈**을 그린다 — 같은 패널 이름표를 단 빈 대체 화면으로 갈아끼우면 여기서 걸린다
  *   ③ 흐름(5판)의 「지도」 진입로 셋 — 허브 탭 · 상권 소개 · 빈 자리 목록 — 이 그 화면으로 간다
  *      (2026-11-01 사용자 결정으로 입구 하나를 더 잠근다 — 상권 소개 하단 주 버튼 「이 상권 네 단계로 따져 보기」(버튼 위
  *       「Platform → Page → Proposal → Plan」 · 11-29 까지 「세 단계」 · 문구 A)가 그 상권 · Platform 트랙으로 간다. 그전 이 버튼은
  *       「빈 자리 보기」 → 흐름의 빈 자리 목록이었다)
- *   ④ 랜딩이 PPPP 질문(11-29 부터 넷)을 접지 않고 보인다
+ *   ④ 랜딩이 PPPP 질문(11-29 부터 넷 · 12-01 Plan 숨김으로 셋)을 접지 않고 보인다
  *   ⑤ 그 화면이 흐름에서 고른 상권으로 열린다(우회할 이유를 남기지 않는다 — 아래 10-18 참조)
  *   ⑥ 흐름 앱이 #/explore 로 바뀐 주소를 홈으로 되감지 않는다(아래 10-21 참조)
  *
@@ -49,6 +53,7 @@ import { clearToken } from "@/lib/session";
 import { installNaverStub, removeNaverStub } from "@/test/naverStub";
 import { installFetchStub, type FetchStub } from "@/test/fetchStub";
 import { district, rentHeatmap, rentListing } from "@/test/fixtures";
+import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 
 vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: () => Promise.resolve(), describeNaverMapError: String }));
 
@@ -71,7 +76,11 @@ vi.mock("@/pages/PostingConsole", async () => {
 });
 
 /** 레일의 네 트랙 — 레일 순서(2026-11-29 사용자 지시): Platform → Page → Proposal(입점 희망서 · 새로) → Plan(계산 · 그전 레일 이름 Proposal · 키 posting) */
-const PPPP = [["platform", "Platform"], ["page", "Page"], ["proposal", "Proposal"], ["posting", "Plan"]];
+const ALL_TRACKS = [["platform", "Platform"], ["page", "Page"], ["proposal", "Proposal"], ["posting", "Plan"]];
+/** 화면에 보여야 하는 트랙 — 네 트랙에서 **설정으로 숨긴 Plan 만** 뺀다(2026-12-01 · lib/screenFlags). 셋 중 하나라도 빠지면 실패한다 */
+const PPPP = ALL_TRACKS.filter(([track]) => PLAN_ON_SCREEN || track !== "posting");
+/** 상권 소개 하단 주 버튼(2026-11-01) — 단계 수는 레일과 같다(11-29 「네 단계」 · 12-01 Plan 숨김 동안 「세 단계」) */
+const R2_CTA = PLAN_ON_SCREEN ? "이 상권 네 단계로 따져 보기" : "이 상권 세 단계로 따져 보기";
 
 /** lazy 청크·지도 셸을 거치는 첫 대기. 이 파일은 배포를 막는 가드라 느린 CI 에서 헛실패하지 않게 넉넉히 둔다 */
 const LOAD = { timeout: 10000 };
@@ -128,15 +137,15 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-describe("PPPP 화면 보존 규칙 (2026-10-21) — 네 구현 화면(2026-11-29)", { timeout: 60000 }, () => {
-  it("지도 탐색(#/explore)은 로그인 없이도 레일에 Platform·Page·Proposal·Plan 네 트랙을 레일 순서로 보인다", async () => {
+describe("PPPP 화면 보존 규칙 (2026-10-21) — 구현 화면(2026-11-29 넷 · 12-01 Plan 은 화면 설정으로 숨김)", { timeout: 60000 }, () => {
+  it("지도 탐색(#/explore)은 로그인 없이도 레일에 Platform·Page·Proposal 을 레일 순서로 보인다(Plan 은 설정으로만 숨김)", async () => {
     stub();
     open("#/explore");
     render(<App />);
     expect(await railTracks()).toEqual(PPPP);
   });
 
-  it("레일의 네 버튼은 각자 자기 구현 모듈을 그린다 — 빈 화면·대체 화면으로 바꾸지 않는다", async () => {
+  it("레일의 버튼은 각자 자기 구현 모듈을 그린다 — 빈 화면·대체 화면으로 바꾸지 않는다", async () => {
     stub();
     open("#/explore");
     render(<App />);
@@ -147,6 +156,15 @@ describe("PPPP 화면 보존 규칙 (2026-10-21) — 네 구현 화면(2026-11-2
       await impl(track);
       expect(screen.getByRole("button", { name }).getAttribute("aria-current"), name).toBe("page");
     }
+  });
+
+  it("Plan(키 posting)은 lib/screenFlags 한 값으로만 숨기고 켠다(2026-12-01) — 숨긴 동안 옛 주소 track=posting 은 Page 구현 화면을 연다", async () => {
+    stub();
+    open("#/explore?track=posting&district=garosugil");
+    render(<App />);
+    const tracks = (await railTracks()).map(([track]) => track);
+    expect(tracks.includes("posting")).toBe(PLAN_ON_SCREEN);
+    expect((await impl(PLAN_ON_SCREEN ? "posting" : "page")).getAttribute("data-district")).toBe("garosugil");
   });
 });
 
@@ -185,7 +203,7 @@ describe("PPPP 화면 보존 규칙 (2026-10-21) — 흐름(5판)에서 가는 �
     startFlow();                                   // 흐름의 상권은 seongsu — 버튼이 보던 상권(garosugil)을 싣는지 본다
     open("#/district/garosugil");
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "이 상권 네 단계로 따져 보기" }, LOAD));
+    fireEvent.click(await screen.findByRole("button", { name: R2_CTA }, LOAD));
     expect(window.location.hash).toBe("#/explore?track=platform&district=garosugil");
     expect(await railTracks()).toEqual(PPPP);
     expect((await impl("platform")).getAttribute("data-district")).toBe("garosugil");
@@ -231,7 +249,7 @@ describe("PPPP 화면 보존 규칙 (2026-10-21) — 흐름(5판)에서 가는 �
 });
 
 describe("PPPP 화면 보존 규칙 (2026-10-21) — 랜딩", () => {
-  it("PPPP 질문(넷)을 접지 않고 보인다 — 접힌 <details> 안에 넣지 않는다", () => {
+  it("PPPP 질문(Plan 숨김 동안 셋)을 접지 않고 보인다 — 접힌 <details> 안에 넣지 않는다", () => {
     render(<Landing />);
     const how = document.getElementById("how")!;
     // { hidden: true } 없이 찾고, 접힌 <details> 안인지는 직접 본다 — jsdom 은 접힌 details 의 내용을 숨김으로 치지 않아

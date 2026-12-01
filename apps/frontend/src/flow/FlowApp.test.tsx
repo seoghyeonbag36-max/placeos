@@ -374,7 +374,7 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     const link = screen.queryByRole("button", { name: "파주·고양·서울 손님 흐름에서 보기" });
     expect(!!link).toBe(city === "paju" || city === "goyang");
     expect(screen.getByRole("button", { name: "지도에서 자세히" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "이 상권 네 단계로 따져 보기" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "이 상권 세 단계로 따져 보기" })).toBeTruthy();
     if (link) {
       fireEvent.click(link);
       await waitFor(() => expect(window.location.hash).toBe("#/corridor/paju-goyang-seoul"));
@@ -431,8 +431,10 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(screen.getByText("14~17시")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "빈 자리 보기" })).toBeNull();
     // 문구 A(11-01) — 버튼은 창업자의 말, 단계의 이름은 버튼 위 한 줄(2026-11-29 넷 — Proposal 새로 · 계산은 Plan)
-    expect(screen.getByText("Platform → Page → Proposal → Plan")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "이 상권 네 단계로 따져 보기" }));
+    // 2026-12-01 Plan 을 화면에서 숨긴 동안 세 단계 — lib/screenFlags
+    expect(screen.getByText("Platform → Page → Proposal")).toBeTruthy();
+    expect(screen.queryByText(/Proposal → Plan/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "이 상권 세 단계로 따져 보기" }));
     expect(window.location.hash).toBe("#/explore?track=platform&district=seongsu");
   });
 
@@ -825,7 +827,7 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(window.location.hash).toBe("#/compare/seongsu,garosugil");
   });
 
-  it("홈 지도 미리보기 — 빈 자리를 고른 뒤에만 서고, 카드와 칩 넷이 지도 탐색(같은 상권 · 그 트랙)으로 가는 입구다(10-24)", async () => {
+  it("홈 지도 미리보기 — 빈 자리를 고른 뒤에만 서고, 카드와 칩(2026-12-01 Plan 숨김 — 셋)이 지도 탐색(같은 상권 · 그 트랙)으로 가는 입구다(10-24)", async () => {
     stub([{ match: /\/auth\/results$/, body: [
       { id: "r1", kind: "space", title: "B2 건물 2층", districtId: "seongsu", payload: { spaceId: "vfu-B2-2", lat: 37.5202, lng: 127.0202 }, createdAt: "2026-10-21T00:00:00Z" },
       { id: "r2", kind: "space", title: "G1 건물 1층", districtId: "garosugil", payload: { spaceId: "vfu-G1-1", lat: 37.51, lng: 127.02 }, createdAt: "2026-10-20T00:00:00Z" },
@@ -853,9 +855,8 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
         "#/explore?track=platform&district=seongsu",
         "#/explore?track=page&district=seongsu&building=B1",
         "#/explore?track=proposal&district=seongsu&building=B1",
-        "#/explore?track=posting&district=seongsu&building=B1",
       ]);
-      expect(within(tracks).getAllByRole("link").map((a) => a.textContent)).toEqual(["상권 Platform", "빈 자리 Page", "입점 희망 Proposal", "계획 Plan"]);
+      expect(within(tracks).getAllByRole("link").map((a) => a.textContent)).toEqual(["상권 Platform", "빈 자리 Page", "입점 희망 Proposal"]);
       await waitFor(() => expect(naver.live().filter((o) => o.kind === "Marker" && o.map === naver.map())).toHaveLength(2));
       expect(naver.map()!.options.draggable).toBe(false);
       // 탭 「지도」는 그대로 #/explore 다

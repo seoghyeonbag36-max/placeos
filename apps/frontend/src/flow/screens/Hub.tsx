@@ -22,6 +22,7 @@ import { MiniMap, type MiniMapPin } from "../MiniMap";
 import { clearFlow, emptyFlow, setDistrict, setGoal, type SpaceAt } from "../state";
 import { Badge, BottomCTA, ChoiceList, FlowScreen, Row, RowList, Sheet, TextButton } from "../ui";
 import { GOAL_LABEL, industryOf, useDistrictName, useDistricts, useIndustries } from "./common";
+import { visibleTracks } from "@/lib/screenFlags";
 
 /* ── 로그인 패널 — 얻는 것 세 줄 + 수단(§5-5 L) ─────────────────────────── */
 
@@ -118,7 +119,8 @@ function MapPreview({ districtId, spaceId, spaceLabel, at, results }: {
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </a>
         <nav className="fl-mapcard-tracks" aria-label="지도에서 단계별로 보기">
-          {TRACK_CHIPS.map((t) => (
+          {/* 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) 「계획 Plan」 칩은 그리지 않는다 — 항목은 TRACK_CHIPS 에 그대로 */}
+          {visibleTracks(TRACK_CHIPS).map((t) => (
             <a key={t.track} className="fl-mapcard-track" href={href(t.track)}><b>{t.name}</b>{" "}<small>{t.en}</small></a>
           ))}
         </nav>

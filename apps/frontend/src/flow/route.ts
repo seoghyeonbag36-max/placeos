@@ -6,6 +6,7 @@
  * 기록을 남기고(`go`), 같은 화면 안에서 값만 바꿀 때는 남기지 않는다(`replace`).
  */
 import { useEffect, useState } from "react";
+import { screenTrack } from "@/lib/screenFlags";
 
 export type RouteName =
   | "startup-order" | "startup-region" | "startup-district" | "start" | "industry" | "industry-other" | "home-district" | "districts" | "industries" | "pivot-next"
@@ -101,7 +102,8 @@ export function parseExplore(hash: string): ExploreTarget | null {
   if (path.replace(/\/+$/, "") !== "/explore") return null;
   const q = new URLSearchParams(query);
   const track = EXPLORE_TRACKS.find((t) => t === q.get("track")) ?? null;
-  return { track, district: q.get("district") || null, building: q.get("building") || null };
+  // 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags.PLAN_ON_SCREEN) 옛 주소 `track=posting` 은 Page 로 연다 — 고른 건물은 그대로
+  return { track: track && screenTrack(track), district: q.get("district") || null, building: q.get("building") || null };
 }
 
 export const isExploreHash = (hash: string) => parseExplore(hash) !== null;
