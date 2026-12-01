@@ -121,9 +121,11 @@ describe("입점 희망서 작성", () => {
   it("PlaceOS 에 입력한 정보가 없으면 그렇게 말하고 아무 칸도 채우지 않는다", () => {
     render(<BriefForm context={{ fill: {}, accountEmail: null, listing: null, plan: null }} />);
     fill();
-    expect(screen.getByText(/아직 PlaceOS 에 입력한 정보가 없어요/)).toBeTruthy();
+    expect(screen.getByText(/아직 PlaceOS 에 입력한 정보가 없어요 — 흐름 · Page 에서/)).toBeTruthy();
     expect((screen.getAllByRole("textbox") as HTMLInputElement[]).every((i) => i.value === "")).toBe(true);
-    expect(screen.getByRole("region", { name: "자동으로 넣지 않는 값" }).textContent).toContain("Plan 에서 메뉴 · 고정비를 적으면");
+    // 2026-12-01 — Plan 은 화면에서 숨겼다(lib/screenFlags): 숨긴 화면으로 보내는 안내를 내지 않는다
+    expect(document.body.textContent).not.toMatch(/\bPlan\b/);
+    expect(screen.getByRole("region", { name: "자동으로 넣지 않는 값" }).textContent).not.toContain("메뉴 · 고정비를 적으면");
     expect(screen.queryByRole("checkbox", { name: "계정 이메일 넣기" })).toBeNull();
   });
 

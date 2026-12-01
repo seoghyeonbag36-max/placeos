@@ -6,6 +6,7 @@
  * 흐름 화면의 `banner` 자리에 얹는다. 「역할 바꾸기」는 역할 선택(`#/role`)으로 간다.
  */
 import type { ReactNode } from "react";
+import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 
 export type OwnerTab = "page" | "proposal" | "plan";
 
@@ -19,7 +20,8 @@ export function OwnerTabs({ current }: { current: OwnerTab }): ReactNode {
   return (
     <div className="ow-head">
       <nav className="ow-tabs" aria-label="건물주 화면">
-        {TABS.map((t) => (
+        {/* 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) Plan 탭은 그리지 않는다 — 항목 · 화면 코드 · 받은 문서는 그대로 */}
+        {TABS.filter((t) => PLAN_ON_SCREEN || t.key !== "plan").map((t) => (
           <a key={t.key} href={`#${t.path}`} className={"ow-tab" + (t.key === current ? " is-on" : "")} data-track={t.key}
             aria-current={t.key === current ? "page" : undefined}>{t.label}</a>
         ))}

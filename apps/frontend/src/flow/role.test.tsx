@@ -65,11 +65,11 @@ describe("역할 선택 — 주소 · 이동 · 기억", () => {
     expect(loadRole()).toBeNull();
   });
 
-  it("건물주 세 탭은 Page · Proposal · Plan 이고 지금 탭을 읽어 주며 역할 바꾸기가 있다", () => {
+  it("건물주 탭은 Page · Proposal 이고(2026-12-01 Plan 탭은 화면에서 숨김 — lib/screenFlags) 지금 탭을 읽어 주며 역할 바꾸기가 있다", () => {
     render(<>{OwnerTabs({ current: "proposal" })}</>);
     const nav = screen.getByRole("navigation", { name: "건물주 화면" });
     expect([...nav.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["Page", "#/owner"], ["Proposal", "#/owner/proposals"], ["Plan", "#/owner/plans"],
+      ["Page", "#/owner"], ["Proposal", "#/owner/proposals"],
     ]);
     expect(screen.getByRole("link", { name: "Proposal" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "역할 바꾸기" }).getAttribute("href")).toBe("#/role");

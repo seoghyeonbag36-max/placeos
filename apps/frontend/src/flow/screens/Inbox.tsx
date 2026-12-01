@@ -21,6 +21,7 @@ import { Badge, Details, FlowScreen, LoadError, ResultView, Row, RowList, Skelet
 import OfferFields from "@/components/direct/OfferFields";
 import { OwnerTabs } from "./OwnerTabs";
 import { offerInput, offerReady } from "../direct";
+import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 
 const STATUS: Record<DirectInquirySummary["status"], string> = { open: "진행 중", scheduled: "방문 확정", closed: "끝남" };
 const KIND: Record<string, string> = { question: "문의", visit: "방문 예약", offer: "조건 제안", popup: "팝업·단기 신청", invite: "건물주 제안" };
@@ -143,7 +144,8 @@ export function InquiryThread({ id }: { id: string }) {
     <FlowScreen back={t.role === "owner" ? "/owner/proposals" : "/inbox"} banner={t.role === "owner" ? <OwnerTabs current="proposal" /> : undefined} caption={`${t.role === "owner" ? "받은 문의" : "보낸 문의"} · ${kindLabel(t)} · ${STATUS[t.status]}`} title={t.listing_title || "문의"}>
       <div className="fl-actions"><TextButton onClick={() => go(`/listing/${encodeURIComponent(t.listing_id)}`)}>매물 보기</TextButton></div>
       {docSection("proposal", t.role === "owner" ? "창업자가 전한 입점 희망서(Proposal)" : "건물주에게 전한 입점 희망서(Proposal)")}
-      {docSection("plan", t.role === "owner" ? "계약한 창업자의 Plan(인테리어·시설 사전 안내서)" : "건물주에게 올린 Plan(인테리어·시설 사전 안내서)")}
+      {/* 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) Plan 문서 칸은 그리지 않는다 — 문서 표(direct_documents)의 값은 그대로 */}
+      {PLAN_ON_SCREEN && docSection("plan", t.role === "owner" ? "계약한 창업자의 Plan(인테리어·시설 사전 안내서)" : "건물주에게 올린 Plan(인테리어·시설 사전 안내서)")}
       {t.initiated_by === "owner" && <p className="fl-note">{t.role === "founder" ? "건물주가 내 입점 희망서를 보고 이 자리를 제안했어요." : "내 입점 희망서 제안으로 시작한 대화예요."}</p>}
 
       {/* 건물주에게만 — 그 창업자의 희망서(① · 창업자가 열었으면 ②). 신용 점수가 아니라 확인 항목 */}

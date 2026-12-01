@@ -164,3 +164,17 @@ R2·R3 버튼은 `go()` 가 JS 안에서 이벤트를 쏘아 두 갱신이 한 �
 - 예시 HTML 에서 지운 지도는 **앱에서는 그대로** 둔다 — 그 지시는 예시 파일에 대한 것이었고, 지도 탐색의 지도를 빼면 이 규칙에 걸린다.
 - 같은 PR 에서 고친 것: 루트 CLAUDE.md 절 · AGENTS.md · 가드 `ppppScreens.test.tsx`(네 트랙 · 네 구현 모듈 표식 · 랜딩 네 질문) · 실화면 검사(`TRACKS` · `PANELS` · `R2_CTA` · `R2_STEPS` · P5) ·
   이 절. 결정 기록 → docs/decision-proposal-plan-split-2026-11-29.md
+
+## 9. 2026-12-01 — Plan 은 설정 한 값으로 화면에서만 숨긴다(예외 하나)
+
+사용자 지시: 「SpaceOS plan 파트 데이터는 없애지말고 화면에만 안보이게 설정 후 html 파일 예시 확인」 → 「배포해줘」.
+
+- **예외는 하나** — Plan(계약 이후 계산 화면 `PostingConsole` · 트랙 키 `posting`)만 `apps/frontend/src/lib/screenFlags.ts` 의 `PLAN_ON_SCREEN = false` 로 화면에서 숨긴다
+  (건물주 「Plan」 탭 · 문의함의 Plan 문서 칸도 같은 값). 숨긴 동안 레일 · 랜딩 `#how` 는 셋(Platform · Page · Proposal), R2 주 버튼은 「이 상권 세 단계로 따져 보기」 ·
+  버튼 위 「Platform → Page → Proposal」. 진입로 셋(허브 탭 · R2 「지도에서 자세히」 · R3 「지도」)과 R2 주 버튼의 행선지는 그대로다.
+- **지우지 않는다** — 코드 · 서버 API · 문서 표 · 저장값 · Gold 가 그대로라 `true` 로 바꾸면 넷 · 건물주 세 탭으로 돌아온다. 이 값 말고 다른 방법(조건부 렌더 · CSS · 배열에서 빼기)으로
+  Plan 을 숨기거나, 다른 트랙을 줄이는 것은 여전히 이 규칙 위반이다.
+- 가드: `ppppScreens.test.tsx` 의 기대 레일은 「네 트랙 − 설정으로 숨긴 Plan」이다(셋 중 하나라도 빠지면 실패) + 「옛 주소 track=posting 은 Page 구현 화면」.
+  짝 가드 `ppppScreens.planOn.test.tsx` 가 설정을 켜면 넷 · 건물주 세 탭 · Plan 이 자기 구현 모듈을 그린다 · 실제 `PostingConsole` 모듈이 남아 있음을 잠근다.
+  실화면 검사 `pppp_screens_check.py` 는 같은 설정 파일을 읽어 기대값을 정하고, 숨긴 동안 P1b(옛 주소 → Page)를 더 잰다.
+- 결정 기록 → docs/decision-plan-hidden-2026-12-01.md

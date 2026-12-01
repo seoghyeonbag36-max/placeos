@@ -24,6 +24,7 @@ import { createPageWorkspace, type PageWorkspace, type BuildingSelection } from 
 import FlowApp from "@/flow/FlowApp";
 import { explorePath, hashWithStep, isExploreHash, isFlowHash, parseExplore, stepOf, type ExploreTrack } from "@/flow/route";
 import { clearFlow, flowToBusiness, loadFlow } from "@/flow/state";
+import { PLAN_ON_SCREEN, visibleTracks } from "@/lib/screenFlags";
 import "./App.css";
 
 /** 흐름 ④ 「작게 확인」이 이 탭에 남기던 검증 계획(아이템·브리프)의 옛 열쇠. 2026-11-22 그 화면을 뺐지만(Program 범위 축소),
@@ -125,6 +126,8 @@ const NAV: { key: View; label: string; icon: JSX.Element; track: TrackKey }[] = 
   //   PlaceOS 에 입력한 값으로 채우고 PDF 로 저장 · pages/ProposalConsole)을 새로 두고, 그전 Proposal(입점 계산)은 이름만 **Plan** 으로 바꿨다.
   //   트랙 키 `posting` 은 그대로다(옛 주소 `track=posting` · 저장한 계산 · 색이 그대로 간다) → docs/decision-proposal-plan-split-2026-11-29.md
   { key: "proposal", label: "Proposal", icon: <IconDoc />, track: "proposal" },
+  // 2026-12-01 사용자 「plan 파트 데이터는 없애지말고 화면에만 안보이게」 — 항목은 그대로 두고 레일은 visibleTracks(NAV)만 그린다
+  //   (lib/screenFlags.PLAN_ON_SCREEN · 코드 · 저장값 보존) → docs/decision-plan-hidden-2026-12-01.md
   { key: "posting", label: "Plan", icon: <IconKey />, track: "posting" },
 ];
 
@@ -180,7 +183,9 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   });
   const pageWorkspaceRef = useRef(pageWorkspace);
   useLayoutEffect(() => { pageWorkspaceRef.current = pageWorkspace; }, [pageWorkspace]);
-  const setView = useCallback((next: View, selection?: Partial<BuildingSelection>) => {
+  const setView = useCallback((asked: View, selection?: Partial<BuildingSelection>) => {
+    // Plan 을 화면에서 숨긴 동안(PLAN_ON_SCREEN) 계산 화면으로 가려던 길은 Page 로 연다 — 주소 `track=posting` 과 같은 규칙(flow/route)
+    const next: View = asked === "posting" && !PLAN_ON_SCREEN ? "map" : asked;
     updateView(next);
     const track = NAV.find((item) => item.key === next)!.track as ExploreTrack;
     const postingTarget = next === "posting" || next === "proposal" ? postingSelection : undefined;
@@ -310,7 +315,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   useEffect(() => {
     const t = window.setTimeout(() => {
       // 실패해도 조용히 넘어간다 — 그 탭을 누를 때 lazy 가 다시 받는다.
-      for (const load of [loadMapShell, loadPlatform, loadPosting]) load().catch(() => {});
+      for (const load of [loadMapShell, loadPlatform, ...(PLAN_ON_SCREEN ? [loadPosting] : [])]) load().catch(() => {});
     }, PRELOAD_DELAY_MS);
     return () => window.clearTimeout(t);
   }, []);
@@ -391,7 +396,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
           <IconHome />
           <span>홈</span>
         </a>
-        {NAV.map((n) => (
+        {visibleTracks(NAV).map((n) => (
           <button
             key={n.key}
             className={"rail-btn" + (view === n.key ? " active" : "")}
@@ -431,7 +436,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
             <TrackMapFrame track="platform" label="상권 정체성" header={<ExploreStepHeader track="platform" onNavigate={navigateStep} />}>
               <PlatformConsole guided districtId={districtId} onNext={() => setView("map")} onDistrictChange={setDistrictId} onOpenInPage={openInPage}
                 business={profile} industries={Array.isArray(industries) ? industries : null}
-                onOpenBusiness={() => setBizOpen(true)} onTryIndustry={tryIndustry} onOpenPage={() => { setPageWorkspace((w) => ({ ...w, query: "", status: "all", openTwin: true })); setView("map"); }} />
+                onOpenBusiness={() => setBizOpen(true)} onTryIndustry={PLAN_ON_SCREEN ? tryIndustry : undefined} onOpenPage={() => { setPageWorkspace((w) => ({ ...w, query: "", status: "all", openTwin: true })); setView("map"); }} />
             </TrackMapFrame>
           )}
           {view === "map" && <MapShell workspace={pageWorkspace} onWorkspaceChange={changePageWorkspace} onReview={reviewBuilding}
@@ -443,13 +448,13 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
           <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
             {view === "proposal" && (
               /* 채울 자리 — Page 「이 자리 비용 확인」 · 「입점 검토」로 넘긴 자리(층까지). Page 에서 그 뒤 다른 건물을 골랐으면 그 건물(층은 모른다) */
-              <ProposalConsole districtId={districtId} onOpenPlan={() => setView("posting")}
+              <ProposalConsole districtId={districtId} onOpenPlan={PLAN_ON_SCREEN ? () => setView("posting") : undefined}
                 selection={pageWorkspace.selectedId && pageWorkspace.selectedId !== (postingSelection?.districtId === districtId ? postingSelection.buildingId : null)
                   ? { districtId, buildingId: pageWorkspace.selectedId, buildingName: "고른 건물", requestId: 0 }
                   : postingSelection?.districtId === districtId ? postingSelection : undefined}
                 industryLabel={workIndustry?.label ?? customIndustry ?? null} />
             )}
-            {view === "posting" && (customIndustry ? <div className="fitcard"><h2>{customIndustry} · 입점 비용 검토</h2>
+            {view === "posting" && PLAN_ON_SCREEN && (customIndustry ? <div className="fitcard"><h2>{customIndustry} · 입점 비용 검토</h2>
                 <p>이 업종의 매출·순익·회수기간 자동 계산은 미지원입니다. 지도에서 후보를 저장해 「후보 비교」에서 직접 확인한 조건을 비교하세요.</p>
                 <Button onClick={() => setView("map")}>지도에서 후보 찾기</Button>
                 <Button variant="ghost" onClick={() => setBizOpen(true)}>업종 수정</Button>

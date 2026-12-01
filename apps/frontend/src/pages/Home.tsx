@@ -3,6 +3,7 @@ import type { AccountScreen } from "@/components/AccountDialog";
 import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
 import { getAuthProviders } from "@/lib/api";
 import type { AuthProviders } from "@/lib/api";
+import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 import "./Account.css";
 
 const Login = lazy(() => import("./Login"));
@@ -43,7 +44,8 @@ export default function Home() {
   return <main className="acct home">
     <header><p className="acct-eyebrow">PlaceOS · 나의 창업 작업 공간</p>
       <h1>내 사업의 시작,<br />내게 맞는 상권에서.</h1>
-      <p className="acct-lede">창업할 업종과 사업 방향을 저장하고, 상권 탐색부터 입점 계산과 홍보 준비까지 이어가세요.</p>
+      {/* 2026-12-01: 「홍보 준비」(Program)는 11-25 에 화면에서 빠졌고, Plan(입점 계산)은 화면에서 숨겼다(lib/screenFlags) */}
+      <p className="acct-lede">창업할 업종과 사업 방향을 저장하고, 상권 탐색부터 {PLAN_ON_SCREEN ? "입점 계산까지" : "빈 자리 확인과 입점 희망서까지"} 이어가세요.</p>
       <p>직접 입력한 사업 정보는 본인 계정에서만 확인할 수 있습니다.</p>
       {/* 구글 OAuth 앱 게시는 홈페이지에서 처리방침으로 가는 링크를 요구한다(docs/runbook-custom-domain-placeos-kr-2026-10-08.md §5). */}
       <p className="acct-muted home-policy">

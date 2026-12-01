@@ -6,6 +6,11 @@
 > 상권 소개 주 버튼은 「이 상권 네 단계로 따져 보기」이며, 위 안내는 「Platform → Page → Proposal → Plan」이다
 > → docs/decision-proposal-plan-split-2026-11-29.md.
 > **2026-11-30 사용자 승인(6-1)** — Proposal · Plan 은 지도 위 패널이 아니라 **지도 없는 한 페이지씩 화면**(`components/step/StepFlow` · 주소 `&step=N`)이다. 지도(MapHost)는 Platform · Page 에서만 켠다. 같은 날 6-2(Platform · Page 도 지도 무대 + 오른쪽 패널 한 칸의 한 페이지씩)와 D2(Page 주 버튼 → Proposal)도 승인됐다 → docs/decision-step-pages-proposal-plan-2026-11-30.md.
+> **2026-12-01 사용자 지시** — Plan 은 **화면에서만 숨긴다**(「plan 파트 데이터는 없애지말고 화면에만 안보이게」 → 「배포해줘」): 설정 한 값
+> `apps/frontend/src/lib/screenFlags.ts` 의 `PLAN_ON_SCREEN = false`. 숨긴 동안 레일 · 랜딩 질문은 셋(Platform · Page · Proposal),
+> 상권 소개 주 버튼은 「이 상권 세 단계로 따져 보기」(위 「Platform → Page → Proposal」), 건물주 탭은 Page · Proposal 둘이다.
+> `PostingConsole` · `PlanShare` · 서버 API · 문서 표 · 저장값은 **지우지 않는다** — 이 값 말고 다른 방법으로 Plan 을 숨기거나 다른 트랙을 줄이지 않는다
+> → docs/decision-plan-hidden-2026-12-01.md.
 > (이력: 2026-11-25 사용자 결정으로 Program 을 제품 화면에서 제거 · 11-29 Program 코드 삭제 — CampaignStudio · components/program · 서버 /program·/marketing.)
 
 **여기가 작업 루트다.** `.git` 이 이 디렉터리에 있다. 상위 폴더에서는 아무것도 만들지 않는다.
@@ -24,7 +29,8 @@ Promotion 을 나눠 가졌다):
 > PostingConsole — 2026-11-29). 화면·레일 버튼·진입로(흐름의 허브 탭 「지도」 · 상권 소개 「지도에서 자세히」 · 빈 자리 목록 「지도」 →
 > 늘 `#/explore` · 상권 소개 하단 주 버튼 「이 상권 네 단계로 따져 보기」(버튼 위 「Platform → Page → Proposal → Plan」) → 늘 `#/explore?track=platform&district={상권}`
 > (2026-11-01))·랜딩의 네 질문(`#how`)을 지우거나 · 숨기거나(접힌 `<details>` 포함) · 다른 화면으로 돌리거나 갈아끼우지 않는다.
-> 가드 `apps/frontend/src/ppppScreens.test.tsx` 를 지우거나 고쳐서 통과시키지 않는다. 흐름·App·랜딩·레일을 건드렸으면
+> (예외는 하나 — 2026-12-01 사용자 지시로 Plan 만 `lib/screenFlags.PLAN_ON_SCREEN` 설정으로 화면에서 숨긴다(건물주 Plan 탭 포함). 숨긴 동안 위의 「네」는 셋 · 「네 단계」는 「세 단계」다.)
+> 가드 `apps/frontend/src/ppppScreens.test.tsx` · 짝 가드 `ppppScreens.planOn.test.tsx` 를 지우거나 고쳐서 통과시키지 않는다. 흐름·App·랜딩·레일을 건드렸으면
 > 실화면 검사 `scripts/pppp_screens_check.py` 결과(종료코드 0)도 함께 낸다. 상세는 [CLAUDE.md](CLAUDE.md) 같은 이름의 절.
 
 > 이 문서는 Codex 등 외부 에이전트용 요약이다. 설계 배경·판단 이력은
@@ -168,7 +174,8 @@ Claude Code와 병행 작업 중이다. 아래는 **설계·판단 영역이라 
 - 브랜치 머지 판단
 - 상위 디렉터리(`../`)의 무엇이든 — 특히 `../archive/`
 - **PPPP 네 구현 화면과 그 진입로**(`App.tsx` 레일 · 흐름의 「지도」 진입로 셋 · 랜딩 `#how`)를 빼거나 · 숨기거나 ·
-  다른 화면으로 돌리는 변경, 그리고 `apps/frontend/src/ppppScreens.test.tsx` 의 수정·삭제 — 2026-10-21 사용자 확정
+  다른 화면으로 돌리는 변경, 그리고 `apps/frontend/src/ppppScreens.test.tsx` · `ppppScreens.planOn.test.tsx` 의 수정·삭제,
+  `lib/screenFlags.PLAN_ON_SCREEN` 값 바꾸기(2026-12-01 사용자 지시로 Plan 화면 숨김 — 켜고 끄는 것도 사용자 결정) — 2026-10-21 사용자 확정
   규칙이다. 「지도를 누르면 보던 것이 이어지지 않는다」 같은 작업을 받아도 **진입로를 돌리지 말고 보고한다** —
   10-18 PR #141(`fix/*`)이 정확히 그렇게 해서 네 화면이 UI 에서 사라졌다
 

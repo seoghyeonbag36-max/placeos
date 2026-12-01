@@ -1,0 +1,259 @@
+{
+ "as_of": "2026-11-30",
+ "source": "data/gold/*/{page_building_master.geojson,building_floors.json.gz,stores_lite.json.gz}",
+ "seoul_hubs": 82,
+ "seoul_buildings": 56106,
+ "seoul_stores_dedup": 257727,
+ "stock": {
+  "floor_ouln": {
+   "n": 33803,
+   "capacity": 98168,
+   "active": 84067,
+   "licensed": 64882,
+   "naive_vacancy_pct": 14.4,
+   "share_buildings_vac_ge50": 0.139
+  },
+  "floor_approx": {
+   "n": 16281,
+   "capacity": 63125,
+   "active": 15382,
+   "licensed": 9456,
+   "naive_vacancy_pct": 75.6,
+   "share_buildings_vac_ge50": 0.87
+  },
+  "expos_units_by_lot": {
+   "n": 3720,
+   "capacity": 80570,
+   "active": 34616,
+   "licensed": 15873,
+   "naive_vacancy_pct": 57.0,
+   "share_buildings_vac_ge50": 0.281
+  }
+ },
+ "expos_bands_by_capacity": {
+  "1~4": {
+   "n": 1714,
+   "capacity": 3977,
+   "active": 3147,
+   "licensed": 1944,
+   "naive_vacancy_pct": 20.9,
+   "share_buildings_vac_ge50": 0.24
+  },
+  "5~19": {
+   "n": 1342,
+   "capacity": 12806,
+   "active": 9478,
+   "licensed": 5210,
+   "naive_vacancy_pct": 26.0,
+   "share_buildings_vac_ge50": 0.282
+  },
+  "20~99": {
+   "n": 556,
+   "capacity": 21067,
+   "active": 13780,
+   "licensed": 6483,
+   "naive_vacancy_pct": 34.6,
+   "share_buildings_vac_ge50": 0.322
+  },
+  "100~499": {
+   "n": 83,
+   "capacity": 17282,
+   "active": 6444,
+   "licensed": 1926,
+   "naive_vacancy_pct": 62.7,
+   "share_buildings_vac_ge50": 0.614
+  },
+  "500~": {
+   "n": 25,
+   "capacity": 25438,
+   "active": 1767,
+   "licensed": 310,
+   "naive_vacancy_pct": 93.1,
+   "share_buildings_vac_ge50": 1.0
+  }
+ },
+ "expos_share_of_commercial_denominator": 0.451,
+ "expos_ge100": {
+  "lots": 108,
+  "units": 42720,
+  "share_of_expos_units": 0.53
+ },
+ "licensed_to_active_median": {
+  "floor_ouln": 0.67,
+  "expos_units_by_lot": 0.62
+ },
+ "unit_lists": {
+  "lots_with_units": 2156,
+  "master_expos_lots": 3718,
+  "overlap": 2155
+ },
+ "floor_match_by_unit_count": {
+  "1~4": {
+   "lots": 1029,
+   "units": 2285,
+   "stores": 6139,
+   "store_floor_recorded": 0.652,
+   "recorded_floor_has_commercial_unit": 0.482,
+   "units_lt10m2": 0.012,
+   "units_lt20m2": 0.06,
+   "unit_area_median_m2": 66.6,
+   "naive_vacancy_lot_pct": 18.7,
+   "naive_vacancy_floor_pct": 53.9
+  },
+  "5~19": {
+   "lots": 735,
+   "units": 6921,
+   "stores": 10697,
+   "store_floor_recorded": 0.615,
+   "recorded_floor_has_commercial_unit": 0.629,
+   "units_lt10m2": 0.022,
+   "units_lt20m2": 0.084,
+   "unit_area_median_m2": 70.0,
+   "naive_vacancy_lot_pct": 28.9,
+   "naive_vacancy_floor_pct": 62.4
+  },
+  "20~99": {
+   "lots": 311,
+   "units": 12599,
+   "stores": 11449,
+   "store_floor_recorded": 0.629,
+   "recorded_floor_has_commercial_unit": 0.761,
+   "units_lt10m2": 0.165,
+   "units_lt20m2": 0.285,
+   "unit_area_median_m2": 37.5,
+   "naive_vacancy_lot_pct": 40.0,
+   "naive_vacancy_floor_pct": 71.9
+  },
+  "100~499": {
+   "lots": 57,
+   "units": 12455,
+   "stores": 4353,
+   "store_floor_recorded": 0.645,
+   "recorded_floor_has_commercial_unit": 0.932,
+   "units_lt10m2": 0.394,
+   "units_lt20m2": 0.599,
+   "unit_area_median_m2": 14.5,
+   "naive_vacancy_lot_pct": 70.5,
+   "naive_vacancy_floor_pct": 83.6
+  },
+  "500~": {
+   "lots": 24,
+   "units": 24686,
+   "stores": 2155,
+   "store_floor_recorded": 0.754,
+   "recorded_floor_has_commercial_unit": 0.925,
+   "units_lt10m2": 0.798,
+   "units_lt20m2": 0.967,
+   "unit_area_median_m2": 5.0,
+   "naive_vacancy_lot_pct": 91.3,
+   "naive_vacancy_floor_pct": 94.4
+  },
+  "전체": {
+   "lots": 2156,
+   "units": 58946,
+   "stores": 34793,
+   "store_floor_recorded": 0.638,
+   "recorded_floor_has_commercial_unit": 0.705,
+   "units_lt10m2": 0.456,
+   "units_lt20m2": 0.605,
+   "unit_area_median_m2": 11.8,
+   "naive_vacancy_lot_pct": 65.8,
+   "naive_vacancy_floor_pct": 82.0
+  }
+ },
+ "control_general_buildings": {
+  "lots": 28266,
+  "stores": 111780,
+  "store_floor_recorded": 0.742,
+  "recorded_floor_on_ledger": 0.997
+ },
+ "hubs_vs_rone_reported": {
+  "cheongnyangni": {
+   "rone_area": "청량리",
+   "rone_pct": 23.93,
+   "note": "fnnews 2025Q2 · 한경/뉴스1 1분기 기사는 23.95",
+   "all": {
+    "n": 52,
+    "capacity": 889,
+    "active": 611,
+    "licensed": 163,
+    "naive_vacancy_pct": 31.3,
+    "share_buildings_vac_ge50": 0.346
+   },
+   "lt100": {
+    "n": 50,
+    "capacity": 595,
+    "active": 343,
+    "licensed": 124,
+    "naive_vacancy_pct": 42.4,
+    "share_buildings_vac_ge50": 0.36
+   },
+   "ge100": {
+    "n": 2,
+    "capacity": 294,
+    "active": 268,
+    "licensed": 39,
+    "naive_vacancy_pct": 8.8,
+    "share_buildings_vac_ge50": 0.0
+   }
+  },
+  "garak": {
+   "rone_area": "가락시장",
+   "rone_pct": 20.39,
+   "note": "fnnews 2025Q2",
+   "all": {
+    "n": 4,
+    "capacity": 268,
+    "active": 155,
+    "licensed": 4,
+    "naive_vacancy_pct": 42.2,
+    "share_buildings_vac_ge50": 0.5
+   },
+   "lt100": {
+    "n": 3,
+    "capacity": 163,
+    "active": 50,
+    "licensed": 4,
+    "naive_vacancy_pct": 69.3,
+    "share_buildings_vac_ge50": 0.667
+   },
+   "ge100": {
+    "n": 1,
+    "capacity": 105,
+    "active": 105,
+    "licensed": 0,
+    "naive_vacancy_pct": 0.0,
+    "share_buildings_vac_ge50": 0.0
+   }
+  },
+  "yongsan": {
+   "rone_area": "용산역",
+   "rone_pct": 37.53,
+   "note": "fnnews 2025Q2 · 한경/뉴스1·땅집고는 1분기로 보도",
+   "all": {
+    "n": 15,
+    "capacity": 2469,
+    "active": 548,
+    "licensed": 334,
+    "naive_vacancy_pct": 77.8,
+    "share_buildings_vac_ge50": 0.467
+   },
+   "lt100": {
+    "n": 12,
+    "capacity": 204,
+    "active": 110,
+    "licensed": 53,
+    "naive_vacancy_pct": 46.1,
+    "share_buildings_vac_ge50": 0.417
+   },
+   "ge100": {
+    "n": 3,
+    "capacity": 2265,
+    "active": 438,
+    "licensed": 281,
+    "naive_vacancy_pct": 80.7,
+    "share_buildings_vac_ge50": 0.667
+   }
+  }
+ }
+}

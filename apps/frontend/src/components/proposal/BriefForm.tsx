@@ -5,6 +5,7 @@ import {
   type BriefPdf, type BriefValues,
 } from "@/lib/briefPdf";
 import type { PlanSummary } from "@/lib/planSummary";
+import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 import "./BriefForm.css";
 
 /**
@@ -22,7 +23,7 @@ import "./BriefForm.css";
 
 export type BriefSourceKey = "flow" | "page" | "owner" | "plan" | "account";
 const BRIEF_SOURCE_LABEL: Record<BriefSourceKey, string> = {
-  flow: "흐름 답변", page: "Page · 고른 자리", owner: "Page · 건물주가 적은 값", plan: "Plan · 메뉴 설정", account: "계정",
+  flow: "흐름 답변", page: "Page · 고른 자리", owner: "Page · 건물주가 적은 값", plan: PLAN_ON_SCREEN ? "Plan · 메뉴 설정" : "저장된 메뉴 설정", account: "계정",
 };
 /** 자동 기입 후보 — 칸 → 값 · 출처(글 칸만). ProposalConsole 이 PlaceOS 에 입력된 정보로 만든다 */
 export type BriefFill = Partial<Record<keyof BriefValues, { value: string; src: BriefSourceKey }>>;
@@ -138,7 +139,7 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
     setSummary(n
       ? `${n}칸을 PlaceOS 에 입력한 정보로 채웠어요(${parts})${skipped ? ` · 이미 적은 ${skipped}칸은 그대로 뒀어요` : ""}. 나머지는 직접 골라 주세요.`
       : skipped ? `채울 수 있는 칸은 이미 적혀 있어요(${skipped}칸 그대로). 나머지는 직접 골라 주세요.`
-        : "아직 PlaceOS 에 입력한 정보가 없어요 — 흐름 · Page · Plan 에서 고르거나 적은 값이 있으면 여기에 채워져요. 지금은 직접 적어 주세요.");
+        : `아직 PlaceOS 에 입력한 정보가 없어요 — 흐름 · Page${PLAN_ON_SCREEN ? " · Plan" : ""} 에서 고르거나 적은 값이 있으면 여기에 채워져요. 지금은 직접 적어 주세요.`);
   }
 
   function undoFill() {
@@ -221,7 +222,8 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
           {summary ? "빈칸 다시 채우기" : "입점 희망서 작성 — PlaceOS 에 입력한 정보로 채우기"}</button>
         {summary && <button type="button" className="bf-btn is-ghost" onClick={undoFill}>채운 값 되돌리기</button>}
       </div>
-      <p className="bf-legend">출처: {(["flow", "page", "plan", "account"] as BriefSourceKey[]).map((s) =>
+      {/* Plan 을 화면에서 숨긴 동안(lib/screenFlags)은 저장된 메뉴 설정이 있을 때만 그 출처를 범례에 단다 — 새로 만들 곳이 화면에 없다 */}
+      <p className="bf-legend">출처: {(["flow", "page", ...(PLAN_ON_SCREEN || P ? ["plan"] : []), "account"] as BriefSourceKey[]).map((s) =>
         <span key={s} className={`bf-chip is-${s}`}>{BRIEF_SOURCE_LABEL[s]}</span>)}<span className="bf-chip is-self">직접</span>
         <span> · 빈칸만 채우고, 이미 적은 칸은 건드리지 않아요</span></p>
       {summary && <p className="bf-summary" role="status">✓ {summary}</p>}
@@ -258,7 +260,7 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
       {at("run") && row("영업 시간", ["open", "close", "off"], <div className="bf-line">
         {text("open", "영업 시작 시", { w: "xs", ph: "시", num: true })}시 ~ {text("close", "영업 끝 시", { w: "xs", ph: "시", num: true })}시 · 쉬는 날 {text("off", "쉬는 날", { w: "s", ph: "예: 월요일" })}
         <label className={"bf-opt" + (v.late ? " is-on" : "")}><input type="checkbox" checked={v.late} onChange={(e) => set("late", e.target.checked)} />{BRIEF_LATE}</label></div>,
-      { refNote: P && (P.hoursPerDay != null || P.openDays != null) ? <>Plan 에 적은 값: {P.hoursPerDay != null && <>하루 <b>{P.hoursPerDay}시간</b></>}{P.hoursPerDay != null && P.openDays != null && " · "}{P.openDays != null && <>월 <b>{P.openDays}일</b></>} — 몇 시부터인지는 적은 적이 없어 비워 둬요</> : undefined })}
+      { refNote: P && (P.hoursPerDay != null || P.openDays != null) ? <>{PLAN_ON_SCREEN ? "Plan 에 적은 값" : "저장된 메뉴 설정"}: {P.hoursPerDay != null && <>하루 <b>{P.hoursPerDay}시간</b></>}{P.hoursPerDay != null && P.openDays != null && " · "}{P.openDays != null && <>월 <b>{P.openDays}일</b></>} — 몇 시부터인지는 적은 적이 없어 비워 둬요</> : undefined })}
       {at("run") && row("냄새·소음", ["noise"], <div className="bf-line">{BRIEF_NOISE.map((x) => <span key={x}>{check("noise", x)}</span>)}</div>)}
       {at("run") && row("신고·허가", ["permit"], text("permit", "필요한 신고·허가", { w: "l", ph: "예: 휴게음식점 영업신고 · 학원 등록" }))}
     </section>}
@@ -269,7 +271,7 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
       {at("work") && row("필요 설비", ["util"], <div className="bf-line">{BRIEF_UTIL.map((x) => <span key={x}>{check("util", x)}</span>)}</div>,
         { refNote: L || P?.equipment.length ? <>{L && <>이 자리 설비(건물주가 적은 것): <b>{[L.exhaustOk == null ? "배기 모름" : L.exhaustOk ? "배기 가능" : "배기 불가",
           L.waterOk == null ? "급수 모름" : L.waterOk ? "급수 있음" : "급수 없음", L.powerKw != null ? `전력 ${L.powerKw}kW` : "전력 모름"].join(" · ")}</b></>}
-          {L && P?.equipment.length ? " · " : ""}{P?.equipment.length ? <>내 장비(Plan): {P.equipment.join(" · ")}</> : null} — 무엇이 필요한지는 직접 골라요</> : undefined })}
+          {L && P?.equipment.length ? " · " : ""}{P?.equipment.length ? <>내 장비({PLAN_ON_SCREEN ? "Plan" : "저장된 메뉴 설정"}): {P.equipment.join(" · ")}</> : null} — 무엇이 필요한지는 직접 골라요</> : undefined })}
       {at("work") && row("공사·간판", ["work"], <div className="bf-line">{BRIEF_WORK.map((x) => <span key={x}>{check("work", x)}</span>)}</div>)}
       {part && row("공사 기간", ["weeks"], <div className="bf-line">약 {text("weeks", "공사 기간(주)", { w: "xs", ph: "주", num: true })} 주</div>)}
       {at("work") && row("원상복구", ["restore"], <div className="bf-line">{BRIEF_RESTORE.map((x) => <span key={x}>{radio("restore", x, x)}</span>)}</div>)}
@@ -300,7 +302,7 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
 
     {at("review") && <section className="bf-box is-private" aria-label="나만 보는 칸">
       <h4>나만 보는 칸 — PDF 에 넣지 않아요</h4>
-      <p>이 자리 조건으로 하루 몇 개를 팔아야 본전인지 따져 보는 재료예요(Plan 메뉴 설정에서 가져와요).</p>
+      <p>이 자리 조건으로 하루 몇 개를 팔아야 본전인지 따져 보는 재료예요{PLAN_ON_SCREEN ? "(Plan 메뉴 설정에서 가져와요)" : "(저장된 메뉴 설정이 있으면 가져오고, 없으면 직접 적어요)"}.</p>
       <div className="bf-grid2">{(Object.keys(PRIVATE_LABEL) as PrivateKey[]).map((k) => <label key={k}>
         <span>{PRIVATE_LABEL[k][0]}</span>
         <span className="bf-line"><input type="text" inputMode="numeric" className={`bf-in w-s${privFilled.has(k) ? " is-filled" : ""}`} aria-label={PRIVATE_LABEL[k][0]}
@@ -312,9 +314,9 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
     {at("review") && <section className="bf-box is-l16" aria-label="자동으로 넣지 않는 값">
       <h4>자동으로 넣지 않는 값 — 참고만</h4>
       {P && (P.requiredDaily != null || P.industryFoodRate != null) ? <ul>
-        {P.requiredDaily != null && <li><span>하루 필요 판매량(Plan · {P.place ?? "Plan 에서 계산한 자리"} 조건)</span><b>{n0(P.requiredDaily)}개</b></li>}
+        {P.requiredDaily != null && <li><span>하루 필요 판매량({PLAN_ON_SCREEN ? `Plan · ${P.place ?? "Plan 에서 계산한 자리"}` : `저장된 계산 · ${P.place ?? "계산한 자리"}`} 조건)</span><b>{n0(P.requiredDaily)}개</b></li>}
         {P.industryFoodRate != null && <li><span>업종 평균 식재료비 비율(농식품부 2025)</span><b>{P.industryFoodRate}%</b></li>}
-      </ul> : <p>Plan 에서 메뉴 · 고정비를 적으면 하루 필요 판매량 같은 계산 값이 여기에 참고로 보여요.</p>}
+      </ul> : PLAN_ON_SCREEN ? <p>Plan 에서 메뉴 · 고정비를 적으면 하루 필요 판매량 같은 계산 값이 여기에 참고로 보여요.</p> : null}
       <p>PlaceOS 가 계산하거나 추정한 값이라 희망서 칸에 넣지 않아요. 조건은 창업자가 정하고, PlaceOS 는 대신 쓰거나 권하지 않아요.</p>
     </section>}
 
