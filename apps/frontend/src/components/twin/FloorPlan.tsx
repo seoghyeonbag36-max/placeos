@@ -4,7 +4,7 @@ import type { BuildingTwin, TwinFloor } from "@/lib/api";
 import { ledgerNote } from "@/lib/twinLedger";
 import { storesNote, unitOfPiece, unitStoreState } from "@/lib/twinStores";
 import { usePlanOverlays, type PlanOverlay, type PlanOverlays } from "./planOverlays";
-import { boundsOf, entryText, frontRoad, isVacantStatus, meterText, planBarMeters, planLayout, ringArea, ringToLocal, scaleBarMeters, TWIN_STATUS,
+import { boundsOf, countUnits, entryText, frontRoad, isVacantStatus, meterText, planBarMeters, planLayout, ringArea, ringToLocal, scaleBarMeters, TWIN_STATUS,
   windowSpans, type PlanPiece, type Point } from "@/lib/twinGeometry";
 
 const m2 = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}㎡`;
@@ -39,7 +39,7 @@ interface Box { x: number; y: number; w: number; h: number }
 
 function planFacts(cells: PlanPiece[]) {
   return {
-    nUnits: cells.filter((c) => c.kind === "unit").length,
+    nUnits: countUnits(cells),   // 조각 수가 아니라 호실 수(한 호실이 두 조각일 수 있다)
     lease: largest(cells.filter((c) => c.kind === "lease")),
     common: largest(cells.filter((c) => c.kind === "common")),
     stair: largest(cells.filter((c) => c.kind === "stair")),

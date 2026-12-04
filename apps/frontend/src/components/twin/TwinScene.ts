@@ -54,7 +54,7 @@ import { createRoadLayer, type RoadLayerStats } from "./twinRoads";
 import { unitOfPiece, unitStoreState } from "@/lib/twinStores";
 import { colors } from "@/design/tokens/colors";
 import { adjacentLevel, areaSummary, boundsOf, ccwRing, explodeOffset, frontEdgeIndex, frontRoad, isVacantStatus, M_PER_LAT, nudgeOrbit, nudgeTags,
-  offsetRing, planLayout, ringArea, ringToLocal, roofUnitSpots, solarNoon, stackFloors, startCamera, treeSpots, TWIN_STATUS, windowSpans,
+  offsetRing, planLayout, ringArea, ringToLocal, roofUnitSpots, solarNoon, stackFloors, startCamera, treeSpots, TWIN_STATUS, unitKey, windowSpans,
   type PlanPiece, type Point, type ScreenRect, type TreeRoad } from "@/lib/twinGeometry";
 import { capGeo, DETAIL, facadeTexture, hatchTexture, insideParts, merged, PARAPET_H, prism, ringCap, rng, roofParts, stoneTexture,
   storefrontParts, treeGeometries, windowParts } from "./twinDetail";
@@ -1131,14 +1131,14 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     // 전유부 호실 — 많거나(24 초과) 층 일부의 작은 블록이면 한 장으로 묶는다(호실별 목록은 오른쪽 패널 · 2D 배치도)
     const units = pieces.filter((p) => p.kind === "unit");
     const detail = units.length <= 24;
-    const byHo = new Map(units.map((p) => [`${p.ho}|${p.area}`, p.area]));   // 한 호실이 두 줄에 걸치면 조각이 둘이다
+    const byHo = new Map(units.map((p) => [unitKey(p), p.area]));   // 한 호실이 두 줄에 걸치면 조각이 둘이다
     const unitSum = [...byHo.values()].reduce((t, v) => t + v, 0);
     if (units.length > 24 || (units.length > 1 && unitSum / (fl.area_m2 ?? ringArea(local)) < 0.15)) {
       const cx = units.reduce((t, p) => t + p.at[0], 0) / units.length, cy = units.reduce((t, p) => t + p.at[1], 0) / units.length;
       put(planTag(`전유부 ${byHo.size}호실 · 전용 ${fmt(unitSum)}`, `${byHo.size}호실`, "twin3d-unit-label"), cx, y + 0.5, cy);
     } else [...units.reduce((m, p) => {
       // 한 호실이 두 줄에 걸쳐 조각이 둘이면 큰 조각에만 라벨 하나(같은 라벨 두 개가 자리를 먹어 다른 호실 라벨이 숨지 않게)
-      const k = `${p.ho}|${p.area}`, q = m.get(k);
+      const k = unitKey(p), q = m.get(k);
       if (!q || ringArea(p.poly) > ringArea(q.poly)) m.set(k, p);
       return m;
     }, new Map<string, PlanPiece>()).values()].forEach((p, i) => {

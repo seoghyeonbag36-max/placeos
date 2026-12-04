@@ -308,6 +308,14 @@ export interface PlanPiece extends PlanCell {
   at: Point;
 }
 
+/** 한 호실이 두 줄에 걸치면 조각이 둘이다 — 같은 호 · 같은 넓이는 같은 호실로 본다(3D 라벨 · 평면 머리글이 같은 열쇠). */
+export const unitKey = (p: Pick<PlanCell, "ho" | "area">) => `${p.ho}|${p.area}`;
+
+/** 배치 조각이 아니라 **호실** 수 — 조각이 둘인 호실을 두 번 세면 대장 호실 수보다 커진다. */
+export function countUnits(pieces: readonly Pick<PlanCell, "kind" | "ho" | "area">[]): number {
+  return new Set(pieces.filter((p) => p.kind === "unit").map(unitKey)).size;
+}
+
 export interface PlanOptions {
   /** 주소 도로 쪽 단위 벡터(동·북) — `frontRoad().dir`. 있으면 앞줄을 그쪽에 놓는다 */
   front?: Point | null;

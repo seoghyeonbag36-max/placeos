@@ -474,6 +474,20 @@ describe("BuildingTwinDialog", () => {
     expect(screen.getByRole("button", { name: "시점 초기화" })).toBeTruthy();
   });
 
+  it("평면 2D 머리글 — 한 호실이 두 조각으로 잘려도 호실 수는 호실 8개(조각 9개를 세던 것 · 운영 지하주차장 1층)", async () => {
+    // 12 × 30m 판에 호실 8개 — 이 모양에서는 한 호실이 두 줄에 걸쳐 조각이 9개가 된다(twinGeometry 테스트와 같은 판)
+    const lat0 = 37.52, lng0 = 127.02, dLat = 30 / 111320, dLng = 12 / (111320 * Math.cos((lat0 * Math.PI) / 180));
+    const ring: [number, number][] = [[lat0, lng0], [lat0, lng0 + dLng], [lat0 + dLat, lng0 + dLng], [lat0 + dLat, lng0], [lat0, lng0]];
+    const units = Array.from({ length: 8 }, (_, i) => ({ ho: `${101 + i}`, area_m2: i === 7 ? 41 : 40.7, purps: "소매점" }));
+    mount({ ...TWIN, ring, floors: TWIN.floors.map((f) => (f.lv === 1 ? { ...f, area_m2: 360, units } : f)) });
+    await waitFor(() => expect(scene.create).toHaveBeenCalled());
+    await waitFor(() => expect(handle.selectFloor).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "평면 2D로 보기" }));
+    const head = screen.getByRole("heading", { name: /^1F 개략 배치도/ });
+    expect(head.textContent).toContain("호실 8개");
+    expect(head.textContent).not.toContain("호실 9개");
+  });
+
   it("평면 2D — 가로 400px 아래면 축척을 아래 왼쪽으로(is-narrow · 확대 단추와 안 겹침) · 막대는 화면 폭 안", async () => {
     const RO = globalThis.ResizeObserver;
     globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
