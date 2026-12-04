@@ -1,12 +1,17 @@
 /** 트윈 대화상자 — 장면은 모의(three 는 jsdom 에서 못 돈다). 3D 실패 폴백 · 표기 · 층 선택 · dispose 를 본다. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import BuildingTwinDialog from "@/components/twin/BuildingTwinDialog";
 import { installFetchStub } from "@/test/fetchStub";
 import type { BuildingTwin } from "@/lib/api";
 import { JOURNEY_KEY, loadJourney } from "@/lib/journeyState";
 
-const handle = { setMode: vi.fn(), setNeighbors: vi.fn(), setRoads: vi.fn(), roadStats: { segments: 42, junctions: 7, crosswalks: 12, names: 9 }, setLabels: vi.fn(), setPlan: vi.fn(), selectFloor: vi.fn(), resetView: vi.fn(), handleKey: vi.fn(() => true), dispose: vi.fn() };
+const handle = { setMode: vi.fn(), setNeighbors: vi.fn(), setRoads: vi.fn(), roadStats: { segments: 42, junctions: 7, crosswalks: 12, names: 9 }, setLabels: vi.fn(), setPlan: vi.fn(), selectFloor: vi.fn(), resetView: vi.fn(), handleKey: vi.fn(() => true), dispose: vi.fn(),
+  // 2026-12-04 렌더링 · 화면 고도화
+  zoomIn: vi.fn(), zoomOut: vi.fn(), setQuality: vi.fn(), setObstacles: vi.fn(), setAreaUnit: vi.fn(),
+  quality: vi.fn(() => ({ mode: "auto", level: "high", supportsHigh: true, reason: null })),
+  snapshot: vi.fn((o: { footer: string[]; legend: { color: string; text: string }[] }) => (o ? "data:image/png;base64,AAAA" : null)),
+  shadowNote: "그림자: 12월 4일 정오 해 위치(위경도·날짜로 계산 · 해 높이 29°)" };
 const scene = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock("three", () => { throw new Error("three 를 불러오면 안 된다"); });
 vi.mock("@/components/twin/TwinScene", () => ({ createTwinScene: scene.create }));
@@ -40,6 +45,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   scene.create.mockReturnValue(handle);
   localStorage.removeItem(JOURNEY_KEY);
+  localStorage.removeItem("placeos.twin.unit");
+  localStorage.removeItem("placeos.twin.quality");
 });
 afterEach(cleanup);
 
@@ -299,5 +306,106 @@ describe("BuildingTwinDialog", () => {
     fireEvent.click(within(screen.getByRole("group", { name: "층 이동" })).getByRole("button", { name: "2F 영업 확인" }));
     expect(screen.queryByRole("columnheader", { name: "상가정보" })).toBeNull();
     expect(screen.getByText("호실별 공실은 모릅니다. 대장의 호수·면적·용도입니다.")).toBeTruthy();
+  });
+  it("머리 핵심 요약 — 빈 층 · 월 임대 합계(추정 · 호가 아님) · 판정 기준일", async () => {
+    mount();
+    const kpis = await screen.findByLabelText("핵심 요약");
+    expect(within(kpis).getByText("1개")).toBeTruthy();
+    expect(within(kpis).getByText("약 900만원")).toBeTruthy();
+    expect(within(kpis).getByText("빈 층 합계 · 호가 아님")).toBeTruthy();
+    expect(within(kpis).getByText("2026-10-11")).toBeTruthy();
+    expect(within(kpis).getAllByText("추정").length).toBeGreaterThan(0);        // 근거 등급
+  });
+
+  it("㎡/평 전환이 면적 상자 · 장면 라벨 단위를 바꾸고 기억한다", async () => {
+    mount();
+    await screen.findByRole("heading", { name: "1F · 공실확정" });
+    await waitFor(() => expect(scene.create).toHaveBeenCalled());
+    expect(scene.create.mock.calls[0][3]).toEqual({ quality: "auto", unit: "m2" });
+    fireEvent.click(within(screen.getByRole("group", { name: "면적 단위" })).getByRole("button", { name: "평" }));
+    expect(within(screen.getByRole("status", { name: "1F 면적" })).getByText("36.3평")).toBeTruthy();
+    expect(handle.setAreaUnit).toHaveBeenLastCalledWith("py");
+    expect(localStorage.getItem("placeos.twin.unit")).toBe("py");
+  });
+
+  it("층별 현황 — 위층부터 모든 층 · 누르면 장면에서 고른다", async () => {
+    mount();
+    const sec = await screen.findByRole("region", { name: "층별 현황" });
+    const rows = within(sec).getAllByRole("button");
+    expect(rows.map((b) => b.querySelector(".twin3d-fs-lv")?.textContent)).toEqual(["3F", "2F", "1F", "B1"]);
+    expect(rows[2].textContent).toContain("월 900만원");
+    await waitFor(() => expect(handle.selectFloor).toHaveBeenCalled());
+    fireEvent.click(rows[1]);
+    expect(handle.selectFloor).toHaveBeenLastCalledWith(2, true);
+    expect(screen.getByRole("heading", { name: "2F · 영업 확인" })).toBeTruthy();
+  });
+
+  it("화면 도구 — 확대·축소 · 화질 · 단축키 안내, Esc 는 안내 창부터 닫고 대화상자 Esc 로 새지 않는다", async () => {
+    const winKey = vi.fn();
+    window.addEventListener("keydown", winKey);
+    mount();
+    await waitFor(() => expect(scene.create).toHaveBeenCalled());
+    await waitFor(() => expect(handle.selectFloor).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "확대" }));
+    expect(handle.zoomIn).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "축소" }));
+    expect(handle.zoomOut).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /^화질/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "화질 고르기" })).getByRole("button", { name: "표준" }));
+    expect(handle.setQuality).toHaveBeenLastCalledWith("standard");
+    expect(localStorage.getItem("placeos.twin.quality")).toBe("standard");
+    const help = screen.getByRole("button", { name: "단축키" });
+    fireEvent.click(help);
+    expect(screen.getByRole("group", { name: "단축키 안내" })).toBeTruthy();
+    fireEvent.keyDown(help, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "단축키 안내" })).toBeNull();
+    expect(winKey).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", winKey);
+  });
+
+  it("전체 화면(F) — 브라우저 전체 화면이 없으면 대화상자 안에서 최대화하고 Esc 로 돌아온다", async () => {
+    const winKey = vi.fn();
+    window.addEventListener("keydown", winKey);
+    mount();
+    await waitFor(() => expect(scene.create).toHaveBeenCalled());
+    const canvas = screen.getByTestId("twin-canvas");
+    fireEvent.keyDown(canvas, { key: "ㄹ", code: "KeyF" });          // 한글 자판이어도 물리 키로
+    expect(canvas.parentElement?.classList.contains("is-max")).toBe(true);
+    expect(screen.getByRole("button", { name: "전체 화면 끝내기" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.keyDown(canvas, { key: "Escape" });
+    expect(canvas.parentElement?.classList.contains("is-max")).toBe(false);
+    expect(winKey.mock.calls.filter(([e]) => (e as KeyboardEvent).key === "Escape")).toHaveLength(0);   // 대화상자(MapShell 의 Esc)는 그대로
+    window.removeEventListener("keydown", winKey);
+  });
+
+  it("이미지 저장 — 출처 · 실측 아님 · 범례 줄을 넣어 내려받는다(S 키도 같다)", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    mount();
+    await waitFor(() => expect(scene.create).toHaveBeenCalled());
+    await waitFor(() => expect(handle.selectFloor).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "이미지 저장" }));
+    const opts = handle.snapshot.mock.calls[0][0];
+    expect(opts.footer[0]).toBe("보배빌딩 · 서울 강남구 테스트로 1");
+    expect(opts.footer.join("\n")).toContain("창호·내부는 실측 아님");
+    expect(opts.footer.join("\n")).toContain("정오 해 위치");
+    expect(opts.legend.map((l) => l.text)).toContain("공실확정");
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(document.querySelector(".twin3d-toast")?.textContent).toMatch(/이미지를 저장했습니다/);
+    fireEvent.keyDown(screen.getByTestId("twin-canvas"), { key: "s", code: "KeyS" });
+    expect(handle.snapshot).toHaveBeenCalledTimes(2);
+    click.mockRestore();
+  });
+
+  it("그림자 근거(계산한 정오 해 위치)를 범례에 적고, 느려서 화질을 낮추거나 확대 한계에 닿으면 알린다", async () => {
+    mount();
+    await waitFor(() => expect(scene.create).toHaveBeenCalled());
+    expect(await screen.findByText(/그림자: 12월 4일 정오 해 위치\(위경도·날짜로 계산/)).toBeTruthy();
+    const cb = scene.create.mock.calls[0][2];
+    act(() => cb.onQuality({ mode: "auto", level: "standard", supportsHigh: true, reason: "slow" }));
+    expect(document.querySelector(".twin3d-toast")?.textContent).toMatch(/화면이 느려 표준 화질로 바꿨습니다/);
+    act(() => cb.onZoom({ atMin: true, atMax: false }));
+    expect(screen.getByRole("button", { name: "확대" }).getAttribute("aria-disabled")).toBe("true");
+    act(() => cb.onZoomLimit());
+    expect(document.querySelector(".twin3d-toast")?.textContent).toMatch(/고른 층이 화면에 다 보이는 곳까지만 확대됩니다/);
   });
 });

@@ -92,7 +92,8 @@ export default function FloorPlan({ twin, floor }: { twin: BuildingTwin; floor: 
         {nUnits > 0 && <span className="twin3d-tag">호실 크기는 전용면적 비례 · 실측 도면 아님</span>}
         {lease && <span className="twin3d-tag">임대 공간 · 공용 넓이는 대장 기준 · 자리는 개략 · 실측 도면 아님</span>}
       </div>
-      <svg viewBox={`${vx} ${vy} ${vw} ${vh}`} role="img"
+      {/* 호실 칸은 눌러 고르는 단추라 그림(img) 안에 둘 수 없다(axe nested-interactive) — 칸이 있으면 묶음(group)으로 */}
+      <svg viewBox={`${vx} ${vy} ${vw} ${vh}`} role={nUnits > 0 ? "group" : "img"}
         aria-label={`${floor.label} 개략 배치도${nUnits ? ` · 호실 ${nUnits}개 개략 칸` : ""}${lease ? " · 임대 공간과 공용" : ""}${windows.length ? ` · 창 ${windows.length}개(표현용)` : ""}${frontEdge && front ? ` · 전면 ${front.name}` : ""}`}>
         <defs>
           <clipPath id={clip}><path d={path} /></clipPath>

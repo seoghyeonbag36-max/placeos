@@ -1,6 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { adjacentLevel, areaSummary, boundsOf, clipToConvex, frontEdgeOf, wallBays, windowSpans, frontRoad, planLayout, explodeOffset, lastClosed, layoutUnits, nudgeOrbit, ringArea, ringToLocal,
-  stackFloors, startCamera, timelineScale, yearOf } from "@/lib/twinGeometry";
+import { adjacentLevel, areaSummary, boundsOf, clipToConvex, frontEdgeOf, wallBays, windowSpans, frontRoad, planLayout, explodeOffset, lastClosed, layoutUnits, nudgeOrbit, nudgeTags, offsetRing, ringArea, ringToLocal,
+  solarNoon, stackFloors, startCamera, timelineScale, yearOf } from "@/lib/twinGeometry";
+
+describe("nudgeTags — 3D 개략 배치 라벨 겹침 비키기", () => {
+  const tag = (l: number, t: number, w = 100, h = 20) => ({ l, t, w, h });
+  const dys = (r: { dx: number; dy: number }[]) => { expect(r.every((m) => m.dx === 0)).toBe(true); return r.map((m) => m.dy); };
+  it("겹치지 않으면 그대로 둔다", () => {
+    expect(dys(nudgeTags([tag(0, 0), tag(0, 100), tag(200, 0)]))).toEqual([0, 0, 0]);
+  });
+  it("앞의 라벨이 자리를 잡고, 겹친 뒤 라벨은 덜 움직이는 쪽으로 비킨다(같으면 위)", () => {
+    expect(dys(nudgeTags([tag(0, 100), tag(30, 108)]))).toEqual([0, 15]);     // 아래로 15 (위로는 31)
+    expect(dys(nudgeTags([tag(0, 100), tag(30, 92)]))).toEqual([0, -15]);     // 위로 15
+    expect(dys(nudgeTags([tag(0, 100), tag(0, 100)]))).toEqual([0, -23]);     // 높이 20 + 틈 3 · 같으면 위
+  });
+  it("가까운 자리가 막히면 다음 자리를 본다", () => {
+    expect(dys(nudgeTags([tag(0, 100), tag(0, 77), tag(0, 100)]))).toEqual([0, 0, 23]);
+    expect(dys(nudgeTags([tag(0, 100), tag(0, 77), tag(0, 123), tag(0, 100)]))).toEqual([0, 0, 0, -46]);
+  });
+  it("고정 상자(층 라벨 · 화면 도구)도 피하고, 비킬 곳이 없으면 제자리에 둔다", () => {
+    expect(dys(nudgeTags([tag(0, 100)], [{ l: 0, t: 95, r: 100, b: 125 }]))).toEqual([-28]);
+    expect(nudgeTags([tag(0, 100)], [{ l: -10, t: 0, r: 200, b: 300 }])).toEqual([{ dx: 0, dy: 0 }]);
+  });
+  it("위아래가 막힌 세로 기둥(촘촘한 층 라벨)이면 옆으로 비킨다 — 앵커가 라벨 폭 안에 남는 데까지만", () => {
+    const column = [{ l: 180, t: 0, r: 280, b: 400 }];
+    expect(nudgeTags([tag(0, 100, 200)], column)).toEqual([{ dx: -23, dy: 0 }]);       // 오른쪽 끝 20px 이 기둥에 걸림
+    expect(nudgeTags([tag(0, 100, 200)], [{ l: 60, t: 0, r: 280, b: 400 }])).toEqual([{ dx: 0, dy: 0 }]);   // 143px — 폭 절반을 넘는다
+  });
+  it("위아래만 · 옆만으로 안 풀리면 옆과 위를 함께 조금 비킨다(실화면 YK타워 층 분리의 계단 라벨)", () => {
+    const lease = { l: 566, t: 680, r: 718, b: 702 }, floorColumn = { l: 722, t: 600, r: 830, b: 760 };
+    expect(nudgeTags([{ l: 594, t: 661, w: 130, h: 22 }], [lease, floorColumn])).toEqual([{ dx: -5, dy: -6 }]);
+  });
+});
 
 describe("ringToLocal", () => {
   it("닫는 점을 떼고 동·북을 양수로 편다 — 진북이 y+ 다", () => {
@@ -253,5 +283,38 @@ describe("planLayout — 계단 · 승강기(2026-11-09)", () => {
     const one = planLayout(box, [], 200, { exclEst: 140, elevators: 0, multiStory: false });
     expect(one.pieces.some((p) => p.kind === "stair")).toBe(false);
     expect(one.areas.stair).toBeNull();
+  });
+});
+
+describe("offsetRing", () => {
+  it("바깥으로 민다 — 정사각형은 변마다 d 만큼, 도는 방향과 무관하다", () => {
+    const sq: [number, number][] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+    const out = offsetRing(sq, 1);
+    expect(out[0][0]).toBeCloseTo(-1); expect(out[0][1]).toBeCloseTo(-1);
+    expect(out[2][0]).toBeCloseTo(11); expect(out[2][1]).toBeCloseTo(11);
+    expect(ringArea(out)).toBeCloseTo(144);
+    const cw = offsetRing([...sq].reverse(), 1);           // 시계 방향 외곽선도 바깥으로
+    expect(ringArea(cw)).toBeCloseTo(144);
+    expect(cw[0][0]).toBeCloseTo(-1); expect(cw[0][1]).toBeCloseTo(11);   // 순서는 원래대로(첫 점 = (0,10))
+    expect(ringArea(offsetRing(sq, -1))).toBeCloseTo(64);  // 음수는 안으로
+  });
+  it("오목한 ㄱ자도 변과 평행하게 민다(무게중심 확대가 아니다)", () => {
+    const L: [number, number][] = [[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]];
+    const out = offsetRing(L, 0.5);
+    expect(out[3][0]).toBeCloseTo(4.5); expect(out[3][1]).toBeCloseTo(4.5);   // 안쪽 모서리도 0.5m 씩
+    expect(ringArea(out)).toBeGreaterThan(ringArea(L));
+  });
+});
+
+describe("solarNoon", () => {
+  it("서울 위도 — 동지 약 29°, 춘분 약 52°, 하지 약 76°, 언제나 남쪽(계산값)", () => {
+    const lat = 37.5;
+    const winter = solarNoon(lat, new Date(2026, 11, 21));
+    const spring = solarNoon(lat, new Date(2026, 2, 21));
+    const summer = solarNoon(lat, new Date(2026, 5, 21));
+    expect(winter.elevation).toBeGreaterThan(28); expect(winter.elevation).toBeLessThan(30);
+    expect(spring.elevation).toBeGreaterThan(51); expect(spring.elevation).toBeLessThan(53.5);
+    expect(summer.elevation).toBeGreaterThan(75); expect(summer.elevation).toBeLessThan(77);
+    for (const s of [winter, spring, summer]) expect(s.azimuth).toBe(180);
   });
 });
