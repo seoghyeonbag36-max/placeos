@@ -29,7 +29,7 @@ export default function RoadCheckSection({ name, lat, lng, check, source, roadCo
   const radius = source?.radius_m ?? 300;
   return (
     <section className="twin3d-sec" aria-label="도로 · 위치 확인">
-      <h4>도로 · 위치 확인</h4>
+      <h3>도로 · 위치 확인</h3>
       {error || roadCount === 0 ? (
         <p className="twin3d-note">
           <span className="value-absent">도로 자료 없음</span> — {error ? "도로 형상을 불러오지 못했습니다" : `반경 ${radius}m 안에 그릴 도로가 없습니다`}.

@@ -69,6 +69,80 @@ export function stackFloors(floors: readonly Pick<TwinFloor, "lv">[], heightM: n
 /** 층 분리 간격. 지상은 1층을, 지하는 지면을 기준으로 벌린다 — 지하가 지면 위로 올라오지 않는다. */
 export const explodeOffset = (lv: number, gap: number) => (lv > 0 ? (lv - 1) * gap : lv * gap);
 
+/**
+ * 외곽선을 변의 법선 방향으로 `d` m 민다(양수 = 바깥). 모서리는 마이터로 잇고, 아주 뾰족한 모서리는 눌러 둔다.
+ * 3D 층 띠(슬래브 끝선)처럼 외곽선에 붙는 얇은 표현에 쓴다 — 무게중심에서 넓히는 근사보다 오목한 외곽선에 맞는다.
+ */
+export function offsetRing(pts: readonly Point[], d: number): Point[] {
+  const ring = pts.length > 2 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1] ? pts.slice(0, -1) : [...pts];
+  const n = ring.length;
+  if (n < 3) return ring;
+  let s = 0;
+  for (let i = 0; i < n; i++) { const p = ring[i], q = ring[(i + 1) % n]; s += p[0] * q[1] - q[0] * p[1]; }
+  const ccw = s > 0;
+  const P = ccw ? ring : [...ring].reverse();
+  const out: Point[] = P.map((p, i) => {
+    const prev = P[(i - 1 + n) % n], next = P[(i + 1) % n];
+    const l1 = Math.hypot(p[0] - prev[0], p[1] - prev[1]) || 1, l2 = Math.hypot(next[0] - p[0], next[1] - p[1]) || 1;
+    const e1: Point = [(p[0] - prev[0]) / l1, (p[1] - prev[1]) / l1], e2: Point = [(next[0] - p[0]) / l2, (next[1] - p[1]) / l2];
+    // 반시계 외곽선에서는 진행 방향의 오른쪽이 바깥이다
+    const n1: Point = [e1[1], -e1[0]], n2: Point = [e2[1], -e2[0]];
+    const ml = Math.hypot(n1[0] + n2[0], n1[1] + n2[1]) || 1;
+    const m: Point = [(n1[0] + n2[0]) / ml, (n1[1] + n2[1]) / ml];
+    const k = d / Math.max(m[0] * n1[0] + m[1] * n1[1], 0.35);
+    return [p[0] + m[0] * k, p[1] + m[1] * k];
+  });
+  return ccw ? out : out.reverse();
+}
+
+/** 화면 위 상자(px · 왼쪽 위 원점). */
+export interface ScreenRect { l: number; t: number; r: number; b: number }
+
+/**
+ * 겹치는 라벨을 비켜 놓을 거리(px)를 고른다 — 앞의 라벨부터 자리를 잡고, 뒤의 라벨은 이미 잡힌 자리와 `fixed`(층 라벨 · 화면 도구)를
+ * 피한다. 이동 후보는 잡힌 상자들의 바로 위 · 바로 아래에 닿는 세로 이동(라벨 높이 2.5칸 안)과 바로 왼쪽 · 바로 오른쪽에 닿는 가로 이동
+ * (앵커가 라벨 폭 안에 남는 데까지)이고, 둘을 섞은 대각 이동까지 덜 움직이는 것부터 본다(같으면 세로만 → 위 → 왼쪽).
+ * 비킬 곳이 없으면 제자리에 둔다(겹친 채라도 숨기지 않는다).
+ * 3D 개략 배치 라벨(임대 공간 · 공용 · 계단 · 승강기 · 「▼ 전면」)에 쓴다(2026-12-04) — 높은 건물은 층 라벨이 세로 기둥처럼 촘촘해
+ * 위아래만으로는 자리가 없고, 옆으로(또는 옆과 위로 함께) 조금 비키면 풀린다.
+ */
+export function nudgeTags(tags: readonly { l: number; t: number; w: number; h: number }[], fixed: readonly ScreenRect[] = [], gap = 3) {
+  const taken: ScreenRect[] = [...fixed];
+  const hit = (a: ScreenRect) => taken.some((p) => a.l < p.r + gap && a.r + gap > p.l && a.t < p.b + gap && a.b + gap > p.t);
+  return tags.map((g) => {
+    const at = (dx: number, dy: number): ScreenRect => ({ l: g.l + dx, t: g.t + dy, r: g.l + dx + g.w, b: g.t + dy + g.h });
+    let best = { dx: 0, dy: 0 };
+    if (hit(at(0, 0))) {
+      const reachY = 2.5 * (g.h + gap), reachX = Math.max(0, g.w / 2 - 8);
+      const ys = new Set([0]), xs = new Set([0]);
+      for (const p of taken) {
+        for (const dy of [p.t - gap - g.h - g.t, p.b + gap - g.t]) if (Math.abs(dy) <= reachY) ys.add(dy);
+        for (const dx of [p.l - gap - g.w - g.l, p.r + gap - g.l]) if (Math.abs(dx) <= reachX) xs.add(dx);
+      }
+      const cands: { dx: number; dy: number; d: number }[] = [];
+      for (const dx of xs) for (const dy of ys) if (dx || dy) cands.push({ dx, dy, d: Math.abs(dx) + Math.abs(dy) });
+      cands.sort((a, b) => a.d - b.d || Number(a.dx !== 0) - Number(b.dx !== 0) || a.dy - b.dy || a.dx - b.dx);
+      best = cands.find((c) => !hit(at(c.dx, c.dy))) ?? best;
+    }
+    taken.push(at(best.dx, best.dy));
+    return { dx: best.dx, dy: best.dy };
+  });
+}
+
+/**
+ * 그 날 정오(남중) 해의 높이·방위 — 위도와 날짜로 **계산**한 값이다(관측·실측 아님, 2026-12-04).
+ * 3D 트윈의 그림자는 이 방향 하나로만 그린다. 그전에는 「해 위치를 잰 값이 아니라」 그림자를 그리지 않았다 —
+ * docs/research-twin-accuracy-data-2026-11-09.md #14 의 조건 「위경도 · 시각으로 계산」을 채운 것이다.
+ * 적위는 근사식(오차 1° 안팎). 방위는 북 0°, 시계 방향 — 북반구 중위도에서는 언제나 남(180°)이다.
+ */
+export function solarNoon(latDeg: number, date: Date) {
+  const y = date.getFullYear();
+  const dayOfYear = Math.round((Date.UTC(y, date.getMonth(), date.getDate()) - Date.UTC(y, 0, 1)) / 86_400_000) + 1;
+  const declination = 23.44 * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 365);
+  const elevation = 90 - Math.abs(latDeg - declination);
+  return { elevation, azimuth: latDeg >= declination ? 180 : 0, declination, dayOfYear };
+}
+
 /** 시작 카메라 — 건물이 화면에 들어오는 거리. 남동쪽 위에서 내려다본다(진북이 화면 안쪽 왼편). */
 export function startCamera(b: Pick<Bounds, "w" | "h">, totalAbove: number) {
   const span = Math.max(b.w, b.h, 8);
