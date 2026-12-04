@@ -105,36 +105,6 @@
   .twin3d-right { max-height: 620px; }
   .twin3d-left { grid-column: 1 / -1; border-right: 0; border-top: 1px solid var(--line); grid-row: 2; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 }
-@media (max-width: 760px) {
-  .twin3d-modal { padding: 0; }
-  .twin3d-box { border-radius: 0; }
-  .twin3d-head { padding: var(--sp-2) var(--sp-4); }
-  .twin3d-grid { display: flex; flex-direction: column; overflow-y: auto; }
-  .twin3d-view { flex: 0 0 auto; height: 64vh; min-height: 420px; }
-  .twin3d-left, .twin3d-right { flex: 0 0 auto; overflow: visible; max-height: none; border: 0; border-top: 1px solid var(--line); padding: var(--sp-3) var(--sp-4); }
-  .twin3d-left { grid-template-columns: 1fr; }
-  .twin3d-hint { max-width: calc(100% - 120px); }
-  .twin3d-tools { top: var(--sp-2); left: var(--sp-2); right: var(--sp-2); gap: 6px; }
-  .twin3d-seg button { padding: 6px 8px; }
-  .twin3d-tbtn small { display: none; }
-  .twin3d-elev { left: var(--sp-2); }
-  .twin3d-rail { right: var(--sp-2); }
-  .twin3d-zoom { display: none; }
-  .twin3d-compass { right: var(--sp-2); bottom: calc(var(--legend-h) + 12px); width: 38px; height: 38px; }
-  .twin3d-legend { left: var(--sp-2); right: var(--sp-2); bottom: var(--sp-2); font-size: 11px; }
-  .twin3d-area { left: var(--sp-2); bottom: calc(var(--legend-h) + 12px); min-width: 0; max-width: calc(100% - 70px); padding: 6px 8px; }
-  .twin3d-area dl { gap: 0 8px; }
-  .twin3d-cta { position: static; }
-  .twin3d-head { grid-template-columns: minmax(0, 1fr) auto; padding: var(--sp-2) var(--sp-3); }
-  .twin3d-head-tools { grid-column: 2; grid-row: 1; }
-  .twin3d-kpis { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  /* 흰 바탕 + 선 — --surface-subtle 위의 --muted 글자는 대비 4.46:1 로 기준(4.5) 미달이었다(axe · 390px) */
-  .twin3d-kpi { border: 1px solid var(--line); padding: 4px 8px; border-radius: var(--radius-md); background: var(--surface); }
-  .twin3d-kpi b { font-size: 15px; }
-  .twin3d-kpi small { display: none; }
-  .twin3d-view { height: max(460px, calc(100svh - 260px)); }
-  .twin3d-pop.is-quality { width: min(300px, calc(100vw - 24px)); }
-}
 /* 주변 도로(2026-11-06) — 도로 이름은 층 라벨보다 한 단계 옅게, 주소 도로만 진하게. 클릭은 통과시킨다. */
 .twin3d-road-label { pointer-events: none; padding: 2px 6px; font: inherit; font-size: 10px; font-weight: 600; line-height: 1.2; white-space: nowrap; color: var(--muted); background: rgba(255, 255, 255, .75); border-radius: 6px; }
 .twin3d-road-label.is-address { font-weight: 700; color: var(--ink); background: var(--surface); border: 1px solid var(--line); }
@@ -273,6 +243,39 @@
 .twin3d-fstack li.is-below { position: relative; margin-top: 16px; }
 .twin3d-fstack li.is-below::before { content: ""; position: absolute; left: 0; right: 0; top: -9px; border-top: 2px solid #A6927A; }
 .twin3d-fstack li.is-below::after { content: "지면" / ""; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); padding: 0 6px; font-size: 10px; line-height: 14px; color: var(--muted); background: var(--surface); }
+/* 휴대폰(≤760px) — 일반 규칙보다 **뒤에** 둔다. 같은 선택자 일반 규칙이 이 블록 뒤에 오면 휴대폰 선언을 덮는다
+   (2026-12-04 운영 확인: 파일 가운데 있던 이 블록을 뒤쪽 .twin3d-zoom · .twin3d-area 규칙이 덮어 휴대폰에 확대 단추가 그대로 보였다).
+   새 규칙은 이 블록 앞에 넣는다 — BuildingTwinDialog.css.test.ts 가 순서를 본다. */
+@media (max-width: 760px) {
+  .twin3d-modal { padding: 0; }
+  .twin3d-box { border-radius: 0; }
+  .twin3d-head { padding: var(--sp-2) var(--sp-4); }
+  .twin3d-grid { display: flex; flex-direction: column; overflow-y: auto; }
+  .twin3d-view { flex: 0 0 auto; height: 64vh; min-height: 420px; }
+  .twin3d-left, .twin3d-right { flex: 0 0 auto; overflow: visible; max-height: none; border: 0; border-top: 1px solid var(--line); padding: var(--sp-3) var(--sp-4); }
+  .twin3d-left { grid-template-columns: 1fr; }
+  .twin3d-hint { max-width: calc(100% - 120px); }
+  .twin3d-tools { top: var(--sp-2); left: var(--sp-2); right: var(--sp-2); gap: 6px; }
+  .twin3d-seg button { padding: 6px 8px; }
+  .twin3d-tbtn small { display: none; }
+  .twin3d-elev { left: var(--sp-2); }
+  .twin3d-rail { right: var(--sp-2); }
+  .twin3d-zoom { display: none; }
+  .twin3d-compass { right: var(--sp-2); bottom: calc(var(--legend-h) + 12px); width: 38px; height: 38px; }
+  .twin3d-legend { left: var(--sp-2); right: var(--sp-2); bottom: var(--sp-2); font-size: 11px; }
+  .twin3d-area { left: var(--sp-2); bottom: calc(var(--legend-h) + 12px); min-width: 0; max-width: calc(100% - 70px); padding: 6px 8px; }
+  .twin3d-area dl { gap: 0 8px; }
+  .twin3d-cta { position: static; }
+  .twin3d-head { grid-template-columns: minmax(0, 1fr) auto; padding: var(--sp-2) var(--sp-3); }
+  .twin3d-head-tools { grid-column: 2; grid-row: 1; }
+  .twin3d-kpis { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  /* 흰 바탕 + 선 — --surface-subtle 위의 --muted 글자는 대비 4.46:1 로 기준(4.5) 미달이었다(axe · 390px) */
+  .twin3d-kpi { border: 1px solid var(--line); padding: 4px 8px; border-radius: var(--radius-md); background: var(--surface); }
+  .twin3d-kpi b { font-size: 15px; }
+  .twin3d-kpi small { display: none; }
+  .twin3d-view { height: max(460px, calc(100svh - 260px)); }
+  .twin3d-pop.is-quality { width: min(300px, calc(100vw - 24px)); }
+}
 @media (prefers-reduced-motion: reduce) {
   .twin3d-toast { transition: none; }
 }
