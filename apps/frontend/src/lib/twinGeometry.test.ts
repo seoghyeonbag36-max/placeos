@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { adjacentLevel, areaSummary, entryText, meterText, planBarMeters, scaleBarMeters, boundsOf, ccwRing, clipToConvex, frontEdgeIndex, frontEdgeOf, wallBays, windowBand, windowSpans, frontRoad, planLayout, explodeOffset, lastClosed, layoutUnits, nudgeOrbit, nudgeTags, offsetRing, ringArea, ringDist, ringToLocal,
-  roofUnitSpots, rotatePoints, solarNoon, stackFloors, startCamera, timelineScale, treeSpots, yearOf, type Point } from "@/lib/twinGeometry";
+import { adjacentLevel, areaSummary, countUnits, entryText, meterText, planBarMeters, scaleBarMeters, boundsOf, ccwRing, clipToConvex, frontEdgeIndex, frontEdgeOf, wallBays, windowBand, windowSpans, frontRoad, planLayout, explodeOffset, lastClosed, layoutUnits, nudgeOrbit, nudgeTags, offsetRing, ringArea, ringDist, ringToLocal,
+  roofUnitSpots, rotatePoints, solarNoon, stackFloors, startCamera, timelineScale, treeSpots, unitKey, yearOf, type Point } from "@/lib/twinGeometry";
 
 describe("nudgeTags — 3D 개략 배치 라벨 겹침 비키기", () => {
   const tag = (l: number, t: number, w = 100, h = 20) => ({ l, t, w, h });
@@ -426,5 +426,24 @@ describe("축척 막대 — 외곽선이 아주 작아도 화면을 넘지 않�
     expect(meterText(2)).toBe("2m");
     expect(meterText(0.5)).toBe("50cm");
     expect(meterText(0.05)).toBe("5cm");
+  });
+});
+
+describe("호실 수 — 배치 조각이 아니라 호실을 센다", () => {
+  it("한 호실이 두 줄에 걸쳐 조각이 둘이어도 호실 8개는 8개(평면 머리글이 「호실 9개」로 나오던 것 · 운영 지하주차장 1층)", () => {
+    const ring: Point[] = [[0, 0], [12, 0], [12, 30], [0, 30]];
+    const units = Array.from({ length: 8 }, (_, i) => ({ ho: `${101 + i}`, area_m2: i === 7 ? 41 : 40.7 }));
+    const { pieces } = planLayout(ring, units, 360, { front: [0, -1], elevators: 1, stairM2: 12, ground: true });
+    expect(pieces.filter((p) => p.kind === "unit").length).toBe(9);   // 이 모양에서는 한 호실이 두 조각
+    expect(countUnits(pieces)).toBe(8);
+  });
+
+  it("호 · 넓이가 같으면 같은 호실 · 공용 · 계단 · 승강기 조각은 세지 않는다", () => {
+    const pc = (kind: "unit" | "common" | "stair" | "ev", ho: string | null, area: number) => ({ kind, ho, area });
+    expect(countUnits([pc("unit", "108", 41), pc("unit", "108", 41), pc("unit", "101", 40.7),
+      pc("common", null, 260), pc("stair", null, 12), pc("ev", null, 3)])).toBe(2);
+    expect(countUnits([])).toBe(0);
+    expect(unitKey({ ho: "108", area: 41 })).toBe(unitKey({ ho: "108", area: 41 }));
+    expect(unitKey({ ho: "108", area: 41 })).not.toBe(unitKey({ ho: "107", area: 41 }));
   });
 });
