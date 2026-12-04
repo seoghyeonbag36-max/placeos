@@ -319,6 +319,20 @@ export interface PlanOptions {
   stairM2?: number | null;
   /** 2층 이상 건물인가 — 단층이면 계단을 그리지 않는다 */
   multiStory?: boolean;
+  /** 1층인가 — 주소 도로(전면)를 알면 전면 변 가운데에 주 출입구(개략)를 둔다 */
+  ground?: boolean;
+}
+
+/**
+ * 출입구(개략 — 실측 아님). 1층은 전면 변 가운데 주 출입구(양여닫이), 그 밖의 층은 공용 블록(계단·승강기 홀) 앞면에서
+ * 임대 공간으로 들어가는 출입문 하나. 좌표는 로컬 동·북 m, `dir` 은 들어가는 쪽(단위 벡터).
+ */
+export interface PlanEntry {
+  kind: "main" | "unit";
+  a: Point; b: Point; at: Point;
+  dir: Point;
+  width: number;
+  leaves: 1 | 2;
 }
 
 export interface PlanAreas {
@@ -387,7 +401,19 @@ export function planLayout(pts: readonly Point[], units: readonly { ho: string |
   const areas: PlanAreas = { floor: A, floorFromLedger: floorArea != null, excl: est ?? total, exclEstimated: est != null,
     common: Math.max(0, A - (est ?? total)), stair: null, elevators: 0 };
   const frontEdge = front ? frontEdgeOf(ring, front) : null;
-  const done = (omitted: number) => ({ pieces, omitted, angle: ang, areas, frontEdge, dims: { w: bb.w, h: bb.h } });
+  let core: Point[] | null = null;
+  const entries: PlanEntry[] = [];
+  if (opts.ground && frontEdge && front) {
+    // 주 출입구 — 전면 변 가운데(폭 1.8m 이하). 들어가는 쪽은 도로 반대(변의 안쪽 법선)
+    const [p, q] = frontEdge, dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy);
+    if (len >= 1.5) {
+      let n: Point = [dy / len, -dx / len];
+      if (n[0] * front[0] + n[1] * front[1] < 0) n = [-n[0], -n[1]];
+      const w = Math.min(1.8, len * 0.3), h = w / 2 / len, at = (t: number): Point => [p[0] + dx * t, p[1] + dy * t];
+      entries.push({ kind: "main", a: at(0.5 - h), b: at(0.5 + h), at: at(0.5), dir: [-n[0], -n[1]], width: w, leaves: 2 });
+    }
+  }
+  const done = (omitted: number) => ({ pieces, omitted, angle: ang, areas, frontEdge, dims: { w: bb.w, h: bb.h }, frontTop, core, entries });
   if (!(bb.w > 0 && bb.h > 0) || (!valid.length && est == null)) return done(omittedAll);
 
   if (valid.length && total / A < 0.5) {
@@ -437,6 +463,18 @@ export function planLayout(pts: readonly Point[], units: readonly { ho: string |
     }
     if (nEv && evSide > 0.05 && cd0 + nEv * evSide < H - 0.05) push({ kind: "common", ho: null, area: 0 }, rect(x0 + stairW, x0 + stairW + evSide, cd0 + nEv * evSide, H), true);
     if (x0 + stairW + evSide < x0 + coreW - 0.05) push({ kind: "common", ho: null, area: 0 }, rect(x0 + stairW + evSide, x0 + coreW, cd0, H), true);
+    const whole = clipToConvex(rp, rect(x0, x0 + coreW, cd0, H));
+    if (whole.length >= 3) core = whole.map(fromAxis);
+    // 임대 공간 출입문 — 공용 블록 앞면, 계단·승강기 칸 옆 빈자리 가운데(1층은 주 출입구가 맡는다)
+    const sx = x0 + stairW + evSide, ex = x0 + coreW;
+    if (est != null && !opts.ground && ex - sx > 0.9) {
+      const w = Math.min(1.2, (ex - sx) * 0.8), cx = sx + (ex - sx) / 2;
+      const y = frontTop ? bb.maxY - cd0 : bb.minY + cd0, toFront = frontTop ? 1 : -1;
+      if (pointInRing(rp, [cx, y + toFront * 0.3])) {
+        const d = fromAxis([0, toFront]);
+        entries.push({ kind: "unit", a: fromAxis([cx - w / 2, y]), b: fromAxis([cx + w / 2, y]), at: fromAxis([cx, y]), dir: d, width: w, leaves: 1 });
+      }
+    }
   }
   if (corrD > 0) push({ kind: "common", ho: null, area: 0 }, rect(x0, x1, fd, fd + corrD), true);
   if (est != null) {
@@ -471,6 +509,128 @@ export function planLayout(pts: readonly Point[], units: readonly { ho: string |
     if (Math.abs(to - from) > 0.05) push({ kind: "rest", ho: null, area: 0 }, rect(Math.min(from, to), Math.max(from, to), g.d0, g.d1), true);
   }
   return done(omittedAll);
+}
+
+const openRing = (pts: readonly Point[]): Point[] =>
+  (pts.length > 2 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1] ? pts.slice(0, -1) : [...pts]);
+
+/** 점이 외곽선 안인가(짝홀 규칙) */
+export function pointInRing(ring: readonly Point[], [x, y]: Point): boolean {
+  let c = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+const segDist = ([x, y]: Point, a: Point, b: Point) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1e-9;
+  const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L));
+  return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+};
+/** 외곽선 경계까지 거리 — 안쪽이면 음수 */
+export function ringDist(ring: readonly Point[], p: Point): number {
+  let d = Infinity;
+  for (let i = 0; i < ring.length; i++) d = Math.min(d, segDist(p, ring[i], ring[(i + 1) % ring.length]));
+  return pointInRing(ring, p) ? -d : d;
+}
+
+/** 반시계(바깥이 진행 방향 오른쪽) 외곽선 — 3D 외장 디테일(창 · 상가 전면 · 띠)은 이 방향을 전제로 바깥을 잡는다 */
+export function ccwRing(pts: readonly Point[]): Point[] {
+  const ring = openRing(pts);
+  let s = 0;
+  for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; s += p[0] * q[1] - q[0] * p[1]; }
+  return s >= 0 ? ring : ring.reverse();
+}
+
+/**
+ * 전면 변 번호(반시계 외곽선) — 바깥 법선이 주소 도로 방향(`dir`)을 가장 잘 마주 보는 긴 변. 도로를 모르면 가장 긴 변이다
+ * (1층 상가 전면을 놓을 표현용 자리 — 「▼ 전면」 표시는 도로를 알 때만 단다).
+ */
+export function frontEdgeIndex(ring: readonly Point[], dir: Point | null | undefined): number {
+  let best = -1, score = 0, longest = 0, maxL = 0;
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy);
+    if (L < 1e-6) return;
+    if (L > maxL) { maxL = L; longest = i; }
+    if (dir) { const sc = (dy * dir[0] - dx * dir[1]); if (sc > score) { score = sc; best = i; } }
+  });
+  return best >= 0 ? best : longest;
+}
+
+/** 창 높이(층 바닥 위 m · 표현용) — 창대 1.2m, 위는 층고 절반쯤(천장 밑 0.45m 는 남긴다) */
+export function windowBand(floorH: number): [number, number] {
+  const y0 = 1.2, y1 = Math.min(floorH - 0.45, y0 + Math.max(1.4, floorH * 0.5));
+  return [y0, Math.max(y0 + 0.3, y1)];
+}
+
+/** 도로 중심선(로컬 m) — 가로수 자리 계산용 */
+export interface TreeRoad { n: string; w: number; sw: number; line: Point[] }
+
+/**
+ * 가로수 자리(표현용 — 실측 아님): 주소 도로 양쪽 보도에 7.5m 간격(차도 끝에서 1m 안쪽 · 보도가 1m 안 되는 길은 심지 않는다).
+ * 대상 건물 전면 앞 6.5m 는 비우고, 건물(대상·주변) 외곽선 1.4m 안이나 다른 길의 차도 위, 3m 안에 이미 심은 자리는 뺀다.
+ */
+export function treeSpots(roads: readonly TreeRoad[], name: string | null | undefined, front: readonly [Point, Point] | null,
+  polys: readonly (readonly Point[])[], reach = 130): Point[] {
+  if (!name) return [];
+  const spots: Point[] = [];
+  const onCarriageway = (t: Point) => roads.some((r) => {
+    const half = Math.max(0.5, r.w / 2 - r.sw) + 0.3;
+    for (let i = 0; i + 1 < r.line.length; i++) if (segDist(t, r.line[i], r.line[i + 1]) < half) return true;
+    return false;
+  });
+  for (const r of roads) {
+    if (r.n !== name || r.sw < 1 || r.line.length < 2) continue;
+    const off = Math.max(0.5, r.w / 2 - r.sw) + Math.min(1, r.sw * 0.4);
+    let carry = 3.5;
+    for (let i = 0; i + 1 < r.line.length; i++) {
+      const p = r.line[i], q = r.line[i + 1], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy);
+      if (len < 0.5) continue;
+      const nx = -dy / len, ny = dx / len;
+      let s = carry;
+      for (; s < len; s += 7.5) {
+        const x = p[0] + (dx * s) / len, y = p[1] + (dy * s) / len;
+        for (const sg of [1, -1]) {
+          const t: Point = [x + nx * off * sg, y + ny * off * sg];
+          if (Math.hypot(t[0], t[1]) > reach) continue;
+          if (front && segDist(t, front[0], front[1]) < 6.5) continue;
+          if (polys.some((pl) => pl.length >= 3 && ringDist(pl, t) < 1.4)) continue;
+          if (spots.some((o) => Math.hypot(o[0] - t[0], o[1] - t[1]) < 3) || onCarriageway(t)) continue;
+          spots.push(t);
+        }
+      }
+      carry = s - len;
+    }
+  }
+  return spots;
+}
+
+/**
+ * 옥상 실외기 자리(표현용 — 실측 아님): 개략 배치 축(`planLayout` 의 angle · 전면)에서 뒤쪽 파라펫 안, 코어(옥탑) 옆부터
+ * 1.75m 간격 최대 3대. 1.2 × 0.84m 몸체가 외곽선 안 0.45m 이상 들어올 때만 놓는다. 반환은 몸체 가운데(로컬 m).
+ */
+export function roofUnitSpots(pts: readonly Point[], plan: { angle: number; frontTop: boolean; core: readonly Point[] | null }): Point[] {
+  const c = Math.cos(plan.angle), s = Math.sin(plan.angle);
+  const toAxis = ([x, y]: Point): Point => [x * c + y * s, -x * s + y * c];
+  const fromAxis = ([x, y]: Point): Point => [x * c - y * s, x * s + y * c];
+  const rp = openRing(pts).map(toAxis);
+  if (rp.length < 3) return [];
+  const bb = boundsOf(rp);
+  const v = plan.frontTop ? bb.minY + 1.3 : bb.maxY - 1.3;
+  let u = plan.core?.length ? Math.max(...plan.core.map((p) => toAxis(p)[0])) + 1.3 : bb.minX + 1.6;
+  const out: Point[] = [];
+  for (; u < bb.maxX - 0.9 && out.length < 3; u += 1.75) {
+    const corners: Point[] = [[u - 0.6, v - 0.42], [u + 0.6, v - 0.42], [u + 0.6, v + 0.42], [u - 0.6, v + 0.42]];
+    if (corners.every((q) => ringDist(rp, q) < -0.45)) out.push(fromAxis([u, v]));
+  }
+  return out;
+}
+
+/** 점들을 원점 둘레로 돌린다(라디안 · 반시계) — 평면 2D 를 「도로 쪽이 아래」로 돌릴 때 */
+export function rotatePoints(pts: readonly Point[], rad: number): Point[] {
+  const c = Math.cos(rad), s = Math.sin(rad);
+  return pts.map(([x, y]) => [x * c - y * s, x * s + y * c]);
 }
 
 /** 주소 도로 쪽 외곽선 변 — 바깥 법선이 도로 방향과 가장 맞고 긴 변(2D 전면 굵은 선 · 3D 전면 표시). */
@@ -513,6 +673,33 @@ export function frontRoad(pts: readonly Point[], roads: readonly { n: string; li
   const reach = Math.max(...pts.map(([x, y]) => x * dir[0] + y * dir[1]));
   return { name, dir, edge: [dir[0] * reach, dir[1] * reach] };
 }
+
+/**
+ * 이 층에 들어가는 길(개략 — 일반 구조 기준, 실측 아님). 오른쪽 패널 「진입」 · 3D 면적 상자 · 평면 안내가 같은 글을 쓴다.
+ * 1층은 주소 도로(전면) 쪽 출입구, 위층은 계단(승강기가 대장에 있으면 승강기) 홀에서 출입문, 지하는 1층에서 계단으로.
+ */
+export function entryText(lv: number, frontName: string | null | undefined, elevators: number): string {
+  if (lv === 1) return frontName ? `전면 ${frontName}에서 바로 진입` : "도로 쪽 출입구에서 바로 진입";
+  if (lv < 0) return "1층 출입구에서 계단으로 내려와 진입";
+  return elevators > 0 ? "계단·승강기 홀에서 출입문으로 진입" : "계단 홀에서 출입문으로 진입";
+}
+
+/** 축척 막대 길이(m) — 1·2·5 단위. 외곽선이 아주 작으면(외곽선 자료 오류) cm 까지 내려간다. */
+const SCALE_STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+/**
+ * 화면 축척 막대 — `maxPx` 안에 드는 가장 긴 길이(m). 아무것도 안 들면 null(막대를 그리지 않는다).
+ * 1m 를 최소로 잡으면 외곽선이 아주 작은 건물에서 막대가 화면을 가로질러 단추를 덮는다.
+ */
+export function scaleBarMeters(pxPerM: number, maxPx: number): number | null {
+  if (!(pxPerM > 0) || !Number.isFinite(pxPerM)) return null;
+  return SCALE_STEPS.filter((n) => n * pxPerM <= maxPx).pop() ?? null;
+}
+/** 도면 안 축척 막대 — 그림 크기(`big`, m)의 1/6 이상인 가장 짧은 길이(m) */
+export function planBarMeters(big: number): number {
+  return SCALE_STEPS.find((n) => n >= big / 6) ?? SCALE_STEPS[SCALE_STEPS.length - 1];
+}
+/** 축척 글 — 2 → "2m", 0.5 → "50cm" */
+export const meterText = (m: number) => (m >= 1 ? `${m}m` : `${Math.round(m * 100)}cm`);
 
 const DATE_RE = /^(\d{4})-?(\d{2})-?(\d{2})?/;
 /** "20180131"·"2018-01-31" → 연 단위 실수. 못 읽으면 null. */

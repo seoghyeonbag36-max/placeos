@@ -1,5 +1,7 @@
 .twin3d-modal { position: fixed; inset: 0; z-index: 4000; display: flex; align-items: stretch; justify-content: center; padding: var(--sp-4); background: rgba(11, 27, 51, .5); }
 .twin3d-box { width: 100%; max-width: 1520px; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius-lg); overflow: hidden; color: var(--ink); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+/* 칸 기호 색 — 3D 장면 재질(twinDetail · TwinScene) · 평면 2D · 범례(BuildingTwinDialog 의 KEY)가 같은 색을 쓴다. 바꾸면 셋 다 같이 */
+.twin3d-box { --twin-front: #2F6FED; --twin-window: #9CC3E4; --twin-ev: #8F99A4; --twin-common: #E3E6EA; --twin-tree: #7D9862; }
 .twin3d-head { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line); flex-shrink: 0; }
 .twin3d-title { grid-column: 1; min-width: 0; }
 .twin3d-head h2 { margin: 0; font-size: var(--fs-body); font-weight: 700; }
@@ -34,7 +36,10 @@
 .twin3d-label:hover { border-color: var(--ink); }
 .twin3d-label::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--dot); }
 .twin3d-label.is-selected { border-color: var(--ink); font-weight: 700; }
-.twin3d-tip { position: absolute; top: 0; left: 0; z-index: 3; pointer-events: none; padding: 3px 8px; background: var(--ink); color: var(--surface); border-radius: 6px; white-space: nowrap; }
+/* 층 위 마우스 요약 — 세 줄(층 · 상태 / 전용 · 월 임대 / 클릭 · 더블클릭 안내) */
+.twin3d-tip { position: absolute; top: 0; left: 0; z-index: 5; pointer-events: none; display: grid; gap: 1px; padding: 6px 10px; background: rgba(25, 31, 40, .94); color: var(--surface); border-radius: 8px; white-space: nowrap; box-shadow: 0 6px 18px rgba(11, 27, 51, .22); }
+.twin3d-tip b { font-weight: 700; }
+.twin3d-tip small { color: rgba(255, 255, 255, .78); font-size: 11px; }
 .twin3d-tip[hidden] { display: none; }
 .twin3d-hint { position: absolute; top: calc(var(--tools-b) + 8px); left: 50%; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 140px); padding: 4px 10px; background: var(--note-soft); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: var(--radius-md); }
 .twin3d-tools { position: absolute; top: var(--sp-3); left: var(--sp-3); right: var(--sp-3); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: var(--sp-2); pointer-events: none; }
@@ -53,7 +58,10 @@
 .twin3d-compass i { position: absolute; left: 0; right: 0; top: 1px; text-align: center; font-style: normal; font-size: var(--fs-caption); font-weight: 700; line-height: 12px; color: var(--ink); }
 .twin3d-legend { position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-2); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); padding: 4px 8px; background: rgba(255, 255, 255, .94); border-radius: var(--radius-md); pointer-events: auto; }
 .twin3d-legend span { display: inline-flex; align-items: center; gap: 4px; cursor: help; }
-.twin3d-legend i { width: 9px; height: 9px; border-radius: 2px; }
+.twin3d-legend i { width: 9px; height: 9px; border-radius: 2px; background: var(--k); }
+/* 범례 접기 단추는 휴대폰만 — 넓은 화면은 몸통이 범례 줄에 그대로 흐른다 */
+.twin3d-legend-btn { display: none; }
+.twin3d-legend-body { display: contents; }
 .twin3d-legend em { font-style: normal; color: var(--muted); }
 .twin3d-flat { position: absolute; inset: 0; overflow: auto; padding: 96px var(--sp-4) 84px 100px; background: var(--surface); }
 .twin3d-status .twin3d-flat { position: static; padding: var(--sp-3) 0; }
@@ -101,8 +109,9 @@
   .twin3d-head-tools { grid-column: 2; grid-row: 1; }
   .twin3d-kpis { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
   .twin3d-kpi:first-child { padding-left: 0; }
-  .twin3d-grid { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 620px auto; overflow-y: auto; }
-  .twin3d-right { max-height: 620px; }
+  /* 3D 줄 높이 — 620px, 창이 낮으면(1024×768 등) 머리 요약 밑에 다 들어오게 줄인다(420px 아래로는 안 줄임) */
+  .twin3d-grid { --row1: clamp(420px, calc(100vh - 180px), 620px); grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: var(--row1) auto; overflow-y: auto; }
+  .twin3d-right { max-height: var(--row1); }
   .twin3d-left { grid-column: 1 / -1; border-right: 0; border-top: 1px solid var(--line); grid-row: 2; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 }
 /* 주변 도로(2026-11-06) — 도로 이름은 층 라벨보다 한 단계 옅게, 주소 도로만 진하게. 클릭은 통과시킨다. */
@@ -113,7 +122,7 @@
 .twin3d-ok { color: var(--source-real); }
 .twin3d-warn { color: var(--danger-text); }
 /* 개략 배치도 · 전용면적 (2026-11-08) */
-.twin3d-plan-front { fill: var(--muted); font-weight: 700; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.twin3d-plan-front { fill: var(--twin-front); font-weight: 700; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
 .twin3d-area { position: absolute; left: var(--sp-3); bottom: calc(var(--legend-h) + 16px); z-index: 2; min-width: 190px; padding: 8px 10px; background: rgba(255, 255, 255, .95); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .twin3d-area > b { display: flex; align-items: center; gap: 6px; }
 .twin3d-area dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0 0; }
@@ -121,21 +130,22 @@
 .twin3d-area dd { margin: 0; }
 .twin3d-area small { color: var(--muted); }
 /* 3D 개략 배치 칸 라벨 · 전면 표시 */
-.twin3d-unit-label { pointer-events: none; padding: 2px 6px; font: inherit; font-size: 11px; font-weight: 600; white-space: nowrap; color: #312E81; background: rgba(255, 255, 255, .92); border: 1px solid #A5B4FC; border-radius: 6px; }
+.twin3d-unit-label { pointer-events: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--ink); background: rgba(255, 255, 255, .95); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 1px 3px rgba(11, 27, 51, .14); }
 .twin3d-unit-label.is-empty { color: var(--muted); border-color: var(--line); }
-.twin3d-front-label { pointer-events: none; padding: 2px 8px; font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; color: var(--surface); background: var(--ink); border-radius: 999px; }
+.twin3d-unit-label.is-entry { color: var(--on-accent); background: var(--primary); border-color: var(--primary); }
+.twin3d-front-label { pointer-events: none; padding: 3px 9px; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--on-accent); background: var(--twin-front); border-radius: 6px; box-shadow: 0 1px 3px rgba(11, 27, 51, .18); }
 /* 개략 배치도 창 기호 — 벽선 위 회청색 띠 + 가운데 흰 유리선(평면도 창 표기 관례) */
-.twin3d-plan-window { stroke: #7D8B9E; stroke-width: 5; stroke-linecap: butt; }
-.twin3d-plan-glass { stroke: #FFFFFF; stroke-width: 1.5; stroke-linecap: butt; }
-.twin3d-plan-key { display: inline-block; width: 18px; height: 5px; vertical-align: middle; background: linear-gradient(#7D8B9E 0 35%, #fff 35% 65%, #7D8B9E 65%); }
+.twin3d-plan-window { stroke: var(--twin-window); stroke-width: 5; stroke-linecap: butt; }
+.twin3d-plan-glass { stroke: #FFFFFF; stroke-width: 1; stroke-linecap: butt; }
+.twin3d-plan-key { display: inline-block; width: 18px; height: 5px; vertical-align: middle; background: linear-gradient(var(--twin-window) 0 40%, #fff 40% 60%, var(--twin-window) 60%); }
 /* 개략 배치도 — 참고 시안 형식(2026-11-08): 임대 공간 · 공용 · 공실 빗금 · 전면 굵은 선 · 축척 · 범례 */
 .twin3d-plan-lease { fill: #FFF7ED; stroke: #C2410C; stroke-width: 1.2; }
 .twin3d-plan-common { fill: #E2E8F0; stroke: #94A3B8; stroke-width: 1; stroke-dasharray: 4 3; }
-.twin3d-plan-hatch-bg { fill: #FFF7ED; }
-.twin3d-plan-hatch-line { stroke: #FDBA74; }
+.twin3d-plan-hatch-bg { fill: #FFFFFF; }
+.twin3d-plan-hatch-line { stroke: #FDBA74; stroke-opacity: .55; }
 .twin3d-plan-ho { font-weight: 800; }
 .twin3d-plan-sub { fill: var(--muted); font-size: .82em; }
-.twin3d-plan-frontline { stroke: #38BDF8; stroke-width: 5; stroke-linecap: round; }
+.twin3d-plan-frontline { stroke: var(--twin-front); stroke-width: 5; stroke-linecap: butt; }
 .twin3d-plan-scale line { stroke: var(--ink); stroke-width: 2; }
 .twin3d-plan-scale text { fill: var(--ink); dominant-baseline: middle; }
 .twin3d-plan-north { font-weight: 800; text-anchor: middle; }
@@ -166,9 +176,9 @@
 .twin3d-plan-legend .k-lease { background: #FFF7ED; border: 1px solid #C2410C; }
 .twin3d-plan-legend .k-common { background: #E2E8F0; border: 1px dashed #94A3B8; }
 .twin3d-plan-legend .k-vacant { background: repeating-linear-gradient(45deg, #FFF7ED 0 3px, #FDBA74 3px 5px); }
-.twin3d-plan-legend .k-front { background: #38BDF8; height: 4px; }
-.twin3d-unit-label.is-lease { color: #9A3412; border-color: #FDBA74; }
-.twin3d-unit-label.is-common { color: #334155; border-color: #CBD5E1; }
+.twin3d-plan-legend .k-front { background: var(--twin-front); height: 4px; }
+.twin3d-unit-label.is-lease::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--dot, #C2410C); }
+.twin3d-unit-label.is-common { color: var(--ink); }
 /* 호실 칩 — 시안 .ulist 처럼 작게(호실이 수십 개인 집합건물 층에서 배치도를 밀어내지 않게) */
 .twin3d-plan-units { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-height: 132px; overflow-y: auto; }
 .twin3d-plan-units button { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 2px 7px; font: inherit; font-size: 11px; font-weight: 600; color: var(--ink); cursor: pointer; }
@@ -177,13 +187,13 @@
 .twin3d-plan-stair { stroke: #64748B; stroke-width: 1; }
 .twin3d-plan-stair-bg { fill: #F1F5F9; }
 .twin3d-plan-stair-line { stroke: #94A3B8; }
-.twin3d-plan-ev { fill: #CBD5E1; stroke: #475569; stroke-width: 1.2; }
-.twin3d-plan-ev-x { stroke: #475569; stroke-width: 1; fill: none; }
+.twin3d-plan-ev { fill: var(--twin-ev); stroke: var(--grey-700); stroke-width: 1.2; }
+.twin3d-plan-ev-x { stroke: var(--twin-common); stroke-width: 1; fill: none; }
 /* 글자 테두리 두께는 인라인(글자 크기 비례) — SVG 단위가 미터라 px 로 주면 3m 가 된다 */
 .twin3d-plan-tag { font-weight: 800; fill: #1E293B; paint-order: stroke; stroke: #FFFFFF; stroke-linejoin: round; }
 .twin3d-plan-legend .k-stair { background: repeating-linear-gradient(90deg, #F1F5F9 0 3px, #94A3B8 3px 4px); border: 1px solid #64748B; }
-.twin3d-plan-legend .k-ev { background: linear-gradient(45deg, transparent 45%, #475569 45% 55%, transparent 55%), linear-gradient(-45deg, #CBD5E1 45%, #475569 45% 55%, #CBD5E1 55%); border: 1px solid #475569; }
-.twin3d-unit-label.is-ev { color: #FFFFFF; background: #334155; border-color: #334155; }
+.twin3d-plan-legend .k-ev { background: linear-gradient(45deg, transparent 45%, var(--twin-common) 45% 55%, transparent 55%), linear-gradient(-45deg, var(--twin-ev) 45%, var(--twin-common) 45% 55%, var(--twin-ev) 55%); border: 1px solid var(--grey-700); }
+.twin3d-unit-label.is-ev { color: var(--ink); }
 
 /* 건물주가 올린 실제 배치도 · 건물주 확인 매물 줄(2026-11-22) */
 .twin3d-owner { margin: var(--sp-3) 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); font-size: var(--fs-caption); line-height: var(--lh-caption); }
@@ -216,7 +226,8 @@
 .twin3d-pop h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-caption); font-weight: 700; }
 .twin3d-pop .twin3d-seg { margin-bottom: var(--sp-2); }
 .twin3d-pop .twin3d-note + .twin3d-note { margin-top: 4px; }
-.twin3d-pop.is-quality { top: calc(100% + 6px); left: 50%; transform: translateX(-50%); }
+/* 「표시」 창 — 자리는 단추 밑(장면이 단추 위치를 재서 left · top 을 넣는다, 도구 줄 밖으로 나가지 않게) */
+.twin3d-pop.is-show { top: 44px; left: 0; width: min(320px, calc(100vw - 32px)); }
 .twin3d-pop.is-help { top: 0; right: calc(100% + 8px); width: min(330px, calc(100vw - 90px)); max-height: calc(100vh - 140px); overflow-y: auto; }
 .twin3d-keys { margin: 0 0 var(--sp-2); display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
 .twin3d-keys dt { white-space: nowrap; font-weight: 600; }
@@ -237,12 +248,110 @@
 .twin3d-fs-bar i.is-vacant { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .55) 0 3px, transparent 3px 6px); }
 .twin3d-fs-rent { font-weight: 700; white-space: nowrap; }
 .twin3d-fs-rent small { font-weight: 400; color: var(--muted); }
-.twin3d-fs-meta { grid-column: 2 / -1; display: flex; align-items: baseline; gap: 6px; min-width: 0; color: var(--muted); }
+.twin3d-fs-meta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; color: var(--muted); }
 .twin3d-fs-meta b { color: var(--ink); font-weight: 600; white-space: nowrap; }
 .twin3d-fs-meta span { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .twin3d-fstack li.is-below { position: relative; margin-top: 16px; }
 .twin3d-fstack li.is-below::before { content: ""; position: absolute; left: 0; right: 0; top: -9px; border-top: 2px solid #A6927A; }
 .twin3d-fstack li.is-below::after { content: "지면" / ""; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); padding: 0 6px; font-size: 10px; line-height: 14px; color: var(--muted); background: var(--surface); }
+/* ── 시안 「후」 반영(2026-12-04) — 도구 막대 · 「표시」 · 개략 배치 줄 · 통계 타일 · 평면 2D ─────────────────── */
+.twin3d-tbtn { border-radius: 10px; box-shadow: 0 1px 2px rgba(11, 27, 51, .06); font-weight: 600; }
+.twin3d-tbtn:disabled { color: var(--grey-500); cursor: default; box-shadow: none; }
+.twin3d-tbtn.is-plan { color: var(--track-page); border-color: var(--track-page); }
+.twin3d-tbtn.is-plan[aria-pressed="true"], .twin3d-tbtn.is-plan[aria-pressed="true"]:hover { background: var(--track-page); color: var(--on-accent); }
+.twin3d-tbtn.is-plan:disabled { color: var(--grey-500); border-color: var(--line); }
+.twin3d-tools > .twin3d-seg { border-radius: 10px; box-shadow: 0 1px 2px rgba(11, 27, 51, .06); }
+/* 개략 배치 줄 — 「내부 3D / 평면 2D」 와 한 줄 설명. 줄 전체는 클릭을 통과시키고 단추 · 설명만 받는다 */
+.twin3d-tools > .twin3d-intbar { flex-basis: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.twin3d-intbar > * { pointer-events: auto; }
+.twin3d-seg.is-int button { min-width: 84px; font-weight: 600; }
+.twin3d-intcap { margin: 0; max-width: 100%; padding: 2px 12px; border-radius: var(--radius-pill); background: var(--note-soft); border: 1px solid var(--note-line); color: var(--note-ink); text-align: center; }
+/* 「표시」 창 안 — 켜고 끄기(role=switch) · 풀이 */
+.twin3d-switches { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: grid; gap: 6px; }
+.twin3d-switch-row { display: grid; gap: 0; }
+.twin3d-switch-row small { color: var(--muted); }
+.twin3d-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); width: 100%; min-height: 32px; padding: 2px 0; border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+.twin3d-switch:disabled { color: var(--grey-500); cursor: default; }
+.twin3d-switch:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+.twin3d-switch-track { position: relative; flex-shrink: 0; width: 34px; height: 20px; border-radius: var(--radius-pill); background: var(--grey-500); transition: background .15s; }
+.twin3d-switch-track i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(11, 27, 51, .3); transition: transform .15s; }
+.twin3d-switch[aria-checked="true"] .twin3d-switch-track { background: var(--track-page); }
+.twin3d-switch[aria-checked="true"] .twin3d-switch-track i { transform: translateX(14px); }
+/* 범례 기호 — 개략 배치 · 층 분리 범례(3D 와 같은 색) */
+.twin3d-legend i.k-unit { background: var(--track-page-soft); border: 1px dashed var(--track-page); }
+.twin3d-legend i.k-lease { background: #FFF7ED; border: 1px solid #C2410C; }
+.twin3d-legend i.k-vacant { background: repeating-linear-gradient(135deg, var(--k) 0 2px, #FFFFFF 2px 4px); border: 1px solid var(--k); }
+.twin3d-legend i.k-common { background: var(--twin-common); border: 1px solid #CDD2D8; }
+.twin3d-legend i.k-stair { background: repeating-linear-gradient(90deg, #F1F5F9 0 2px, #94A3B8 2px 3px); border: 1px solid #64748B; }
+.twin3d-legend i.k-ev { background: var(--twin-ev); border: 1px solid var(--grey-700); }
+.twin3d-legend i.k-front { width: 14px; height: 4px; border-radius: 2px; background: var(--twin-front); }
+.twin3d-legend i.k-window { width: 14px; height: 4px; border-radius: 2px; background: var(--twin-window); }
+.twin3d-legend i.k-tree { border-radius: 50%; background: var(--twin-tree); }
+.twin3d-legend i.k-entry, .twin3d-plan-legend .k-entry { position: relative; width: 16px; height: 10px; border: 0; border-radius: 0; background: linear-gradient(var(--primary), var(--primary)) 0 50% / 10px 3px no-repeat; }
+.twin3d-legend i.k-entry::after, .twin3d-plan-legend .k-entry::after { content: ""; position: absolute; right: 0; top: 50%; margin-top: -5px; border: 5px solid transparent; border-left: 7px solid var(--primary); border-right: 0; }
+/* 오른쪽 패널 — 상태 칩 · 판정 근거 상자 · 통계 타일 */
+.twin3d-floor-head h3 { display: flex; align-items: center; gap: var(--sp-2); font-size: 18px; }
+.twin3d-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: var(--radius-pill); font-size: var(--fs-caption); font-weight: 700; color: var(--ink); background: var(--grey-100); }
+.twin3d-chip::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--chip); }
+.twin3d-chip.is-vacant_confirmed { color: var(--on-accent); background: var(--danger-text); }
+.twin3d-chip.is-vacant_confirmed::before { background: var(--on-accent); }
+.twin3d-rule { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.twin3d-tiles { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.twin3d-tile { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.twin3d-tile dt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--muted); }
+.twin3d-tile dd { margin: 2px 0 0; display: grid; gap: 1px; min-width: 0; }
+.twin3d-tile b { font-size: 18px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.twin3d-tile small { color: var(--muted); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+.twin3d-planlinks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.twin3d-plan-elsewhere { padding: 8px 10px; border: 1px dashed var(--grey-300); border-radius: var(--radius-md); }
+/* 왼쪽 — 층별 현황 머리(빈 층 수) · 막대 풀이 */
+.twin3d-sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.twin3d-sec-head small { margin-left: auto; }
+.twin3d-count { display: inline-block; padding: 0 8px; border-radius: var(--radius-pill); background: var(--danger-text); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 18px; }
+.twin3d-fs-none { margin-bottom: var(--sp-2); }
+.twin3d-fs-key { margin-top: var(--sp-2); }
+/* 개략 배치도 출입구(개략) — 문 자리를 비우고 문짝 호 · 들어가는 화살표, 색은 --primary(청록) */
+.twin3d-plan-door-gap { stroke: var(--surface-subtle); stroke-width: 7; stroke-linecap: butt; }
+.twin3d-plan-door { fill: none; stroke: var(--primary); stroke-width: 1.2; }
+.twin3d-plan-arrow { stroke: var(--primary); stroke-width: 3; stroke-linecap: round; }
+.twin3d-plan-arrowhead { fill: var(--primary); }
+.twin3d-plan-entry-text { fill: var(--primary); dominant-baseline: middle; paint-order: stroke; stroke: #FFFFFF; stroke-linejoin: round; pointer-events: none; }
+.twin3d-plan-entry-name { font-weight: 800; }
+.twin3d-plan-entry-sub { fill: var(--sub); font-size: .8em; font-weight: 600; }
+.twin3d-plan-dim line { stroke: var(--grey-600); stroke-width: 1; }
+.twin3d-plan-dim text { fill: var(--sub); text-anchor: middle; dominant-baseline: middle; }
+/* 평면 2D — 3D 화면 가운데(층 버튼 · 레일 사이) 크게. 머리 글은 장면 위에 반투명 흰 바탕 */
+.twin3d-plan2d { position: absolute; z-index: 3; top: calc(var(--tools-b) + 8px); left: 108px; right: 64px; bottom: calc(var(--legend-h) + 16px); overflow-y: auto; overscroll-behavior: contain; }
+.twin3d-view.is-2d .twin3d-labels { visibility: hidden; }
+.twin3d-p2 { min-height: 100%; display: flex; flex-direction: column; gap: var(--sp-2); }
+.twin3d-p2-head { padding: 4px 10px; text-align: center; background: rgba(255, 255, 255, .88); border-radius: var(--radius-md); }
+.twin3d-p2-head h3 { margin: 0; font-size: var(--fs-body); font-weight: 700; }
+.twin3d-p2-head p { margin: 2px 0 0; color: var(--sub); }
+.twin3d-p2-stage { position: relative; flex: 1 1 auto; min-height: 260px; background: var(--surface-subtle); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
+/* 그림은 위 띠(축척 · 확대 단추)와 아래 띠(안내 · 방위) 사이 — 단추가 도면을 덮지 않게 */
+.twin3d-p2-svg { position: absolute; top: 48px; left: 0; display: block; width: 100%; height: calc(100% - 80px); touch-action: none; user-select: none; cursor: grab; }
+.twin3d-p2-svg:active { cursor: grabbing; }
+.twin3d-p2-svg [role="button"] { cursor: pointer; }
+.twin3d-p2-svg [role="button"]:focus-visible { outline: none; stroke: var(--ink); stroke-width: 3; }
+.twin3d-p2-scale { position: absolute; top: 12px; left: 14px; display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; font-size: 11px; color: var(--ink); pointer-events: none; }
+.twin3d-p2-scale i { display: block; height: 3px; background: var(--ink); }
+.twin3d-p2-north { position: absolute; right: 10px; bottom: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); pointer-events: none; }
+.twin3d-p2-north::before { content: ""; position: absolute; left: 50%; top: 8px; margin-left: -3px; border: 3px solid transparent; border-bottom: 8px solid var(--danger); border-top: 0; }
+.twin3d-p2-north i { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-style: normal; font-size: 9px; font-weight: 800; line-height: 10px; color: var(--ink); }
+.twin3d-p2-zoom { position: absolute; top: 10px; right: 10px; display: flex; align-items: stretch; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: 0 1px 3px rgba(11, 27, 51, .1); overflow: hidden; }
+.twin3d-p2-zoom > * + * { border-left: 1px solid var(--line); }
+.twin3d-p2-zoom button { min-width: 38px; min-height: 36px; padding: 0 10px; border: 0; background: transparent; font: inherit; font-size: 15px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.twin3d-p2-zoom button:last-child { font-size: inherit; }
+.twin3d-p2-zoom button:hover { background: var(--surface-subtle); }
+.twin3d-p2-zoom button[aria-disabled="true"] { color: var(--grey-500); cursor: default; background: transparent; }
+.twin3d-p2-zoom button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.twin3d-p2-zoom output { display: grid; place-items: center; min-width: 54px; padding: 0 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.twin3d-p2-tip { position: absolute; left: 10px; bottom: 6px; margin: 0; padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, .92); color: var(--sub); pointer-events: none; }
+.twin3d-p2-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+/* 평면 2D 가 좁으면(가로 400px 아래 — FloorPlanViewer 가 is-narrow) 휴대폰처럼 축척은 아래 왼쪽, 조작 안내는 숨김 — 위 줄의 확대 단추와 안 겹치게 */
+.twin3d-p2.is-narrow .twin3d-p2-scale { top: auto; bottom: 6px; left: 10px; }
+.twin3d-p2.is-narrow .twin3d-p2-tip { display: none; }
+.twin3d-p2-actions .twin3d-note, .twin3d-p2 > .twin3d-sliders, .twin3d-p2 > .twin3d-note { padding: 2px 8px; background: rgba(255, 255, 255, .9); border-radius: 6px; }
 /* 휴대폰(≤760px) — 일반 규칙보다 **뒤에** 둔다. 같은 선택자 일반 규칙이 이 블록 뒤에 오면 휴대폰 선언을 덮는다
    (2026-12-04 운영 확인: 파일 가운데 있던 이 블록을 뒤쪽 .twin3d-zoom · .twin3d-area 규칙이 덮어 휴대폰에 확대 단추가 그대로 보였다).
    새 규칙은 이 블록 앞에 넣는다 — BuildingTwinDialog.css.test.ts 가 순서를 본다. */
@@ -251,7 +360,8 @@
   .twin3d-box { border-radius: 0; }
   .twin3d-head { padding: var(--sp-2) var(--sp-4); }
   .twin3d-grid { display: flex; flex-direction: column; overflow-y: auto; }
-  .twin3d-view { flex: 0 0 auto; height: 64vh; min-height: 420px; }
+  /* 3D 를 머리 요약 바로 밑으로(시안 「후」: 휴대폰은 3D 가 첫 화면에 다 들어오게) — 층별 현황 · 건물 정보는 그 아래 */
+  .twin3d-view { flex: 0 0 auto; height: 64vh; min-height: 420px; order: -1; }
   .twin3d-left, .twin3d-right { flex: 0 0 auto; overflow: visible; max-height: none; border: 0; border-top: 1px solid var(--line); padding: var(--sp-3) var(--sp-4); }
   .twin3d-left { grid-template-columns: 1fr; }
   .twin3d-hint { max-width: calc(100% - 120px); }
@@ -274,7 +384,27 @@
   .twin3d-kpi b { font-size: 15px; }
   .twin3d-kpi small { display: none; }
   .twin3d-view { height: max(460px, calc(100svh - 260px)); }
-  .twin3d-pop.is-quality { width: min(300px, calc(100vw - 24px)); }
+  .twin3d-pop.is-show { width: min(300px, calc(100vw - 24px)); }
+  /* 범례는 접어 둔다(3D 가 첫 화면에 다 들어오게) — 접어도 도로 출처(ODbL) 한 줄은 보인다 */
+  .twin3d-legend-btn { display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; font: inherit; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+  .twin3d-legend-btn[aria-expanded="true"] { border-color: var(--ink); }
+  .twin3d-legend-body { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); min-width: 0; flex: 1 1 0; }
+  .twin3d-legend:not(.is-open) .twin3d-legend-body > :not(.twin3d-osm) { display: none; }
+  .twin3d-intcap { font-size: 11px; padding: 1px 8px; }
+  .twin3d-seg.is-int button { min-width: 72px; }
+  .twin3d-plan2d { left: 76px; right: 54px; top: calc(var(--tools-b) + 6px); bottom: calc(var(--legend-h) + 12px); }
+  /* 평면 2D — 좁은 화면은 제목 · 그림 · 저장 단추를 먼저, 긴 풀이(개략 · 실측 도면 아님)는 그 아래로 */
+  .twin3d-p2-head { display: contents; }
+  .twin3d-p2 > * { order: 3; }
+  .twin3d-p2-head h3 { order: -1; padding: 2px 6px; font-size: 13px; text-align: center; background: rgba(255, 255, 255, .88); border-radius: 8px; }
+  .twin3d-p2-stage { order: 1; min-height: 220px; }
+  .twin3d-p2-actions { order: 2; }
+  .twin3d-p2-head p { order: 5; margin: 0; padding: 4px 8px; font-size: 11px; text-align: center; background: rgba(255, 255, 255, .9); border-radius: 8px; }
+  /* 축척은 왼쪽 아래(확대 단추와 겹치지 않게) · 손가락 안내는 숨김 */
+  .twin3d-p2-scale { top: auto; bottom: 6px; left: 10px; }
+  .twin3d-p2-tip { display: none; }
+  .twin3d-tile { padding: 8px 10px; }
+  .twin3d-tile b { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .twin3d-toast { transition: none; }

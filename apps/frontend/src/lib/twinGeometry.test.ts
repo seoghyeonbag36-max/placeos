@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { adjacentLevel, areaSummary, boundsOf, clipToConvex, frontEdgeOf, wallBays, windowSpans, frontRoad, planLayout, explodeOffset, lastClosed, layoutUnits, nudgeOrbit, nudgeTags, offsetRing, ringArea, ringToLocal,
-  solarNoon, stackFloors, startCamera, timelineScale, yearOf } from "@/lib/twinGeometry";
+import { adjacentLevel, areaSummary, entryText, meterText, planBarMeters, scaleBarMeters, boundsOf, ccwRing, clipToConvex, frontEdgeIndex, frontEdgeOf, wallBays, windowBand, windowSpans, frontRoad, planLayout, explodeOffset, lastClosed, layoutUnits, nudgeOrbit, nudgeTags, offsetRing, ringArea, ringDist, ringToLocal,
+  roofUnitSpots, rotatePoints, solarNoon, stackFloors, startCamera, timelineScale, treeSpots, yearOf, type Point } from "@/lib/twinGeometry";
 
 describe("nudgeTags — 3D 개략 배치 라벨 겹침 비키기", () => {
   const tag = (l: number, t: number, w = 100, h = 20) => ({ l, t, w, h });
@@ -316,5 +316,115 @@ describe("solarNoon", () => {
     expect(spring.elevation).toBeGreaterThan(51); expect(spring.elevation).toBeLessThan(53.5);
     expect(summer.elevation).toBeGreaterThan(75); expect(summer.elevation).toBeLessThan(77);
     for (const s of [winter, spring, summer]) expect(s.azimuth).toBe(180);
+  });
+});
+
+describe("외장 디테일 자리(2026-12-04 시안 반영 · 표현용)", () => {
+  const rect = (w: number, h: number): Point[] => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+  it("ccwRing — 시계 방향이면 뒤집고 닫는 점을 뗀다", () => {
+    const cw: Point[] = [[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]];
+    const r = ccwRing(cw);
+    expect(r).toHaveLength(4);
+    expect(ringArea(r)).toBeCloseTo(100);
+    const s = r.reduce((t, p, i) => { const q = r[(i + 1) % r.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0);
+    expect(s).toBeGreaterThan(0);
+  });
+  it("frontEdgeIndex — 도로 쪽(남)을 마주 보는 변, 도로를 모르면 가장 긴 변", () => {
+    const r = rect(20, 10);
+    expect(frontEdgeIndex(r, [0, -1])).toBe(0);
+    expect(frontEdgeIndex(r, [1, 0])).toBe(1);
+    expect(frontEdgeIndex(r, null)).toBe(0);
+  });
+  it("windowBand — 창대 1.2m, 위는 층고 절반쯤 · 천장 밑 0.45m", () => {
+    expect(windowBand(3.3)[0]).toBe(1.2); expect(windowBand(3.3)[1]).toBeCloseTo(2.85);
+    expect(windowBand(4.265)[1]).toBeCloseTo(3.3325);
+    const low = windowBand(2.0);
+    expect(low[1] - low[0]).toBeGreaterThanOrEqual(0.3);
+  });
+  it("ringDist — 안은 음수, 밖은 양수", () => {
+    expect(ringDist(rect(10, 10), [0, 0])).toBeCloseTo(-5);
+    expect(ringDist(rect(10, 10), [8, 0])).toBeCloseTo(3);
+  });
+  it("treeSpots — 주소 도로 양쪽 보도 7.5m 간격, 대상 건물 앞 · 건물 · 다른 길 차도 위는 비운다", () => {
+    const bld = rect(10, 10);
+    const road = { n: "가로수길", w: 16, sw: 3, line: [[-60, -14.3], [60, -14.3]] as Point[] };
+    const front: [Point, Point] = [[-5, -5], [5, -5]];
+    const spots = treeSpots([road], "가로수길", front, [bld]);
+    expect(spots.length).toBeGreaterThan(20);
+    for (const [x, y] of spots) {
+      expect([-8.3, -20.3].some((v) => Math.abs(y - v) < 1e-6)).toBe(true);    // 차도 끝(8−3=5m)에서 1m 안쪽 보도
+      if (Math.abs(y + 8.3) < 1e-6) expect(Math.abs(x)).toBeGreaterThan(5.6);     // 전면 앞 6.5m 는 비움
+    }
+    expect(spots.filter(([, y]) => Math.abs(y + 20.3) < 1e-6)).toHaveLength(16);
+    // 주변 건물 안 · 가로지르는 다른 길 차도 위는 뺀다
+    const nb: Point[] = [[20, -30], [40, -30], [40, -18], [20, -18]];
+    const side = { n: "옆길", w: 8, sw: 1.2, line: [[-30, -60], [-30, 30]] as Point[] };
+    const fewer = treeSpots([road, side], "가로수길", front, [bld, nb]);
+    expect(fewer.some(([x, y]) => x > 19 && x < 41 && y < -17)).toBe(false);
+    expect(fewer.some(([x]) => Math.abs(x + 30) < 3.1)).toBe(false);
+    expect(treeSpots([road], "다른길", front, [bld])).toEqual([]);
+    expect(treeSpots([{ ...road, sw: 0 }], "가로수길", front, [bld])).toEqual([]);
+  });
+  it("roofUnitSpots — 뒤쪽 파라펫 안, 코어 옆부터 1.75m 간격 최대 3대", () => {
+    const r = rect(20, 12);
+    const core: Point[] = [[-10, 1], [-5, 1], [-5, 6], [-10, 6]];
+    const spots = roofUnitSpots(r, { angle: 0, frontTop: false, core });
+    expect(spots).toHaveLength(3);
+    expect(spots[0][0]).toBeCloseTo(-3.7); expect(spots[0][1]).toBeCloseTo(4.7);
+    expect(spots[2][0]).toBeCloseTo(-0.2);
+    expect(roofUnitSpots(r, { angle: 0, frontTop: true, core: null })[0][1]).toBeCloseTo(-4.7);   // 전면이 위면 뒤는 아래
+    expect(roofUnitSpots(rect(3, 2), { angle: 0, frontTop: false, core: null })).toEqual([]);    // 좁은 옥상은 놓지 않는다
+  });
+  it("planLayout — 1층은 전면 가운데 주 출입구, 위층은 공용 블록 앞 출입문 · 코어 다각형(개략)", () => {
+    const r = rect(20, 10);
+    const g = planLayout(r, [], 200, { front: [0, -1], exclEst: 150, elevators: 1, multiStory: true, ground: true });
+    expect(g.entries).toHaveLength(1);
+    expect(g.entries[0].kind).toBe("main");
+    expect(g.entries[0].at[0]).toBeCloseTo(0); expect(g.entries[0].at[1]).toBeCloseTo(-5);
+    expect(g.entries[0].dir[1]).toBeCloseTo(1);
+    expect(g.entries[0].width).toBeCloseTo(1.8);
+    expect(g.core).not.toBeNull();
+    const up = planLayout(r, [], 200, { front: [0, -1], exclEst: 150, elevators: 1, multiStory: true });
+    expect(up.entries.map((e) => e.kind)).toEqual(["unit"]);
+    expect(up.entries[0].dir[1]).toBeCloseTo(-1);   // 공용 홀에서 앞(도로 쪽) 임대 공간으로
+    expect(up.frontTop).toBe(false);
+    // 도로를 모르면 1층 주 출입구를 지어내지 않는다
+    expect(planLayout(r, [], 200, { exclEst: 150, multiStory: true, ground: true }).entries).toEqual([]);
+  });
+  it("rotatePoints — 반시계 회전", () => {
+    const [p] = rotatePoints([[1, 0]], Math.PI / 2);
+    expect(p[0]).toBeCloseTo(0); expect(p[1]).toBeCloseTo(1);
+  });
+});
+
+describe("entryText — 진입 안내(개략)", () => {
+  it("1층은 전면 도로, 위층은 계단(·승강기) 홀, 지하는 1층에서 계단", () => {
+    expect(entryText(1, "가로수길", 1)).toBe("전면 가로수길에서 바로 진입");
+    expect(entryText(1, null, 0)).toBe("도로 쪽 출입구에서 바로 진입");
+    expect(entryText(4, "가로수길", 1)).toBe("계단·승강기 홀에서 출입문으로 진입");
+    expect(entryText(2, null, 0)).toBe("계단 홀에서 출입문으로 진입");
+    expect(entryText(-1, "가로수길", 2)).toBe("1층 출입구에서 계단으로 내려와 진입");
+  });
+});
+
+describe("축척 막대 — 외곽선이 아주 작아도 화면을 넘지 않는다", () => {
+  it("scaleBarMeters — maxPx 안에 드는 가장 긴 1·2·5 길이", () => {
+    expect(scaleBarMeters(10, 120)).toBe(10);      // 10m = 100px
+    expect(scaleBarMeters(45, 120)).toBe(2);       // 2m = 90px
+    expect(scaleBarMeters(270, 120)).toBe(0.2);    // 크게 확대 — 예전엔 1m(270px)
+    expect(scaleBarMeters(2250, 120)).toBe(0.05);  // 0.3m 외곽선(자료 오류)
+    expect(scaleBarMeters(1e6, 120)).toBeNull();   // 아무것도 안 들면 그리지 않는다
+    expect(scaleBarMeters(0, 120)).toBeNull();
+    expect(scaleBarMeters(Number.NaN, 120)).toBeNull();
+  });
+  it("planBarMeters — 그림의 1/6 이상, 보통 건물은 예전과 같다", () => {
+    expect(planBarMeters(12)).toBe(2);
+    expect(planBarMeters(40)).toBe(10);
+    expect(planBarMeters(0.5)).toBe(0.1);
+  });
+  it("meterText", () => {
+    expect(meterText(2)).toBe("2m");
+    expect(meterText(0.5)).toBe("50cm");
+    expect(meterText(0.05)).toBe("5cm");
   });
 });
