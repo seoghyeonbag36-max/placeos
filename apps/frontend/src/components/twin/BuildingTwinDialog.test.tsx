@@ -9,6 +9,8 @@ import { JOURNEY_KEY, loadJourney } from "@/lib/journeyState";
 const handle = { setMode: vi.fn(), setNeighbors: vi.fn(), setRoads: vi.fn(), roadStats: { segments: 42, junctions: 7, crosswalks: 12, names: 9 }, setLabels: vi.fn(), setPlan: vi.fn(), selectFloor: vi.fn(), resetView: vi.fn(), handleKey: vi.fn(() => true), dispose: vi.fn(),
   // 2026-12-04 렌더링 · 화면 고도화
   zoomIn: vi.fn(), zoomOut: vi.fn(), setQuality: vi.fn(), setObstacles: vi.fn(), setAreaUnit: vi.fn(),
+  // 2026-12-04 시안 「후」 — 가로수(표현용)
+  setTrees: vi.fn(), trees: 37,
   quality: vi.fn(() => ({ mode: "auto", level: "high", supportsHigh: true, reason: null })),
   snapshot: vi.fn((o: { footer: string[]; legend: { color: string; text: string }[] }) => (o ? "data:image/png;base64,AAAA" : null)),
   shadowNote: "그림자: 12월 4일 정오 해 위치(위경도·날짜로 계산 · 해 높이 29°)" };
@@ -56,7 +58,7 @@ describe("BuildingTwinDialog", () => {
     await screen.findByRole("heading", { name: "1F · 공실확정" });
     expect(screen.getByText(/상가정보 점포 대조 · 현장 미확인 · 기준일 2026-10-11/)).toBeTruthy();
     expect(screen.getByText(/층 전체 금액 · 호가 아님/)).toBeTruthy();
-    expect(screen.getByText("형상: V-World 외곽선 · 층수: 대장 · 창호·내부는 실측 아님")).toBeTruthy();
+    expect(screen.getByText("형상: V-World 외곽선 · 층수: 대장 · 창호·외장·옥상 설비는 표현용")).toBeTruthy();
     expect(screen.getByText(/직전 업종이 아닙니다/)).toBeTruthy();
     expect(screen.getByRole("region", { name: "공실률 기준별 표" })).toBeTruthy();
     await waitFor(() => expect(scene.create).toHaveBeenCalledTimes(1));
@@ -175,11 +177,21 @@ describe("BuildingTwinDialog", () => {
     expect(within(box2).getByText("전유부 1호실")).toBeTruthy();
   });
 
-  it("개략 배치 켜고 끄기가 장면으로 간다", async () => {
+  it("개략 배치 켜고 끄기가 장면으로 간다 — 처음엔 꺼 두고(외관이 첫 화면) 켜면 보기 방식 단추를 감춘다", async () => {
     mount();
-    await waitFor(() => expect(handle.setPlan).toHaveBeenCalledWith(true));
-    fireEvent.click(screen.getByRole("button", { name: "개략 배치" }));
+    await waitFor(() => expect(handle.setPlan).toHaveBeenCalledWith(false));
+    expect(handle.setPlan).not.toHaveBeenCalledWith(true);
+    const plan = screen.getByRole("button", { name: "개략 배치" });
+    expect(plan.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(plan);
+    expect(handle.setPlan).toHaveBeenLastCalledWith(true);
+    expect(plan.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("group", { name: "보기 모드" })).toBeNull();
+    expect(screen.getByText("1F 내부 · 위층은 감추고 아래층은 흐리게 · 출입구·자리는 개략")).toBeTruthy();
+    expect(within(screen.getByRole("status", { name: "1F 면적" })).getByText("도로 쪽 출입구에서 바로 진입")).toBeTruthy();
+    fireEvent.click(plan);
     expect(handle.setPlan).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole("group", { name: "보기 모드" })).toBeTruthy();
   });
 
   it("개략 배치도에 창을 표시한다 — 지상층만 · 표현용 표기", async () => {
@@ -350,8 +362,8 @@ describe("BuildingTwinDialog", () => {
     expect(handle.zoomIn).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "축소" }));
     expect(handle.zoomOut).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: /^화질/ }));
-    fireEvent.click(within(screen.getByRole("group", { name: "화질 고르기" })).getByRole("button", { name: "표준" }));
+    fireEvent.click(screen.getByRole("button", { name: /^표시/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "품질 고르기" })).getByRole("button", { name: "표준" }));
     expect(handle.setQuality).toHaveBeenLastCalledWith("standard");
     expect(localStorage.getItem("placeos.twin.quality")).toBe("standard");
     const help = screen.getByRole("button", { name: "단축키" });
@@ -386,7 +398,7 @@ describe("BuildingTwinDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "이미지 저장" }));
     const opts = handle.snapshot.mock.calls[0][0];
     expect(opts.footer[0]).toBe("보배빌딩 · 서울 강남구 테스트로 1");
-    expect(opts.footer.join("\n")).toContain("창호·내부는 실측 아님");
+    expect(opts.footer.join("\n")).toContain("창호·외장·옥상 설비·가로수·내부 배치·출입구는 표현용이고 실측이 아닙니다.");
     expect(opts.footer.join("\n")).toContain("정오 해 위치");
     expect(opts.legend.map((l) => l.text)).toContain("공실확정");
     expect(click).toHaveBeenCalledTimes(1);
@@ -402,10 +414,137 @@ describe("BuildingTwinDialog", () => {
     expect(await screen.findByText(/그림자: 12월 4일 정오 해 위치\(위경도·날짜로 계산/)).toBeTruthy();
     const cb = scene.create.mock.calls[0][2];
     act(() => cb.onQuality({ mode: "auto", level: "standard", supportsHigh: true, reason: "slow" }));
-    expect(document.querySelector(".twin3d-toast")?.textContent).toMatch(/화면이 느려 표준 화질로 바꿨습니다/);
+    expect(document.querySelector(".twin3d-toast")?.textContent).toMatch(/화면이 느려 표준 품질로 바꿨어요\. 「표시」에서 고품질로 되돌릴 수 있어요/);
     act(() => cb.onZoom({ atMin: true, atMax: false }));
     expect(screen.getByRole("button", { name: "확대" }).getAttribute("aria-disabled")).toBe("true");
     act(() => cb.onZoomLimit());
     expect(document.querySelector(".twin3d-toast")?.textContent).toMatch(/고른 층이 화면에 다 보이는 곳까지만 확대됩니다/);
+  });
+  // ── 2026-12-04 시안 「후」 반영 ─────────────────────────────────────────────
+  it("「표시」 — 주변 건물 · 가로수(표현용) · 층 라벨을 switch 로 켜고 끄고 풀이를 단다(단축키 N · T · L)", async () => {
+    mount();
+    await waitFor(() => expect(handle.setTrees).toHaveBeenCalledWith(true));
+    fireEvent.click(screen.getByRole("button", { name: "표시" }));
+    const pop = screen.getByRole("group", { name: "표시 옵션" });
+    const trees = await within(pop).findByRole("switch", { name: "가로수(표현용)" });
+    expect(trees.getAttribute("aria-checked")).toBe("true");
+    expect(document.getElementById(trees.getAttribute("aria-describedby") ?? "")?.textContent).toBe("주소 도로 보도 · 건물 앞은 비움");
+    fireEvent.click(trees);
+    expect(handle.setTrees).toHaveBeenLastCalledWith(false);
+    expect(trees.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(within(pop).getByRole("switch", { name: "주변 건물" }));
+    expect(handle.setNeighbors).toHaveBeenLastCalledWith(false);
+    expect(within(pop).getByText(/고품질: 접촉 그늘\(AO\) · MSAA 4× · 4096 그림자/)).toBeTruthy();
+    const canvas = screen.getByTestId("twin-canvas");
+    fireEvent.keyDown(canvas, { key: "n", code: "KeyN" });
+    expect(handle.setNeighbors).toHaveBeenLastCalledWith(true);
+    fireEvent.keyDown(canvas, { key: "l", code: "KeyL" });
+    expect(handle.setLabels).toHaveBeenLastCalledWith(false);
+    fireEvent.keyDown(canvas, { key: "t", code: "KeyT" });
+    expect(handle.setTrees).toHaveBeenLastCalledWith(true);
+  });
+
+  it("평면 2D — 가운데에 크게(확대 · 맞춤), 오른쪽 배치도는 안내로 바뀌고 R · + · D 가 평면에 간다", async () => {
+    mount();
+    await waitFor(() => expect(scene.create).toHaveBeenCalled());
+    await waitFor(() => expect(handle.selectFloor).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "평면 2D로 보기" }));
+    expect(handle.setPlan).toHaveBeenLastCalledWith(true);
+    const canvas = screen.getByTestId("twin-canvas");
+    const view = canvas.parentElement!;
+    expect(view.classList.contains("is-2d")).toBe(true);
+    expect(screen.getByRole("heading", { name: /^1F 개략 배치도/ })).toBeTruthy();
+    expect(screen.getByText(/개략 배치도는 가운데 「평면 2D」에 크게 열려 있습니다/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "시점 초기화" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "확대 · 축소" })).toBeNull();
+    expect(screen.getByRole("button", { name: "SVG 저장" })).toBeTruthy();
+    const zoom = screen.getByRole("group", { name: "평면 확대 · 축소" });
+    expect(within(zoom).getByText("100%")).toBeTruthy();
+    fireEvent.click(within(zoom).getByRole("button", { name: "평면 확대" }));
+    expect(within(zoom).getByText("140%")).toBeTruthy();
+    fireEvent.keyDown(canvas, { key: "r", code: "KeyR" });
+    expect(within(zoom).getByText("100%")).toBeTruthy();
+    expect(handle.resetView).not.toHaveBeenCalled();
+    fireEvent.keyDown(canvas, { key: "+", code: "Equal" });
+    expect(within(zoom).getByText("140%")).toBeTruthy();
+    expect(handle.zoomIn).not.toHaveBeenCalled();
+    fireEvent.keyDown(canvas, { key: "d", code: "KeyD" });
+    expect(view.classList.contains("is-2d")).toBe(false);
+    expect(screen.getByRole("button", { name: "내부 3D" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "시점 초기화" })).toBeTruthy();
+  });
+
+  it("평면 2D — 가로 400px 아래면 축척을 아래 왼쪽으로(is-narrow · 확대 단추와 안 겹침) · 막대는 화면 폭 안", async () => {
+    const RO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+    const zero = { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return (this instanceof SVGSVGElement ? { ...zero, right: 260, bottom: 180, width: 260, height: 180 } : zero) as DOMRect;
+    });
+    try {
+      mount();
+      await waitFor(() => expect(scene.create).toHaveBeenCalled());
+      await waitFor(() => expect(handle.selectFloor).toHaveBeenCalled());
+      fireEvent.click(screen.getByRole("button", { name: "평면 2D로 보기" }));
+      await waitFor(() => expect(document.querySelector(".twin3d-p2")?.classList.contains("is-narrow")).toBe(true));
+      const bar = document.querySelector<HTMLElement>(".twin3d-p2-scale i");
+      expect(bar).toBeTruthy();
+      expect(parseInt(bar!.style.width, 10)).toBeLessThanOrEqual(120);
+    } finally {
+      rect.mockRestore();
+      globalThis.ResizeObserver = RO;
+    }
+  });
+
+  it("단축키 — 1·2·3 보기 방식(개략 배치에서 나온다) · I 개략 배치 · ↑↓ 층(Shift 는 기울이기) · ? 안내 · 입력칸에서는 안 먹는다", async () => {
+    mount();
+    await waitFor(() => expect(scene.create).toHaveBeenCalled());
+    await waitFor(() => expect(handle.selectFloor).toHaveBeenCalled());
+    const canvas = screen.getByTestId("twin-canvas");
+    fireEvent.keyDown(canvas, { key: "2", code: "Digit2" });
+    expect(handle.setMode).toHaveBeenLastCalledWith("exploded");
+    fireEvent.keyDown(canvas, { key: "i", code: "KeyI" });
+    expect(handle.setPlan).toHaveBeenLastCalledWith(true);
+    fireEvent.keyDown(canvas, { key: "3", code: "Digit3" });
+    expect(handle.setMode).toHaveBeenLastCalledWith("vacant");
+    expect(handle.setPlan).toHaveBeenLastCalledWith(false);
+    fireEvent.keyDown(canvas, { key: "ArrowUp" });
+    expect(handle.handleKey).toHaveBeenLastCalledWith("PageUp");
+    fireEvent.keyDown(canvas, { key: "ArrowDown", shiftKey: true });
+    expect(handle.handleKey).toHaveBeenLastCalledWith("ArrowDown");
+    fireEvent.keyDown(canvas, { key: "?" });
+    expect(screen.getByRole("group", { name: "단축키 안내" })).toBeTruthy();
+    handle.setMode.mockClear();
+    fireEvent.keyDown(document.querySelector('input[type="file"]')!, { key: "1", code: "Digit1" });
+    expect(handle.setMode).not.toHaveBeenCalled();
+  });
+
+  it("층 위 마우스 — 세 줄 요약(층 · 상태 / 넓이 · 월 임대 추정 / 클릭 · 더블클릭 안내)", async () => {
+    mount();
+    await waitFor(() => expect(scene.create).toHaveBeenCalled());
+    await waitFor(() => expect(handle.selectFloor).toHaveBeenCalled());
+    const cb = scene.create.mock.calls[0][2];
+    const tip = document.querySelector(".twin3d-tip") as HTMLElement;
+    act(() => cb.onHover({ floor: TWIN.floors.find((f) => f.lv === 1)!, x: 40, y: 50 }));
+    expect(tip.hidden).toBe(false);
+    expect([...tip.children].map((c) => c.textContent)).toEqual(["1F · 공실확정", "바닥 120㎡ · 월 900만원 추정", "더블클릭: 이 층으로 가까이"]);
+    act(() => cb.onHover({ floor: TWIN.floors[0], x: 40, y: 50 }));
+    expect([...tip.children].map((c) => c.textContent)).toEqual(["3F · 비상업", "바닥 100㎡", "클릭: 선택 · 더블클릭: 가까이"]);
+    act(() => cb.onHover(null));
+    expect(tip.hidden).toBe(true);
+  });
+
+  it("머리 요약 풀이 · 통계 타일 · 진입(개략) · 이미지 파일 이름", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    mount();
+    const kpis = await screen.findByLabelText("핵심 요약");
+    expect(within(kpis).getByText("지상 3개 층 중 · 지하 1개 층은 자료 없음")).toBeTruthy();
+    expect(within(kpis).getByText("상가정보 점포 대조 · 현장 미확인")).toBeTruthy();
+    expect(screen.getByText("도로 쪽 출입구에서 바로 진입")).toBeTruthy();
+    expect(screen.getByText("바닥 평당 25만원")).toBeTruthy();
+    await waitFor(() => expect(handle.selectFloor).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "이미지 저장" }));
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("PlaceOS_보배빌딩_1F_외관.png");
+    click.mockRestore();
   });
 });

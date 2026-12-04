@@ -9,10 +9,14 @@
 import { useEffect, useState } from "react";
 import type { BuildingTwin, DirectListingCard, TwinFloor } from "@/lib/api";
 import { priceLine } from "@/flow/direct";
-import FloorPlan from "./FloorPlan";
+import FloorPlan, { type PlanOverlays } from "./FloorPlan";
 import { ownerListingsOf } from "./ownerListings";
 
-export default function OwnerFloorPlan({ twin, floor }: { twin: BuildingTwin; floor: TwinFloor }) {
+/**
+ * `overlays` — 대화상자가 들고 있는 사용자 도면(가운데 평면 2D 와 같이 쓴다). `planElsewhere` — 가운데에 평면 2D 가 열려 있으면
+ * 여기서 같은 배치도를 또 그리지 않고 그쪽을 가리키는 한 줄만 둔다(건물주 사진 · 매물 줄은 그대로).
+ */
+export default function OwnerFloorPlan({ twin, floor, overlays, planElsewhere }: { twin: BuildingTwin; floor: TwinFloor; overlays?: PlanOverlays; planElsewhere?: boolean }) {
   // 응답을 건물 id 로 묶는다 — 건물이 바뀌면 지난 건물의 매물을 보이지 않는다(효과 안에서 동기로 비우지 않는다)
   const [loaded, setLoaded] = useState<{ id: string; items: DirectListingCard[] } | null>(null);
   const [view, setView] = useState<"real" | "virtual">("real");
@@ -58,7 +62,9 @@ export default function OwnerFloorPlan({ twin, floor }: { twin: BuildingTwin; fl
             </figcaption>
           </figure>
         )
-        : <FloorPlan twin={twin} floor={floor} />}
+        : planElsewhere
+          ? <p className="twin3d-note twin3d-plan-elsewhere">{floor.label} 개략 배치도는 가운데 「평면 2D」에 크게 열려 있습니다 — 확대 · 이동 · SVG/PNG 저장 · 도면 올리기도 거기서 합니다.</p>
+          : <FloorPlan twin={twin} floor={floor} overlays={overlays} />}
     </>
   );
 }
