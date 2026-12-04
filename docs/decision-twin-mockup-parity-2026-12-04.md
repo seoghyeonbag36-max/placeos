@@ -114,5 +114,9 @@ CLAUDE.md 「합성값을 실측처럼 보이지 않는다」를 지키려고 �
   3D · 평면은 받은 외곽선 그대로 그린다(지어내지 않음) — 평면 축척이 cm 로 보이면 외곽선 자료를 의심한다. 외곽선 자료 검증(백엔드)은 이 변경 밖이다.
 - `BuildingTwinDialog.css` 의 휴대폰(≤760px) 블록은 파일 **끝**에 있다 — 새 규칙은 그 앞에(순서 테스트).
 - 3D 화면 · 평면 2D 확인은 헤드리스 소프트웨어 렌더러(SwiftShader)까지다 — 실제 GPU 기기는 못 봤다.
+- (트윈과 별개 · 이 PR 에 같이 실음) CI 「최소 의존성 임포트」 잡은 루트 `requirements.txt`(fastapi 범위 지정)를 깐다. 같은 날 17:20 UTC 에 나온
+  opentelemetry-api 1.46.0 이 기본 LoggerProvider 모듈을 옮기고 `get_logger` 인자를 키워드 전용으로 바꿔, fastapi 0.165.1 내장 텔레메트리가
+  OTel 설정 없이도 모든 요청에서 TypeError(500)를 냈다(배포는 CI 성공에 묶여 있어 막힘). → 루트 `requirements.txt` 에 `opentelemetry-api<1.46` 상한.
+  운영 이미지(`apps/backend/requirements.txt` · fastapi==0.115.0)는 opentelemetry 를 깔지 않아 무관하다. fastapi 가 고친 판을 내면 그 줄을 지운다.
 
 ## 6. 운영 배포 · 확인
