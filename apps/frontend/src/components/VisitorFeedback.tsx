@@ -120,6 +120,13 @@ export default function VisitorFeedback() {
         <button type="button" onClick={() => { setSent(false); setCategory(""); setReply(false); setStep("role"); }}>다른 의견 남기기</button>
       </div> : step === "role" || !picked ? <div className="visitor-feedback-roles">
         <p>로그인 없이 후기·오류·개선 요청을 남겨 주세요. 실시간 상담이 아닌 의견 접수 창입니다.</p>
+        {/* 2026-12-06 — 첫 화면에서도 바로 적는다. 적은 글은 `message` 에 남아 입장을 고른 뒤 2단계 칸에 그대로 보인다. */}
+        <div className="visitor-feedback-box">
+          <label htmlFor={`${uid}-message`}>먼저 적고 싶은 말이 있다면</label>
+          <p>입장은 아래에서 고르면 돼요. 여기 적은 글은 그대로 남아요.</p>
+          <textarea id={`${uid}-message`} rows={4} maxLength={2000} value={message}
+            onChange={e => setMessage(e.target.value)} placeholder="떠오르는 대로 적어 주세요. 한 줄도 좋아요." />
+        </div>
         <strong id={`${uid}-roles`}>어떤 입장에서 보셨나요?</strong>
         <div role="group" aria-labelledby={`${uid}-roles`}>
           {FEEDBACK_ROLES.map(r => <button key={r.key} type="button" onClick={() => choose(r.key)}>
