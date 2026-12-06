@@ -66,11 +66,13 @@ describe("방문자 의견", () => {
     expect(touring.checked).toBe(false);
     expect(submitVisitorFeedback).not.toHaveBeenCalled();
   });
-  it("입장을 먼저 고르기 전에는 적는 칸이 없다", () => {
+  it("첫 화면에도 적는 칸이 있고, 적은 글은 입장을 고른 뒤 그대로 남는다", () => {
     render(<VisitorFeedback />); openPanel();
-    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.change(screen.getByLabelText("먼저 적고 싶은 말이 있다면"), { target: { value: "입장 고르기 전에 쓴 글" } });
     expect(within(screen.getByRole("group", { name: "어떤 입장에서 보셨나요?" })).getAllByRole("button").map(b => b.textContent))
       .toEqual(FEEDBACK_ROLES.map(r => r.label + r.sub));
+    chooseRole(/개발자/);
+    expect((screen.getByLabelText("개발자의 눈으로 자유롭게 적어 주세요") as HTMLTextAreaElement).value).toBe("입장 고르기 전에 쓴 글");
   });
   it("입장마다 다른 칸 — 제목·안내·선택 질문이 바뀐다", () => {
     render(<VisitorFeedback />); openPanel();
