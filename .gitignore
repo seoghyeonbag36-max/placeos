@@ -334,3 +334,9 @@ exports/
 /tmp/korean-benchmark-release/
 # PR 본문 작성용 임시 파일은 실행 산출물이다.
 /tmp/release-snapshot-pr.md
+# 검수·재생성용 로컬 스크래치와 Firebase 호스팅 캐시는 커밋하지 않는다.
+/tmp/pdfs/founder/
+/tmp/coi-campus-edit/
+/tmp/goyang-paju-standalone/
+/tmp/program-map-release/
+.firebase/
