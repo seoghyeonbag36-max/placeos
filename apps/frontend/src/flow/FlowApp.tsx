@@ -19,9 +19,10 @@ import { FlowData, FlowDataContext } from "./data";
 import { isFlowHash, parseRoute, replace, useHash, type Route } from "./route";
 import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 
-/** Plan 을 화면에서 숨긴 동안 건물주 Plan 주소(#/owner/plans…)는 건물주 첫 탭으로 바꿔 연다(기록을 남기지 않는다) */
-function OwnerPlanHidden() {
-  useEffect(() => { replace("/owner"); }, []);
+/** Plan 을 화면에서 숨긴 동안 건물주 Plan 주소는 다른 곳에서 연다(기록을 남기지 않는다) — 목록(#/owner/plans)은 건물주 첫 탭,
+ *  한 건(#/owner/plan/<대화 id>)은 문의함의 그 대화다(2026-12-11 사용자 지시 — 건물주가 받은 Plan 문서는 문의함에만 보인다) */
+function OwnerPlanHidden({ id }: { id?: string }) {
+  useEffect(() => { replace(id ? `/inquiry/${encodeURIComponent(id)}` : "/owner"); }, [id]);
   return null;
 }
 import { SavedProvider } from "./saved";
@@ -95,7 +96,7 @@ function Screen({ route }: { route: Route }) {
     case "owner-proposals": return <OwnerProposals />;
     // 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) 건물주 Plan 주소는 건물주 첫 탭(Page)으로 연다 — 화면 코드는 그대로
     case "owner-plans": return PLAN_ON_SCREEN ? <OwnerPlans /> : <OwnerPlanHidden />;
-    case "owner-plan": return PLAN_ON_SCREEN ? <OwnerPlan id={route.param!} /> : <OwnerPlanHidden />;
+    case "owner-plan": return PLAN_ON_SCREEN ? <OwnerPlan id={route.param!} /> : <OwnerPlanHidden id={route.param!} />;
     default: return null;
   }
 }

@@ -69,10 +69,15 @@ export function Inbox() {
       )}
       {rows.length > 0 && (
         <RowList label={tab === "owner" ? "받은 문의" : "보낸 문의"}>
-          {rows.map((r) => (
-            <Row key={r.id} title={r.listing_title || "매물"} meta={`${kindLabel(r)} · ${STATUS[r.status]}${r.last_message ? ` · ${r.last_message}` : ""}`}
-              onClick={() => go(`/inquiry/${encodeURIComponent(r.id)}`)} />
-          ))}
+          {rows.map((r) => {
+            // 2026-12-11 사용자 지시: 건물주가 받은 Plan 문서는 문의함에만 보인다 — 받은 문의 줄에 도착 · 읽음을 단다(내용은 대화에서 읽는다)
+            const plan = tab === "owner" ? r.documents?.plan : null;
+            return (
+              <Row key={r.id} title={<>{r.listing_title || "매물"}{plan && <span className={"ow-badge" + (plan.seen ? "" : " is-new")}>Plan 도착 · {plan.seen ? "읽음" : "안 읽음"}</span>}</>}
+                meta={`${kindLabel(r)} · ${STATUS[r.status]}${r.last_message ? ` · ${r.last_message}` : ""}`}
+                onClick={() => go(`/inquiry/${encodeURIComponent(r.id)}`)} />
+            );
+          })}
         </RowList>
       )}
       <DirectNotice text={box.status === "ready" ? box.data.notice : null} />
@@ -144,8 +149,10 @@ export function InquiryThread({ id }: { id: string }) {
     <FlowScreen back={t.role === "owner" ? "/owner/proposals" : "/inbox"} banner={t.role === "owner" ? <OwnerTabs current="proposal" /> : undefined} caption={`${t.role === "owner" ? "받은 문의" : "보낸 문의"} · ${kindLabel(t)} · ${STATUS[t.status]}`} title={t.listing_title || "문의"}>
       <div className="fl-actions"><TextButton onClick={() => go(`/listing/${encodeURIComponent(t.listing_id)}`)}>매물 보기</TextButton></div>
       {docSection("proposal", t.role === "owner" ? "창업자가 전한 입점 희망서(Proposal)" : "건물주에게 전한 입점 희망서(Proposal)")}
-      {/* 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) Plan 문서 칸은 그리지 않는다 — 문서 표(direct_documents)의 값은 그대로 */}
-      {PLAN_ON_SCREEN && docSection("plan", t.role === "owner" ? "계약한 창업자의 Plan(인테리어·시설 사전 안내서)" : "건물주에게 올린 Plan(인테리어·시설 사전 안내서)")}
+      {/* 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) 창업자 쪽 Plan 문서 칸은 그리지 않는다 — 문서 표(direct_documents)의 값은 그대로.
+          2026-12-11 사용자 지시 「건물주가 받은 plan 문서는 문서함(문의함)에만 보이게」: 건물주는 숨긴 동안에도 받은 Plan 을 이 대화에서 읽고
+          「읽었어요」를 남긴다(Plan 탭 · 목록은 그대로 숨김). 문서가 없으면 칸이 없다(docSection) */}
+      {(PLAN_ON_SCREEN || t.role === "owner") && docSection("plan", t.role === "owner" ? "계약한 창업자의 Plan(인테리어·시설 사전 안내서)" : "건물주에게 올린 Plan(인테리어·시설 사전 안내서)")}
       {t.initiated_by === "owner" && <p className="fl-note">{t.role === "founder" ? "건물주가 내 입점 희망서를 보고 이 자리를 제안했어요." : "내 입점 희망서 제안으로 시작한 대화예요."}</p>}
 
       {/* 건물주에게만 — 그 창업자의 희망서(① · 창업자가 열었으면 ②). 신용 점수가 아니라 확인 항목 */}

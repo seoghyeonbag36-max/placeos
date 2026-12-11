@@ -4,7 +4,8 @@
  *   - 레일 · 단계 머리에 Plan 이 없다(「2 / 3 · PAGE」 · 「세 단계 진행 순서」)
  *   - Platform 에 「이 업종으로 입점 계산」(onTryIndustry), Proposal 끝에 「계약을 맺었다면 · Plan 으로」(onOpenPlan)를 넘기지 않는다
  *   - 옛 주소 track=posting 은 Page 에서 그 건물을 연다 — 계산 화면을 열지 않는다
- *   - 건물주 Plan 주소(#/owner/plans)는 건물주 첫 탭(#/owner)으로 바뀐다
+ *   - 건물주 Plan 주소(#/owner/plans)는 건물주 첫 탭(#/owner)으로, 한 건(#/owner/plan/<대화 id>)은 문의함의 그 대화(#/inquiry/<id>)로 바뀐다
+ *     (2026-12-11 사용자 지시 「건물주가 받은 plan 문서는 문서함(문의함)에만 보이게」)
  * 계산 화면의 코드는 남아 있다 — 켠 상태는 App.test.tsx · ppppScreens.planOn.test.tsx 가 본다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -88,6 +89,14 @@ describe("Plan 화면 숨김(2026-12-01) — 기본 설정", { timeout: 60000 },
     window.history.replaceState(null, "", "/#/owner/plans");
     render(<FlowApp token={null} />);
     await waitFor(() => expect(window.location.hash).toBe("#/owner"), LOAD);
+    expect(screen.queryByText(/계약한 자리의 Plan/)).toBeNull();
+  });
+
+  it("건물주 Plan 한 건 주소(#/owner/plan/<id>)는 문의함의 그 대화(#/inquiry/<id>)로 바뀐다 — 받은 Plan 은 문의함에서만 읽는다(2026-12-11)", async () => {
+    installFetchStub([]);
+    window.history.replaceState(null, "", "/#/owner/plan/I1");
+    render(<FlowApp token={null} />);
+    await waitFor(() => expect(window.location.hash).toBe("#/inquiry/I1"), LOAD);
     expect(screen.queryByText(/계약한 자리의 Plan/)).toBeNull();
   });
 });
