@@ -655,7 +655,7 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(JSON.parse(window.localStorage.getItem(FLOW_KEY) ?? "{}")).not.toHaveProperty("mode");
   });
 
-  it("주소 다툼 — 모르는 흐름 주소만 홈으로 되감고, 흐름 밖 해시와 로그인 전 빈 해시(랜딩)는 App 에 맡긴다", async () => {
+  it("주소 다툼 — 모르는 흐름 주소만 홈으로 되감고, 흐름 밖 해시와 빈 해시(랜딩 — 2026-12-11 부터 로그인했어도)는 App 에 맡긴다", async () => {
     // 브라우저가 낸 hashchange 는 리스너 사이마다 렌더가 끼어 흐름 앱이 App 보다 먼저 새 주소를 볼 수 있다(10-21 실측).
     // 흐름 앱만 그려 그 상황을 만든다. 되감으면 App 은 새 주소를 영영 못 본다.
     stub();
@@ -675,23 +675,27 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     navigate("#/spaces/map");
     await waitFor(() => expect(window.location.hash).toBe("#/home"));
     view.unmount();
-    // 로그인했으면 빈 해시는 홈이다 — App 이 그때만 흐름을 낸다
-    window.history.replaceState(null, "", "/");
-    render(<FlowApp token="tok" />);
-    await waitFor(() => expect(window.location.hash).toBe("#/home"));
+    // 2026-12-11: 로그인했어도 빈 해시는 랜딩이다(App · 사용자 지시) — 흐름 앱이 App 보다 먼저 봐도 홈으로 되감지 않는다.
+    // 그전(5판)엔 로그인했으면 빈 해시를 홈으로 되감았다 — 그러면 로그인한 사람은 랜딩에 닿지 못한다
+    open("/home");
+    const signed = render(<FlowApp token="tok" />);
+    await screen.findByRole("heading", { level: 1 });
+    navigate("");
+    await new Promise((r) => setTimeout(r, 30));
+    expect(window.location.hash, "로그인한 빈 해시").toBe("");
+    signed.unmount();
   });
 
-  it("7판(11-30) — 역할이 건물주인 로그인 사용자가 빈 주소로 오면 건물주 화면이 첫 화면이다 · 역할이 없거나 창업자면 홈이다", async () => {
+  it("7판 R0(11-30) → 2026-12-11: 역할이 건물주인 로그인 사용자가 빈 주소로 와도 흐름 앱은 #/owner 로 되감지 않는다 — 첫 화면은 랜딩이고 건물주 첫 탭은 랜딩의 「이어서 하기」가 연다", async () => {
     stub();
-    window.localStorage.setItem("placeos.role.v1", "owner");
-    window.history.replaceState(null, "", "/");
-    const first = render(<FlowApp token="tok" />);
-    await waitFor(() => expect(window.location.hash).toBe("#/owner"));
-    first.unmount();
-    window.localStorage.setItem("placeos.role.v1", "founder");
-    window.history.replaceState(null, "", "/");
-    render(<FlowApp token="tok" />);
-    await waitFor(() => expect(window.location.hash).toBe("#/home"));
+    for (const role of ["owner", "founder"]) {
+      window.localStorage.setItem("placeos.role.v1", role);
+      window.history.replaceState(null, "", "/");
+      const view = render(<FlowApp token="tok" />);
+      await new Promise((r) => setTimeout(r, 30));
+      expect(window.location.hash, role).toBe("");
+      view.unmount();
+    }
     window.localStorage.removeItem("placeos.role.v1");
   });
 
@@ -810,6 +814,17 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(screen.getByText("성수동 카페거리 말고 한 곳을 더 골라야 나란히 볼 수 있어요.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "상권 고르기" }));
     expect(window.location.hash).toBe("#/districts");
+  });
+
+  it("홈 「저장한 것」이 비었을 때 안내 문장에 빈 하트(♡) 모양이 없다(2026-12-11 사용자 지시)", async () => {
+    stub([{ match: /\/auth\/results$/, body: [] }]);
+    saveToken("tok");
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu" }));
+    open("/home");
+    render(<FlowApp token="tok" />);
+    const note = await screen.findByText(/아직 저장한 것이 없어요/);
+    expect(note.textContent).toBe("아직 저장한 것이 없어요. 빈 자리나 결과 화면에서 저장해 모아 두세요.");
+    expect(note.textContent).not.toMatch(/[♡♥]/);
   });
 
   it("홈 — 보는 상권과 저장한 자리의 상권이 두 곳 이상이면 「상권 나란히 보기」로 한 번에 견준다(10-24)", async () => {

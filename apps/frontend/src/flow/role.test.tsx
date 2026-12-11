@@ -12,7 +12,7 @@ import { FlowData, FlowDataContext } from "./data";
 import { parseRoute } from "./route";
 import { OwnerPlan, OwnerPlans, OwnerProposals } from "./screens/OwnerDocs";
 import { OwnerHome, OwnerNew } from "./screens/Owner";
-import { InquiryThread } from "./screens/Inbox";
+import { Inbox, InquiryThread } from "./screens/Inbox";
 import { OwnerTabs } from "./screens/OwnerTabs";
 import { RoleGate } from "./screens/Role";
 import { emptyFlow } from "./state";
@@ -185,6 +185,27 @@ describe("건물주 Page — 내 건물 · 정보 적기 단계", () => {
   });
 });
 
+describe("문의함 — 받은 문의 줄의 Plan 도착(2026-12-11 · Plan 을 화면에서 숨긴 동안)", () => {
+  it("건물주가 받은 Plan 은 문의함 「받은 문의」 줄에 도착 · 읽음으로만 보이고, 보낸 문의 줄에는 없다", async () => {
+    installFetchStub([{ match: /\/api\/v1\/direct\/inbox/, body: {
+      as_owner: [
+        row({ id: "I1", listing_title: "합성빌딩 2층", outcome: "contracted", documents: { proposal: null, plan: { seen: false, updated_at: "2026-12-10T00:00:00+00:00" } } }),
+        row({ id: "I2", listing_title: "합성빌딩 3층", outcome: "contracted", documents: { proposal: null, plan: { seen: true, updated_at: "2026-12-09T00:00:00+00:00" } } }),
+      ],
+      as_founder: [row({ id: "F1", role: "founder", listing_title: "보낸 자리 1층", documents: { proposal: null, plan: { seen: false, updated_at: "2026-12-10T00:00:00+00:00" } } })],
+      notice: "PlaceOS는 부동산 중개를 하지 않으며 수수료를 받지 않습니다.",
+    } }]);
+    renderFlow(<Inbox />, { token: "t" });
+    expect(await screen.findByText("보낸 자리 1층")).toBeTruthy();
+    expect(screen.queryByText(/Plan 도착/)).toBeNull();   // 창업자 쪽은 숨김 그대로
+    fireEvent.click(screen.getByRole("tab", { name: "받은 문의(건물주)" }));
+    expect(await screen.findByText("Plan 도착 · 안 읽음")).toBeTruthy();
+    expect(screen.getByText("Plan 도착 · 읽음")).toBeTruthy();
+    fireEvent.click(screen.getByText("합성빌딩 2층"));
+    expect(window.location.hash).toBe("#/inquiry/I1");   // 내용은 그 대화에서 읽는다
+  });
+});
+
 describe("문의 대화 — 창업자가 전한 문서", () => {
   const thread = (role: "owner" | "founder", bodies: Record<string, unknown>) => ({ ...row({ role }), visit_slots: [], industry_key: "", messages: [], notice: "고지",
     document_bodies: bodies });
@@ -200,6 +221,27 @@ describe("문의 대화 — 창업자가 전한 문서", () => {
     expect(screen.getByRole("link", { name: "Proposal" }).getAttribute("aria-current")).toBe("page");   // 건물주 탭 안에서 본다
     fireEvent.click(screen.getByRole("button", { name: "읽었어요" }));
     await waitFor(() => expect(api.count(/documents\/proposal\/seen/)).toBe(1));
+  });
+
+  it("Plan 을 화면에서 숨긴 동안에도(2026-12-11) 건물주는 받은 Plan 을 문의함 대화에서 읽고 「읽었어요」가 서버에 간다 — 공사 승인이 아니라고 밝힌다", async () => {
+    const api = installFetchStub([
+      { match: /\/api\/v1\/direct\/inquiries\/I1\/documents\/plan\/seen/, body: doc("plan", { seen: true }) },
+      { match: /\/api\/v1\/direct\/inquiries\/I1$/, body: () => thread("owner", { proposal: null, plan: doc("plan") }) },
+    ]);
+    renderFlow(<InquiryThread id="I1" />, { token: "t" });
+    expect(await screen.findByRole("heading", { name: /계약한 창업자의 Plan\(인테리어·시설 사전 안내서\)/ })).toBeTruthy();
+    expect(screen.getByText("합성빌딩 · 합성로 1")).toBeTruthy();
+    expect(screen.getByText(/공사 승인이 아니에요/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Plan" })).toBeNull();   // Plan 탭은 그대로 숨김 — 받은 Plan 은 문의함 대화에서만 본다
+    fireEvent.click(screen.getByRole("button", { name: "읽었어요" }));
+    await waitFor(() => expect(api.count(/documents\/plan\/seen/)).toBe(1));
+  });
+
+  it("Plan 을 화면에서 숨긴 동안 창업자 쪽 대화에는 Plan 문서 칸이 없다", async () => {
+    installFetchStub([{ match: /\/api\/v1\/direct\/inquiries\/I1$/, body: () => thread("founder", { proposal: doc("proposal"), plan: doc("plan") }) }]);
+    renderFlow(<InquiryThread id="I1" />, { token: "t" });
+    expect(await screen.findByRole("heading", { name: /건물주에게 전한 입점 희망서\(Proposal\)/ })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Plan/ })).toBeNull();
   });
 
   it("창업자에게는 올린 문서를 거두는 길이 있고 읽었어요는 없다", async () => {

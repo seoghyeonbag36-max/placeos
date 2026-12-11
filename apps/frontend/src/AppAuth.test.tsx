@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { clearToken, saveToken, loadToken } from "@/lib/session";
+import { ROLE_KEY } from "@/lib/role";
 import { installFetchStub } from "@/test/fetchStub";
 import { getBusinessWorkspace, listIndustries, listDistricts } from "@/lib/api";
 import type { BusinessState } from "@/lib/businessProfile";
@@ -14,6 +15,12 @@ vi.mock("@/lib/api", async (original) => ({
 }));
 vi.mock("@/components/MapHost", () => ({ default: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/pages/PlatformConsole", () => ({ default: () => <div>상권 탐색</div> }));
+// 구글 로그인(GIS)은 페이지 안에서 끝난다 — 버튼이 하는 일(토큰 저장 → onSignedIn)만 흉내 낸다(2026-12-11 · 로그인 뒤 첫 화면 확인용)
+vi.mock("@/components/GoogleSignIn", async () => {
+  const { saveToken: save } = await import("@/lib/session");
+  return { default: ({ onSignedIn }: { onSignedIn: () => void }) =>
+    <button type="button" onClick={() => { save("google-user"); onSignedIn(); }}>구글로 계속하기(시험)</button> };
+});
 beforeEach(() => {
   clearToken();
   vi.mocked(getBusinessWorkspace).mockReset();
@@ -21,20 +28,48 @@ beforeEach(() => {
   vi.mocked(listDistricts).mockResolvedValue([]);
 });
 
-// 5판(2026-10-13): 로그인한 사용자의 첫 화면은 흐름의 홈이다. 계정에 「내 사업」이 없으면 홈이 첫 질문을 묻는다.
+// 흐름(5판 · 2026-10-13)의 홈 — 계정에 「내 사업」이 없으면 홈이 첫 질문을 묻는다.
+// 2026-12-11 사용자 지시 「구글, 네이버, 카카오로 로그인 했을때도 사진과 같은 화면이 나올 수 있도록 홈화면 설정 변경」:
+// 로그인한 사람도 해시 없이 오면 첫 화면은 랜딩이다(그전엔 이 홈이었다). 흐름은 #/home · #/start 로 들어간다.
 const FLOW_FIRST_QUESTION = { level: 1, name: "어떤 준비를 하고 계세요?" } as const;
 
-it("해시 없는 소셜 callback도 랜딩 대신 로그인 교환을 처리하고 홈(흐름)을 연다", async () => {
+/** 로그인한 사람의 랜딩 — 화면은 같고 계정 링크 둘만 바뀐다(「로그인」 → 「내 정보」 · 「이미 계정이 있어요」 → 「이어서 하기」) */
+function expectSignedInLanding(resume = "#/home") {
+  expect(screen.getByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "내 정보" }).getAttribute("href")).toBe("#/me");
+  expect(screen.getByRole("link", { name: "이어서 하기" }).getAttribute("href")).toBe(resume);
+  expect(screen.queryByRole("link", { name: "로그인" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "이미 계정이 있어요" })).toBeNull();
+  expect(screen.getAllByRole("link", { name: "시작하기" })[0].getAttribute("href")).toBe("#/role");
+}
+
+it("해시 없는 소셜(네이버) callback도 로그인 교환을 처리하고, 로그인한 사람의 랜딩을 연다(2026-12-11)", async () => {
   vi.mocked(getBusinessWorkspace).mockResolvedValue({ status: "unset" });
   sessionStorage.setItem("placeos.social-login.v1", JSON.stringify({ provider: "naver", state: "mock-state", verifier: "v".repeat(43) }));
   window.history.replaceState(null, "", "/?social=naver&code=mock-code&state=mock-state");
   const api = installFetchStub([{ match: /\/social\/naver\/callback$/, body: { access_token: "social-user", token_type: "bearer" } }]);
   render(<App />);
-  expect(await screen.findByRole("heading", FLOW_FIRST_QUESTION)).toBeTruthy();
+  await screen.findByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ });
+  expectSignedInLanding();
   expect(loadToken()).toBe("social-user");
-  expect(getBusinessWorkspace).toHaveBeenCalledWith("social-user");
   expect(api.count(/\/social\/naver\/callback$/)).toBe(1);
   expect(window.location.search).toBe("");
+  expect(window.location.hash).toBe("");
+  expect(getBusinessWorkspace).not.toHaveBeenCalled();   // 랜딩은 계정의 「내 사업」을 부르지 않는다
+});
+
+it("흐름에서 저장하려다 소셜 로그인으로 떠났으면 돌아와서 그 화면을 연다 — 랜딩으로 가로채지 않는다", async () => {
+  vi.mocked(getBusinessWorkspace).mockResolvedValue({ status: "unset" });
+  sessionStorage.setItem("placeos.social-login.v1", JSON.stringify({ provider: "kakao", state: "mock-state", verifier: "v".repeat(43) }));
+  sessionStorage.setItem("placeos.flow.resume.v1", JSON.stringify({ kind: null, hash: "#/me", at: Date.now(), page: "다른 페이지" }));
+  window.history.replaceState(null, "", "/?social=kakao&code=mock-code&state=mock-state");
+  installFetchStub([{ match: /\/social\/kakao\/callback$/, body: { access_token: "social-user", token_type: "bearer" } }]);
+  try {
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1, name: "내 정보" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/me");
+    expect(screen.queryByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ })).toBeNull();
+  } finally { sessionStorage.removeItem("placeos.flow.resume.v1"); }
 });
 
 it("기존 세션의 사업 정보가 도착해도 소셜 callback을 중단하지 않는다", async () => {
@@ -46,8 +81,9 @@ it("기존 세션의 사업 정보가 도착해도 소셜 callback을 중단하�
   render(<App />);
   await waitFor(() => expect(loadToken()).toBe("next-user"));
   expect(getBusinessWorkspace).toHaveBeenCalledWith("previous-user");
-  // 5판: 새 계정의 「내 사업」은 흐름(FlowApp)이 마운트된 뒤 이펙트에서 받는다 — 비동기라 기다린다(CI 에서 순서가 갈렸다)
-  await waitFor(() => expect(getBusinessWorkspace).toHaveBeenCalledWith("next-user"));
+  // 2026-12-11: 새 계정으로 로그인을 마치면 랜딩이다(그전엔 흐름 홈이 새 계정의 「내 사업」을 받았다)
+  await screen.findByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ });
+  expectSignedInLanding();
 });
 afterEach(() => { clearToken(); window.location.hash = ""; });
 
@@ -75,6 +111,7 @@ it("계정 전환 후 도착한 이전 계정의 응답은 화면에 남지 않�
     ? new Promise((resolve) => { resolveA = resolve; }) : Promise.resolve({ status: "unset" }));
   installFetchStub([]);
   saveToken("user-a");
+  window.location.hash = "#/home";   // 흐름 홈에서 — 빈 주소는 2026-12-11 부터 로그인했어도 랜딩이다
   render(<App />);
   await waitFor(() => expect(getBusinessWorkspace).toHaveBeenCalledWith("user-a"));
   act(() => saveToken("user-b"));
@@ -95,8 +132,9 @@ it("계정이 바뀌면 앞사람이 흐름에 남긴 답(금액·아이템)을 
   window.localStorage.setItem("placeos.flow.v1", JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", item: "앞사람 아이템",
     costs: { budget: 8000 } }));
   saveToken("user-a");
+  window.location.hash = "#/home";   // 흐름 홈에서 — 빈 주소는 2026-12-11 부터 로그인했어도 랜딩이다
   render(<App />);
-  await waitFor(() => expect(window.location.hash).toBe("#/home"));
+  await waitFor(() => expect(document.querySelector(".fl-screen")).not.toBeNull());
   act(() => saveToken("user-b"));
   expect(window.localStorage.getItem("placeos.flow.v1") ?? "").not.toContain("앞사람 아이템");
   expect(await screen.findByRole("heading", FLOW_FIRST_QUESTION)).toBeTruthy();
@@ -163,6 +201,79 @@ it("랜딩의 같은 쪽 앵커(#how)는 랜딩에 머문다", () => {
   window.location.hash = "#how";
   render(<App />);
   expect(screen.getByRole("heading", LANDING)).toBeTruthy();
+});
+
+describe("로그인해도 첫 화면은 랜딩(2026-12-11 사용자 지시 — 구글 · 네이버 · 카카오)", () => {
+  it("로그인한 사람이 해시 없이 오면 랜딩이다 — 「내 정보」 · 「이어서 하기」(흐름 홈) · 계정 API 를 부르지 않고 주소도 되감지 않는다", async () => {
+    installFetchStub([]);
+    saveToken("user-a");
+    window.location.hash = "";
+    render(<App />);
+    expectSignedInLanding("#/home");
+    expect(screen.getByRole("heading", { name: /세 가지 질문|네 가지 질문/ })).toBeTruthy();   // PPPP 질문(#how)도 그대로
+    await new Promise((r) => setTimeout(r, 30));
+    expect(window.location.hash).toBe("");
+    expect(getBusinessWorkspace).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", FLOW_FIRST_QUESTION)).toBeNull();
+  });
+
+  it("역할이 건물주면 「이어서 하기」는 건물주 첫 탭(#/owner)이다 — 7판 R0 의 「건물주 첫 화면」은 이 버튼이 맡는다", async () => {
+    vi.mocked(getBusinessWorkspace).mockResolvedValue({ status: "unset" });
+    installFetchStub([]);
+    window.localStorage.setItem(ROLE_KEY, "owner");
+    try {
+      saveToken("owner-a");
+      window.location.hash = "";
+      render(<App />);
+      expectSignedInLanding("#/owner");
+      act(() => { window.location.hash = "#/owner"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+      expect(await screen.findByRole("link", { name: "Page" })).toBeTruthy();   // 건물주 탭
+    } finally { window.localStorage.removeItem(ROLE_KEY); }
+  });
+
+  it("로그인했어도 랜딩 앵커(#how · #owners)는 랜딩에 머문다 — 지도 작업 화면으로 튕기지 않는다", () => {
+    installFetchStub([]);
+    saveToken("user-a");
+    for (const hash of ["#how", "#owners"]) {
+      window.location.hash = hash;
+      const view = render(<App />);
+      expectSignedInLanding();
+      expect(screen.queryByRole("navigation", { name: "주요 화면" })).toBeNull();
+      view.unmount();
+    }
+    expect(getBusinessWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("구글 로그인(로그인 화면 #login)을 마치면 랜딩이다 — 지도 작업 화면이 아니다", async () => {
+    installFetchStub([{ match: /\/auth\/providers$/, body: { google_client_id: "test-client", naver_enabled: true, kakao_enabled: true } }]);
+    window.location.hash = "#login";
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "구글로 계속하기(시험)" }));
+    expect(await screen.findByRole("heading", LANDING)).toBeTruthy();
+    expectSignedInLanding();
+    expect(loadToken()).toBe("google-user");
+    expect(window.location.hash).toBe("");
+    expect(getBusinessWorkspace).not.toHaveBeenCalled();
+    expect(screen.queryByRole("navigation", { name: "주요 화면" })).toBeNull();
+  });
+
+  it("「내 정보」는 흐름의 내 정보(#/me)를 열고, 빈 주소로 돌아오면 랜딩 · 로그아웃하면 같은 랜딩의 로그인 전 모습이다", async () => {
+    vi.mocked(getBusinessWorkspace).mockResolvedValue({ status: "unset" });
+    installFetchStub([]);
+    saveToken("user-a");
+    window.location.hash = "";
+    render(<App />);
+    act(() => { window.location.hash = "#/me"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(await screen.findByRole("heading", { level: 1, name: "내 정보" })).toBeTruthy();
+    act(() => { window.location.hash = ""; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(await screen.findByRole("heading", LANDING)).toBeTruthy();
+    expectSignedInLanding();
+    act(clearToken);
+    // 로그아웃하면 같은 랜딩의 로그인 전 모습 — 「로그인」 · 「이미 계정이 있어요」가 돌아온다
+    expect(screen.getByRole("link", { name: "로그인" }).getAttribute("href")).toBe("#login");
+    expect(screen.getByRole("link", { name: "이미 계정이 있어요" }).getAttribute("href")).toBe("#login");
+    expect(screen.queryByRole("link", { name: "내 정보" })).toBeNull();
+  });
 });
 
 it("지도 탐색에서 개인 정보 로드가 실패하면 빈 작업 공간으로 진행하지 않는다", async () => {

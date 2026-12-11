@@ -17,6 +17,10 @@
  *
  * 이동은 해시다 — 앱 전체가 해시 라우팅이다(App.tsx). 「시작하기」는 입장 선택(`#/role` · 7판 2026-11-30 — 건물주 `#/owner` · 창업자 `#/start`)을 거쳐 질문 흐름의 첫 질문(`#/start`, 화면설계서 5판 —
  * 로그인 없이 끝까지 간다), 「로그인」은 `#login`(App 이 Home 을 낸다).
+ *
+ * 2026-12-11 사용자 지시 「구글, 네이버, 카카오로 로그인 했을때도 사진과 같은 화면이 나올 수 있도록 홈화면 설정 변경」 —
+ * 로그인한 사람에게도 이 랜딩이 첫 화면이다(`signedIn` · App.tsx LANDING_HASHES). 화면은 그대로이고 계정 링크 둘만 바꾼다:
+ * 머리의 「로그인」 → 「내 정보」(`#/me`) · 첫 화면의 「이미 계정이 있어요」 → 「이어서 하기」(이 브라우저의 역할이 건물주면 `#/owner`, 그 밖 `#/home`).
  */
 import productShot from "@/design/assets/product-floor-stack.png";
 import { IconDoc, IconKey, IconPin, IconSpark } from "@/components/TrackIcons";
@@ -25,6 +29,7 @@ import { landingFacts } from "@/lib/landingFacts";
 import { SITE_SCOPE_KEY, scopeHref } from "@/lib/siteScope";
 import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
 import { PLAN_ON_SCREEN, stepCountWord, visibleTracks } from "@/lib/screenFlags";
+import { loadRole } from "@/lib/role";
 import "./Landing.css";
 
 // 이 탭의 범위(서울 기본 · 고양·파주 전용 — lib/siteScope)가 말하는 지역 이름과 거점 수. 모듈이 불릴 때 한 번 정해진다.
@@ -88,7 +93,9 @@ const QUICK_STEPS = [
   { title: "빈 층 보기", body: "건물을 선택해 층별 공실과 확인 상태를 살펴봅니다." },
 ];
 
-export default function Landing() {
+export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
+  // 로그인한 사람이 하던 곳 — 건물주(7판 역할 · 이 브라우저에만)는 건물주 첫 탭, 그 밖은 흐름 홈(「이어서」 카드가 마지막 화면을 안다)
+  const resumeHref = loadRole() === "owner" ? "#/owner" : "#/home";
   return (
     <div className="lp">
       <header className="lp-bar">
@@ -99,7 +106,9 @@ export default function Landing() {
           </a>
           <nav className="lp-bar-actions" aria-label="이용 안내 및 계정">
             <a className="lp-textlink" href="#help">고객센터</a>
-            <a className="lp-textlink" href="#login">로그인</a>
+            {signedIn
+              ? <a className="lp-textlink" href="#/me">내 정보</a>
+              : <a className="lp-textlink" href="#login">로그인</a>}
             <a className="lp-btn lp-btn-primary lp-btn-sm" href="#/role">시작하기</a>
           </nav>
         </div>
@@ -119,7 +128,9 @@ export default function Landing() {
               </p>
               <div className="lp-cta-row">
                 <a className="lp-btn lp-btn-primary" href="#/role">시작하기</a>
-                <a className="lp-btn lp-btn-ghost" href="#login">이미 계정이 있어요</a>
+                {signedIn
+                  ? <a className="lp-btn lp-btn-ghost" href={resumeHref}>이어서 하기</a>
+                  : <a className="lp-btn lp-btn-ghost" href="#login">이미 계정이 있어요</a>}
               </div>
               {/* 2026-11-28: 문은 하나인데 손님이 둘이었다 — 건물주는 네 번째 절에서야 만났다. 첫 화면에서 건물주 소개로 바로 간다. */}
               <p className="lp-owner-hint">건물주이신가요? <a href="#owners">빈 자리 올리는 방법 보기</a></p>

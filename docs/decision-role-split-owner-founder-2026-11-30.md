@@ -45,7 +45,7 @@
 
 ## 저장 · 개인정보
 
-- 역할: 이 브라우저(`localStorage` `placeos.role.v1`) — 서버로 가지 않고 계정과 무관하다. 로그인한 건물주가 빈 주소로 오면 `#/owner` 가 첫 화면이다.
+- 역할: 이 브라우저(`localStorage` `placeos.role.v1`) — 서버로 가지 않고 계정과 무관하다. 로그인한 건물주가 빈 주소로 오면 `#/owner` 가 첫 화면이다. **(2026-12-11 바뀜 — 로그인했어도 빈 주소는 랜딩이고, 건물주 첫 탭은 랜딩의 「이어서 하기」가 연다 → docs/decision-landing-home-signed-in-2026-12-11.md)**
 - 문서: 서버 `direct_documents`. **처리방침(`public/privacy.html`)을 같은 날 고쳤다**(시행일 2026-11-30 · 「건물주에게 전한 문서」 행 · 탈퇴 시 파기) · `PrivacyNote` · `tests/test_privacy_policy_page.py` 사전 · 탈퇴(`auth_service.delete_account`)와 매물 삭제(`remove_listing_rows`)가 문서를 먼저 지운다.
 
 ## ⚠ 남은 것 (사용자 몫 · 결정)
