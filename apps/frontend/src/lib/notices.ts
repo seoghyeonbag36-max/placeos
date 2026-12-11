@@ -1,25 +1,30 @@
 /**
- * 공지사항 목록 — 2026-12-11 사용자 지시 「고객센터란 옆에 공지사항란 설정」.
- * 랜딩 머리의 「고객센터」 옆 「공지사항」(NOTICE_HASH)이 이 목록을 읽는다(`pages/Notices`).
+ * 공지사항 — 2026-12-11 사용자 지시 「고객센터란 옆에 공지사항란 설정」 → 같은 날 「공지사항은 홈페이지 관리자, 운영자만 작성 가능하게끔」.
  *
- * 가벼운 대안 먼저(2026-10-05): 서버 · DB · 관리자 화면 없이 이 파일 하나가 단일 출처다 —
- * 공지를 더하려면 NOTICES 맨 위에 한 건을 적고 배포한다. 받는 개인정보가 없는 읽기 전용 목록이다.
+ * - 읽기: 랜딩 머리 「고객센터」 옆 「공지사항」(NOTICE_HASH) → `pages/Notices` 가 서버 목록(GET /api/v1/notices)을 읽는다 — 누구나 · 로그인 없이.
+ * - 쓰기 · 고치기 · 지우기: 관리자 콘솔(#admin)의 공지 칸(`pages/AdminNotices`)에서만. 서버가 관리자 토큰(X-Admin-Token · ADMIN_TOKEN)을 본다.
+ * - 공지 표가 아직 없는 DB(마이그레이션 e1f2a3b4c5d6 은 수동)에서는 서버가 기본 공지 세 건을 주고(source "seed") 쓰기는 「준비 중」(503)이다.
+ * → docs/decision-notices-admin-only-2026-12-11.md
  *
- * 적는 규칙
+ * 적는 규칙(관리자 칸이 저장 전에 `noticeWordingProblem` 으로 본다 · 「중개」 규칙은 서버도 본다)
  * - 사실만 쓴다: 배포된 변경 · 이미 공개한 약속(랜딩 · 고객센터 · 처리방침에 있는 말)만. 날짜 약속 · 수치 약속을 새로 만들지 않는다.
- * - date 는 공지를 올린 날이다(YYYY-MM-DD) — 지난 일을 그날 날짜로 거슬러 올리지 않는다.
+ * - 올린 날은 서버가 정한다(한국 날짜 · 고쳐도 그대로) — 지난 일을 그날 날짜로 거슬러 올리지 않는다.
  * - 「중개」는 부정문으로만 쓴다(직거래 연결 규칙).
  * - Plan 을 화면에서 숨긴 동안(`screenFlags.PLAN_ON_SCREEN = false`) 공지에 Plan 을 쓰지 않는다(2026-12-01 결정).
- * 마지막 두 규칙은 가드가 본다 — pages/Notices.test.tsx
  */
+import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 
 export const NOTICE_HASH = "#notice";
 
-export type NoticeTag = "안내" | "업데이트" | "점검";
+export const NOTICE_TAGS = ["안내", "업데이트", "점검"] as const;
+export type NoticeTag = (typeof NOTICE_TAGS)[number];
+/** 서버 schemas/notice 와 같은 한도 */
+export const NOTICE_TITLE_MAX = 80;
+export const NOTICE_BODY_MAX = 2000;
 
 export interface Notice {
   id: string;
-  /** 올린 날(YYYY-MM-DD) */
+  /** 올린 날(YYYY-MM-DD · 한국 날짜) */
   date: string;
   tag: NoticeTag;
   title: string;
@@ -29,42 +34,8 @@ export interface Notice {
   pinned?: boolean;
 }
 
-export const NOTICES: readonly Notice[] = [
-  {
-    id: "pilot-terms",
-    date: "2026-12-11",
-    tag: "안내",
-    pinned: true,
-    title: "시범 운영 중입니다 — 결제 없이 쓰고, 수수료를 받지 않습니다",
-    body: [
-      "지금은 시범 운영 중이라 결제 없이 쓸 수 있습니다. 요금은 아직 정해지지 않았고, 정해지기 전에는 결제를 요구하지 않습니다.",
-      "PlaceOS 는 부동산 중개를 하지 않으며 중개보수 · 성사 수수료를 받지 않습니다. 계약은 건물주와 창업자가 직접 합니다.",
-    ],
-  },
-  {
-    id: "landing-signed-in",
-    date: "2026-12-11",
-    tag: "업데이트",
-    title: "로그인해도 첫 화면이 같습니다",
-    body: [
-      "구글 · 네이버 · 카카오 어느 계정으로 로그인해도 첫 화면은 로그인 전과 같은 소개 화면입니다.",
-      "로그인하면 위쪽 「로그인」 자리에 「내 정보」가, 「이미 계정이 있어요」 자리에 「이어서 하기」가 보입니다. 「이어서 하기」를 누르면 하던 곳으로 갑니다 — 건물주로 시작했다면 「내 건물」, 그 밖에는 홈입니다.",
-    ],
-  },
-  {
-    id: "notice-open",
-    date: "2026-12-11",
-    tag: "안내",
-    title: "공지사항을 엽니다",
-    body: [
-      "PlaceOS 의 바뀐 점과 점검 안내를 이곳에 올립니다.",
-      "궁금한 점은 고객센터의 자주 묻는 것을 보거나 이메일로 문의해 주세요.",
-    ],
-  },
-];
-
-/** 고정 공지가 먼저, 그다음 올린 날이 최근인 순서 — 같은 날이면 이 파일에 적은 순서(위가 먼저)를 지킨다. */
-export function sortedNotices(list: readonly Notice[] = NOTICES): Notice[] {
+/** 고정 공지가 먼저, 그다음 올린 날이 최근인 순서 — 같은 날이면 받은 순서(서버: 나중에 올린 것이 위)를 지킨다. */
+export function sortedNotices(list: readonly Notice[]): Notice[] {
   return list
     .map((n, i) => ({ n, i }))
     .sort((a, b) => Number(!!b.n.pinned) - Number(!!a.n.pinned) || b.n.date.localeCompare(a.n.date) || a.i - b.i)
@@ -74,4 +45,21 @@ export function sortedNotices(list: readonly Notice[] = NOTICES): Notice[] {
 /** 2026-12-11 → 2026.12.11 */
 export function formatNoticeDate(date: string): string {
   return date.split("-").join(".");
+}
+
+// 서버 services/notices.brokerage_wording_ok 와 같은 규칙 — 「중개」가 든 문장마다 같은 문장에 부정 표현이 있어야 한다.
+const SENTENCE = /[.!?。\n]+/;
+const NEGATION = ["않", "아니", "아닙"];
+const PLAN_WORD = /\bplan\b|플랜/i;
+
+export const BROKERAGE_RULE_MESSAGE = "「중개」는 「중개를 하지 않습니다」처럼 부정문으로만 쓸 수 있습니다(직거래 연결 규칙).";
+export const PLAN_HIDDEN_MESSAGE = "Plan 을 화면에서 숨긴 동안에는 공지에 Plan 을 쓰지 않습니다(2026-12-01 결정).";
+
+/** 저장 전 문구 검사 — 걸리면 그 이유 한 줄, 아니면 null. */
+export function noticeWordingProblem(...texts: string[]): string | null {
+  for (const text of texts) {
+    if (text.split(SENTENCE).some((s) => s.includes("중개") && !NEGATION.some((n) => s.includes(n)))) return BROKERAGE_RULE_MESSAGE;
+    if (!PLAN_ON_SCREEN && PLAN_WORD.test(text)) return PLAN_HIDDEN_MESSAGE;
+  }
+  return null;
 }

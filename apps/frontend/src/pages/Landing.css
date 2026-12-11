@@ -149,6 +149,11 @@
 .lp-notice-body { display: grid; gap: var(--space-sm); max-width: 48em; padding-bottom: var(--space-lg); color: var(--color-ink-2); }
 .lp .lp-notice-help { margin-top: var(--space-xl); color: var(--color-muted); }
 .lp-notice-help a { color: var(--color-accent); }
+/* 서버에서 읽는다(2026-12-11 · 쓰기는 관리자 · 운영자만) — 불러오는 중 · 못 불러옴(다시 불러오기) */
+.lp .lp-notice-error { display: grid; justify-items: start; gap: var(--space-md); margin-top: var(--space-xl); padding: var(--space-lg); border: 1px solid var(--color-rule); border-radius: var(--radius-control); color: var(--color-ink-2); }
+.lp-notice-retry { min-height: 44px; padding: var(--space-xs) var(--space-lg); border: 1px solid var(--color-ink); border-radius: var(--radius-control); background: var(--color-paper); color: var(--color-ink); font: inherit; font-size: var(--text-sm); font-weight: var(--fw-semibold); cursor: pointer; }
+.lp-notice-retry:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.lp-notice-retry:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 @media (max-width: 639px) {
  .lp-bar-row { flex-wrap: wrap; padding-block: var(--space-sm); }
  .lp-bar-actions { flex-wrap: wrap; column-gap: var(--space-md); }

@@ -89,3 +89,42 @@
   margin-top: var(--sp-2); padding: 6px var(--sp-3); font-size: var(--fs-caption); cursor: pointer;
   border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink);
 }
+
+/* ── 공지사항 칸 (2026-12-11 · AdminNotices.tsx) ─────────────────────────────────
+ * 쓰기 · 고치기 · 지우기는 관리자 토큰으로만(서버 /admin/notices). 폰에서도 쓰므로 한 줄씩 쌓는다. */
+.admin-notice-form fieldset {
+  display: grid; gap: var(--sp-3); min-width: 0; margin: 0 0 var(--sp-4); padding: var(--sp-3);
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+}
+.admin-notice-form fieldset:disabled { opacity: .6; }
+.admin-notice-form legend { padding: 0 4px; font-weight: var(--fw-semibold); }
+.admin-notice-form label { display: grid; gap: 4px; font-weight: var(--fw-semibold); }
+.admin-notice-form :is(input[type="text"], select, textarea) {
+  min-width: 0; padding: 7px 10px; font: inherit; font-weight: 400; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+}
+.admin-notice-form textarea { resize: vertical; line-height: 1.6; }
+.admin-notice-form label.admin-notice-check { display: flex; align-items: center; gap: 6px; }
+.admin-notice-count, .admin-notice-rule { margin: 0; font-size: 12px; font-weight: 400; color: var(--muted); }
+.admin-notice-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.admin-notice-actions button {
+  min-height: 36px; padding: 6px var(--sp-3); font-size: 13px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.admin-notice-actions button.is-primary { border-color: var(--ui-navy); background: var(--ui-navy); color: var(--on-accent); font-weight: var(--fw-bold); }
+.admin-notice-actions button:disabled { cursor: not-allowed; opacity: .5; }
+.admin-notice-ok {
+  padding: 10px var(--sp-3); border-radius: 8px; margin: 0 0 var(--sp-3);
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+}
+.admin-notice-sub { font-size: 13px; margin: 0 0 var(--sp-1); }
+.admin-notice-list { list-style: none; margin: 0; padding: 0; }
+.admin-notice-list li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) 0; border-top: 1px solid var(--line);
+}
+.admin-notice-list p { margin: 0; overflow-wrap: anywhere; }
+.admin-notice-title { font-weight: var(--fw-semibold); }
+@media (max-width: 480px) {
+  .admin-notice-list li { grid-template-columns: minmax(0, 1fr); }
+}

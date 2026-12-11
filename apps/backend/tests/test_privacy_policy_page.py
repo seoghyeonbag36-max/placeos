@@ -60,6 +60,8 @@ TABLE_TO_POLICY_WORD = {
     "direct_floor_plans": "층 배치도 사진",
     # 건물주에게 전하는 문서 — Proposal · Plan(2026-11-30 · models/direct.py)
     "direct_documents": "건물주에게 전한 문서",
+    # 공지사항(2026-12-11 · models/notice.py) — 개인정보가 없다(쓴 운영자 · 읽는 사람을 남기지 않는다)는 것을 처리방침이 말한다
+    "notices": "공지사항은 운영자가 쓰는 공지 글",
 }
 
 

@@ -1,3 +1,4 @@
+import AdminNotices from "./AdminNotices";
 import AdminVisitorFeedback from "./AdminVisitorFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -28,6 +29,8 @@ const SECTIONS = [
   { id: "admin-kpi2", label: "KPI② 성능" },
   { id: "admin-kpi3", label: "KPI③ 고객 검증" },
   { id: "admin-visitor-feedback", label: "방문자 의견" },
+  // 공지 쓰기 · 고치기 · 지우기는 여기서만(2026-12-11 「공지사항은 홈페이지 관리자, 운영자만 작성 가능하게끔」)
+  { id: "admin-notices", label: "공지사항" },
   { id: "admin-coverage", label: "지도 커버리지" },
 ] as const;
 
@@ -118,6 +121,7 @@ export default function AdminCoverage() {
       <AdminLatency request={panels} />
       <AdminKpi3 request={panels} />
       <AdminVisitorFeedback request={panels} />
+      <AdminNotices request={panels} />
 
       <h2 className="admin-kpi3-title" id="admin-coverage">지도 커버리지</h2>
       <p className="admin-cov-note">
