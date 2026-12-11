@@ -40,7 +40,6 @@ import { InquiryThread, Inbox } from "./screens/Inbox";
 import { OwnerHome, OwnerListing, OwnerNew } from "./screens/Owner";
 import { OwnerPlan, OwnerPlans, OwnerProposals } from "./screens/OwnerDocs";
 import { RoleGate } from "./screens/Role";
-import { loadRole } from "@/lib/role";
 import { Plans } from "./screens/Plans";
 import { MyBrief, OwnerBriefDetail, OwnerBriefs } from "./screens/Brief";
 import "./flow.css";
@@ -117,15 +116,14 @@ export default function FlowApp({ token }: { token: string | null }) {
   }, [state]);
 
   // 모르는 흐름 주소 → 홈. 단 이 앱이 맡지 않는 주소는 되감지 않는다 — 지도 탐색(#/explore)과 흐름 밖 해시(#login · #admin …),
-  // 그리고 로그인 전의 빈 해시(랜딩)는 App 이 가른다(App 이 흐름을 내는 빈 해시는 로그인했을 때뿐이다).
+  // 그리고 빈 해시(랜딩)는 App 이 가른다. 2026-12-11 부터 빈 해시는 로그인했어도 랜딩이다 — 여기서 홈(7판 R0: 건물주는 #/owner)으로
+  // 되감으면 로그인한 사람은 랜딩에 닿지 못한다(App 보다 이 앱이 새 주소를 먼저 보는 경우 · 아래 「왜」).
   // 왜: 브라우저가 낸 hashchange(탭의 <a href> · 주소창 · 뒤로가기)는 리스너 사이마다 렌더가 끼어(React 는 hashchange 를
   //   동기로 처리한다), 흐름을 주소로 바로 열어 이 앱의 리스너가 App 보다 먼저 등록돼 있으면 이 앱이 새 주소를 먼저 본다.
   //   그때 홈으로 되감으면 App 은 #/home 만 보게 된다 — 10-21 실측: 허브 탭 「지도」가 #/explore → #/home 으로 튕겨
   //   PPPP 네 화면이 열리지 않았다(PPPP 화면 보존 규칙 · src/ppppScreens.test.tsx).
-  const unknown = !route && (isFlowHash(hash) || (!!token && (hash === "" || hash === "#")));
-  // 빈 주소로 온 로그인한 건물주는 건물주 화면이 첫 화면이다(7판 R0 · 이 브라우저에 역할이 있을 때만). 모르는 흐름 주소는 늘 홈이다
-  const blank = hash === "" || hash === "#";
-  useEffect(() => { if (unknown) replace(blank && loadRole() === "owner" ? "/owner" : "/home"); }, [unknown, blank]);
+  const unknown = !route && isFlowHash(hash);
+  useEffect(() => { if (unknown) replace("/home"); }, [unknown]);
 
   // 「이어서」가 갈 마지막 화면 — 허브는 빼고 기록한다(렌더 중 파생 상태 갱신: 이펙트 안 setState 를 피한다)
   const [seenPath, setSeenPath] = useState<string | null>(null);

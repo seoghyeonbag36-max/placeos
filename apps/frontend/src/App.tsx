@@ -132,7 +132,7 @@ const NAV: { key: View; label: string; icon: JSX.Element; track: TrackKey }[] = 
 ];
 
 /** 지도 탐색이 여는 해시(2026-10-13 · 화면설계서 5판 §10). 계정 창을 닫으면 여기로 돌아온다 — 해시를 비우면
- *  로그인한 사용자는 홈(흐름)으로 간다.
+ *  랜딩으로 간다(2026-12-11 부터 로그인했어도 · 그전엔 홈(흐름)).
  *  ⛔ PPPP 세 구현 화면의 입구다. 흐름의 「지도」 진입로(허브 탭 · 상권 소개 · 빈 자리 목록)는 늘 여기로 온다
  *  (2026-10-21 PPPP 화면 보존 규칙).
  *  2026-10-24: 홈이 트랙·상권·건물을 쿼리로 실어 올 수 있다(`#/explore?track=page&…` — flow/route.explorePath).
@@ -371,7 +371,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     setHash(`#${screen}`);
   }, []);
   const closeAccount = useCallback(() => {
-    // 해시를 비우면 로그인한 사용자는 홈(흐름)으로 간다 — 보던 지도로 돌아오게 지도 탐색 해시를 둔다
+    // 해시를 비우면 랜딩으로 간다(2026-12-11 부터 로그인했어도) — 보던 지도로 돌아오게 지도 탐색 해시를 둔다
     window.history.replaceState(null, "", window.location.pathname + window.location.search + EXPLORE_HASH);
     setHash(EXPLORE_HASH);
   }, []);
@@ -510,6 +510,12 @@ function anonymousBusiness(): BusinessState {
  *  방금 쓰던 사람이 로그인 화면이 아니라 소개 페이지를 만난다(그전에는 늘 Home 이었다). */
 const AUTH_HASHES = new Set(["#login", "#signup", "#account", "#feedback"]);
 
+/** 로그인했어도 랜딩을 내는 해시 — 빈 주소와 랜딩의 같은 쪽 앵커(#how · #owners).
+ *  2026-12-11 사용자 지시 「구글, 네이버, 카카오로 로그인 했을때도 사진과 같은 화면이 나올 수 있도록 홈화면 설정 변경」 —
+ *  그전(5판 2026-10-13)엔 로그인한 사람이 해시 없이 오면 홈(흐름 · 7판부터 건물주는 #/owner)이 첫 화면이었고,
+ *  랜딩 앵커는 지도 작업 화면으로 튕겼다 → docs/decision-landing-home-signed-in-2026-12-11.md */
+const LANDING_HASHES = new Set(["", "#", "#how", "#owners"]);
+
 /** 계정이 바뀌면 작업 화면을 다시 마운트한다. */
 function AppContent() {
   const [socialCallback, setSocialCallback] = useState(hasSocialCallback);
@@ -531,6 +537,9 @@ function AppContent() {
   useEffect(() => {
     const changed = () => {
       setSocialCallback(false); setWorkspace(null); setError("");
+      // 로그인 직전에 주소를 replaceState 로 바꾸는 길이 있다(소셜 callback 이 「돌아갈 흐름 주소」를 놓는다) — hashchange 가 없어도
+      // 지금 주소로 다시 가른다. 그전엔 흐름이 빈 해시를 맡아 실제 주소를 읽었지만, 빈 해시는 이제 로그인해도 랜딩이다(2026-12-11)
+      setHash(window.location.hash);
       const next = loadToken();
       setToken((prev) => {
         // 계정이 바뀌거나 로그아웃하면 이 브라우저의 흐름 답을 지운다 — 공용 PC 에서 다음 사람이 앞사람의 금액·아이템을
@@ -543,10 +552,13 @@ function AppContent() {
     return () => window.removeEventListener(SESSION_CHANGED_EVENT, changed);
   }, []);
   // 5판(2026-10-13): 「#/」 로 시작하는 해시는 질문 흐름(FlowApp)이다 — 로그인 없이 끝까지 간다. 지도 탐색(#/explore)만 종전 화면이다.
-  // 로그인한 사용자가 해시 없이 오면 홈(흐름)이 첫 화면이다. 그 밖의 해시(#admin · #board · 계정 창)는 종전대로 지도 위에서 연다.
+  // 2026-12-11: 해시 없이(또는 랜딩 앵커로) 오면 로그인했어도 랜딩이 첫 화면이다(LANDING_HASHES — 구글 · 네이버 · 카카오 모두).
+  //   로그인한 사람의 랜딩은 「로그인」 대신 「내 정보」, 「이미 계정이 있어요」 대신 「이어서 하기」(건물주 #/owner · 그 밖 #/home)다.
+  // 그 밖의 해시(#admin · #board · 계정 창)는 종전대로 지도 위에서 연다.
   const explore = isExploreHash(hash);
-  const flowView = !socialCallback && ((isFlowHash(hash) && !explore) || (!!token && (hash === "" || hash === "#")));
-  const needWorkspace = !!token && !flowView && hash !== "#help";
+  const flowView = !socialCallback && isFlowHash(hash) && !explore;
+  const landingView = !socialCallback && !!token && LANDING_HASHES.has(hash);
+  const needWorkspace = !!token && !flowView && !landingView && hash !== "#help";
   useEffect(() => {
     if (!token || !needWorkspace) return;
     let alive = true;
@@ -565,6 +577,7 @@ function AppContent() {
     if (adminHash) return <AdminCoverage />;
     return AUTH_HASHES.has(hash) ? <Home /> : <Landing />;
   }
+  if (landingView) return <Landing signedIn />;
   if (!workspace) return <main className="acct"><h1>PlaceOS</h1><p role="status">{error || "내 사업 정보 불러오는 중…"}</p>
     {error && <Button onClick={() => { setError(""); setRetry((n) => n + 1); }}>다시 시도</Button>}
     <Button variant="ghost" onClick={clearToken}>로그인 화면으로</Button></main>;

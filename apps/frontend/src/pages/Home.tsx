@@ -23,7 +23,8 @@ export default function Home() {
     return () => { alive = false; };
   }, []);
   // 해시가 화면을 고른다(2026-10-08 — 랜딩의 CTA 가 `#signup` · `#login`). 이미 열려 있는 동안 주소창에서 해시만
-  // 바뀌어도(새로고침 없이) 따라간다. 화면 안의 전환(go)은 replaceState 라 이 이벤트를 내지 않는다.
+  // 바뀌어도(새로고침 없이) 따라간다. 화면 안의 로그인 ↔ 가입 전환(go)은 replaceState 라 이 이벤트를 내지 않는다
+  // (로그인 · 가입을 마친 「account」만 이벤트를 낸다 — 아래 go).
   useEffect(() => {
     const onHash = () => {
       const h = window.location.hash;
@@ -38,7 +39,10 @@ export default function Home() {
       setScreen(next);
       window.history.replaceState(null, "", `#${next}`);
     } else {
+      // 로그인 · 가입이 끝났다(「account」) — 해시를 비우고 App 에 알린다: 로그인한 사람의 첫 화면도 랜딩이다(2026-12-11 · App.tsx LANDING_HASHES).
+      // 그전엔 이벤트 없이 비워 App 이 옛 해시(#login)를 쥔 채 지도 작업 화면을 냈다 — 구글만 그랬다(네이버 · 카카오는 callback 이 흐름 홈을 냈다)
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
     }
   };
   return <main className="acct home">
