@@ -2,6 +2,7 @@
 
 // 타입만 가져온다(런타임 순환 없음) — 정의는 clientTiming.ts 에 둔다(백엔드 드리프트 테스트가 거기서 읽는다).
 import type { ClientMetric } from "@/lib/clientTiming";
+import type { Notice, NoticeTag } from "@/lib/notices";
 import { clearToken, loadToken } from "@/lib/session";
 import { isSiteCity, isSiteRankGroup, isSiteSido } from "@/lib/siteScope";
 
@@ -1173,15 +1174,17 @@ export interface ApiKeyInfo { id: string; name: string; created_at: string; revo
 /** 발급 응답(ApiKeyCreatedResponse). `key` 는 이 응답에서만 볼 수 있고 서버에도 남지 않는다 */
 export interface ApiKeyCreated extends ApiKeyInfo { key: string }
 
-/** 계정층 요청 — 토큰을 **인자로** 받아 싣고, 실패를 `ApiError` 로 던진다(401 에 물러나지 않는다). */
+/** 계정층 요청 — 토큰을 **인자로** 받아 싣고, 실패를 `ApiError` 로 던진다(401 에 물러나지 않는다).
+ *  `adminToken` 은 관리자 · 운영자 쓰기(`/admin/*` · `X-Admin-Token`)에만 싣는다 — 계정 토큰과 따로다. 204 는 본문 없이 끝난다. */
 async function accountRequest<T>(
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
-  opt: { body?: unknown; token?: string; signal?: AbortSignal } = {},
+  opt: { body?: unknown; token?: string; adminToken?: string; signal?: AbortSignal } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {};
   if (opt.body !== undefined) headers["Content-Type"] = "application/json";
   if (opt.token) headers.Authorization = `Bearer ${opt.token}`;
+  if (opt.adminToken) headers["X-Admin-Token"] = opt.adminToken;
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
@@ -1199,6 +1202,7 @@ async function accountRequest<T>(
     } catch { /* 본문이 JSON 이 아니면 상태 코드만으로 문구를 고른다 */ }
     throw new ApiError(res.status, detail, `API ${path} failed: ${res.status}`);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -1509,6 +1513,24 @@ export async function visitorFeedbackAdmin(token: string, id?: string, status?: 
   const data = await res.json() as VisitorFeedbackRecord | VisitorFeedbackRecord[];
   return Array.isArray(data) ? data : [data];
 }
+
+/* ===== 공지사항(2026-12-11) — 읽기는 누구나, 쓰기 · 고치기 · 지우기는 관리자 · 운영자만 ===== */
+
+/** GET /notices — 로그인 없이 · 계정 토큰을 싣지 않는다(분석 사용이 아니라 계측도 없다).
+ *  `source` "seed" = 공지 표(DB 마이그레이션 e1f2a3b4c5d6)가 아직 없어 서버가 기본 공지를 준 상태 — 그동안 쓰기는 503 「준비 중」. */
+export interface NoticeListResponse { items: Notice[]; source: "db" | "seed" }
+/** 관리자 쓰기 입력 — 본문은 줄을 바꾸면 문단이 나뉜다. 올린 날은 서버가 정한다(한국 날짜 · 고쳐도 그대로). */
+export interface NoticeInput { tag: NoticeTag; title: string; body: string; pinned: boolean }
+
+export const listNotices = (signal?: AbortSignal) =>
+  accountRequest<NoticeListResponse>("GET", "/notices", { signal });
+/** 403 토큰 불일치 · 422 입력(「중개」는 부정문만 — detail 문자열) · 429 토큰 시도 과다 · 503 공지 표 없음(「준비 중」) */
+export const createNotice = (adminToken: string, body: NoticeInput) =>
+  accountRequest<Notice>("POST", "/admin/notices", { adminToken, body });
+export const updateNotice = (adminToken: string, id: string, body: Partial<NoticeInput>) =>
+  accountRequest<Notice>("PATCH", `/admin/notices/${encodeURIComponent(id)}`, { adminToken, body });
+export const deleteNotice = (adminToken: string, id: string) =>
+  accountRequest<void>("DELETE", `/admin/notices/${encodeURIComponent(id)}`, { adminToken });
 
 /* ===== 2026-11 리뉴얼 새 경로 ===== */
 

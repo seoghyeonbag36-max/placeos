@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import track_access
 from app.api.v1 import (
     admin, ai, auth, benchmark, buildings, corridors, direct, districts, feedback, founder, heatmap, metrics,
-    travel, use_check, visitor_feedback,
+    notices, travel, use_check, visitor_feedback,
 )
 
 # 분석 API 공통 — 자격증명이 오면 신원을 밝히고 사용량을 남긴다(익명은 그대로 통과).
@@ -45,6 +45,10 @@ api_router.include_router(feedback.router, prefix="/feedback", tags=["feedback"]
 # 건물주 활동이 창업자 파일럿 KPI③ W4 「분석 접근」으로 세지면 판정이 오염된다 → docs/decision-owner-direct-matching-2026-11-18.md
 api_router.include_router(direct.public_router, prefix="/direct", tags=["direct"], dependencies=_tracked)
 api_router.include_router(direct.account_router, prefix="/direct", tags=["direct"])
+
+# 공지사항(2026-12-11) — 읽기는 누구나(계측 없음 · 분석 사용이 아니다), 쓰기는 관리자 · 운영자만(/admin/notices · require_admin).
+api_router.include_router(notices.router, prefix="/notices", tags=["notices"])
+api_router.include_router(notices.admin_router, prefix="/admin/notices", tags=["admin"])
 
 # 방문자 의견은 분석 사용량과 별도로 접수한다.
 api_router.include_router(visitor_feedback.router, prefix="/visitor-feedback", tags=["visitor-feedback"])
