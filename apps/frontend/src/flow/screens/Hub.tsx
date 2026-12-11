@@ -54,7 +54,8 @@ const KIND_LABEL: Record<string, string> = { space: "후보 자리", posting: "�
 function SavedList({ items, limit, onRemove }: { items: SavedResult[]; limit?: number; onRemove?: (id: string) => void }) {
   const { update } = useFlow();
   const shown = limit ? items.slice(0, limit) : items;
-  if (!shown.length) return <p className="fl-note">아직 저장한 것이 없어요. 빈 자리의 ♡ 나 결과 화면의 「저장」을 눌러 모아 두세요.</p>;
+  // 2026-12-11 사용자 지시: 이 안내 문장의 빈 하트(♡) 모양을 뺐다 — 빈 자리의 하트 버튼 자체는 그대로다
+  if (!shown.length) return <p className="fl-note">아직 저장한 것이 없어요. 빈 자리나 결과 화면에서 저장해 모아 두세요.</p>;
   return (
     <RowList label="저장한 것">
       {shown.map((r) => {

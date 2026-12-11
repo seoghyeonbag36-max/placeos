@@ -816,6 +816,17 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(window.location.hash).toBe("#/districts");
   });
 
+  it("홈 「저장한 것」이 비었을 때 안내 문장에 빈 하트(♡) 모양이 없다(2026-12-11 사용자 지시)", async () => {
+    stub([{ match: /\/auth\/results$/, body: [] }]);
+    saveToken("tok");
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu" }));
+    open("/home");
+    render(<FlowApp token="tok" />);
+    const note = await screen.findByText(/아직 저장한 것이 없어요/);
+    expect(note.textContent).toBe("아직 저장한 것이 없어요. 빈 자리나 결과 화면에서 저장해 모아 두세요.");
+    expect(note.textContent).not.toMatch(/[♡♥]/);
+  });
+
   it("홈 — 보는 상권과 저장한 자리의 상권이 두 곳 이상이면 「상권 나란히 보기」로 한 번에 견준다(10-24)", async () => {
     stub([{ match: /\/auth\/results$/, body: [
       { id: "r1", kind: "space", title: "G1 건물 1층", districtId: "garosugil", payload: { spaceId: "vfu-G1-1" }, createdAt: "2026-10-21T00:00:00Z" },
