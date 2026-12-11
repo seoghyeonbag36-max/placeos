@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
+import { NOTICE_HASH } from "@/lib/notices";
 import "./Landing.css";
 
 const FAQ: { q: string; a: JSX.Element | string }[] = [
@@ -32,7 +33,10 @@ export default function Help() {
           <a className="lp-logo" href="#" aria-label="PlaceOS 처음으로">
             <span className="lp-logo-mark" aria-hidden>P</span><span>PlaceOS</span>
           </a>
-          <a className="lp-textlink" href="#">처음으로</a>
+          <nav className="lp-bar-actions" aria-label="이용 안내">
+            <a className="lp-textlink" href={NOTICE_HASH}>공지사항</a>
+            <a className="lp-textlink" href="#">처음으로</a>
+          </nav>
         </div>
       </header>
       <main className="lp-wrap lp-help">
