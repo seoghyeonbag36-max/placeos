@@ -31,6 +31,7 @@ import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
 import { PLAN_ON_SCREEN, stepCountWord, visibleTracks } from "@/lib/screenFlags";
 import { loadRole } from "@/lib/role";
 import { NOTICE_HASH } from "@/lib/notices";
+import { QNA_HASH } from "@/lib/qna";
 import "./Landing.css";
 
 // 이 탭의 범위(서울 기본 · 고양·파주 전용 — lib/siteScope)가 말하는 지역 이름과 거점 수. 모듈이 불릴 때 한 번 정해진다.
@@ -109,6 +110,8 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <a className="lp-textlink" href="#help">고객센터</a>
             {/* 2026-12-11 사용자 지시 「고객센터란 옆에 공지사항란 설정」 — 공지는 lib/notices 한 곳 */}
             <a className="lp-textlink" href={NOTICE_HASH}>공지사항</a>
+            {/* 2026-12-11 사용자 지시 「맨 처음화면 공지사항란 옆에 Q&A 게시판」 — 질문은 로그인한 사람 · 답변은 운영자(lib/qna) */}
+            <a className="lp-textlink" href={QNA_HASH}>Q&amp;A</a>
             {signedIn
               ? <a className="lp-textlink" href="#/me">내 정보</a>
               : <a className="lp-textlink" href="#login">로그인</a>}
@@ -255,6 +258,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             {" "}
             <a href="#help">자주 묻는 것 · 고객센터</a>
             <a href={NOTICE_HASH}>공지사항</a>
+            <a href={QNA_HASH}>Q&amp;A 게시판</a>
             {SITE_SCOPE_KEY !== "seoul" && <a href={scopeHref("seoul")}>서울 상권 보기</a>}
             <a href="mailto:seoghyeonbag36@gmail.com">문의</a>
           </p>

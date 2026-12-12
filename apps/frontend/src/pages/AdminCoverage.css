@@ -128,3 +128,18 @@
 @media (max-width: 480px) {
   .admin-notice-list li { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── Q&A 칸 (2026-12-11 · AdminQna.tsx) ──────────────────────────────────────────
+ * 답변 달기 · 고치기 · 질문 지우기는 관리자 토큰으로만(서버 /admin/qna). 공지 칸의 단추 · 글자 크기를 같이 쓴다. */
+.admin-qna-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.admin-qna-head .admin-notice-sub { margin: 0; }
+.admin-qna-check { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: var(--fw-semibold); }
+.admin-qna-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
+.admin-qna-list > li { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.admin-qna-list p { margin: 0; overflow-wrap: anywhere; }
+.admin-qna-body { display: grid; gap: 4px; padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--line); color: var(--ink); }
+.admin-qna-answer { display: grid; gap: 4px; font-weight: var(--fw-semibold); }
+.admin-qna-answer textarea {
+  min-width: 0; padding: 7px 10px; font: inherit; font-weight: 400; line-height: 1.6; color: var(--ink); resize: vertical;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+}

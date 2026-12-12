@@ -7,6 +7,7 @@ import {
 } from "@/lib/notices";
 import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 import { clearToken, saveToken } from "@/lib/session";
+import { QNA_HASH } from "@/lib/qna";
 import { installFetchStub } from "@/test/fetchStub";
 
 vi.mock("@/lib/api", async (original) => ({
@@ -34,11 +35,13 @@ describe("공지사항(2026-12-11 「고객센터란 옆에 공지사항란 설�
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const api = installFetchStub([{ match: NOTICES_ROUTE, body: { items: ITEMS, source: "db" } }]);
     render(<App />);
-    expect(barLinks().slice(0, 3)).toEqual([["고객센터", "#help"], ["공지사항", NOTICE_HASH], ["로그인", "#login"]]);
-    // 꼬리말도 「자주 묻는 것 · 고객센터」 바로 옆
+    // 같은 날 「맨 처음화면 공지사항란 옆에 Q&A 게시판」 — 공지사항 바로 다음이 Q&A
+    expect(barLinks().slice(0, 4)).toEqual([["고객센터", "#help"], ["공지사항", NOTICE_HASH], ["Q&A", QNA_HASH], ["로그인", "#login"]]);
+    // 꼬리말도 「자주 묻는 것 · 고객센터」 바로 옆(그다음이 Q&A 게시판)
     const foot = screen.getByRole("contentinfo");
     const footNames = within(foot).getAllByRole("link").map((a) => a.textContent);
     expect(footNames[footNames.indexOf("자주 묻는 것 · 고객센터") + 1]).toBe("공지사항");
+    expect(footNames[footNames.indexOf("자주 묻는 것 · 고객센터") + 2]).toBe("Q&A 게시판");
 
     go(NOTICE_HASH);
     expect(await screen.findByRole("heading", { level: 1, name: "공지사항" })).toBeTruthy();
@@ -64,12 +67,12 @@ describe("공지사항(2026-12-11 「고객센터란 옆에 공지사항란 설�
     expect(getBusinessWorkspace).not.toHaveBeenCalled();
   });
 
-  it("로그인했어도 머리 순서는 고객센터 · 공지사항 · 내 정보이고, 공지 목록에 계정 토큰을 싣지 않으며 계정 API 를 부르지 않는다 · 고객센터와 서로 오간다", async () => {
+  it("로그인했어도 머리 순서는 고객센터 · 공지사항 · Q&A · 내 정보이고, 공지 목록에 계정 토큰을 싣지 않으며 계정 API 를 부르지 않는다 · 고객센터와 서로 오간다", async () => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const api = installFetchStub([{ match: NOTICES_ROUTE, body: { items: ITEMS, source: "db" } }]);
     saveToken("tok");
     render(<App />);
-    expect(barLinks().slice(0, 3)).toEqual([["고객센터", "#help"], ["공지사항", NOTICE_HASH], ["내 정보", "#/me"]]);
+    expect(barLinks().slice(0, 4)).toEqual([["고객센터", "#help"], ["공지사항", NOTICE_HASH], ["Q&A", QNA_HASH], ["내 정보", "#/me"]]);
     go(NOTICE_HASH);
     expect(await screen.findByRole("heading", { level: 1, name: "공지사항" })).toBeTruthy();
     await screen.findByRole("list", { name: "공지 목록" });

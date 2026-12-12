@@ -1,4 +1,5 @@
 import AdminNotices from "./AdminNotices";
+import AdminQna from "./AdminQna";
 import AdminVisitorFeedback from "./AdminVisitorFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -31,6 +32,8 @@ const SECTIONS = [
   { id: "admin-visitor-feedback", label: "방문자 의견" },
   // 공지 쓰기 · 고치기 · 지우기는 여기서만(2026-12-11 「공지사항은 홈페이지 관리자, 운영자만 작성 가능하게끔」)
   { id: "admin-notices", label: "공지사항" },
+  // Q&A 답변 달기 · 고치기 · 질문 지우기도 여기서만(같은 날 「이메일로 문의하기 말고 Q&A 게시판에 문의하기로」)
+  { id: "admin-qna", label: "Q&A" },
   { id: "admin-coverage", label: "지도 커버리지" },
 ] as const;
 
@@ -122,6 +125,7 @@ export default function AdminCoverage() {
       <AdminKpi3 request={panels} />
       <AdminVisitorFeedback request={panels} />
       <AdminNotices request={panels} />
+      <AdminQna request={panels} />
 
       <h2 className="admin-kpi3-title" id="admin-coverage">지도 커버리지</h2>
       <p className="admin-cov-note">

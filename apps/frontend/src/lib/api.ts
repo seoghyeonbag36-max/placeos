@@ -3,6 +3,7 @@
 // 타입만 가져온다(런타임 순환 없음) — 정의는 clientTiming.ts 에 둔다(백엔드 드리프트 테스트가 거기서 읽는다).
 import type { ClientMetric } from "@/lib/clientTiming";
 import type { Notice, NoticeTag } from "@/lib/notices";
+import type { QnaAdminList, QnaAdminQuestion, QnaList, QnaQuestion } from "@/lib/qna";
 import { clearToken, loadToken } from "@/lib/session";
 import { isSiteCity, isSiteRankGroup, isSiteSido } from "@/lib/siteScope";
 
@@ -1177,7 +1178,7 @@ export interface ApiKeyCreated extends ApiKeyInfo { key: string }
 /** 계정층 요청 — 토큰을 **인자로** 받아 싣고, 실패를 `ApiError` 로 던진다(401 에 물러나지 않는다).
  *  `adminToken` 은 관리자 · 운영자 쓰기(`/admin/*` · `X-Admin-Token`)에만 싣는다 — 계정 토큰과 따로다. 204 는 본문 없이 끝난다. */
 async function accountRequest<T>(
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   opt: { body?: unknown; token?: string; adminToken?: string; signal?: AbortSignal } = {},
 ): Promise<T> {
@@ -1531,6 +1532,36 @@ export const updateNotice = (adminToken: string, id: string, body: Partial<Notic
   accountRequest<Notice>("PATCH", `/admin/notices/${encodeURIComponent(id)}`, { adminToken, body });
 export const deleteNotice = (adminToken: string, id: string) =>
   accountRequest<void>("DELETE", `/admin/notices/${encodeURIComponent(id)}`, { adminToken });
+
+/* ===== Q&A 게시판(2026-12-11) — 읽기는 누구나, 질문은 로그인한 사람, 답변은 관리자 · 운영자만 ===== */
+
+/** GET /qna — 로그인 없이 읽는다. 토큰을 실으면 「내 질문」 표시와 내 비밀글 제목이 온다(잘못된 토큰은 401 — 화면이 토큰을 지우고 다시 읽는다).
+ *  `ready` false = 게시판 표(DB 마이그레이션 f2a3b4c5d6e7)가 아직 없다 — 그동안 쓰기는 503 「준비 중」. 분석 사용이 아니라 계측도 없다. */
+export const listQna = (opt: { token?: string | null; page?: number; mine?: boolean; signal?: AbortSignal } = {}) => {
+  const q = new URLSearchParams();
+  if (opt.page && opt.page > 1) q.set("page", String(opt.page));
+  if (opt.mine) q.set("mine", "true");
+  const qs = q.toString();
+  return accountRequest<QnaList>("GET", `/qna${qs ? `?${qs}` : ""}`, { token: opt.token ?? undefined, signal: opt.signal });
+};
+/** 질문 하나 — 403 남의 비밀글 · 404 없음 · 503 준비 중 */
+export const getQnaQuestion = (id: string, token?: string | null, signal?: AbortSignal) =>
+  accountRequest<QnaQuestion>("GET", `/qna/${encodeURIComponent(id)}`, { token: token ?? undefined, signal });
+/** 질문 쓰기(로그인) — 401 로그인 끝남 · 422 입력 · 429 하루 한도 · 503 준비 중 */
+export const askQna = (token: string, body: { title: string; body: string; secret: boolean }) =>
+  accountRequest<QnaQuestion>("POST", "/qna", { token, body });
+/** 내 질문 지우기 — 403 남의 글 · 404 없음 */
+export const deleteMyQnaQuestion = (token: string, id: string) =>
+  accountRequest<void>("DELETE", `/qna/${encodeURIComponent(id)}`, { token });
+/** 관리자 — 전체 목록(비밀글 포함 · 답변 대기가 먼저). 403 토큰 불일치 · 429 토큰 시도 과다 */
+export const listQnaAdmin = (adminToken: string, signal?: AbortSignal) =>
+  accountRequest<QnaAdminList>("GET", "/admin/qna", { adminToken, signal });
+/** 관리자 — 답변 달기 · 고치기. 422 「중개」는 부정문만(detail 문자열) · 404 없음 · 503 준비 중 */
+export const answerQna = (adminToken: string, id: string, answer: string) =>
+  accountRequest<QnaAdminQuestion>("PUT", `/admin/qna/${encodeURIComponent(id)}/answer`, { adminToken, body: { answer } });
+/** 관리자 — 질문 지우기(관계없는 글 · 개인정보가 담긴 글) */
+export const deleteQnaAdmin = (adminToken: string, id: string) =>
+  accountRequest<void>("DELETE", `/admin/qna/${encodeURIComponent(id)}`, { adminToken });
 
 /* ===== 2026-11 리뉴얼 새 경로 ===== */
 

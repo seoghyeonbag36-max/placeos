@@ -247,6 +247,10 @@ def delete_account(db: Session, user: User) -> None:
         db.execute(update(PurchaseIntent).where(PurchaseIntent.user_id == uid)
                    .values(user_id=None, depositor_name=""))
 
+    # Q&A 게시판(2026-12-11) — 내가 쓴 질문과 거기 달린 답변. 표가 없는 DB 에서는 건너뛴다(마이그레이션은 수동)
+    from app.services.qna import remove_for_user as remove_qna_questions
+
+    remove_qna_questions(db, uid)
     db.execute(delete(Campaign).where(Campaign.user_id == uid))
     db.execute(delete(BusinessWorkspace).where(BusinessWorkspace.user_id == uid))
     db.execute(delete(PilotFeedback).where(PilotFeedback.user_id == uid))

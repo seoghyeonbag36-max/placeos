@@ -162,14 +162,14 @@ describe("AdminCoverage — #admin 이 KPI② 도 같은 토큰으로 부른다"
     expect(calls[0].headers["X-Admin-Token"]).toBe("good");
   });
 
-  it("섹션 내비는 다섯 칸 이름을 갖고(공지사항 칸 2026-12-11), 해시(#admin)를 건드리지 않는다", () => {
+  it("섹션 내비는 여섯 칸 이름을 갖고(공지사항 · Q&A 칸 2026-12-11), 해시(#admin)를 건드리지 않는다", () => {
     window.location.hash = "#admin";
     render(<AdminCoverage />);
     const nav = screen.getByRole("navigation", { name: "관리자 섹션" });
     expect(within(nav).getAllByRole("button").map((b) => b.textContent))
-      .toEqual(["KPI② 성능", "KPI③ 고객 검증", "방문자 의견", "공지사항", "지도 커버리지"]);
+      .toEqual(["KPI② 성능", "KPI③ 고객 검증", "방문자 의견", "공지사항", "Q&A", "지도 커버리지"]);
     // 내비의 칸마다 그 id 를 가진 칸이 화면에 있다
-    for (const id of ["admin-kpi2", "admin-kpi3", "admin-visitor-feedback", "admin-notices", "admin-coverage"]) {
+    for (const id of ["admin-kpi2", "admin-kpi3", "admin-visitor-feedback", "admin-notices", "admin-qna", "admin-coverage"]) {
       expect(document.getElementById(id), id).not.toBeNull();
     }
     fireEvent.click(within(nav).getByRole("button", { name: "KPI③ 고객 검증" }));
