@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { listNotices } from "@/lib/api";
 import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
 import { formatNoticeDate, sortedNotices, type Notice } from "@/lib/notices";
+import { QNA_HASH } from "@/lib/qna";
 import "./Landing.css";
 
 /**
@@ -36,6 +37,7 @@ export default function Notices() {
           </a>
           <nav className="lp-bar-actions" aria-label="이용 안내">
             <a className="lp-textlink" href="#help">고객센터</a>
+            <a className="lp-textlink" href={QNA_HASH}>Q&amp;A</a>
             <a className="lp-textlink" href="#">처음으로</a>
           </nav>
         </div>
@@ -69,7 +71,7 @@ export default function Notices() {
             ))}
           </ul>
         ) : <p className="lp-sub">아직 올라온 공지가 없습니다.</p>}
-        <p className="lp-notice-help">찾는 내용이 없으면 <a href="#help">고객센터</a>에서 자주 묻는 것을 보거나 이메일로 문의해 주세요.</p>
+        <p className="lp-notice-help">찾는 내용이 없으면 <a href="#help">고객센터</a>에서 자주 묻는 것을 보거나 <a href={QNA_HASH}>Q&amp;A 게시판</a>에 물어 주세요.</p>
       </main>
       <footer className="lp-foot">
         <div className="lp-wrap lp-foot-row">

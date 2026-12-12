@@ -55,10 +55,15 @@ const PLAN_WORD = /\bplan\b|플랜/i;
 export const BROKERAGE_RULE_MESSAGE = "「중개」는 「중개를 하지 않습니다」처럼 부정문으로만 쓸 수 있습니다(직거래 연결 규칙).";
 export const PLAN_HIDDEN_MESSAGE = "Plan 을 화면에서 숨긴 동안에는 공지에 Plan 을 쓰지 않습니다(2026-12-01 결정).";
 
+/** 「중개」가 든 문장마다 부정 표현이 있나 — 공지와 Q&A 답변(lib/qna)이 같이 쓴다(서버도 같은 판정). */
+export function brokerageWordingOk(text: string): boolean {
+  return !text.split(SENTENCE).some((s) => s.includes("중개") && !NEGATION.some((n) => s.includes(n)));
+}
+
 /** 저장 전 문구 검사 — 걸리면 그 이유 한 줄, 아니면 null. */
 export function noticeWordingProblem(...texts: string[]): string | null {
   for (const text of texts) {
-    if (text.split(SENTENCE).some((s) => s.includes("중개") && !NEGATION.some((n) => s.includes(n)))) return BROKERAGE_RULE_MESSAGE;
+    if (!brokerageWordingOk(text)) return BROKERAGE_RULE_MESSAGE;
     if (!PLAN_ON_SCREEN && PLAN_WORD.test(text)) return PLAN_HIDDEN_MESSAGE;
   }
   return null;

@@ -4,6 +4,7 @@ import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
 import { getAuthProviders } from "@/lib/api";
 import type { AuthProviders } from "@/lib/api";
 import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
+import { takeQnaReturn } from "@/lib/qna";
 import "./Account.css";
 
 const Login = lazy(() => import("./Login"));
@@ -41,7 +42,8 @@ export default function Home() {
     } else {
       // 로그인 · 가입이 끝났다(「account」) — 해시를 비우고 App 에 알린다: 로그인한 사람의 첫 화면도 랜딩이다(2026-12-11 · App.tsx LANDING_HASHES).
       // 그전엔 이벤트 없이 비워 App 이 옛 해시(#login)를 쥔 채 지도 작업 화면을 냈다 — 구글만 그랬다(네이버 · 카카오는 callback 이 흐름 홈을 냈다)
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      // Q&A 게시판의 「로그인하고 질문하기」로 왔으면 그 화면으로 돌아간다(2026-12-11 · lib/qna.rememberQnaReturn)
+      window.history.replaceState(null, "", window.location.pathname + window.location.search + (takeQnaReturn() ?? ""));
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     }
   };

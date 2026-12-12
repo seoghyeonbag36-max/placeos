@@ -7,7 +7,9 @@ import { hasSocialCallback } from "@/lib/socialLogin";
 import Landing from "@/pages/Landing";
 import Help from "@/pages/Help";
 import Notices from "@/pages/Notices";
+import Qna from "@/pages/Qna";
 import { NOTICE_HASH } from "@/lib/notices";
+import { isQnaHash } from "@/lib/qna";
 import { IconDoc, IconFeedback, IconKey, IconPin, IconSpark, IconUser } from "@/components/TrackIcons";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ExploreStepHeader } from "@/components/ExploreStep";
@@ -560,8 +562,10 @@ function AppContent() {
   const explore = isExploreHash(hash);
   const flowView = !socialCallback && isFlowHash(hash) && !explore;
   const landingView = !socialCallback && !!token && LANDING_HASHES.has(hash);
-  // 고객센터(#help) · 공지사항(#notice · 2026-12-11)은 로그인과 상관없이 같은 읽기 화면이다 — 계정 API 를 부르지 않는다
-  const readPage = hash === "#help" || hash === NOTICE_HASH;
+  // 고객센터(#help) · 공지사항(#notice · 2026-12-11)은 로그인과 상관없이 같은 읽기 화면이다 — 계정 API 를 부르지 않는다.
+  // Q&A 게시판(#qna · 같은 날)도 같은 껍데기다 — 로그인했으면 토큰만 넘겨 「내 질문」 · 질문 쓰기에 쓰고, 작업 공간(내 사업)은 부르지 않는다
+  const qnaPage = isQnaHash(hash);
+  const readPage = hash === "#help" || hash === NOTICE_HASH || qnaPage;
   const needWorkspace = !!token && !flowView && !landingView && !readPage;
   useEffect(() => {
     if (!token || !needWorkspace) return;
@@ -576,6 +580,7 @@ function AppContent() {
   if (socialCallback) return <SocialCallback />;
   if (hash === "#help") return <Help />;
   if (hash === NOTICE_HASH) return <Notices />;
+  if (qnaPage) return <Qna token={token} hash={hash} />;
   if (flowView) return <FlowApp token={token} />;
   if (!token) {
     if (explore) return <WorkspaceApp key="anonymous" token={null} initialBusiness={anonymousBusiness()} />;

@@ -1,7 +1,8 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "@/App";
 import { getBusinessWorkspace } from "@/lib/api";
+import { QNA_HASH, QNA_NEW_HASH } from "@/lib/qna";
 import { installFetchStub } from "@/test/fetchStub";
 
 vi.mock("@/lib/api", async (original) => ({
@@ -22,7 +23,14 @@ it("랜딩은 FAQ 대신 고객센터로 연결하고 돌아올 수 있다", asy
   act(() => { window.location.hash = "#help"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
   expect(await screen.findByRole("heading", { name: "고객센터" })).toBeTruthy();
   expect(screen.getByText("비용이 드나요?").closest("details")?.open).toBe(false);
-  expect(screen.getByRole("link", { name: "이메일로 문의하기" }).getAttribute("href")).toBe("mailto:seoghyeonbag36@gmail.com");
+  // 2026-12-11 사용자 지시 「이메일로 문의하기 말고 Q&A 게시판에 문의하기로」 — 문의는 게시판으로, 메일 단추는 없다
+  expect(screen.getByRole("link", { name: "Q&A 게시판에 문의하기" }).getAttribute("href")).toBe(QNA_NEW_HASH);
+  expect(screen.getByRole("link", { name: "다른 질문과 답변 보기" }).getAttribute("href")).toBe(QNA_HASH);
+  expect(screen.queryByRole("link", { name: "이메일로 문의하기" })).toBeNull();
+  expect(document.querySelector('main a[href^="mailto:"]')).toBeNull();
+  // 머리에서도 공지사항 옆에 Q&A
+  const top = within(screen.getByRole("navigation", { name: "이용 안내" })).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
+  expect(top).toEqual([["공지사항", "#notice"], ["Q&A", QNA_HASH], ["처음으로", "#"]]);
   expect(getBusinessWorkspace).not.toHaveBeenCalled();
   act(() => { window.location.hash = ""; window.dispatchEvent(new HashChangeEvent("hashchange")); });
   expect(await screen.findByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ })).toBeTruthy();

@@ -62,6 +62,8 @@ TABLE_TO_POLICY_WORD = {
     "direct_documents": "건물주에게 전한 문서",
     # 공지사항(2026-12-11 · models/notice.py) — 개인정보가 없다(쓴 운영자 · 읽는 사람을 남기지 않는다)는 것을 처리방침이 말한다
     "notices": "공지사항은 운영자가 쓰는 공지 글",
+    # Q&A 게시판(2026-12-11 · models/qna.py) — 로그인한 사람이 쓴 질문(쓴 계정과 연결) · 운영자 답변
+    "qna_questions": "게시판에 직접 쓴 질문",
 }
 
 

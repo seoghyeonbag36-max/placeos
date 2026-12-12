@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
 import { NOTICE_HASH } from "@/lib/notices";
+import { QNA_HASH, QNA_NEW_HASH } from "@/lib/qna";
 import "./Landing.css";
 
 const FAQ: { q: string; a: JSX.Element | string }[] = [
@@ -35,6 +36,7 @@ export default function Help() {
           </a>
           <nav className="lp-bar-actions" aria-label="이용 안내">
             <a className="lp-textlink" href={NOTICE_HASH}>공지사항</a>
+            <a className="lp-textlink" href={QNA_HASH}>Q&amp;A</a>
             <a className="lp-textlink" href="#">처음으로</a>
           </nav>
         </div>
@@ -52,9 +54,11 @@ export default function Help() {
         </section>
         <section className="lp-help-section" aria-labelledby="help-contact">
           <h2 id="help-contact">문의하기</h2>
-          <p className="lp-sub">찾는 답변이 없으면 이메일로 문의해 주세요.</p>
+          {/* 2026-12-11 사용자 지시 「이메일로 문의하기 말고 Q&A 게시판에 문의하기로」 — 운영자가 게시판에서 답한다(lib/qna) */}
+          <p className="lp-sub">찾는 답변이 없으면 Q&amp;A 게시판에 질문을 남겨 주세요. 운영자가 게시판에서 답합니다.</p>
           <div className="lp-cta-row">
-            <a className="lp-btn lp-btn-primary" href="mailto:seoghyeonbag36@gmail.com">이메일로 문의하기</a>
+            <a className="lp-btn lp-btn-primary" href={QNA_NEW_HASH}>Q&amp;A 게시판에 문의하기</a>
+            <a className="lp-btn lp-btn-ghost" href={QNA_HASH}>다른 질문과 답변 보기</a>
           </div>
         </section>
       </main>
