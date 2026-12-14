@@ -41,6 +41,37 @@ export default function VisitorFeedback() {
   const categoryGroup = useRef<HTMLFieldSetElement>(null);
   const contactInput = useRef<HTMLInputElement>(null);
   const picked = roleOf(role);
+  /** 2026-12-14 — 떠 있는 버튼이 `data-keep-clear` 를 단 곳(랜딩 첫 화면의 층 그림과 「호가가 아닌 추정」 안내)을 덮는 동안은 비켜 준다.
+   *  좌표를 재서 실제로 겹칠 때만이다 — 넓은 화면에서는 그림 옆에 있어 늘 보인다. 숨김은 투명 + 누름 통과라 키보드 · 낭독기에는 남는다. */
+  const [covering, setCovering] = useState(false);
+  useEffect(() => {
+    if (open) return;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const b = trigger.current?.getBoundingClientRect();
+      if (!b) return;
+      setCovering([...document.querySelectorAll("[data-keep-clear]")].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+      }));
+    };
+    const later = () => { frame ||= requestAnimationFrame(measure); };
+    later();
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
+    window.addEventListener("hashchange", later);
+    // 글꼴이 늦게 오거나 화면이 바뀌면 스크롤 없이도 자리가 달라진다
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(later);
+    observer?.observe(document.body);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
+      window.removeEventListener("hashchange", later);
+      observer?.disconnect();
+    };
+  }, [open]);
   // 다 적었는데 보내기가 꺼져 있으면 무엇이 빠졌는지 버튼 위에 말한다 — 작은 폰(320px)에서는 유형 칸이 화면 밖이다.
   const need: keyof typeof NEED_TEXT | null = !message.trim() ? null
     : !category ? "category" : reply && !contact.trim() ? "contact" : null;
@@ -110,8 +141,8 @@ export default function VisitorFeedback() {
         : "의견을 저장하지 못했습니다. 작성 내용은 남아 있으니 다시 시도해 주세요.");
     } finally { setPending(false); }
   }
-  return <aside className="visitor-feedback">
-    {open && <section ref={panel} tabIndex={-1} className="visitor-feedback-panel" aria-label="PlaceOS 의견 보내기">
+  return <aside className="visitor-feedback" data-covering={covering && !open ? "" : undefined}>
+    {open &&<section ref={panel} tabIndex={-1} className="visitor-feedback-panel" aria-label="PlaceOS 의견 보내기">
       <header><strong>PlaceOS 의견 보내기</strong><button type="button" onClick={closePanel} aria-label="의견창 닫기">×</button></header>
       {sent ? <div role="status">
         <p>의견이 접수됐어요. 감사합니다!</p>

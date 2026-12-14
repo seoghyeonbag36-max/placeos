@@ -177,7 +177,8 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
                 건물 이름·주소·지도는 빼 건물이 특정되지 않게 했고, 월세 줄과 「호가가 아닌 추정」 안내는 그대로 남겼다.
                 2026-12-14: 캡처 PNG 대신 그 화면의 부품(FloorStack · StackLegend · WarnLine · fl-keys)으로 그린다(위 SHOT_* 머리말).
                 그림 속 「거리뷰 · 층별 보기」는 여기서 누를 수 없어 뺐다. */}
-            <figure className="lp-hero-art">
+            {/* data-keep-clear: 휴대폰에서 떠 있는 「의견 보내기」가 「호가가 아닌 추정」 안내를 덮었다 — 겹치는 동안 그 버튼이 비켜 준다(VisitorFeedback) */}
+            <figure className="lp-hero-art" data-keep-clear>
               <div className="lp-shot" role="img" aria-label={SHOT_ALT}>
                 <dl className="fl-keys">
                   <div><dt>월세 추정</dt><dd>{LANDING_SHOT.monthlyRentManwon}만원</dd></div>

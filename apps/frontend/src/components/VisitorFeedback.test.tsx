@@ -140,6 +140,23 @@ describe("방문자 의견", () => {
   });
 });
 
+describe("떠 있는 버튼 비켜 주기(data-keep-clear)", () => {
+  const box = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 100 }) as DOMRect;
+  it("표시한 글을 덮는 동안만 비키고, 벗어나면 돌아온다", async () => {
+    let noteTop = 700;
+    const measured = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return this.hasAttribute("data-keep-clear") ? box(noteTop, noteTop + 60) : box(720, 760);
+    });
+    render(<><p data-keep-clear>호가가 아닌 추정이에요</p><VisitorFeedback /></>);
+    const aside = () => screen.getByRole("button", { name: "의견 보내기" }).closest("aside")!;
+    await waitFor(() => expect(aside().hasAttribute("data-covering")).toBe(true));
+    noteTop = 100;
+    fireEvent.scroll(window);
+    await waitFor(() => expect(aside().hasAttribute("data-covering")).toBe(false));
+    measured.mockRestore();
+  });
+});
+
 describe("입장 정의(visitorFeedbackForm.json)", () => {
   it("다섯 입장 · 입장 안에서 질문 키와 선택지 키가 겹치지 않는다", () => {
     expect(FEEDBACK_ROLES.map(r => r.key)).toEqual(["start", "owner", "dev", "design", "other"]);
