@@ -158,6 +158,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
                 <p className="lp-scope-note">{FACTS.region} 전용 화면 · <a href={scopeHref("seoul")}>서울 상권 보기</a></p>
               )}
               {/* 둘째 줄바꿈 뒤 띄어쓰기는 휴대폰에서 그 줄바꿈을 풀 때(Landing.css · 점검 #5) 「비었는지 먼저」가 붙지 않게 한다 */}
+              <p className="lp-eyebrow" aria-hidden>상가 공실 · 상권 데이터 · 입점 희망서</p>
               <h1 id="lp-h1">계약하기 전에,<br />어느 건물 몇 층이 비었는지<br /> 먼저 봅니다</h1>
               <p className="lp-lede">
                 창업자와 건물주를 잇는 부동산 앱. {FACTS.region} {FACTS.hubs}개 상권의 공실을 건물·층 단위로 살펴보고,
@@ -201,6 +202,8 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <div className="lp-wrap">
             {/* 2026-11-28 디자인 정리: 단어 네 개짜리 「살펴보고 얻는 것」 목록을 걷었다 — 바로 아래 이용 순서와 아래 네 질문이 같은 이야기를 이미 한다.
                 제목은 이어지는 이용 순서에 맞췄다(이 제목이 이름인 목록은 Help.test 가 잠근다). */}
+            {/* 2026-12-14 리스타일: 절마다 번호 붙은 작은 머리글(눈썹) — 제목을 되풀이하지 않는 장식이라 읽기 도구에서는 숨긴다 */}
+            <p className="lp-eyebrow lp-eyebrow-num" aria-hidden>이용 방법</p>
             <h2 id="lp-results">이렇게 이용합니다</h2>
             {/* 2026-11-19 사용자 결정(랜딩 점검 #3): 이용 순서는 접지 않고 펼쳐 둔다. 10-17 간소화가 <details> 로 접었다(「보기」 토글 → 정적 라벨).
                 2026-12-14 점검 #8: 제목(「이렇게 이용합니다」)을 되풀이하던 라벨 「주요 이용 순서」를 뺐다 — 목록 이름은 제목이 준다. */}
@@ -220,6 +223,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
         <section className="lp-section lp-section-alt" id="how" aria-labelledby="lp-how">
           <div className="lp-wrap">
             {/* 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) 질문은 셋이다 — 넷째(Plan) 항목은 STEPS 에 그대로 둔다 */}
+            <p className="lp-eyebrow lp-eyebrow-num" aria-hidden>PlaceOS 의 질문</p>
             <h2 id="lp-how">{stepCountWord(visibleTracks(STEPS).length)} 가지 질문이 한&nbsp;줄로 이어집니다</h2>
             <p className="lp-sub">상권을 읽고, 빈 자리를 찾고, {PLAN_ON_SCREEN ? "입점 희망서로 건물주에게 전하고, 그 자리를 계산해 보는" : "입점 희망서로 건물주에게 전하는"} 순서입니다. 창업자와 건물주가 같은 단계를 각자의 자리에서 씁니다</p>
             <ol className="lp-steps">
@@ -245,6 +249,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <div className="lp-wrap lp-owners">
             <div className="lp-owners-lead">
               {/* 두 칸이 된 넓은 화면에서 「… 빈 / 자리를」로 갈리지 않게 물음 뒤에서 끊는다(좁은 화면은 CSS 가 이 줄바꿈을 풀고 뒤 띄어쓰기가 남는다) */}
+              <p className="lp-eyebrow lp-eyebrow-num" aria-hidden>건물주</p>
               <h2 id="lp-owners">건물주이신가요?<br className="lp-br-wide" /> 빈 자리를 직접 올리세요</h2>
               <p className="lp-sub">소유자 확인을 거친 매물만 창업자에게 보이고, 창업자의 문의·방문 예약·조건 제안을 직접 받습니다. 등록·게시는 무료입니다.</p>
               <div className="lp-cta-row">
@@ -265,6 +270,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <div className="lp-wrap">
             {/* 2026-11-19 사용자 결정(랜딩 점검 #4): 기본으로 펼쳐 둔다 — 근거 문장 세 개가 닫힌 채 얇은 띠로만 보였다. 접을 수는 있다.
                 2026-12-14 점검 #7: 이 절만 큰 제목 없이 16px 접기 라벨이라 절 사이에 낀 띠로 읽혔다 — 접기는 두고 라벨을 절 제목(h2)으로 올렸다. */}
+            <p className="lp-eyebrow lp-eyebrow-num" aria-hidden>근거</p>
             <details className="lp-details" open>
               <summary><h2 id="lp-method">데이터 출처·산출 방법</h2></summary>
               <ul className="lp-cards lp-cards-3">
@@ -281,6 +287,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
 
         <section className="lp-section lp-section-alt" aria-labelledby="lp-limits">
           <div className="lp-wrap lp-narrow">
+            <p className="lp-eyebrow lp-eyebrow-num" aria-hidden>한계</p>
             <h2 id="lp-limits">아직 못 하는 것</h2>
             <p className="lp-sub">시범 운영 단계라 먼저 밝혀 둡니다</p>
             <ul className="lp-limits">
