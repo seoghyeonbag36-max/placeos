@@ -112,6 +112,8 @@ describe("랜딩 — 법·접근성 최소선", () => {
     expect(shot.getAttribute("aria-label")).toMatch(/호가가 아닌 추정/);
     // 그림 곁의 추정 안내는 글자로 늘 보인다(예전엔 PNG 속 그림 글자였다)
     expect(within(shot).getByText(/호가가 아닌 추정이에요/)).toBeTruthy();
+    // 떠 있는 「의견 보내기」가 이 안내를 덮지 않게 비켜 달라는 표시(VisitorFeedback 이 읽는다)
+    expect(shot.closest("[data-keep-clear]")).toBeTruthy();
     expect(screen.getByText(/실제 화면입니다\. 건물 정보는 가렸고, 월세는 호가가 아닌 추정입니다/)).toBeTruthy();
     expect(screen.getByRole("banner")).toBeTruthy();
     expect(screen.getByRole("main")).toBeTruthy();
