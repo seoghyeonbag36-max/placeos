@@ -22,10 +22,14 @@
  * 로그인한 사람에게도 이 랜딩이 첫 화면이다(`signedIn` · App.tsx LANDING_HASHES). 화면은 그대로이고 계정 링크 둘만 바꾼다:
  * 머리의 「로그인」 → 「내 정보」(`#/me`) · 첫 화면의 「이미 계정이 있어요」 → 「이어서 하기」(이 브라우저의 역할이 건물주면 `#/owner`, 그 밖 `#/home`).
  */
-import productShot from "@/design/assets/product-floor-stack.png";
+import { useEffect, useState } from "react";
 import { IconDoc, IconKey, IconPin, IconSpark } from "@/components/TrackIcons";
+import { FloorStack, StackLegend } from "@/flow/screens/Space";
+import type { SpaceItem } from "@/flow/spaces";
+import { WarnLine } from "@/flow/ui";
+import type { FloorVacancyUnit } from "@/lib/api";
 import { GOALS } from "@/lib/businessProfile";
-import { landingFacts } from "@/lib/landingFacts";
+import { LANDING_SHOT, landingFacts } from "@/lib/landingFacts";
 import { SITE_SCOPE_KEY, scopeHref } from "@/lib/siteScope";
 import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
 import { PLAN_ON_SCREEN, stepCountWord, visibleTracks } from "@/lib/screenFlags";
@@ -36,6 +40,18 @@ import "./Landing.css";
 
 // 이 탭의 범위(서울 기본 · 고양·파주 전용 — lib/siteScope)가 말하는 지역 이름과 거점 수. 모듈이 불릴 때 한 번 정해진다.
 const FACTS = landingFacts();
+
+/* 첫 화면의 층 그림 — 2026-12-14 점검 #3: 그전 PNG(750px)는 휴대폰에서 0.35배로 줄어 그림 속 글자가 7px 안팎이었고,
+   그림 속 「거리뷰 · 층별 보기」는 누를 수 없는 가짜 링크였다. 빈 자리 상세(flow/screens/Space)와 **같은 부품**으로 그려
+   글자가 제 크기로 읽히고, 그 화면의 층 그림이 바뀌면 여기도 같이 바뀐다. 값은 lib/landingFacts 의 실제 자리 하나다. */
+const SHOT_UNIT = { bld_floors: LANDING_SHOT.floors, com_floors: [...LANDING_SHOT.commercial], occ_floors: [...LANDING_SHOT.occupied] } as FloorVacancyUnit;
+const shotSpace = (floor: number): SpaceItem => ({
+  id: `landing-shot-${floor}`, buildingId: "landing-shot", name: "", lat: 0, lng: 0, floor, certainty: "confirmed",
+  areaPy: 0, areaM2: 0, monthlyRent: null, rentPerPyeong: null, unit: SHOT_UNIT, calculable: false,
+});
+const SHOT_HERE = shotSpace(LANDING_SHOT.here);
+const SHOT_SIBLINGS = LANDING_SHOT.vacant.filter((f) => f !== LANDING_SHOT.here).map(shotSpace);
+const SHOT_ALT = "빈 자리 상세 화면의 이 건물의 층. 5층 건물에서 1층·3층·4층이 비어 있고 2층은 영업 중이며 5층은 상가가 아니거나 알 수 없다. 월세는 호가가 아닌 추정이라는 안내가 함께 나온다";
 
 type Track = "platform" | "page" | "proposal" | "posting";
 
@@ -98,6 +114,15 @@ const QUICK_STEPS = [
 export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
   // 로그인한 사람이 하던 곳 — 건물주(7판 역할 · 이 브라우저에만)는 건물주 첫 탭, 그 밖은 흐름 홈(「이어서」 카드가 마지막 화면을 안다)
   const resumeHref = loadRole() === "owner" ? "#/owner" : "#/home";
+  // 2026-12-14 점검 #1: 휴대폰(639px 이하)에서 머리 링크 넷 + 시작하기가 세 줄로 접혀 고정 머리가 185px(화면의 24%)였다 —
+  // 링크 넷은 「메뉴」 하나로 접는다. 링크는 늘 문서에 있고 CSS 가 휴대폰에서만 접는다(넓은 화면은 그대로 한 줄).
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
   return (
     <div className="lp">
       <header className="lp-bar">
@@ -107,14 +132,19 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <span>{SITE_SCOPE_KEY === "gwangju" ? "PlaceOS 광주" : "PlaceOS"}</span>
           </a>
           <nav className="lp-bar-actions" aria-label="이용 안내 및 계정">
-            <a className="lp-textlink" href="#help">고객센터</a>
-            {/* 2026-12-11 사용자 지시 「고객센터란 옆에 공지사항란 설정」 — 공지는 lib/notices 한 곳 */}
-            <a className="lp-textlink" href={NOTICE_HASH}>공지사항</a>
-            {/* 2026-12-11 사용자 지시 「맨 처음화면 공지사항란 옆에 Q&A 게시판」 — 질문은 로그인한 사람 · 답변은 운영자(lib/qna) */}
-            <a className="lp-textlink" href={QNA_HASH}>Q&amp;A</a>
-            {signedIn
-              ? <a className="lp-textlink" href="#/me">내 정보</a>
-              : <a className="lp-textlink" href="#login">로그인</a>}
+            <button type="button" className="lp-menu-btn" aria-expanded={menuOpen} aria-controls="lp-bar-links"
+              onClick={() => setMenuOpen((open) => !open)}>메뉴</button>
+            <div className="lp-bar-links" id="lp-bar-links" data-open={menuOpen ? "" : undefined}
+              onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setMenuOpen(false); }}>
+              <a className="lp-textlink" href="#help">고객센터</a>
+              {/* 2026-12-11 사용자 지시 「고객센터란 옆에 공지사항란 설정」 — 공지는 lib/notices 한 곳 */}
+              <a className="lp-textlink" href={NOTICE_HASH}>공지사항</a>
+              {/* 2026-12-11 사용자 지시 「맨 처음화면 공지사항란 옆에 Q&A 게시판」 — 질문은 로그인한 사람 · 답변은 운영자(lib/qna) */}
+              <a className="lp-textlink" href={QNA_HASH}>Q&amp;A</a>
+              {signedIn
+                ? <a className="lp-textlink" href="#/me">내 정보</a>
+                : <a className="lp-textlink" href="#login">로그인</a>}
+            </div>
             <a className="lp-btn lp-btn-primary lp-btn-sm" href="#/role">시작하기</a>
           </nav>
         </div>
@@ -127,7 +157,8 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
               {SITE_SCOPE_KEY !== "seoul" && (
                 <p className="lp-scope-note">{FACTS.region} 전용 화면 · <a href={scopeHref("seoul")}>서울 상권 보기</a></p>
               )}
-              <h1 id="lp-h1">계약하기 전에,<br />어느 건물 몇 층이 비었는지<br />먼저 봅니다</h1>
+              {/* 둘째 줄바꿈 뒤 띄어쓰기는 휴대폰에서 그 줄바꿈을 풀 때(Landing.css · 점검 #5) 「비었는지 먼저」가 붙지 않게 한다 */}
+              <h1 id="lp-h1">계약하기 전에,<br />어느 건물 몇 층이 비었는지<br /> 먼저 봅니다</h1>
               <p className="lp-lede">
                 창업자와 건물주를 잇는 부동산 앱. {FACTS.region} {FACTS.hubs}개 상권의 공실을 건물·층 단위로 살펴보고,
                 고른 자리의 비용과 회수 기간을 따져 입점 희망서로 건물주에게 먼저 말을 겁니다.
@@ -142,12 +173,24 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
               <p className="lp-owner-hint">건물주이신가요? <a href="#owners">빈 자리 올리는 방법 보기</a></p>
               <p className="lp-fine"><span>시범 운영 중</span><span>지금은 결제 없이 사용</span><span>로그인 없이 끝까지, 저장할 때만 가입</span></p>
             </div>
-            {/* 2026-11-28: 일러스트 대신 실제 화면이다 — 빈 자리 상세의 「이 건물의 층」(불광 · 실데이터 · 로컬 백엔드 캡처).
-                건물 이름·주소·지도는 잘라 건물이 특정되지 않게 했고, 월세 줄과 「호가가 아닌 추정」 안내는 그대로 남겼다.
-                화면이 바뀌면 이 그림도 낡는다 — 다시 찍는 법은 scripts/capture_landing_product_shot.py 머리말. */}
+            {/* 2026-11-28: 일러스트 대신 실제 화면이다 — 빈 자리 상세의 「이 건물의 층」(불광 · 실데이터).
+                건물 이름·주소·지도는 빼 건물이 특정되지 않게 했고, 월세 줄과 「호가가 아닌 추정」 안내는 그대로 남겼다.
+                2026-12-14: 캡처 PNG 대신 그 화면의 부품(FloorStack · StackLegend · WarnLine · fl-keys)으로 그린다(위 SHOT_* 머리말).
+                그림 속 「거리뷰 · 층별 보기」는 여기서 누를 수 없어 뺐다. */}
             <figure className="lp-hero-art">
-              <img src={productShot} width={750} height={734}
-                alt="빈 자리 상세 화면의 이 건물의 층. 5층 건물에서 1층·3층·4층이 비어 있고 2층은 영업 중이며 5층은 상가가 아니거나 알 수 없다. 월세는 호가가 아닌 추정이라는 안내가 함께 나온다" />
+              <div className="lp-shot" role="img" aria-label={SHOT_ALT}>
+                <dl className="fl-keys">
+                  <div><dt>월세 추정</dt><dd>{LANDING_SHOT.monthlyRentManwon}만원</dd></div>
+                  <div><dt>평당</dt><dd>{LANDING_SHOT.rentPerPyeongManwon}만원</dd></div>
+                  <div><dt>빈 자리</dt><dd>확정</dd></div>
+                </dl>
+                <WarnLine>호가가 아닌 추정이에요. 보증금·권리금·관리비는 빠져 있어요.</WarnLine>
+                <p className="lp-shot-h">이 건물의 층</p>
+                <div className="fl-stack-row">
+                  <FloorStack big item={SHOT_HERE} siblings={SHOT_SIBLINGS} />
+                  <StackLegend />
+                </div>
+              </div>
               <figcaption className="lp-hero-cap">실제 화면입니다. 건물 정보는 가렸고, 월세는 호가가 아닌 추정입니다.</figcaption>
             </figure>
           </div>
@@ -156,12 +199,12 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
         <section className="lp-section lp-overview" aria-labelledby="lp-results">
           <div className="lp-wrap">
             {/* 2026-11-28 디자인 정리: 단어 네 개짜리 「살펴보고 얻는 것」 목록을 걷었다 — 바로 아래 이용 순서와 아래 네 질문이 같은 이야기를 이미 한다.
-                제목은 이어지는 이용 순서에 맞췄다(라벨 「주요 이용 순서」와 목록은 Help.test 가 잠근다). */}
+                제목은 이어지는 이용 순서에 맞췄다(이 제목이 이름인 목록은 Help.test 가 잠근다). */}
             <h2 id="lp-results">이렇게 이용합니다</h2>
-            {/* 2026-11-19 사용자 결정(랜딩 점검 #3): 이용 순서는 접지 않고 펼쳐 둔다. 10-17 간소화가 <details> 로 접었다(「보기」 토글 → 정적 라벨). */}
+            {/* 2026-11-19 사용자 결정(랜딩 점검 #3): 이용 순서는 접지 않고 펼쳐 둔다. 10-17 간소화가 <details> 로 접었다(「보기」 토글 → 정적 라벨).
+                2026-12-14 점검 #8: 제목(「이렇게 이용합니다」)을 되풀이하던 라벨 「주요 이용 순서」를 뺐다 — 목록 이름은 제목이 준다. */}
             <div className="lp-quick">
-              <p className="lp-quick-label" id="lp-quick-label">주요 이용 순서</p>
-              <ol className="lp-quick-steps" aria-labelledby="lp-quick-label">
+              <ol className="lp-quick-steps" aria-labelledby="lp-results">
                 {QUICK_STEPS.map((step) => <li key={step.title}>
                   <h3>{step.title}</h3><p>{step.body}</p>
                 </li>)}
@@ -195,28 +238,34 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
 
         {/* 직거래 연결 층(2026-11-18) — 건물주 소개를 **더한다**. 위 #how 의 PPPP 질문은 그대로 펼쳐 둔다(PPPP 화면 보존 규칙). */}
         <section className="lp-section" id="owners" aria-labelledby="lp-owners">
-          <div className="lp-wrap">
-            <h2 id="lp-owners">건물주이신가요? 빈 자리를 직접 올리세요</h2>
-            {/* 2026-11-28: 다섯 줄 한 덩어리를 둘로 나눴다(문장은 그대로) — 건물주가 얻는 것 / PlaceOS 가 하지 않는 것. 주 버튼은 건물주의 첫 행동 하나. */}
-            <p className="lp-sub">
-              소유자 확인을 거친 매물만 창업자에게 보이고, 창업자의 문의·방문 예약·조건 제안을 직접 받습니다. 오래 비어 있는 자리 · 2층 이상 · 팝업(단기 사용)도 올릴 수 있고,
-              층별 배치도 사진을 올리면 지도의 개략 배치도가 실제 배치도로 바뀝니다. 등록·게시는 무료입니다.
-              창업자가 남긴 입점 희망서(업종·면적·층·예산)를 보고 내 매물로 먼저 제안할 수도 있습니다.
-            </p>
-            <p className="lp-sub">PlaceOS 는 부동산 중개를 하지 않으며 중개보수·성사 수수료를 받지 않습니다.</p>
-            <div className="lp-cta-row">
-              <a className="lp-btn lp-btn-primary" href="#/owner">빈 자리 직접 올리기</a>
-              <a className="lp-btn lp-btn-ghost" href="#/listings">건물주 확인 매물 보기</a>
-              <a className="lp-btn lp-btn-ghost" href="#/brief">입점 희망서 쓰기(창업자)</a>
+          {/* 2026-11-28: 다섯 줄 한 덩어리를 둘로 나눴다 — 건물주가 얻는 것 / PlaceOS 가 하지 않는 것. 주 버튼은 건물주의 첫 행동 하나.
+              2026-12-14 점검 #6: 넓은 화면에서 폭 63%만 쓰고 오른쪽이 비었고, 버튼 셋 중 둘은 창업자의 길이었다 —
+              왼쪽(제목 · 요지 · 주 버튼) / 오른쪽(올릴 수 있는 것 · 하지 않는 것 목록)으로 나누고, 창업자의 두 길은 그 대상을 밝힌 글자 링크로 낮췄다. */}
+          <div className="lp-wrap lp-owners">
+            <div className="lp-owners-lead">
+              {/* 두 칸이 된 넓은 화면에서 「… 빈 / 자리를」로 갈리지 않게 물음 뒤에서 끊는다(좁은 화면은 CSS 가 이 줄바꿈을 풀고 뒤 띄어쓰기가 남는다) */}
+              <h2 id="lp-owners">건물주이신가요?<br className="lp-br-wide" /> 빈 자리를 직접 올리세요</h2>
+              <p className="lp-sub">소유자 확인을 거친 매물만 창업자에게 보이고, 창업자의 문의·방문 예약·조건 제안을 직접 받습니다. 등록·게시는 무료입니다.</p>
+              <div className="lp-cta-row">
+                <a className="lp-btn lp-btn-primary" href="#/owner">빈 자리 직접 올리기</a>
+              </div>
+              <p className="lp-owners-founder"><span>창업자라면</span> <a href="#/listings">건물주 확인 매물 보기</a> <a href="#/brief">입점 희망서 쓰기</a></p>
             </div>
+            <ul className="lp-owners-list">
+              <li>오래 비어 있는 자리, 2층 이상, 팝업(단기 사용)도 올릴 수 있습니다.</li>
+              <li>층별 배치도 사진을 올리면 지도의 개략 배치도가 실제 배치도로 바뀝니다.</li>
+              <li>창업자가 남긴 입점 희망서(업종·면적·층·예산)를 보고 내 매물로 먼저 제안할 수도 있습니다.</li>
+              <li>PlaceOS 는 부동산 중개를 하지 않으며 중개보수·성사 수수료를 받지 않습니다.</li>
+            </ul>
           </div>
         </section>
 
         <section className="lp-section lp-detail-section" aria-labelledby="lp-method">
           <div className="lp-wrap">
-            {/* 2026-11-19 사용자 결정(랜딩 점검 #4): 기본으로 펼쳐 둔다 — 근거 문장 세 개가 닫힌 채 얇은 띠로만 보였다. 접을 수는 있다. */}
+            {/* 2026-11-19 사용자 결정(랜딩 점검 #4): 기본으로 펼쳐 둔다 — 근거 문장 세 개가 닫힌 채 얇은 띠로만 보였다. 접을 수는 있다.
+                2026-12-14 점검 #7: 이 절만 큰 제목 없이 16px 접기 라벨이라 절 사이에 낀 띠로 읽혔다 — 접기는 두고 라벨을 절 제목(h2)으로 올렸다. */}
             <details className="lp-details" open>
-              <summary id="lp-method">데이터 출처·산출 방법 보기</summary>
+              <summary><h2 id="lp-method">데이터 출처·산출 방법</h2></summary>
               <ul className="lp-cards lp-cards-3">
                 {METHOD.map((m) => (
                   <li key={m.title} className="lp-card">
@@ -242,7 +291,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
         <section className="lp-final" aria-labelledby="lp-final-h">
           <div className="lp-wrap">
             <h2 id="lp-final-h">내 업종으로 상권을 먼저 읽어 보세요</h2>
-            <div className="lp-cta-row lp-cta-center">
+            <div className="lp-cta-row">
               <a className="lp-btn lp-btn-primary" href="#/role">시작하기</a>
             </div>
             <p className="lp-fine"><span>시범 운영 중</span><span>지금은 결제 없이 사용</span></p>
