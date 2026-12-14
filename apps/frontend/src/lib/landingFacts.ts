@@ -26,6 +26,15 @@ export const LANDING_REGION_GOYANG_PAJU = "고양·파주";
 export const LANDING_HUBS_GWANGJU = 40;
 export const LANDING_REGION_GWANGJU = "광주광역시";
 
+/** 첫 화면 「이 건물의 층」 그림의 값 — 실제 자리 하나(서울 불광 · 5층 건물 3층 · 건물 정보는 가린다).
+ *  층은 Gold `bulgwang/vacant_floor_units.json` 의 그 건물(빈 층 확정 1·3·4 · 영업 중 2 · 상가 층 1~4 → 5층은 상가 아님),
+ *  월세 줄은 2026-11-28 빈 자리 상세 화면 캡처(그때의 PNG)에 나온 값이다. 월세는 호가가 아닌 추정이라 그림 곁에 늘 그렇게 적는다.
+ *  2026-12-14: PNG 를 실제 화면의 부품(FloorStack · StackLegend)으로 바꾸며 숫자가 글자로 들어와 여기에 둔다(Landing.test 숫자 그물). */
+export const LANDING_SHOT = {
+  floors: 5, here: 3, vacant: [1, 3, 4], occupied: [2], commercial: [1, 2, 3, 4],
+  monthlyRentManwon: 262, rentPerPyeongManwon: 5,
+} as const;
+
 export function landingFacts(): { region: string; hubs: number } {
   if (SITE_SCOPE_KEY === "gwangju") return { region: LANDING_REGION_GWANGJU, hubs: LANDING_HUBS_GWANGJU };
   return SITE_SCOPE_KEY === "goyang-paju"

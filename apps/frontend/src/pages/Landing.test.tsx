@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import Landing from "@/pages/Landing";
 import Help from "@/pages/Help";
-import { LANDING_HUBS, LANDING_REGION } from "@/lib/landingFacts";
+import { LANDING_HUBS, LANDING_REGION, LANDING_SHOT } from "@/lib/landingFacts";
 import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
 
 const text = () => document.body.textContent ?? "";
@@ -65,11 +65,13 @@ describe("랜딩 — 말하는 것", () => {
 });
 
 describe("랜딩 — 말하지 않는 것", () => {
-  it("숫자는 거점 수 하나뿐이다 — 정확도·고객 수·요금 같은 근거 없는 숫자가 없다", () => {
+  it("숫자는 거점 수와 출처 있는 층 그림 값뿐이다 — 정확도·고객 수·요금 같은 근거 없는 숫자가 없다", () => {
     render(<Landing />);
     // 단계 번호(1~4)와 거점 수 말고는 숫자가 없어야 한다. 새 숫자를 쓰려면 lib/landingFacts 에 출처와 함께 두고 여기 허용한다.
     const digits = (text().match(/\d[\d,.]*/g) ?? []).map((d) => d.replace(/[.,]$/, ""));
-    const allowed = new Set([String(LANDING_HUBS), "1", "2", "3", "4"]);
+    // 2026-12-14: 첫 화면 층 그림이 PNG 에서 글자로 바뀌어 그 값(월세 추정 · 평당 · 5층 건물)이 들어왔다 — 출처는 LANDING_SHOT 머리말
+    const allowed = new Set([String(LANDING_HUBS), "1", "2", "3", "4",
+      String(LANDING_SHOT.monthlyRentManwon), String(LANDING_SHOT.rentPerPyeongManwon), String(LANDING_SHOT.floors)]);
     expect(digits.filter((d) => !allowed.has(d))).toEqual([]);
     expect(text()).toContain(`${LANDING_REGION} ${LANDING_HUBS}개 상권`);
   });
@@ -105,8 +107,11 @@ describe("랜딩 — 법·접근성 최소선", () => {
   it("제품 화면에 대체 텍스트와 설명이 있고, 문서 구조(header·main·footer)가 선다", () => {
     render(<Landing />);
     // 11-28: 일러스트 대신 실제 화면(빈 자리 상세의 층 그림)이다. 월세가 추정이라는 말이 그림 곁에 늘 붙어 있어야 한다
-    expect(screen.getByRole("img").getAttribute("alt")).toMatch(/1층·3층·4층이 비어 있고/);
-    expect(screen.getByRole("img").getAttribute("alt")).toMatch(/호가가 아닌 추정/);
+    // 2026-12-14: PNG 대신 빈 자리 상세의 부품으로 그린다 — 그림 전체가 이름(aria-label)을 가진 img 하나다(안의 층 쌓기도 img 라 이름으로 고른다)
+    const shot = screen.getByRole("img", { name: /1층·3층·4층이 비어 있고/ });
+    expect(shot.getAttribute("aria-label")).toMatch(/호가가 아닌 추정/);
+    // 그림 곁의 추정 안내는 글자로 늘 보인다(예전엔 PNG 속 그림 글자였다)
+    expect(within(shot).getByText(/호가가 아닌 추정이에요/)).toBeTruthy();
     expect(screen.getByText(/실제 화면입니다\. 건물 정보는 가렸고, 월세는 호가가 아닌 추정입니다/)).toBeTruthy();
     expect(screen.getByRole("banner")).toBeTruthy();
     expect(screen.getByRole("main")).toBeTruthy();
