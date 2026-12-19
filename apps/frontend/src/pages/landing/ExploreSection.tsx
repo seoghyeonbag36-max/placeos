@@ -14,15 +14,15 @@ const METRICS: MetricOption[] = [
   { key: "vacancyRate", label: "공실률", unit: "%", lowerIsBetter: true, format: (v) => v.toFixed(1), reading: "낮을수록 빈 점포가 적습니다" },
   { key: "floatingPop", label: "유동인구", unit: "명/일", lowerIsBetter: false, format: (v) => formatNumber(v), reading: "하루 평균 오가는 사람 수" },
   { key: "rentPer33", label: "임대시세", unit: "만원/3.3㎡", lowerIsBetter: false, format: (v) => v.toFixed(1), reading: "3.3㎡당 월 임대료" },
-  { key: "survivalRate3y", label: "3년 생존률", unit: "%", lowerIsBetter: false, format: (v) => v.toFixed(1), reading: "개업 후 3년을 넘긴 점포 비율" },
 ];
 
 const DEFAULT_GU = "11440"; // 마포구
 
 /**
- * 02 상권 탐색 — 시안의 예시 지도 그대로(지표 넷 · 구 고르기 · 순위). 그림 영역 전체가 예시 데이터라 data-example 이다.
+ * 02 상권 탐색 — 시안의 예시 지도 그대로(구 고르기 · 순위). 그림 영역 전체가 예시 데이터라 data-example 이다.
  * 고친 것: 소개 둘째 문장(시안: 「동 단위, 공실 매물 단위까지 … PlaceOS 대시보드」)을 앱의 실제 범위로, 버튼은 앱의 지도(#/explore)로,
  * 아래 안내(시안: 「소상공인시장진흥공단 통계를 기준으로 보정한 합성 수치」)는 확인할 수 없는 출처 표현을 뺐다.
+ * 지표는 셋이다 — 시안의 넷째 「3년 생존률」은 앱이 주지 않는 지표라 2026-12-19 사용자 지시로 뺐다(예시라도 그리지 않는다).
  */
 export const ExploreSection = () => {
   const [metricKey, setMetricKey] = useState<MetricKey>("vacancyRate");
@@ -102,7 +102,7 @@ export const ExploreSection = () => {
               <div className="lh-explore-focus">
                 <div>
                   <p className="lh-label lh-muted">{hoverCode ? "Preview" : "Selected"}</p>
-                  {/* 알림 영역은 구 이름 한 줄 — 칸 전체에 두면 구 선택 상자까지 그 안에 들어가 바꿀 때마다 지표 넷을 다 읽는다 */}
+                  {/* 알림 영역은 구 이름 한 줄 — 칸 전체에 두면 구 선택 상자까지 그 안에 들어가 바꿀 때마다 지표를 다 읽는다 */}
                   <p className="lh-explore-gu" aria-live="polite">{guName(focusCode)}</p>
                 </div>
                 <label className="lh-explore-select">

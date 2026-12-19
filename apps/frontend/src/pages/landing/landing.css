@@ -137,8 +137,7 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-range:focus-visible { outline: 2px solid var(--lh-accent); outline-offset: 4px; border-radius: 2px; }
 
 /* ── 지도 · 그림 ── */
-.lh-map, .lh-spark, .lh-payback { display: block; width: 100%; height: auto; }
-.lh-spark { overflow: visible; }
+.lh-map, .lh-payback { display: block; width: 100%; height: auto; }
 .lh-gu { transition: fill 220ms var(--lh-ease), stroke 160ms var(--lh-ease); }
 .lh-gu.is-interactive { cursor: pointer; }
 .lh-gu:focus { outline: none; }
@@ -241,7 +240,7 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-hero-card { position: relative; z-index: 10; max-width: 360px; margin: -32px 16px 0; border-radius: 10px; border: 1px solid var(--lh-line); background: var(--lh-surface); padding: 20px; box-shadow: 0 24px 48px -28px rgb(23 35 31 / 0.35); }
 .lh-hero-card-head { display: flex; align-items: baseline; justify-content: space-between; }
 .lh-hero-card-title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
-.lh-hero-card-stats { margin-top: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; border-block: 1px solid var(--lh-line); padding-block: 12px; }
+.lh-hero-card-stats { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; border-block: 1px solid var(--lh-line); padding-block: 12px; }
 .lh-hero-card-stats dt { font-size: 11px; color: var(--lh-muted); }
 .lh-hero-card-stats dd { margin-top: 2px; font-size: 17px; font-weight: 700; }
 .lh-hero-card-floors { margin-top: 12px; }
@@ -395,30 +394,15 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-mock-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--lh-line); }
 .lh-mock-kpis > div { padding: 16px 20px; }
 .lh-mock-kpis > :not(.is-0) { border-left: 1px solid var(--lh-line); }
-.lh-mock-kpis > .is-2 { border-left: 0; border-top: 1px solid var(--lh-line); }
-.lh-mock-kpis > .is-3 { border-top: 1px solid var(--lh-line); }
 .lh-mock-kpis dt { font-size: 12px; color: var(--lh-muted); }
 .lh-mock-kpis dd { margin-top: 4px; display: flex; align-items: baseline; gap: 4px; }
 .lh-mock-kpi-value { font-size: 24px; font-weight: 700; letter-spacing: -0.04em; }
 .lh-mock-kpi-unit { font-size: 12px; color: var(--lh-muted); }
 .lh-mock-kpi-trend { margin-left: auto; font-size: 11px; color: var(--lh-muted); }
-.lh-mock-panels { display: grid; grid-template-columns: 1fr; }
-.lh-mock-trend { border-bottom: 1px solid var(--lh-line); padding: 20px; }
-.lh-mock-panel-head { display: flex; align-items: baseline; justify-content: space-between; }
-.lh-mock-panel-head > p:first-child, .lh-mock-panel-title { font-size: 13px; font-weight: 600; }
-.lh-mock-spark { margin-top: 20px; }
-.lh-mock-axis { margin-top: 8px; display: flex; justify-content: space-between; }
-.lh-mock-side { padding: 20px; }
-.lh-mock-survival { margin-top: 20px; display: grid; gap: 12px; }
-.lh-mock-survival li { display: grid; grid-template-columns: 72px 1fr 40px; align-items: center; gap: 8px; font-size: 12px; }
-.lh-mock-survival li > span:first-child { color: var(--lh-muted); }
-.lh-mock-survival li.is-focus > span:first-child { font-weight: 600; color: var(--lh-ink); }
-.lh-mock-survival li > span:last-child { text-align: right; }
-.lh-mock-survival-bar { height: 8px; background: var(--lh-tint); }
-.lh-mock-survival-bar > span { display: block; height: 100%; background: rgb(29 59 49 / 0.7); }
-.lh-mock-survival li.is-focus .lh-mock-survival-bar > span { background: var(--lh-accent); }
-.lh-mock-floors { margin-top: 24px; border-top: 1px solid var(--lh-line); padding-top: 16px; }
-.lh-mock-floors > p { margin-bottom: 8px; font-size: 12px; color: var(--lh-muted); }
+.lh-mock-panel-title { font-size: 13px; font-weight: 600; }
+/* 화면 예시의 아래 칸은 층별 상태 하나다 — 매출지수 추이 · 업종별 3년 생존률은 앱이 주지 않는 지표라 뺐다(2026-12-19 사용자 지시) */
+.lh-mock-floors { padding: 20px; }
+.lh-mock-floors > .lh-mock-panel-title { margin-bottom: 12px; }
 .lh-principles > li:not(.lh-principles-cta) { border-top: 1px solid var(--lh-line); padding-block: 24px; }
 .lh-principles > li:first-child { border-top-color: var(--lh-ink); }
 .lh-principles h3 { margin-top: 8px; font-size: 19px; font-weight: 700; letter-spacing: -0.025em; }
@@ -526,11 +510,6 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
   .lh-feasibility-stats > :not(.is-0) { border-left: 1px solid rgb(255 255 255 / 0.15); padding-left: 20px; }
   .lh-feasibility-stats > .is-2, .lh-feasibility-stats > .is-3 { border-top: 0; }
   .lh-payback-card { padding: 24px; }
-  .lh-mock-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .lh-mock-kpis > .is-2 { border-left: 1px solid var(--lh-line); border-top: 0; }
-  .lh-mock-kpis > .is-3 { border-top: 0; }
-  .lh-mock-panels { grid-template-columns: 1.5fr 1fr; }
-  .lh-mock-trend { border-bottom: 0; border-right: 1px solid var(--lh-line); }
   .lh-sources tbody th { width: auto; }
   .lh-sources-mobile { display: none; }
   .lh-step { column-gap: 40px; }
