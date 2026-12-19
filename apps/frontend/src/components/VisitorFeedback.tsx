@@ -41,7 +41,7 @@ export default function VisitorFeedback() {
   const categoryGroup = useRef<HTMLFieldSetElement>(null);
   const contactInput = useRef<HTMLInputElement>(null);
   const picked = roleOf(role);
-  /** 2026-12-14 — 떠 있는 버튼이 `data-keep-clear` 를 단 곳(랜딩 첫 화면의 층 그림과 「호가가 아닌 추정」 안내)을 덮는 동안은 비켜 준다.
+  /** 2026-12-14 — 떠 있는 버튼이 `data-keep-clear` 를 단 곳(2026-12-19 부터 랜딩 첫 화면 예시 지도의 「예시 데이터」 표시)을 덮는 동안은 비켜 준다.
    *  좌표를 재서 실제로 겹칠 때만이다 — 넓은 화면에서는 그림 옆에 있어 늘 보인다. 숨김은 투명 + 누름 통과라 키보드 · 낭독기에는 남는다. */
   const [covering, setCovering] = useState(false);
   useEffect(() => {

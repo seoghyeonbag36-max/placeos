@@ -23,7 +23,7 @@ vi.mock("@/lib/api", async (original) => ({
 const ADMIN_HEADING = "PlaceOS 관리자";   // 관리자 콘솔 제목(AdminCoverage.tsx) — 바꾸면 이 줄과 AppAuth.test.tsx 를 같이 고친다
 // 로그아웃 첫 화면은 랜딩이다(2026-10-08 — pages/Landing.tsx). 가입·로그인(Home)은 #login · #signup 으로 든다.
 const HOME_HEADING = /내 사업의 시작/;
-const LANDING_HEADING = /어느 건물 몇 층이 비었는지/;
+const LANDING_HEADING = /좋은 자리는\s*숫자로\s*먼저\s*보입니다/;   // 2026-12-19 시안 그대로 옮긴 랜딩의 제목
 const goTo = (hash: string) => act(() => {
   window.location.hash = hash;
   window.dispatchEvent(new HashChangeEvent("hashchange"));

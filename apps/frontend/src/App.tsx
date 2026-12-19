@@ -5,6 +5,7 @@ import Home from "@/pages/Home";
 import SocialCallback from "@/pages/SocialCallback";
 import { hasSocialCallback } from "@/lib/socialLogin";
 import Landing from "@/pages/Landing";
+import { LANDING_ANCHORS } from "@/pages/landing/anchors";
 import Help from "@/pages/Help";
 import Notices from "@/pages/Notices";
 import Qna from "@/pages/Qna";
@@ -514,11 +515,12 @@ function anonymousBusiness(): BusinessState {
  *  방금 쓰던 사람이 로그인 화면이 아니라 소개 페이지를 만난다(그전에는 늘 Home 이었다). */
 const AUTH_HASHES = new Set(["#login", "#signup", "#account", "#feedback"]);
 
-/** 로그인했어도 랜딩을 내는 해시 — 빈 주소와 랜딩의 같은 쪽 앵커(#how · #owners).
+/** 로그인했어도 랜딩을 내는 해시 — 빈 주소와 랜딩의 같은 쪽 앵커(LANDING_ANCHORS · 2026-12-19 시안 그대로 옮기며 #service ~ #limits 로 늘었다).
  *  2026-12-11 사용자 지시 「구글, 네이버, 카카오로 로그인 했을때도 사진과 같은 화면이 나올 수 있도록 홈화면 설정 변경」 —
  *  그전(5판 2026-10-13)엔 로그인한 사람이 해시 없이 오면 홈(흐름 · 7판부터 건물주는 #/owner)이 첫 화면이었고,
- *  랜딩 앵커는 지도 작업 화면으로 튕겼다 → docs/decision-landing-home-signed-in-2026-12-11.md */
-const LANDING_HASHES = new Set(["", "#", "#how", "#owners"]);
+ *  랜딩 앵커는 지도 작업 화면으로 튕겼다 → docs/decision-landing-home-signed-in-2026-12-11.md
+ *  앵커 목록은 랜딩이 쓰는 id 와 한 곳(pages/landing/anchors.ts)에서 온다 — 여기 없는 앵커를 누르면 로그인한 사람은 작업 화면으로 튕긴다. */
+const LANDING_HASHES = new Set(["", "#", ...LANDING_ANCHORS.map((id) => `#${id}`)]);
 
 /** 계정이 바뀌면 작업 화면을 다시 마운트한다. */
 function AppContent() {
