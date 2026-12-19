@@ -168,6 +168,15 @@ describe("랜딩 — 말하지 않는 것", () => {
     for (const el of decos) expect(el.getAttribute("aria-hidden"), el.textContent ?? "").toBe("true");
   });
 
+  it("예시 그림에도 앱이 주지 않는 지표(3년 생존률 · 매출지수 · 폐업률)는 그리지 않는다(2026-12-19 사용자 지시)", () => {
+    render(<Landing />);
+    for (const el of document.querySelectorAll("[data-example]")) {
+      expect(el.textContent, el.className || el.id).not.toMatch(/생존|매출\s*지수|폐업/);
+    }
+    const layers = screen.getByRole("group", { name: "지도에 표시할 지표" });
+    expect(within(layers).getAllByRole("button").map((button) => button.textContent)).toEqual(["공실률", "유동인구", "임대시세"]);
+  });
+
   it("주장하는 글에 퍼센트를, 어디에도 정확도·적중률을 쓰지 않는다(LSTM 두 축은 확인 대기, 업종 추천은 기준선 대비 +3.4%p 일 뿐이다)", () => {
     render(<Landing />);
     expect(claimText()).not.toMatch(/%/);

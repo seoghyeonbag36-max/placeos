@@ -88,7 +88,6 @@ export const Hero = ({ signedIn, resumeHref, trackNames }: { signedIn: boolean; 
                 {[
                   { label: "공실률", value: `${featured.vacancyRate.toFixed(1)}%` },
                   { label: "임대시세", value: `${featured.rentPer33.toFixed(1)}만` },
-                  { label: "3년 생존", value: `${featured.survivalRate3y.toFixed(0)}%` },
                 ].map((stat) => (
                   <div key={stat.label}>
                     <dt>{stat.label}</dt>
