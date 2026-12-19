@@ -35,7 +35,7 @@ const FLOW_FIRST_QUESTION = { level: 1, name: "어떤 준비를 하고 계세요
 
 /** 로그인한 사람의 랜딩 — 화면은 같고 계정 링크 둘만 바뀐다(「로그인」 → 「내 정보」 · 「이미 계정이 있어요」 → 「이어서 하기」) */
 function expectSignedInLanding(resume = "#/home") {
-  expect(screen.getByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1, name: /좋은 자리는\s*숫자로\s*먼저\s*보입니다/ })).toBeTruthy();
   expect(screen.getByRole("link", { name: "내 정보" }).getAttribute("href")).toBe("#/me");
   expect(screen.getByRole("link", { name: "이어서 하기" }).getAttribute("href")).toBe(resume);
   expect(screen.queryByRole("link", { name: "로그인" })).toBeNull();
@@ -49,7 +49,7 @@ it("해시 없는 소셜(네이버) callback도 로그인 교환을 처리하고
   window.history.replaceState(null, "", "/?social=naver&code=mock-code&state=mock-state");
   const api = installFetchStub([{ match: /\/social\/naver\/callback$/, body: { access_token: "social-user", token_type: "bearer" } }]);
   render(<App />);
-  await screen.findByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ });
+  await screen.findByRole("heading", { level: 1, name: /좋은 자리는\s*숫자로\s*먼저\s*보입니다/ });
   expectSignedInLanding();
   expect(loadToken()).toBe("social-user");
   expect(api.count(/\/social\/naver\/callback$/)).toBe(1);
@@ -68,7 +68,7 @@ it("흐름에서 저장하려다 소셜 로그인으로 떠났으면 돌아와�
     render(<App />);
     expect(await screen.findByRole("heading", { level: 1, name: "내 정보" })).toBeTruthy();
     expect(window.location.hash).toBe("#/me");
-    expect(screen.queryByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: /좋은 자리는\s*숫자로\s*먼저\s*보입니다/ })).toBeNull();
   } finally { sessionStorage.removeItem("placeos.flow.resume.v1"); }
 });
 
@@ -82,13 +82,13 @@ it("기존 세션의 사업 정보가 도착해도 소셜 callback을 중단하�
   await waitFor(() => expect(loadToken()).toBe("next-user"));
   expect(getBusinessWorkspace).toHaveBeenCalledWith("previous-user");
   // 2026-12-11: 새 계정으로 로그인을 마치면 랜딩이다(그전엔 흐름 홈이 새 계정의 「내 사업」을 받았다)
-  await screen.findByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ });
+  await screen.findByRole("heading", { level: 1, name: /좋은 자리는\s*숫자로\s*먼저\s*보입니다/ });
   expectSignedInLanding();
 });
 afterEach(() => { clearToken(); window.location.hash = ""; });
 
 // 로그아웃 첫 화면은 랜딩이다(2026-10-08). 가입·로그인 화면(Home)은 `#login` · `#signup` 해시로 든다.
-const LANDING = { level: 1, name: /어느 건물 몇 층이 비었는지/ } as const;
+const LANDING = { level: 1, name: /좋은 자리는\s*숫자로\s*먼저\s*보입니다/ } as const;
 const HOME = { name: /내 사업의 시작/ } as const;
 
 it("홈페이지에서 소셜 로그인 세션을 받으면 서버의 개인 사업 정보를 불러온다", async () => {
