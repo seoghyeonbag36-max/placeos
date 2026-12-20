@@ -1,5 +1,5 @@
 /**
- * 05 절 「Data Sources」 표 — PlaceOS 가 **실제로 쓰는** 데이터 출처(2026-12-19 코드로 확인).
+ * 04 절 「Data Sources」 표 — PlaceOS 가 **실제로 쓰는** 데이터 출처(2026-12-19 코드로 확인).
  *
  * 시안의 표는 「대부분 예시 · 연동 준비」였고 출처도 PlaceOS 와 달랐다(주민등록 인구 · 상업용부동산 임대동향 …).
  * 여기는 앱이 읽는 것만 적는다 — 건축물대장(services/building_ledger_live) · 상가정보(store_units) · R-ONE 임대(Page 월세 추정) ·

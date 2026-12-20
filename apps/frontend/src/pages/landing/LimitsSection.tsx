@@ -14,7 +14,7 @@ export const LimitsSection = () => (
   <section id="limits" aria-labelledby="limits-title" className="lh-section lh-bg-tint">
     <div className="lh-container lh-grid lh-limits">
       <div className="lh-limits-head">
-        <Eyebrow index="09">한계</Eyebrow>
+        <Eyebrow index="08">한계</Eyebrow>
         <h2 id="limits-title" className="lh-h2 lh-reveal">아직 못 하는 것</h2>
         <p className="lh-lead lh-reveal lh-limits-sub">시범 운영 단계라 먼저 밝혀 둡니다</p>
       </div>

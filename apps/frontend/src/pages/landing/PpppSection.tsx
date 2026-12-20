@@ -13,7 +13,7 @@ export const PpppSection = () => {
       <div className="lh-container">
         <div className="lh-grid lh-head">
           <div className="lh-head-title is-wide">
-            <Eyebrow index="07">{tracks.map((s) => s.name).join(" · ")}</Eyebrow>
+            <Eyebrow index="06">{tracks.map((s) => s.name).join(" · ")}</Eyebrow>
             <h2 id="how-title" className="lh-h2">
               {stepCountWord(tracks.length)} 가지 질문이{" "}
               <br />

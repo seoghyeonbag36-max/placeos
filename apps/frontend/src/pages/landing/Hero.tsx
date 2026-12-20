@@ -13,10 +13,10 @@ const delay = (ms: number) => ({ "--lh-reveal-delay": `${ms}ms` }) as CSSPropert
 /**
  * 첫 화면 — 시안의 첫 화면 그대로(눈썹 · 제목 · 소개 · 두 버튼 · 예시 지도 · 숫자 네 칸).
  * 고친 것: 숫자 네 칸은 PlaceOS 자신을 말하는 숫자라 사실로 바꿨다(시안: 25개 구 · 420개 행정동 · 10개 지표 · 3단계 검토) —
- * 서빙 상권 수(lib/landingFacts) · 층 단위 · 적용한 데이터 출처 수(05 절 표에서 센다) · 화면에 있는 단계 수(lib/screenFlags).
+ * 서빙 상권 수(lib/landingFacts) · 층 단위 · 적용한 데이터 출처 수(04 절 표에서 센다) · 화면에 있는 단계 수(lib/screenFlags).
  * 더한 것: 「이미 계정이 있어요」(로그인한 사람은 「이어서 하기」) · 건물주 안내 — 그전 랜딩의 첫 화면에 있던 두 길.
  * 2026-12-20: 소개의 「입점 비용을 따지고, 사업성을 검증하는」과 둘째 버튼 「입점 비용 계산하기」(#cost)는 화면에서 숨긴 옛 Posting 계산이라
- * 지금 하는 일(빈 층 찾기 · 입점 희망서)로 바꿨다 — 둘째 버튼은 03 빈 자리 확인(#vacancy)으로 간다(사용자 지시).
+ * 지금 하는 일(빈 층 찾기 · 입점 희망서)로 바꿨다 — 둘째 버튼은 02 빈 자리 확인(#vacancy)으로 간다(사용자 지시).
  */
 export const Hero = ({ signedIn, resumeHref, trackNames }: { signedIn: boolean; resumeHref: string; trackNames: string[] }) => {
   const vacancy = useMemo(() => metricByGu("vacancyRate"), []);

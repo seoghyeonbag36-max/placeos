@@ -29,13 +29,13 @@ const STEPS = [
   },
 ];
 
-/** 06 이용 방법 — 이 목록이 그전 「이렇게 이용합니다」(펼친 이용 순서 · 2026-11-19 사용자 결정)를 맡는다. 접지 않는다(Help.test) */
+/** 05 이용 방법 — 이 목록이 그전 「이렇게 이용합니다」(펼친 이용 순서 · 2026-11-19 사용자 결정)를 맡는다. 접지 않는다(Help.test) */
 export const ProcessSection = () => (
   <section id="process" aria-labelledby="process-title" className="lh-section lh-bg-surface lh-border-t">
     <div className="lh-container lh-grid lh-process">
       <div className="lh-process-head">
         <div className="lh-process-sticky">
-          <Eyebrow index="06">이용 방법</Eyebrow>
+          <Eyebrow index="05">이용 방법</Eyebrow>
           <h2 id="process-title" className="lh-h2 lh-reveal">
             네 단계면{" "}
             <br />
