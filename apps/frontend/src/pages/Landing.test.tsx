@@ -6,6 +6,8 @@
  *
  * 2026-12-19: 시안의 예시 지도 · 계산기가 들어와 화면에 숫자가 많아졌다. 그 숫자는 예시라 영역에 data-example 을 달고
  * 「예시」 「추정」을 함께 적는다 — 숫자 그물은 그 영역과 장식 숫자(data-deco)를 뺀 **주장하는 글**에만 건다.
+ * 2026-12-20: 계산기 두 절(입점 비용 · 사업성)은 화면에서 숨긴 옛 Posting 계산이라 뺐고, 그 자리에 빈 자리 확인 · 입점 희망서를 넣었다 —
+ * 옛 계산 문구가 돌아오면 아래 「말하지 않는 것」이 잡는다.
  *
  * 잡는 회귀:
  *   - 문장에 거점 수를 직접 적어 두고 lib/landingFacts 와 어긋나는 것(그 상수가 서빙 거점 수와 맞는지는 백엔드 테스트가 본다)
@@ -27,7 +29,7 @@ import { GU_COUNT } from "@/pages/landing/exampleData";
 import { APPLIED_SOURCE_COUNT } from "@/pages/landing/sources";
 
 const text = () => document.body.textContent ?? "";
-/** 주장하는 글 — 예시 그림 · 계산기(data-example)와 장식 숫자(data-deco)를 뺀 본문 */
+/** 주장하는 글 — 예시 그림(data-example)과 장식 숫자(data-deco)를 뺀 본문 */
 const claimText = () => {
   const clone = document.body.cloneNode(true) as HTMLElement;
   clone.querySelectorAll("[data-example], [data-deco]").forEach((el) => el.remove());
@@ -45,7 +47,8 @@ describe("랜딩 — 말하는 것", () => {
     for (const a of start) expect(a.getAttribute("href")).toBe("#/role");
     // 시안의 주 버튼 — 로그인 없이 열리는 지도 탐색
     for (const a of screen.getAllByRole("link", { name: "상권 탐색 시작" })) expect(a.getAttribute("href")).toBe("#/explore");
-    expect(screen.getByRole("link", { name: "입점 비용 계산하기" }).getAttribute("href")).toBe("#cost");
+    // 둘째 버튼 — 2026-12-20 「입점 비용 계산하기」(#cost · 화면에서 숨긴 옛 Posting 계산)를 지금 하는 일(빈 자리 확인)로 바꿨다
+    expect(screen.getByRole("link", { name: "빈 자리 확인하기" }).getAttribute("href")).toBe("#vacancy");
     expect(screen.getByRole("link", { name: "로그인" }).getAttribute("href")).toBe("#login");
     expect(screen.getByRole("link", { name: "이미 계정이 있어요" }).getAttribute("href")).toBe("#login");
   });
@@ -130,14 +133,15 @@ describe("랜딩 — 말하는 것", () => {
     expect(document.body.style.overflow).toBe("");
   });
 
-  it("비용 계산의 예시 조건을 바꾸면 사업성 검증이 그 금액을 이어받는다(시안 그대로)", () => {
+  it("시안의 03 · 04 자리에서 지금 제공하는 것(빈 자리 확인 · 입점 희망서)을 말하고, 그 버튼이 앱의 해당 트랙으로 간다(2026-12-20)", () => {
     render(<Landing />);
-    const lead = () => document.querySelector(".lh-feasibility-lead")!.textContent;
-    const before = lead();
-    fireEvent.click(screen.getByRole("button", { name: /한식당/ }));
-    expect(screen.getByRole("button", { name: /한식당/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: /카페/ }).getAttribute("aria-pressed")).toBe("false");
-    expect(lead()).not.toBe(before);
+    expect(screen.getByRole("heading", { level: 2, name: /어느 건물 몇 층이\s*비었는지 봅니다/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: /고른 자리를\s*건물주에게 직접 전합니다/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "빈 자리 지도에서 보기" }).getAttribute("href")).toBe("#/explore?track=page");
+    expect(screen.getByRole("link", { name: "입점 희망서 작성하기" }).getAttribute("href")).toBe("#/explore?track=proposal");
+    // 입점 점검은 허가 판정이 아니라고 함께 적는다 — 「입점 가능」 「허가됨」이라 쓰지 않는다(flow/useCheckLabels 와 같은 규칙)
+    expect(document.getElementById("vacancy")!.textContent).toContain("허가 판정이 아니에요");
+    expect(text()).not.toMatch(/입점 가능|허가됨/);
   });
 
   it("예시 지도에서 구를 고르면 오른쪽 이름이 따라 바뀐다", () => {
@@ -175,6 +179,19 @@ describe("랜딩 — 말하지 않는 것", () => {
     }
     const layers = screen.getByRole("group", { name: "지도에 표시할 지표" });
     expect(within(layers).getAllByRole("button").map((button) => button.textContent)).toEqual(["공실률", "유동인구", "임대시세"]);
+  });
+
+  it("화면에서 숨긴 옛 Posting 계산(입점 비용 · 손익분기 · 회수)을 예시로도 말하지 않는다(2026-12-20 사용자 지시 · lib/screenFlags)", () => {
+    render(<Landing />);
+    // 구절이 아니라 줄기로 잡는다(「비용부터 계산하기」 「누적 손익」 「회수 12개월」 「입점 계산」도 걸리게).
+    // Plan 소개(#how 의 넷째 질문)만은 설정으로 켜면 「비용과 회수 기간」을 말해야 하므로 그 항목을 빼고 본다.
+    const shown = document.body.cloneNode(true) as HTMLElement;
+    shown.querySelectorAll('[data-track="posting"]').forEach((el) => el.remove());
+    expect(shown.textContent).not.toMatch(/손익|사업성|비용|회수|객단가|권리금|본전|판매량|시뮬레이|계산기|입점 계산|\bPosting\b/);
+    expect(document.getElementById("cost")).toBeNull();
+    expect(document.getElementById("feasibility")).toBeNull();
+    // 예시 희망서에도 PlaceOS 가 계산 · 추정한 값을 넣지 않는다(L16 — components/proposal/BriefForm)
+    expect(document.querySelector("#proposal [data-example]")!.textContent).not.toMatch(/필요|평균|추정|예상/);
   });
 
   it("주장하는 글에 퍼센트를, 어디에도 정확도·적중률을 쓰지 않는다(LSTM 두 축은 확인 대기, 업종 추천은 기준선 대비 +3.4%p 일 뿐이다)", () => {

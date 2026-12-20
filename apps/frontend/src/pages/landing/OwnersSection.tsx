@@ -23,7 +23,7 @@ export const OwnersSection = () => (
         <p className="lh-owners-founder">
           <span>창업자라면</span>
           <a href="#/listings" className="lh-focus"><span className="lh-link-quiet">건물주 확인 매물 보기</span> <Arrow /></a>
-          <a href="#/brief" className="lh-focus"><span className="lh-link-quiet">입점 희망서 쓰기</span> <Arrow /></a>
+          <a href="#/brief" className="lh-focus"><span className="lh-link-quiet">원하는 자리를 희망서로 남기기</span> <Arrow /></a>
         </p>
       </div>
       <ul className="lh-owners-list">

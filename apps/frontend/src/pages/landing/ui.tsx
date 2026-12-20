@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { SITE_SCOPE_KEY } from "@/lib/siteScope";
 
 export const Arrow = ({ direction = "right" }: { direction?: "right" | "down" }) => (
@@ -34,37 +34,3 @@ export const Logo = ({ tone = "dark" }: { tone?: "dark" | "light" }) => (
   </span>
 );
 
-type NumberFieldProps = {
-  label: string;
-  unit: string;
-  value: number;
-  onChange: (value: number) => void;
-  min?: number;
-  max?: number;
-  step?: number;
-};
-
-export const NumberField = ({ label, unit, value, onChange, min = 0, max, step = 1 }: NumberFieldProps) => {
-  const id = useId();
-  return (
-    <div className="lh-field">
-      <label htmlFor={id} className="lh-field-label">{label}</label>
-      <div className="lh-field-box">
-        <input
-          id={id}
-          type="number"
-          inputMode="numeric"
-          min={min}
-          max={max}
-          step={step}
-          value={Number.isFinite(value) ? value : ""}
-          onChange={(event) => {
-            const next = event.target.valueAsNumber;
-            onChange(Number.isFinite(next) ? Math.max(min, max !== undefined ? Math.min(max, next) : next) : 0);
-          }}
-        />
-        <span className="lh-field-unit">{unit}</span>
-      </div>
-    </div>
-  );
-};

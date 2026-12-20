@@ -11,6 +11,8 @@ import { VISIBLE_TRACK_NAMES } from "./ppppSteps";
  * 바닥 — 시안의 세 칸(소개 · Home · Product)에 PlaceOS 의 안내 칸(고객센터 · 공지사항 · Q&A · 문의 · 개인정보 처리방침)을 더했다.
  * 처리방침 · 문의 링크는 구글 OAuth 앱 게시 요건이라 빼지 않는다(Landing.test). Home 칸에는 더한 절(07~09)로 가는 링크도 둔다.
  * 아래 안내는 시안의 「상권 수치는 공공 통계를 기준으로 보정한 예시 데이터」를 이 페이지 범위로 고쳤다(앱의 수치는 05 절 표의 출처).
+ * 2026-12-20: Product 칸의 「입점 비용 계산기」 · 「손익분기 시뮬레이터」와 계산 결과 면책 문장은 화면에서 숨긴 옛 Posting 계산이라 뺐고,
+ * 지금 제공하는 빈 자리 확인 · 입점 희망서와 그 한계로 바꿨다(사용자 지시).
  */
 export const SiteFooter = () => (
   <footer className="lh-footer lh-on-dark">
@@ -33,8 +35,8 @@ export const SiteFooter = () => (
           <p className="lh-label">Product</p>
           <ul>
             <li><a href="#/explore" className="lh-link-quiet">상권 지도</a></li>
-            <li><a href="#cost" className="lh-link-quiet">입점 비용 계산기</a></li>
-            <li><a href="#feasibility" className="lh-link-quiet">손익분기 시뮬레이터</a></li>
+            <li><a href="#vacancy" className="lh-link-quiet">빈 자리 확인</a></li>
+            <li><a href="#proposal" className="lh-link-quiet">입점 희망서</a></li>
             <li><a href="#data" className="lh-link-quiet">데이터 출처</a></li>
           </ul>
         </div>
@@ -53,7 +55,7 @@ export const SiteFooter = () => (
 
       <div className="lh-footer-bottom">
         <p>
-          PlaceOS는 시범 운영 중입니다. 이 페이지의 지도와 대시보드 수치는 화면을 설명하려고 만든 예시 데이터이며 실제 시장과 다릅니다. 계산 결과는 판단을 돕는 추정치이며 투자 권유가 아닙니다.
+          PlaceOS는 시범 운영 중입니다. 이 페이지의 지도와 대시보드 수치는 화면을 설명하려고 만든 예시 데이터이며 실제 시장과 다릅니다. 입점 점검과 빈 층 추정은 판단을 돕는 참고 자료이며 허가 판정이나 현장 확인을 대신하지 않습니다.
         </p>
         <p className="lh-num lh-footer-copy">© 2026 PlaceOS</p>
       </div>
