@@ -207,7 +207,7 @@ export default function FlowApp({ token }: { token: string | null }) {
     <FlowContext.Provider value={ctx}>
       <FlowDataContext.Provider value={data}>
         <SavedProvider>
-          <div className="flow">
+          <div className="flow ref-theme">
             {route && !unknown && <Screen key={route.path} route={route} />}
           </div>
           <Sheet open={login !== null && !token} onClose={closeLogin} title={loginTitle(login ?? "login")}>

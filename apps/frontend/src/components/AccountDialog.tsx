@@ -34,7 +34,7 @@ export default function AccountDialog({ onClose, children }: { onClose: () => vo
   }, []);
 
   return (
-    <dialog ref={dialog} className="acct-dialog" aria-labelledby={ACCOUNT_TITLE_ID}
+    <dialog ref={dialog} className="acct-dialog ref-theme" aria-labelledby={ACCOUNT_TITLE_ID}
       onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <button type="button" className="acct-close" onClick={onClose} aria-label="계정 창 닫기">닫기</button>
       {children}
