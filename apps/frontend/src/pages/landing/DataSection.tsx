@@ -21,7 +21,7 @@ const TREND_ICON = { up: "▲", down: "▼", neutral: "—" } as const;
 const TREND_WORD = { up: "상승", down: "하락", neutral: "유지" } as const;
 
 /**
- * 05 데이터 · 대시보드 — 시안의 화면 예시 · 원칙 · 출처 표 그대로.
+ * 04 데이터 · 대시보드 — 시안의 화면 예시 · 원칙 · 출처 표 그대로.
  * 고친 것: 소개(시안: 「본 화면을 옮겨 온 것」 → 예시 데이터로 그린 화면 예시) · 원칙 셋째(위) ·
  * 출처 표(시안: 대부분 「예시 · 연동 준비」 → PlaceOS 가 실제로 쓰는 출처 · lib 은 ./sources) · 버튼은 앱의 지도(#/explore).
  * 화면 예시에서 뺀 것(2026-12-19 사용자 지시 — 앱이 주지 않는 지표는 예시라도 그리지 않는다): 매출지수 · 폐업률 칸,
@@ -39,7 +39,7 @@ export const DataSection = () => {
       <div className="lh-container">
         <div className="lh-grid lh-head">
           <div className="lh-head-title is-wide">
-            <Eyebrow index="05">데이터 · 대시보드</Eyebrow>
+            <Eyebrow index="04">데이터 · 대시보드</Eyebrow>
             <h2 id="data-title" className="lh-h2 lh-reveal">
               숫자마다{" "}
               <br />

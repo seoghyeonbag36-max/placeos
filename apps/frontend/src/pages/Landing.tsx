@@ -18,6 +18,11 @@
  * 03 빈 자리 확인(Page) · 04 입점 희망서(Proposal)이고, 첫 화면 · 01 질문 · 06 이용 방법 · 메뉴 · 바닥도 같은 흐름으로 고쳤다
  * → docs/decision-landing-drop-posting-2026-12-20.md
  *
+ * 같은 날 뒤 사용자 지시 「1번하고 7번 내용이 똑같은거 같아서 둘 중 하나를 지워」 — 01 서비스(세 질문 · #service)는 07 PPPP 질문(#how)과
+ * 같은 세 질문이라 01 을 지웠다(#how 는 PPPP 화면 보존 규칙으로 뺄 수 없다). 절 번호는 하나씩 당겼다(위 문단의 번호는 그때의 것).
+ * 같은 지시의 앞 문장 「빈 자리 확인쪽이 건물 공실 보여줄때 3d 디지털 트윈 이미지를 보여줘」로 02 빈 자리 확인의 2D 층 막대를
+ * 앱의 3D 트윈 그림(예시 건물)으로 바꿨다 → docs/decision-landing-twin-image-2026-12-20.md
+ *
  * 규칙 (어기면 거짓 광고가 된다)
  *   1. PlaceOS 를 말하는 숫자는 lib/landingFacts(서빙 거점 수) · landing/sources(적용한 출처 수) · lib/screenFlags(단계 수)에서만 가져온다.
  *      그림 속 숫자는 예시라 그 영역에 data-example 을 달고 「예시」 「추정」을 함께 적는다. 장식 숫자(절 번호)는 data-deco + aria-hidden.
@@ -28,7 +33,7 @@
  *   5. PPPP 질문(#how · Plan 숨김 동안 셋) 절을 빼거나 접지 않는다 — 2026-10-21 PPPP 화면 보존 규칙(src/ppppScreens.test.tsx 가 잠근다).
  *
  * 이동은 해시다 — 앱 전체가 해시 라우팅이다(App.tsx). 「시작하기」는 입장 선택(`#/role` · 7판 2026-11-30 — 건물주 `#/owner` · 창업자 `#/start`),
- * 「상권 탐색 시작」은 지도 탐색(`#/explore` · 로그인 없이 열린다), 「로그인」은 `#login`(App 이 Home 을 낸다). 절 사이 이동(#service …)은
+ * 「상권 탐색 시작」은 지도 탐색(`#/explore` · 로그인 없이 열린다), 「로그인」은 `#login`(App 이 Home 을 낸다). 절 사이 이동(#explore …)은
  * 쪽 앵커라 App 의 LANDING_HASHES 에 들어 있다(landing/anchors).
  *
  * 2026-12-11 사용자 지시 「구글, 네이버, 카카오로 로그인 했을때도 사진과 같은 화면이 나올 수 있도록 홈화면 설정 변경」 —
@@ -38,7 +43,6 @@
 import { loadRole } from "@/lib/role";
 import { SiteHeader } from "./landing/SiteHeader";
 import { Hero } from "./landing/Hero";
-import { ServiceIntro } from "./landing/ServiceIntro";
 import { ExploreSection } from "./landing/ExploreSection";
 import { VacancySection } from "./landing/VacancySection";
 import { ProposalSection } from "./landing/ProposalSection";
@@ -64,7 +68,6 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
       <SiteHeader signedIn={signedIn} />
       <main id="main" tabIndex={-1} className="lh-main">
         <Hero signedIn={signedIn} resumeHref={resumeHref} trackNames={VISIBLE_TRACK_NAMES} />
-        <ServiceIntro />
         <ExploreSection />
         <VacancySection />
         <ProposalSection />

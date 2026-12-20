@@ -71,7 +71,6 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-display { font-size: clamp(44px, 6.2vw, 84px); line-height: 1.08; font-weight: 700; letter-spacing: -0.045em; text-wrap: balance; }
 .lh-h2 { font-size: clamp(32px, 4.4vw, 60px); line-height: 1.14; font-weight: 700; letter-spacing: -0.04em; text-wrap: balance; }
 .lh-h3 { font-size: clamp(21px, 1.9vw, 26px); line-height: 1.35; font-weight: 600; letter-spacing: -0.025em; text-wrap: balance; }
-.lh-statement { font-size: clamp(26px, 3.1vw, 42px); line-height: 1.38; font-weight: 600; letter-spacing: -0.035em; text-wrap: pretty; }
 .lh-lead { font-size: clamp(17px, 1.35vw, 19px); line-height: 1.72; color: var(--lh-muted); text-wrap: pretty; }
 .lh-label { font-family: var(--lh-font-mono); font-size: 12px; line-height: 1.4; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 500; }
 .lh-label.lh-tiny { font-size: 10px; }
@@ -238,19 +237,7 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-fact-unit { margin-left: 4px; font-size: 15px; font-weight: 600; }
 .lh-fact-note { margin-top: 8px; display: block; font-size: 14px; color: var(--lh-muted); }
 
-/* ── 01 서비스 ── */
-.lh-service-statement { margin-top: 40px; max-width: 22em; }
-.lh-service-grid { margin-top: clamp(64px, 8vw, 120px); row-gap: 48px; }
-.lh-service-audience { max-width: 24rem; font-size: 16px; line-height: 1.75; color: var(--lh-muted); }
-.lh-keywords { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 8px; }
-.lh-keywords li { border: 1px solid var(--lh-line); border-radius: 2px; padding: 4px 8px; font-size: 11px; color: var(--lh-muted); }
-.lh-questions { border-top: 1px solid var(--lh-ink); }
-.lh-question { display: grid; grid-template-columns: 56px 1fr; column-gap: 16px; border-bottom: 1px solid var(--lh-line); padding-block: 32px; }
-.lh-question-no { padding-top: 8px; }
-.lh-question-body { margin-top: 12px; max-width: 34rem; font-size: 16px; line-height: 1.75; color: var(--lh-muted); }
-.lh-question-link { grid-column-start: 2; margin-top: 20px; display: inline-flex; align-items: center; gap: 8px; align-self: start; border-radius: 2px; font-size: 15px; font-weight: 600; }
-
-/* ── 02 상권 탐색 ── */
+/* ── 01 상권 탐색 ── */
 .lh-layers { margin: 56px calc(var(--lh-gutter) * -1) 0; display: flex; align-items: center; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--lh-line); padding: 0 var(--lh-gutter) 16px; }
 .lh-layers-label { margin-right: 12px; }
 .lh-layer { height: 40px; flex-shrink: 0; white-space: nowrap; border-radius: 6px; padding: 0 16px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--lh-muted); transition: color 150ms var(--lh-tw-ease), background-color 150ms var(--lh-tw-ease); }
@@ -289,19 +276,18 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-explore-cta { margin-top: 32px; width: 100%; }
 .lh-explore-note { margin-top: 16px; font-size: 13px; line-height: 1.625; color: var(--lh-muted); }
 
-/* ── 03 빈 자리 확인(#vacancy) — 2026-12-20 시안의 「입점 비용 계산」 자리에 지금 Page 가 보여 주는 것을 둔다 ── */
+/* ── 02 빈 자리 확인(#vacancy) — 2026-12-20 시안의 「입점 비용 계산」 자리에 지금 Page 가 보여 주는 것을 둔다 · 그림은 앱의 3D 트윈(같은 날) ── */
 .lh-vacancy-grid { margin-top: 64px; row-gap: 48px; align-items: start; }
 .lh-building-card { overflow: hidden; border: 1px solid var(--lh-line); border-radius: 10px; background: var(--lh-surface); box-shadow: 0 40px 80px -60px rgb(23 35 31 / 0.55); }
 .lh-building-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--lh-line); background: rgb(247 248 244 / 0.6); padding: 12px 20px; }
 .lh-building-name { font-size: 14px; font-weight: 600; }
 .lh-building-body { padding: 20px; }
-.lh-building-body .lh-floor { height: 32px; font-size: 13px; }
-.lh-keys { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--lh-muted); }
+/* 그림은 칸 끝까지 채운다 · 늦게 받는 동안 빈 칸이 희게 튀지 않게 그림 바탕색(실측 #e7e7e6 안팎)을 깔아 둔다 */
+.lh-building-card > picture { display: block; }
+.lh-building-twin { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-bottom: 1px solid var(--lh-line); background: #e8e7e4; }
+.lh-keys { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--lh-muted); }
 .lh-keys li { display: inline-flex; align-items: center; gap: 6px; }
 .lh-key { height: 10px; width: 10px; flex-shrink: 0; border-radius: 2px; }
-.lh-key.is-open { background: rgb(44 83 69 / 0.15); }
-.lh-key.is-vacant { background: var(--lh-accent); box-shadow: inset 0 0 0 1px rgb(29 59 49 / 0.35); }
-.lh-key.is-estimated { background-image: repeating-linear-gradient(-45deg, var(--lh-accent) 0 2px, rgb(201 243 106 / 0.25) 2px 4px); box-shadow: inset 0 0 0 1px rgb(29 59 49 / 0.35); }
 .lh-check { margin-top: 20px; border: 1px solid var(--lh-line); border-radius: 6px; background: var(--lh-tint); padding: 16px; --lh-muted: #56625c; }
 .lh-check-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .lh-check-title { font-size: 13px; font-weight: 600; }
@@ -319,7 +305,7 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-features-cta { margin-top: 32px; width: 100%; }
 .lh-features-note { margin-top: 16px; font-size: 13px; line-height: 1.625; color: var(--lh-muted); }
 
-/* ── 04 입점 희망서(#proposal) — 2026-12-20 시안의 「사업성 검증」 자리(어두운 절)에 지금 Proposal 이 하는 일을 둔다 ── */
+/* ── 03 입점 희망서(#proposal) — 2026-12-20 시안의 「사업성 검증」 자리(어두운 절)에 지금 Proposal 이 하는 일을 둔다 ── */
 .lh-proposal { background: var(--lh-primary); }
 .lh-proposal-lead { color: rgb(255 255 255 / 0.72); }
 .lh-proposal-grid { margin-top: 64px; row-gap: 56px; align-items: start; }
@@ -352,7 +338,7 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-brief-foot { margin-top: 16px; font-size: 12px; line-height: 1.6; color: var(--lh-muted); }
 .lh-brief-caption { margin-top: 12px; font-size: 13px; color: rgb(255 255 255 / 0.6); }
 
-/* ── 05 데이터 ── */
+/* ── 04 데이터 ── */
 .lh-data-grid { margin-top: 64px; row-gap: 56px; }
 .lh-sm-cell { display: none; }
 .lh-mock-frame { overflow: hidden; border: 1px solid var(--lh-line); border-radius: 10px; background: var(--lh-surface); box-shadow: 0 40px 80px -60px rgb(23 35 31 / 0.55); }
@@ -395,7 +381,7 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-status.is-page, .lh-status.is-example { border: 1px solid var(--lh-line-strong); color: var(--lh-muted); }
 .lh-sources-note { margin-top: 16px; font-size: 13px; color: var(--lh-muted); }
 
-/* ── 06 이용 방법 ── */
+/* ── 05 이용 방법 ── */
 .lh-process { row-gap: 56px; }
 .lh-process-lead { margin-top: 24px; max-width: 24rem; }
 .lh-process-sticky .lh-h2 { margin-top: 24px; }
@@ -410,7 +396,7 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-step-output { margin-top: 20px; display: inline-flex; align-items: center; gap: 12px; border-top: 1px solid var(--lh-line); padding-top: 12px; font-size: 14px; }
 .lh-step-output > span:last-child { font-weight: 600; }
 
-/* ── 07 PPPP 질문(#how) — 시안의 목록 모양 · 늘 펼쳐 보인다(나타나기 효과 없음) ── */
+/* ── 06 PPPP 질문(#how) — 시안의 목록 모양 · 늘 펼쳐 보인다(나타나기 효과 없음) ── */
 .lh-how-list { margin-top: 64px; border-top: 1px solid var(--lh-ink); }
 .lh-how-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 24px; row-gap: 12px; border-bottom: 1px solid var(--lh-line); padding-block: 32px; }
 .lh-how-icon { display: grid; height: 40px; width: 40px; place-items: center; border-radius: 2px; background: var(--lh-accent); color: var(--lh-ink); box-shadow: inset 0 0 0 1px rgb(29 59 49 / 0.25); }
@@ -420,7 +406,7 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-how-main .lh-h3 { margin-top: 8px; }
 .lh-how-body { grid-column: 2; max-width: 40rem; font-size: 16px; line-height: 1.75; color: var(--lh-muted); }
 
-/* ── 08 건물주(#owners) ── */
+/* ── 07 건물주(#owners) ── */
 .lh-owners { row-gap: 48px; }
 .lh-owners-lead .lh-h2 { margin-top: 24px; }
 .lh-owners-sub { margin-top: 24px; max-width: 30rem; }
@@ -432,7 +418,7 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-owners-list li { position: relative; border-bottom: 1px solid var(--lh-line); padding: 24px 0 24px 28px; font-size: 16px; line-height: 1.75; }
 .lh-owners-list li::before { content: ""; position: absolute; left: 0; top: calc(24px + 0.55em); height: 10px; width: 10px; border-radius: 2px; background: var(--lh-accent); box-shadow: inset 0 0 0 1px rgb(29 59 49 / 0.35); }
 
-/* ── 09 아직 못 하는 것 ── */
+/* ── 08 아직 못 하는 것 ── */
 .lh-limits { row-gap: 40px; }
 .lh-limits-head .lh-h2 { margin-top: 24px; }
 .lh-limits-sub { margin-top: 24px; }
@@ -469,8 +455,6 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
   .lh-hero-card { margin-left: auto; margin-right: 24px; }
   .lh-hero-more-sep { display: block; }
   .lh-btn-compact { min-height: 42px; padding: 0 16px; gap: 10px; font-size: 15px; }
-  .lh-question { grid-template-columns: 72px 1fr auto; column-gap: 24px; }
-  .lh-question-link { grid-column-start: 3; margin-top: 6px; }
   .lh-layers { margin-inline: 0; padding-inline: 0; }
   .lh-explore-cta { width: auto; }
   .lh-building-body { padding: 24px; }
@@ -489,8 +473,6 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
   .lh-facts { margin-top: 128px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .lh-fact.is-2, .lh-fact.is-3 { border-top: 0; }
   .lh-fact.is-2 { border-left: 1px solid var(--lh-line); padding-left: 24px; }
-  .lh-service-aside { grid-column: span 4; }
-  .lh-questions { grid-column: 6 / span 7; }
   .lh-head-title.is-wide { grid-column: span 7; }
   .lh-head-lead { grid-column: 9 / span 4; }
   .lh-explore-map { grid-column: span 7; }
@@ -514,12 +496,14 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
   .lh-grid > .lh-footer-col.is-product { grid-column: 8 / span 2; }
   .lh-grid > .lh-footer-col.is-support { grid-column: 10 / span 3; }
 }
-/* 03 · 04 의 그림은 오른쪽 목록이 길어 아래가 비지 않게 따라 내려온다(06 이용 방법의 제목과 같은 방식).
+/* 03 입점 희망서의 예시 희망서는 왼쪽 글이 길어 아래가 비지 않게 따라 내려온다(05 이용 방법의 제목과 같은 방식).
    따라오는 동안 그림 아래가 화면 밖으로 잘리면 안 되므로, 그림이 화면에 다 들어가는 폭 · 높이에서만 붙인다.
-   2026-12-20 실측(헤더 68 + 48 아래): 건물 그림 608~628px · 예시 희망서는 1200px 이상 735~754px(아래 끝 870px),
-   1024~1100px 에서는 값 칸이 줄을 바꿔 798~848px 까지 길어진다 → 그 폭에서는 붙이지 않는다 */
+   2026-12-20 실측(헤더 68 + 48 아래): 예시 희망서는 1200px 이상 735~754px(아래 끝 870px),
+   1024~1100px 에서는 값 칸이 줄을 바꿔 798~848px 까지 길어진다 → 그 폭에서는 붙이지 않는다.
+   02 빈 자리 확인의 건물 그림은 같은 날 3D 트윈 그림으로 바꾼 뒤 848~911px(1200~1440px 폭)로 오른쪽 목록(875~824px)과 거의 같아
+   따라올 거리가 없고, 붙이면 1200px 폭 · 높이 920~965px 에서 아래 끝이 잘린다 → 붙이지 않는다 */
 @media (min-width: 1200px) and (min-height: 920px) {
-  .lh-building, .lh-brief { position: sticky; top: calc(var(--lh-header-h) + 48px); }
+  .lh-brief { position: sticky; top: calc(var(--lh-header-h) + 48px); }
 }
 @media (min-width: 1200px) {
   .lh-header-nav { display: block; }

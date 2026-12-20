@@ -8,7 +8,7 @@ export const OwnersSection = () => (
   <section id="owners" aria-labelledby="owners-title" className="lh-section lh-bg-surface lh-border-y">
     <div className="lh-container lh-grid lh-owners">
       <div className="lh-owners-lead">
-        <Eyebrow index="08">건물주</Eyebrow>
+        <Eyebrow index="07">건물주</Eyebrow>
         <h2 id="owners-title" className="lh-h2 lh-reveal">
           건물주이신가요?{" "}
           <br />

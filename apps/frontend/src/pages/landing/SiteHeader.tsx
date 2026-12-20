@@ -5,7 +5,7 @@ import { Arrow, Logo } from "./ui";
 import { useScrolledPast, useScrollSpy } from "./hooks";
 import { NAV_ITEMS } from "./anchors";
 
-/** 스크롤 위치를 잴 절 — 메뉴 여섯 뒤의 #how 부터는 메뉴에 없는 절(질문 · 건물주 · 한계)이라, 거기서는 어느 메뉴도 켜지 않는다 */
+/** 스크롤 위치를 잴 절 — 메뉴 다섯 뒤의 #how 부터는 메뉴에 없는 절(질문 · 건물주 · 한계)이라, 거기서는 어느 메뉴도 켜지 않는다 */
 const SPY_IDS = [...NAV_ITEMS.map((item) => item.id), "how"];
 
 /** 넓은 화면(가로 메뉴 · 계정 링크가 한 줄에 들어가는 폭)의 기준 — landing.css 의 1200px 미디어 쿼리와 같은 값 */

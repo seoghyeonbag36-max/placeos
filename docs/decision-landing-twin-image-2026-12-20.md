@@ -1,0 +1,191 @@
+# 랜딩 「빈 자리 확인」에 앱의 3D 트윈 그림을 넣고, 01 서비스 절을 지운다 (2026-12-20)
+
+> 사용자: 「빈 자리 확인쪽이 건물 공실 보여줄때 3d 디지털 트윈 이미지를 보여줘. 그리고 1번하고 7번 내용이 똑같은거 같아서 둘 중 하나를 지워.」 → 「작업을 마무리할 것.」
+
+같은 날 앞선 결정(→ docs/decision-landing-drop-posting-2026-12-20.md)으로 생긴 03 빈 자리 확인(`#vacancy`)의 건물 그림은 2D 층 막대였다.
+이번에 그 그림을 **앱의 3D 트윈 그림**으로 바꾸고, 07 PPPP 질문과 같은 말을 하던 **01 서비스 절을 지웠다**. 절 번호가 하나씩 당겨져 빈 자리 확인은 이제 02 다.
+
+## 1. 빈 자리 확인 — 2D 층 막대 → 앱의 3D 트윈 그림
+
+| | 그전 | 지금 |
+|---|---|---|
+| 그림 | 2D 층 막대(`viz.tsx` 의 `FloorBars` · 5F~1F 막대) | 앱의 3D 트윈 화면 그림(WebP · 정지 이미지) — 넓은 화면 1200×900 · 72KB, 640px 아래 800×600 · 49KB(`<picture>` · 한 기기에 한 장만 받는다 · 화면 가까이 와야 받는다) |
+| 머리 | 성동구 · 성수동2가 · 예시 데이터 | 3D 디지털 트윈 · 예시 건물 · 예시 데이터 |
+| 범례 | 영업 중 · 건물주가 확인한 빈 층 · 공공데이터로 추정한 빈 층 | 공실확정 · 공실의심 · 영업 확인 — 앱 3D 트윈의 이름 · 색 그대로(`lib/twinGeometry` 의 `TWIN_STATUS` 와 같은 이름 · 같은 색 토큰을 옮겨 적었다 — 그 모듈을 읽으면 3D 기하 계산 전체가 모든 화면의 첫 묶음에 들어온다 · 같은지는 테스트가 본다) |
+| 설명 | 화면 예시 · 건물과 층 상태는 예시 데이터입니다 | 화면 예시 · 앱의 3D 트윈으로 그린 예시 건물입니다. 앱에서 층 색은 공공데이터를 대조한 판정이라 현장에서 확인한 것이 아닙니다(공실확정 포함). 건물주가 확인한 빈 층은 층 색과 따로 표시합니다. 창호 · 외장 · 옥상 설비 · 1층 상가 전면 · 가로수는 표현용이고 실측이 아닙니다. (표현용 목록은 앱의 3D 트윈 안내 `DECOR_NOTE` 와 같은 갈래 — 이미지 저장의 꼬리 안내를 잘라냈으므로 설명이 그 몫을 한다) |
+
+입점 점검 칸(「입점 점검 · 4층 · 카페·디저트」 · 「확인 필요」 · 다섯 항목 · 「허가 판정이 아니에요」)과 오른쪽 목록 · 버튼 · 아래 안내는 그대로다.
+2D 층 막대(`FloorBars`)는 첫 화면 · 04 데이터의 예시 그림이 계속 쓴다 — 이 절에서만 내렸다.
+
+### 그림을 만든 방법
+- **앱 자신의 3D 트윈 렌더러**(`components/twin/TwinScene.ts` 의 `createTwinScene`)에 **지어낸 예시 건물**을 넣고, 그 장면의 이미지 저장(`snapshot` — 층 라벨까지 그려 넣는다)으로 뽑았다. 저장 이미지 아래의 범례 띠는 잘라냈다(범례는 랜딩이 글자로 단다).
+- 예시 건물: 「예시빌딩」 · 「예시로」 · 지상 5층(14×18m) · 층 상태 5F 영업 확인 · **4F 공실확정** · **3F 공실의심** · 2F 영업 확인 · 1F 영업 확인 · 4층을 골라 둠(입점 점검 칸의 4층과 맞춘다) · 외관 보기 · 고품질 화질.
+- 주변 건물 5동은 상자이고 높이는 층수 × 3.3m 다(서버 `building_twin` 이 높이 자료가 없을 때 쓰는 추정과 같은 규칙). 길은 「예시로」(12m)와 이름 없는 골목(6m) — 주소 도로를 찾은 것으로 두어 1층 상가 전면 · 가로수가 그 길 쪽에 선다.
+- 위경도는 성수동 부근 값을 썼다. 그날 정오 해 높이(그림자 방향) 계산에만 쓰이고, 그림 속 건물 · 길 · 이웃은 그 자리의 실제 모습이 아니다.
+- 넓은 그림은 틀 600×450 에서 시작 카메라보다 한 번 물러나(`zoomOut`) 길 이름 라벨까지 담았다. 휴대폰 그림은 틀 400×300 · 시작 카메라다 —
+  넓은 그림을 333px 로 줄이면 층 라벨이 6px 안팎이라 읽히지 않고, 앱의 3D 트윈도 520px 보다 좁으면 라벨을 「층 이름 + 색 점」으로 줄인다(`TwinScene` 의 `COMPACT_W`).
+  휴대폰 그림에서는 길 이름 라벨이 틀 끝에서 반쯤 잘려 보여 길 선의 방향만 뒤집어 틀 밖으로 보냈고, 1F 라벨은 앱처럼 겹침 정리로 빠진다(색 띠는 남는다).
+
+### 실제 건물을 쓰지 않은 이유
+실제 건물을 쓰면 실제 주소에 「공실확정」 같은 추정 상태를 광고하는 셈이다. 트윈의 공실은 자료 대조 스냅샷이지 현장 확인이 아니고(현장 라벨 0/458),
+매물은 건물주 본인이 올리고 소유자 확인 뒤에만 공개한다(직거래 연결 규칙). 그래서 랜딩의 다른 예시 그림처럼 지어낸 값을 쓰고 「예시」라고 적는다(`data-example`).
+
+### 그림이 말하지 않는 것
+- **건물주 확인 매물**: 앱의 3D 트윈에서 층 색이 아니다(건물 상세의 다른 칸이 보여 준다). 그래서 범례에서 「건물주가 확인한 빈 층」을 뺐다. 오른쪽 목록의 「건물 · 층별 빈 자리」(지도 화면이 두 가지를 나눠 표시한다)는 그대로 맞는 말이라 남겼다.
+- 판정 보류 · 비상업 · 자료 없음: 앱에는 있지만 이 예시 건물에 없는 상태라 범례에 넣지 않았다(그림에 나온 셋만).
+
+### 따라 내려오는 그림(sticky)
+건물 그림을 sticky 에서 뺐다. 3D 그림으로 바꾼 뒤 건물 그림이 848px(1200px 폭) · 877px(1280px) · 911px(1440px)로 오른쪽 목록(875 · 850 · 824px)과 거의 같아 따라 내려올 거리가 없고,
+붙여 두면 1200px 폭 · 높이 920~965px 에서 붙어 있는 동안 그림 아래 끝이 화면 밖으로 잘린다. 예시 희망서(03 입점 희망서)는 그대로 붙는다(754px · 왼쪽 글 896px).
+
+### 다시 뽑는 법
+그림을 만든 장치는 저장소에 넣지 않았다(빌드 · 린트 밖의 임시 파일). 3D 트윈 그리기(층 색 · 라벨 · 외벽)가 바뀌어도 이 그림은 **저절로 바뀌지 않는다** — 바뀌면 아래로 다시 뽑는다.
+1. 아래 두 파일을 `apps/frontend/twin-capture/` 에 두고 Vite 개발 서버로 연다(`@/` 별칭 때문에 Vite 안에서 열어야 한다).
+2. 넓은 그림: `/twin-capture/index.html?mode=exterior&sel=4` → 2.5초쯤 뒤 `window.__twin.zoomOut()` → `await window.__capture(0.82)`
+3. 휴대폰 그림: `/twin-capture/index.html?mode=exterior&sel=4&w=400&h=300&roadflip=1` → `await window.__capture(0.82)`
+4. 나온 `data:image/webp;base64,…` 를 풀어 `apps/frontend/src/pages/landing/assets/twin-vacancy-example.webp` · `twin-vacancy-example-sm.webp` 로 둔다. 렌더러의 화소 배율은 2 로 묶여 있다(400×300 틀 → 800×600).
+5. 장치 폴더는 커밋 전에 지운다.
+
+<details>
+<summary>twin-capture/index.html · main.ts (2026-12-20 에 쓴 그대로)</summary>
+
+```html
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>twin capture (임시 · 커밋 안 함)</title>
+    <style>
+      html, body { margin: 0; background: #fff; }
+      #frame { width: 600px; height: 450px; }
+      #frame .twin3d-view { position: relative; width: 600px; height: 450px; }
+    </style>
+  </head>
+  <body>
+    <div id="frame" class="twin3d-box">
+      <div class="twin3d-view"><div id="stage" class="twin3d-canvas"></div></div>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
+```
+
+```ts
+// 임시 캡처 장치(커밋 안 함) — 랜딩 「빈 자리 확인」 그림을 앱의 3D 트윈 렌더러(TwinScene)로 그린다. 건물 · 주변 · 도로 · 층 상태는 모두 예시 값이다.
+import "@/styles/tokens.css";
+import "@/components/twin/BuildingTwinDialog.css";
+import { createTwinScene, type TwinMode } from "@/components/twin/TwinScene";
+import { M_PER_LAT } from "@/lib/twinGeometry";
+import type { BuildingTwin, TwinFloor, TwinFloorStatus } from "@/lib/api";
+
+const q = new URLSearchParams(location.search);
+const DPR = Number(q.get("dpr") || 2);
+Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: () => DPR });
+
+const lat0 = 37.5446, lng0 = 127.0557;
+const k = Math.cos((lat0 * Math.PI) / 180);
+const ll = (x: number, y: number): [number, number] => [lat0 + y / M_PER_LAT, lng0 + x / (M_PER_LAT * k)];
+const box = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1), ll(x0, y0)];
+const floor = (lv: number, status: TwinFloorStatus, rule: TwinFloor["rule_kind"], purps: string): TwinFloor => ({
+  lv, label: `${lv}F`, status, rule_kind: rule, area_m2: 230, area_source: "예시", purps,
+  rent_est_manwon: null, rent_per_pyeong: null, unit_id: null, units: null,
+});
+const nb = (ring: [number, number][], floors: number) => ({ id: null, ring, floors, height_m: Math.round(floors * 33) / 10, height_source: "estimated" as const, vac_class: "unknown" as const });
+
+const twin: BuildingTwin = {
+  id: "example", name: "예시빌딩", road_addr: "성동구 예시로 00", lat: lat0, lng: lng0,
+  ring: box(-7, -9, 7, 9),
+  floors_above: 5, floors_below: 0, floors_conflict: false, height_m: 16.5, height_source: "estimated",
+  approval_date: null, built_at: null, vac_class: "confirmed", representative_industry: null, lot_buildings: 1,
+  sources: [],
+  floors: [
+    floor(5, "occupied", "occupied", "사무소"),
+    floor(4, "vacant_confirmed", "vacant", "제2종 근린생활시설"),
+    floor(3, "vacant_probable", "vacant", "제2종 근린생활시설"),
+    floor(2, "occupied", "occupied", "체육도장"),
+    floor(1, "occupied", "occupied", "휴게음식점"),
+  ],
+  neighbors: [
+    nb(box(-23, -9, -8.5, 9), 4),
+    nb(box(8.5, -9, 21, 8), 3),
+    nb(box(-10, 11.5, 7, 25), 3),
+    nb(box(9, 10, 20, 22), 7),
+    nb(box(-20, -40, -3, -24), 3),
+  ],
+  vacancy_stats: [],
+  range: { min: null, max: null },
+  history: { source: "예시", lot_buildings: 1, items_total: 0, items: [], summary: null },
+  notes: [],
+  roads: [
+    { n: "예시로", c: "tertiary", w: 12, sw: 2.5, ow: 0, line: q.get("roadflip") === "1" ? [ll(90, -16), ll(-90, -16)] : [ll(-90, -16), ll(90, -16)] },
+    { n: "", c: "residential", w: 6, sw: 0, ow: 0, line: [ll(-28, -16), ll(-28, 60)] },
+  ],
+  roads_source: { by: "예시", license: "", license_url: "", via: "", radius_m: 100 },
+  road_check: { name: "예시로", gap_m: 1, ok: true, found: true },
+};
+
+const FW = Number(q.get("w") || 600), FH = Number(q.get("h") || 450);
+for (const el of [document.getElementById("frame")!, document.querySelector<HTMLElement>("#frame .twin3d-view")!]) {
+  el.style.width = `${FW}px`; el.style.height = `${FH}px`;
+}
+const host = document.getElementById("stage")!;
+const handle = createTwinScene(host, twin, { onSelect: () => {} }, { quality: (q.get("quality") as "high" | "standard") || "high" });
+handle.setNeighbors(q.get("neighbors") !== "0");
+handle.setRoads(q.get("roads") !== "0");
+handle.setTrees(q.get("trees") !== "0");
+handle.setLabels(q.get("labels") !== "0");
+handle.setMode((q.get("mode") as TwinMode) || "vacant");
+const sel = q.get("sel");
+if (sel) handle.selectFloor(Number(sel), q.get("focus") === "1");
+
+const w = window as unknown as Record<string, unknown>;
+w.__twin = handle;
+w.__capture = async (quality = 0.82): Promise<string | null> => {
+  await document.fonts.ready;
+  const png = handle.snapshot({ footer: [], legend: [] });
+  if (!png) return null;
+  const img = new Image();
+  img.src = png;
+  await img.decode();
+  const W = img.width, H = Math.round(host.clientHeight * DPR);
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  c.getContext("2d")!.drawImage(img, 0, 0);
+  return c.toDataURL("image/webp", quality);
+};
+document.fonts.ready.then(() => setTimeout(() => { w.__ready = true; }, 1500));
+```
+
+</details>
+
+## 2. 01 서비스 절을 지웠다
+
+01 서비스(`#service`)의 세 질문 — 어디에 열 것인가(→ 상권 탐색) · 어느 층이 비었는가(→ 빈 자리 확인) · 건물주에게 어떻게 전할 것인가(→ 입점 희망서) — 는
+07 PPPP 질문(`#how` · Platform · Page · Proposal)과 같은 세 질문이었다. **07 은 PPPP 화면 보존 규칙**(랜딩의 PPPP 질문을 빼거나 접지 않는다 — CLAUDE.md · `src/ppppScreens.test.tsx`)이라 남기고 **01 을 지웠다**.
+
+- 같이 사라진 것: 진술 「창업 준비는 결국 세 가지 질문으로 모입니다…」 · 독자 문장(앱 시작 카드의 세 목적 「새로 창업 · 지금 상권에서 업종 바꾸기 · 같은 업종으로 상권 옮기기」 + 건물주 + 「부동산을 중개하지 않고 수수료도 받지 않습니다」) · 영문 키워드 칩 다섯.
+  - 「중개하지 않고 수수료를 받지 않는다」는 03 입점 희망서 · 07 건물주 · 08 아직 못 하는 것 · 꼬리말에 그대로 있다.
+  - 누구를 위한 서비스인지는 첫 화면 소개 문장(「PlaceOS는 창업자가 상권을 읽고, 어느 건물 몇 층이 비었는지 찾고, 입점 희망서로 건물주에게 전하는 과정을 …」)이 말한다. 세 목적 문구는 랜딩에서 빠졌고, 앱의 시작 카드는 그대로다.
+- 절 번호(장식 숫자 · `data-deco`)를 하나씩 당겼다: 01 상권 탐색 · 02 빈 자리 확인 · 03 입점 희망서 · 04 데이터 · 05 이용 방법 · 06 PPPP 질문 · 07 건물주 · 08 아직 못 하는 것. 그 번호를 적은 주석도 고쳤다.
+- 머리 · 바닥 메뉴는 여섯 → 다섯(「서비스」를 뺐다) · `landing/anchors.ts` 의 `LANDING_ANCHORS` 에서 `service` 를 뺐다. 01 에만 쓰던 CSS 규칙도 지웠다.
+- 옛 주소 `#service`: 로그아웃한 사람은 랜딩 맨 위가 열리고(로그인 화면 해시가 아니면 랜딩이다), 로그인한 사람은 작업 화면이 열린다(`App.tsx` 의 `LANDING_HASHES` 밖). 12-19 에 생겨 하루 쓰인 주소라 빈 앵커로 남기지 않았다(가드가 모든 앵커의 절이 있어야 한다고 본다).
+
+## 가드
+- `pages/Landing.test.tsx` 「빈 자리 확인의 건물 그림은 앱의 3D 트윈 그림이다 …」 — 그림의 대체 글에 「3D 디지털 트윈」 · 「예시」 · 범례의 이름 · 색 = `TWIN_STATUS` 의 셋(랜딩은 옮겨 적었으므로 여기서 맞춰 본다) · 「현장에서 확인한 것이 아닙니다」 · 2D 층 막대 없음.
+- 같은 테스트가 뽑을 때의 상태 이름 · 색(공실확정 #E03E36 · 공실의심 #F2682C · 영업 확인 #22B07D)을 잠근다 — 그림은 굳어 있어
+  트윈의 이름 · 색을 바꾸면 앱과 그림이 어긋난다. 빨개지면 그림을 다시 뽑고 범례(`VacancySection` 의 `TWIN_KEYS`)와 이 값을 같이 고친다.
+- 같은 파일 「세 질문은 한 번만 말한다 …」 — `#service` 없음 · 머리 메뉴에 「서비스」 없음 · `#how` 있음.
+- 지운 테스트: 「앱이 시작 카드에서 쓰는 세 가지 목적 문구를 그대로 쓴다(GOALS 가 단일 출처)」 — 랜딩에서 그 문구를 쓰던 곳이 01 뿐이었다.
+- PPPP 가드(`src/ppppScreens.test.tsx` · `ppppScreens.planOn.test.tsx` · `scripts/pppp_screens_check.py` P5)는 손대지 않았다. `#how` 는 장식 숫자 07 → 06 만 바뀌었다.
+
+## 확인한 것
+- `npm run build`(tsc + vite) · eslint 0 · vitest 114 파일 941 테스트 통과(Node 26 이라 `NODE_OPTIONS=--no-experimental-webstorage`).
+- `scripts/pppp_screens_check.py` 22 통과 · 0 실패 · 콘솔 에러 0 · API 5xx 0(백엔드는 임시 SQLite 로 띄움 · 지도 화면은 로컬에서만 열었다).
+- 브라우저 1440 · 1280 · 1200 · 390px: 가로 넘침 0 · 랜딩 콘솔 에러 0 · 절 번호 01~08 · 메뉴 다섯 · 넓은 화면은 1200×900 그림, 390px 는 800×600 그림을 받는다(`currentSrc`).
+  1024px(그림 폭 451px)에서도 그림 속 층 라벨이 읽힌다 — 좁은 그림은 640px 아래에만 낸다.
+- 번들: 그림 두 장은 해시 이름의 따로 파일이고, 첫 화면 묶음에 three 가 들어오지 않았다(`WebGLRenderer` 0 — `lib/twinGeometry` 는 three 를 import 하지 않는다).
+  `lib/twinGeometry` 도 첫 묶음에 넣지 않는다 — 처음엔 범례가 `TWIN_STATUS` 를 읽어 3D 기하 계산 전체(15KB · gzip 약 7KB)가 모든 화면의 첫 묶음에 들어왔다(검토에서 찾음).
+  범례를 옮겨 적은 뒤 `twinGeometry-*.js` 가 다시 따로 생기고(15,164B · 12-06 빌드와 같은 크기) 첫 묶음에는 그 모듈의 문자열이 없다.
+- 21st check: 오류 0 · 경고 0(정보 3 = 고정 색 — 둘은 기존 규칙, 하나는 그림 바탕색 자리 칸).
+- 검토(사실 · 규칙 / 코드 · 배치 · 접근성 두 갈래, 갈래마다 반박 검증): 고친 것 = 설명 문구(공실확정도 자료 대조 판정 · 건물주 확인은 층 색과 따로 · 표현용 목록을 `DECOR_NOTE` 갈래로) · 색 잠금 테스트 · 범례 옮겨 적기(첫 묶음) · `SiteHeader` 주석의 메뉴 수.
+  남긴 것 = 1024~1279px 에서 그림 속 층 라벨이 9px 안팎(읽힘을 확인했고 범례 · 설명은 글자다) · 01 과 함께 빠진 세 목적 문장(위 2절 — 되살릴지는 사용자 몫).

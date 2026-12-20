@@ -40,7 +40,7 @@ const BRIEF: Array<{ title: string; rows: BriefRow[] }> = [
 ];
 
 /**
- * 04 입점 희망서 — 2026-12-20 사용자 지시 「Posting 관련 내용을 모두 지우고, 현재 PlaceOS에서 제공하는 정보와 데이터로 모두 수정해」로
+ * 03 입점 희망서(시안의 04 자리) — 2026-12-20 사용자 지시 「Posting 관련 내용을 모두 지우고, 현재 PlaceOS에서 제공하는 정보와 데이터로 모두 수정해」로
  * 시안의 「사업성 검증」(화면에서 숨긴 옛 Posting 의 손익분기 계산) 자리에 넣었다. 지금 Proposal 이 하는 일을 말한다.
  * 직거래 연결 규칙: PlaceOS 는 대신 보내지 않고 조건을 정하거나 권하지 않는다 · 「중개」는 부정문으로만 · 수수료 없음.
  * PlaceOS 가 계산 · 추정한 값은 희망서 칸에 넣지 않는다(L16) — 예시 희망서에도 그런 값을 그리지 않는다.
@@ -50,7 +50,7 @@ export const ProposalSection = () => (
     <div className="lh-container">
       <div className="lh-grid lh-head">
         <div className="lh-head-title is-wide">
-          <Eyebrow index="04" tone="light">입점 희망서</Eyebrow>
+          <Eyebrow index="03" tone="light">입점 희망서</Eyebrow>
           <h2 id="proposal-title" className="lh-h2 lh-reveal">
             고른 자리를{" "}
             <br />

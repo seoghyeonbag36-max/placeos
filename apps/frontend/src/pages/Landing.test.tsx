@@ -27,6 +27,7 @@ import { QNA_HASH } from "@/lib/qna";
 import { LANDING_ANCHORS, NAV_ITEMS } from "@/pages/landing/anchors";
 import { GU_COUNT } from "@/pages/landing/exampleData";
 import { APPLIED_SOURCE_COUNT } from "@/pages/landing/sources";
+import { TWIN_STATUS } from "@/lib/twinGeometry";
 
 const text = () => document.body.textContent ?? "";
 /** 주장하는 글 — 예시 그림(data-example)과 장식 숫자(data-deco)를 뺀 본문 */
@@ -53,7 +54,7 @@ describe("랜딩 — 말하는 것", () => {
     expect(screen.getByRole("link", { name: "이미 계정이 있어요" }).getAttribute("href")).toBe("#login");
   });
 
-  it("머리에 절 메뉴 여섯과 고객센터 · 공지사항 · Q&A 가 있다", () => {
+  it("머리에 절 메뉴 다섯과 고객센터 · 공지사항 · Q&A 가 있다", () => {
     render(<Landing />);
     const nav = screen.getByRole("navigation", { name: "주요 메뉴" });
     expect(within(nav).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(NAV_ITEMS.map((item) => `#${item.id}`));
@@ -78,9 +79,12 @@ describe("랜딩 — 말하는 것", () => {
     expect(screen.getByRole("link", { name: "빈 자리 직접 올리기" }).getAttribute("href")).toBe("#/owner");
   });
 
-  it("앱이 시작 카드에서 쓰는 세 가지 목적 문구를 그대로 쓴다(GOALS 가 단일 출처)", () => {
+  it("세 질문은 한 번만 말한다 — 01 서비스(#service)는 #how 와 같은 세 질문이라 절째 뺐다(2026-12-20 사용자 지시 「둘 중 하나를 지워」)", () => {
     render(<Landing />);
-    expect(screen.getByText(/새로 창업 · 지금 상권에서 업종 바꾸기 · 같은 업종으로 상권 옮기기/)).toBeTruthy();
+    expect(document.getElementById("service")).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "주요 메뉴" })).queryByRole("link", { name: "서비스" })).toBeNull();
+    // 남기는 쪽은 #how — PPPP 화면 보존 규칙으로 빼지 않는다(아래 「레일 순서」 · src/ppppScreens.test.tsx)
+    expect(document.getElementById("how")).toBeTruthy();
   });
 
   it("질문이 레일 순서(Platform → Page → Proposal)로 이어진다 — Plan 은 화면에서 숨겼다(2026-12-01 · lib/screenFlags)", () => {
@@ -144,6 +148,34 @@ describe("랜딩 — 말하는 것", () => {
     expect(text()).not.toMatch(/입점 가능|허가됨/);
   });
 
+  it("빈 자리 확인의 건물 그림은 앱의 3D 트윈 그림이다 — 예시라고 적고, 층 색 이름은 앱 그대로이며, 현장 확인이 아니라고 적는다(2026-12-20 사용자 지시)", () => {
+    render(<Landing />);
+    const figure = document.querySelector<HTMLElement>("#vacancy figure[data-example]")!;
+    const img = within(figure).getByRole("img");
+    expect(img.getAttribute("alt")).toMatch(/3D 디지털 트윈/);
+    expect(img.getAttribute("alt")).toMatch(/예시/);
+    expect(img.getAttribute("src")).toBeTruthy();
+    // 범례는 앱 3D 트윈의 상태 이름 · 색 그대로(lib/twinGeometry 의 TWIN_STATUS) — 그림에 나온 셋.
+    // 랜딩은 첫 청크를 가볍게 두려고 그 모듈을 읽지 않고 옮겨 적었으니 여기서 맞춰 본다
+    const items = within(within(figure).getByRole("list", { name: "층 색" })).getAllByRole("listitem");
+    const shown = [TWIN_STATUS.vacant_confirmed, TWIN_STATUS.vacant_probable, TWIN_STATUS.occupied];
+    expect(items.map((li) => li.textContent)).toEqual(shown.map((status) => status.label));
+    const asCss = (color: string) => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = color;
+      return probe.style.backgroundColor;
+    };
+    expect(items.map((li) => li.querySelector<HTMLElement>(".lh-key")!.style.backgroundColor)).toEqual(shown.map((status) => asCss(status.color)));
+    // 그림(assets/twin-vacancy-example*.webp)은 이 이름 · 색으로 뽑은 정지 이미지다 — 트윈의 상태 이름이나 색을 바꾸면 범례만 바뀌고 그림은 그대로라
+    // 여기가 빨개진다. 그때는 그림을 다시 뽑고(docs/decision-landing-twin-image-2026-12-20.md 「다시 뽑는 법」) 이 값을 고친다
+    expect([TWIN_STATUS.vacant_confirmed, TWIN_STATUS.vacant_probable, TWIN_STATUS.occupied].map(({ label, color }) => [label, color])).toEqual([
+      ["공실확정", "#E03E36"], ["공실의심", "#F2682C"], ["영업 확인", "#22B07D"],
+    ]);
+    expect(figure.textContent).toContain("현장에서 확인한 것이 아닙니다");
+    // 2D 층 막대는 이 절에서 내렸다(첫 화면 · 04 데이터의 예시 그림은 그대로)
+    expect(figure.querySelector(".lh-floor")).toBeNull();
+  });
+
   it("예시 지도에서 구를 고르면 오른쪽 이름이 따라 바뀐다", () => {
     render(<Landing />);
     fireEvent.change(screen.getByRole("combobox", { name: "구 선택" }), { target: { value: "11680" } });
@@ -154,7 +186,7 @@ describe("랜딩 — 말하는 것", () => {
 describe("랜딩 — 말하지 않는 것", () => {
   it("주장하는 글의 숫자는 출처 있는 것뿐이다 — 정확도·고객 수·요금 같은 근거 없는 숫자가 없다", () => {
     render(<Landing />);
-    // 허용: 서빙 거점 수(landingFacts) · 단계 · 질문 번호(1~4) · 예시 지도의 구 수(행정 경계 · 시안) · 적용한 출처 수(05 절 표에서 센다) ·
+    // 허용: 서빙 거점 수(landingFacts) · 단계 · 질문 번호(1~4) · 예시 지도의 구 수(행정 경계 · 시안) · 적용한 출처 수(04 절 표에서 센다) ·
     // 행정 경계 자료의 사용 허락 이름(Apache 2.0) · 저작권 연도. 새 숫자를 쓰려면 출처와 함께 한 곳에 두고 여기 허용한다.
     const digits = (claimText().match(/\d[\d,.]*/g) ?? []).map((d) => d.replace(/[.,]$/, ""));
     const allowed = new Set([String(LANDING_HUBS), "1", "2", "3", "4", String(GU_COUNT), String(APPLIED_SOURCE_COUNT), "2.0", "2026"]);
