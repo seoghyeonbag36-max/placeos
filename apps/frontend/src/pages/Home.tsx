@@ -47,7 +47,7 @@ export default function Home() {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     }
   };
-  return <main className="acct home">
+  return <main className="acct home ref-theme">
     <header><p className="acct-eyebrow">PlaceOS · 나의 창업 작업 공간</p>
       <h1>내 사업의 시작,<br />내게 맞는 상권에서.</h1>
       {/* 2026-12-01: 「홍보 준비」(Program)는 11-25 에 화면에서 빠졌고, Plan(입점 계산)은 화면에서 숨겼다(lib/screenFlags) */}
