@@ -111,6 +111,16 @@ async def goyang_paju_entry() -> RedirectResponse:
 #
 # FRONTEND_DIR 이 없거나 폴더가 없으면 **조용히 건너뛴다** — 로컬 개발은 Vite
 # 개발서버(5173)가 프론트를 내고 백엔드는 API 만 내는 구성이라 그게 정상이다.
+
+# Python 3.11 내장 MIME 표 중 Starlette 가 찾는 표준(strict) 표에 없는 확장자(.webp 는 비표준 표에만 있다). 런타임 이미지
+# (python:3.11-slim)에는 /etc/mime.types 도 없어 Starlette 가 text/plain 으로 내고, 앱의 보안 헤더(core/security_headers.py)가
+# nosniff 를 붙인다(2026-12-20 프로덕션 실측 — 랜딩 3D 트윈 그림 .webp · 글꼴 .woff2).
+# 로컬은 Vite 개발 서버가 프론트를 내서 이 경로를 타지 않는다. 시스템 MIME 표가 있는 곳에서는 안 드러나므로
+# tests/test_frontend_media_types.py 가 Python 내장 표만으로 프로덕션 조건을 만들어 본다.
+# 새 확장자를 서빙하면 여기에 더한다.
+_MEDIA_TYPES = {".webp": "image/webp", ".woff2": "font/woff2"}
+
+
 class FrontendFiles(StaticFiles):
     """프론트 정적 파일 + 캐시 정책.
 
@@ -122,10 +132,16 @@ class FrontendFiles(StaticFiles):
     - `index.html` 등 해시 없는 파일 → `no-cache`: 매번 ETag 로 재검증(바뀌지 않았으면 304, 몇백 바이트)
     - `assets/*` → 1년 `immutable`: Vite 가 내용 해시를 파일명에 넣으므로 이름이 같으면 내용도 같다.
       `public` 이라 Hosting CDN 이 받아 두어 Cloud Run egress(무료 1GiB)도 덜 쓴다.
+      ⚠ Deploy(Cloud Run)는 Hosting CDN 캐시를 비우지 않고, 받아 간 브라우저의 사본은 누구도 비울 수 없다 —
+      한 번 나간 assets 주소의 헤더는 최대 1년 남는다. 헤더를 고쳐야 하면 파일 이름을 바꾼다.
+    - `_MEDIA_TYPES` 의 확장자 → 제 콘텐츠 타입(런타임의 MIME 표가 몰라 text/plain 으로 떨어지는 것을 바로잡는다).
     """
 
     async def get_response(self, path: str, scope):  # type: ignore[override]
         response = await super().get_response(path, scope)
+        media_type = _MEDIA_TYPES.get(os.path.splitext(path)[1].lower())
+        if media_type and response.status_code == 200:
+            response.headers["Content-Type"] = media_type
         if response.status_code in (200, 304):
             immutable = path.replace("\\", "/").startswith("assets/")
             response.headers["Cache-Control"] = (

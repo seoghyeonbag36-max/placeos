@@ -43,7 +43,7 @@
 1. 아래 두 파일을 `apps/frontend/twin-capture/` 에 두고 Vite 개발 서버로 연다(`@/` 별칭 때문에 Vite 안에서 열어야 한다).
 2. 넓은 그림: `/twin-capture/index.html?mode=exterior&sel=4` → 2.5초쯤 뒤 `window.__twin.zoomOut()` → `await window.__capture(0.82)`
 3. 휴대폰 그림: `/twin-capture/index.html?mode=exterior&sel=4&w=400&h=300&roadflip=1` → `await window.__capture(0.82)`
-4. 나온 `data:image/webp;base64,…` 를 풀어 `apps/frontend/src/pages/landing/assets/twin-vacancy-example.webp` · `twin-vacancy-example-sm.webp` 로 둔다. 렌더러의 화소 배율은 2 로 묶여 있다(400×300 틀 → 800×600).
+4. 나온 `data:image/webp;base64,…` 를 풀어 `apps/frontend/src/pages/landing/assets/vacancy-twin-wide.webp` · `vacancy-twin-narrow.webp` 로 둔다(처음 이름 `twin-vacancy-example*` 로는 두지 않는다 — 3절). 렌더러의 화소 배율은 2 로 묶여 있다(400×300 틀 → 800×600).
 5. 장치 폴더는 커밋 전에 지운다.
 
 <details>
@@ -170,12 +170,36 @@ document.fonts.ready.then(() => setTimeout(() => { w.__ready = true; }, 1500));
 - 머리 · 바닥 메뉴는 여섯 → 다섯(「서비스」를 뺐다) · `landing/anchors.ts` 의 `LANDING_ANCHORS` 에서 `service` 를 뺐다. 01 에만 쓰던 CSS 규칙도 지웠다.
 - 옛 주소 `#service`: 로그아웃한 사람은 랜딩 맨 위가 열리고(로그인 화면 해시가 아니면 랜딩이다), 로그인한 사람은 작업 화면이 열린다(`App.tsx` 의 `LANDING_HASHES` 밖). 12-19 에 생겨 하루 쓰인 주소라 빈 앵커로 남기지 않았다(가드가 모든 앵커의 절이 있어야 한다고 본다).
 
+## 3. 프로덕션에서 그림이 text/plain 으로 나갔다 — 고친 것 (같은 날 · PR #316 배포 뒤 · PR #317)
+사용자 지시: 「open a new PR that makes the backend serve WebP images and fonts with their correct types and renames the two image files, then merge and deploy it」
+
+### 본 것
+- PR #316 배포(머지 `4e749e0` · Deploy 성공 07:39 UTC) 뒤 curl 확인 37/39 — 그림 두 장이 `Content-Type: text/plain; charset=utf-8` 에 `X-Content-Type-Options: nosniff` 를 달고 나갔다.
+  CDN · Cloud Run 원본 · 캐시를 피하는 쿼리 모두 같았다(독립 검증 두 갈래도 같은 결론). 글꼴 `/fonts/*.woff2` 도 2026-09-06 부터 같았다.
+- 원인: 런타임 이미지 `python:3.11-slim` 에는 `/etc/mime.types` 가 없고 Python 3.11 내장 표 중 Starlette 가 찾는 표준(strict) 표에 `.webp` · `.woff2` 가 없어(`.webp` 는 비표준 표에만 있다) Starlette `FileResponse` 가 `text/plain` 으로 떨어진다. `nosniff` 는 앱의 보안 헤더(`core/security_headers.py`)가 붙인다.
+  로컬에서는 Vite 개발 서버가 프론트를 내서 이 서빙 경로를 타지 않았고, 이 경로의 타입을 보는 테스트도 없었다. 앱이 WebP 를 낸 것이 이번이 처음이라 드러났다.
+- 영향: Chromium(Chrome 159)은 같은 출처 `<img>` 에서 그래도 그린다(같은 헤더를 로컬에서 재현 · naturalWidth 800 · decode 성공). Firefox · Safari 는 보지 못했다 — 표준상 nosniff 는 스크립트 · 스타일만 막는다.
+
+### 고친 것
+- 백엔드 `FrontendFiles`(`apps/backend/app/main.py`)가 `_MEDIA_TYPES`(`.webp` → `image/webp` · `.woff2` → `font/woff2`)를 200 응답에 직접 붙인다 — 시스템 MIME 표에 기대지 않는다.
+- 그림 파일 이름을 바꿨다: `twin-vacancy-example.webp` → `vacancy-twin-wide.webp` · `twin-vacancy-example-sm.webp` → `vacancy-twin-narrow.webp`.
+  `assets/*` 는 `public, max-age=31536000, immutable` 이라 Firebase Hosting CDN 이 잘못된 헤더째 들고 있고(`X-Cache: HIT` · 최대 1년 — Hosting 을 다시 배포하면 비워진다) 받아 간 브라우저의 사본은 누구도 비울 수 없다. Deploy(`gcloud run deploy`)는 Hosting 캐시를 비우지 않는다.
+  Vite 의 파일 이름은 「원래 이름-내용 해시」라 내용이 같으면 주소도 같다 — 이름을 바꿔야 새 주소가 된다. **처음 이름으로 되돌리지 않는다**(되돌리면 잘못된 헤더가 캐시된 그 주소로 돌아간다).
+- 글꼴은 이름을 바꾸지 않았다 — `/fonts/*` 는 해시가 없는 파일이라 `no-cache`(CDN `X-Cache: MISS`)로 나가고, 새 빌드는 ETag 가 바뀌어 다음 요청부터 새 타입을 받는다.
+
+### 남은 것
+- 옛 그림 주소 두 개는 CDN 에 text/plain 으로 남는다(최대 1년). 새 index.html 은 그 주소를 부르지 않아 따로 비우지 않았다.
+- 다른 확장자를 새로 서빙하면 `_MEDIA_TYPES` 에 더하고 프로덕션에서 `curl -D -` 로 본다. `.woff` · `.ttf` · `.otf` · `.map` 도 내장 표에 없다(지금은 서빙하지 않는다).
+
 ## 가드
 - `pages/Landing.test.tsx` 「빈 자리 확인의 건물 그림은 앱의 3D 트윈 그림이다 …」 — 그림의 대체 글에 「3D 디지털 트윈」 · 「예시」 · 범례의 이름 · 색 = `TWIN_STATUS` 의 셋(랜딩은 옮겨 적었으므로 여기서 맞춰 본다) · 「현장에서 확인한 것이 아닙니다」 · 2D 층 막대 없음.
 - 같은 테스트가 뽑을 때의 상태 이름 · 색(공실확정 #E03E36 · 공실의심 #F2682C · 영업 확인 #22B07D)을 잠근다 — 그림은 굳어 있어
   트윈의 이름 · 색을 바꾸면 앱과 그림이 어긋난다. 빨개지면 그림을 다시 뽑고 범례(`VacancySection` 의 `TWIN_KEYS`)와 이 값을 같이 고친다.
 - 같은 파일 「세 질문은 한 번만 말한다 …」 — `#service` 없음 · 머리 메뉴에 「서비스」 없음 · `#how` 있음.
 - 지운 테스트: 「앱이 시작 카드에서 쓰는 세 가지 목적 문구를 그대로 쓴다(GOALS 가 단일 출처)」 — 랜딩에서 그 문구를 쓰던 곳이 01 뿐이었다.
+- 3절: `apps/backend/tests/test_frontend_media_types.py` — Starlette 의 `guess_type` 을 Python 내장 표만으로 바꿔 프로덕션 조건을 만든다. 대조군(그냥 `StaticFiles`)은 text/plain,
+  `FrontendFiles` 는 GET · HEAD 모두 `image/webp` · `font/woff2` · 다른 타입은 그대로 · 304 재검증의 캐시 정책 유지. 고치기 전 코드에서 4건 실패를 확인했다.
+- 3절: `pages/Landing.test.tsx` 같은 테스트가 그림 두 주소가 있고 처음 이름(`twin-vacancy-example`)이 아닌지 본다.
 - PPPP 가드(`src/ppppScreens.test.tsx` · `ppppScreens.planOn.test.tsx` · `scripts/pppp_screens_check.py` P5)는 손대지 않았다. `#how` 는 장식 숫자 07 → 06 만 바뀌었다.
 
 ## 확인한 것
