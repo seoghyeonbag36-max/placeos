@@ -2,7 +2,7 @@
   "id": "/",
   "name": "PlaceOS — 상권 디지털 트윈",
   "short_name": "PlaceOS",
-  "description": "창업할 업종과 사업 방향을 저장하고, 상권 탐색부터 입점 계산과 검증 준비까지 이어가는 작업 공간",
+  "description": "창업할 업종과 사업 방향을 저장하고, 상권 탐색부터 빈 층 확인, 입점 희망서까지 이어 가는 작업 공간",
   "lang": "ko",
   "start_url": "/",
   "scope": "/",

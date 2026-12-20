@@ -9,7 +9,8 @@ const objectParticle = (word: string): string => {
   return code >= 0 && code <= 11171 && code % 28 !== 0 ? "을" : "를";
 };
 
-/** 마지막 절 — 시안 그대로(지역 이름만 범위를 따른다). 오른쪽 층 그림은 장식이라 읽기 도구에서 숨기고 data-deco 로 표시한다 */
+/** 마지막 절 — 시안 그대로(지역 이름만 범위를 따른다). 오른쪽 층 그림은 장식이라 읽기 도구에서 숨기고 data-deco 로 표시한다.
+ *  둘째 버튼은 시안의 「비용부터 계산하기」(#cost · 화면에서 숨긴 옛 Posting 계산)를 2026-12-20 에 「빈 자리부터 보기」(#vacancy)로 바꿨다 */
 export const CtaSection = () => (
   <section aria-labelledby="cta-title" className="lh-cta">
     <svg aria-hidden="true" data-deco className="lh-cta-floors" viewBox="0 0 360 440">
@@ -34,7 +35,7 @@ export const CtaSection = () => (
       </h2>
       <div className="lh-cta-buttons">
         <a href="#/explore" className="lh-btn lh-btn-ink">상권 탐색 시작 <Arrow /></a>
-        <a href="#cost" className="lh-btn lh-btn-ghost-ink">비용부터 계산하기</a>
+        <a href="#vacancy" className="lh-btn lh-btn-ghost-ink">빈 자리부터 보기</a>
       </div>
       <p className="lh-cta-fine">시범 운영 중 · 가입 없이 사용 · 결제 없음</p>
     </div>

@@ -111,33 +111,8 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-skip { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .lh-skip:focus { position: fixed; left: 16px; top: 12px; z-index: 60; width: auto; height: auto; padding: 0 22px; margin: 0; overflow: visible; clip: auto; }
 
-/* ── 숫자 칸(비용 계산) ── */
-.lh-field { display: grid; gap: 6px; min-width: 0; }
-.lh-field-label { font-size: 14px; font-weight: 600; color: var(--lh-ink); }
-.lh-field-box { display: flex; align-items: baseline; border-bottom: 1px solid var(--lh-line-strong); transition: border-color 160ms var(--lh-ease); }
-.lh-field-box:focus-within { border-color: var(--lh-ink); box-shadow: 0 1px 0 0 var(--lh-ink); }
-.lh-field-box input {
-  flex: 1; width: 100%; min-width: 0; padding: 8px 0 9px;
-  font-size: 22px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
-  background: transparent; outline: none; color: var(--lh-ink);
-}
-.lh-field-unit { font-size: 14px; color: var(--lh-muted); padding-left: 8px; }
-
-/* ── 범위 슬라이더(사업성 · 어두운 면) ── */
-.lh-range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin-top: 4px; background: transparent; cursor: pointer; }
-.lh-range::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right, var(--lh-accent) 0 var(--lh-fill, 50%), rgb(255 255 255 / 0.22) var(--lh-fill, 50%) 100%); }
-.lh-range::-moz-range-track { height: 2px; background: rgb(255 255 255 / 0.22); }
-.lh-range::-moz-range-progress { height: 2px; background: var(--lh-accent); }
-.lh-range::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 18px; height: 18px; margin-top: -8px; border-radius: 50%;
-  background: var(--lh-accent); border: 3px solid var(--lh-primary); box-shadow: 0 0 0 1px var(--lh-accent); transition: transform 140ms var(--lh-ease);
-}
-.lh-range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--lh-accent); border: 3px solid var(--lh-primary); }
-.lh-range:active::-webkit-slider-thumb { transform: scale(1.18); }
-.lh-range:focus-visible { outline: 2px solid var(--lh-accent); outline-offset: 4px; border-radius: 2px; }
-
 /* ── 지도 · 그림 ── */
-.lh-map, .lh-payback { display: block; width: 100%; height: auto; }
+.lh-map { display: block; width: 100%; height: auto; }
 .lh-gu { transition: fill 220ms var(--lh-ease), stroke 160ms var(--lh-ease); }
 .lh-gu.is-interactive { cursor: pointer; }
 .lh-gu:focus { outline: none; }
@@ -147,8 +122,6 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 /* ── 나타나기 — 절 덩어리마다 한 번, 짧게. 움직임 줄이기면 끈다(아래) ── */
 .lh-reveal { opacity: 0; transform: translateY(18px); transition: opacity 700ms var(--lh-ease), transform 700ms var(--lh-ease); transition-delay: var(--lh-reveal-delay, 0ms); }
 .lh-reveal.is-in { opacity: 1; transform: none; }
-
-.lh-cost-hatch, .lh-swatch.is-uncertain { background-color: #e8f8c4; background-image: repeating-linear-gradient(-45deg, var(--lh-primary) 0 1.5px, transparent 1.5px 6px); }
 
 /* ── 절 ── */
 .lh-section { padding-block: var(--lh-section-y-lg); }
@@ -316,75 +289,72 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
 .lh-explore-cta { margin-top: 32px; width: 100%; }
 .lh-explore-note { margin-top: 16px; font-size: 13px; line-height: 1.625; color: var(--lh-muted); }
 
-/* ── 03 입점 비용 ── */
-.lh-calc-grid { margin-top: 64px; row-gap: 56px; }
-.lh-presets > div { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
-.lh-preset { height: 36px; border: 1px solid var(--lh-line-strong); border-radius: 6px; padding: 0 12px; font-size: 14px; font-weight: 600; color: var(--lh-ink); transition: color 150ms var(--lh-tw-ease), background-color 150ms var(--lh-tw-ease), border-color 150ms var(--lh-tw-ease); }
-.lh-preset:hover { border-color: var(--lh-ink); }
-.lh-preset[aria-pressed="true"] { border-color: var(--lh-ink); background: var(--lh-ink); color: #fff; }
-.lh-fields { margin-top: 40px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 24px; }
-.lh-cost-total { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; line-height: 1; }
-.lh-cost-total > span { white-space: nowrap; }
-.lh-cost-total-value { font-size: clamp(56px, 7.4vw, 104px); font-weight: 700; letter-spacing: -0.055em; }
-.lh-cost-total-unit { margin-left: 4px; font-size: clamp(20px, 2vw, 28px); font-weight: 600; letter-spacing: -0.03em; }
-.lh-cost-bar { margin-top: 40px; display: flex; height: 56px; width: 100%; overflow: hidden; border-radius: 2px; }
-.lh-cost-bar > span { height: 100%; border-right: 2px solid var(--lh-surface); transition: flex-grow 500ms var(--lh-tw-ease); }
-.lh-cost-bar > span:last-child { border-right: 0; }
-.lh-cost-kinds { margin-top: 20px; display: grid; grid-template-columns: 1fr; gap: 16px; }
-.lh-cost-kinds dt { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--lh-muted); }
-.lh-cost-kinds dd { padding-left: 22px; font-size: 19px; font-weight: 700; letter-spacing: -0.03em; }
-.lh-swatch { height: 12px; width: 12px; flex-shrink: 0; border-radius: 2px; }
-.lh-swatch.is-recoverable { background: var(--lh-accent); }
-.lh-swatch.is-sunk { background: var(--lh-primary); }
-.lh-cost-table { margin-top: 48px; width: 100%; text-align: left; }
-.lh-cost-table thead tr { border-bottom: 1px solid var(--lh-ink); }
-.lh-cost-table thead th { padding-bottom: 12px; color: var(--lh-muted); }
-.lh-cost-table tbody tr { border-bottom: 1px solid var(--lh-line); vertical-align: top; }
-.lh-cost-table tbody th { padding: 14px 16px 14px 0; font-weight: 600; }
-.lh-cost-table tbody th span { display: block; font-size: 13px; font-weight: 400; color: var(--lh-muted); }
-.lh-cost-table td { padding-block: 14px; }
-.lh-cost-table .is-right { text-align: right; }
-.lh-cost-table .is-share { width: 64px; }
-.lh-cost-kind { padding-right: 16px; font-size: 14px; color: var(--lh-muted); }
-.lh-cost-amount { font-weight: 600; }
-.lh-sm-cell { display: none; }
-.lh-cost-cells { margin-top: 40px; display: grid; grid-template-columns: 1fr; gap: 1px; overflow: hidden; border: 1px solid var(--lh-line); border-radius: 6px; background: var(--lh-line); }
-.lh-cost-cells > div { padding: 20px; background: var(--lh-surface); }
-.lh-cost-cells > div.is-tint { background: var(--lh-tint); --lh-muted: #56625c; }
-.lh-cost-cell-label { font-size: 14px; color: var(--lh-muted); }
-.lh-cost-cell-value { margin-top: 4px; font-size: 22px; font-weight: 700; letter-spacing: -0.035em; }
-.lh-cost-cell-note { margin-top: 4px; font-size: 13px; color: var(--lh-muted); }
-.lh-text-cta { margin-top: 24px; display: inline-flex; align-items: center; gap: 8px; border-radius: 2px; font-size: 15px; font-weight: 600; }
+/* ── 03 빈 자리 확인(#vacancy) — 2026-12-20 시안의 「입점 비용 계산」 자리에 지금 Page 가 보여 주는 것을 둔다 ── */
+.lh-vacancy-grid { margin-top: 64px; row-gap: 48px; align-items: start; }
+.lh-building-card { overflow: hidden; border: 1px solid var(--lh-line); border-radius: 10px; background: var(--lh-surface); box-shadow: 0 40px 80px -60px rgb(23 35 31 / 0.55); }
+.lh-building-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--lh-line); background: rgb(247 248 244 / 0.6); padding: 12px 20px; }
+.lh-building-name { font-size: 14px; font-weight: 600; }
+.lh-building-body { padding: 20px; }
+.lh-building-body .lh-floor { height: 32px; font-size: 13px; }
+.lh-keys { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--lh-muted); }
+.lh-keys li { display: inline-flex; align-items: center; gap: 6px; }
+.lh-key { height: 10px; width: 10px; flex-shrink: 0; border-radius: 2px; }
+.lh-key.is-open { background: rgb(44 83 69 / 0.15); }
+.lh-key.is-vacant { background: var(--lh-accent); box-shadow: inset 0 0 0 1px rgb(29 59 49 / 0.35); }
+.lh-key.is-estimated { background-image: repeating-linear-gradient(-45deg, var(--lh-accent) 0 2px, rgb(201 243 106 / 0.25) 2px 4px); box-shadow: inset 0 0 0 1px rgb(29 59 49 / 0.35); }
+.lh-check { margin-top: 20px; border: 1px solid var(--lh-line); border-radius: 6px; background: var(--lh-tint); padding: 16px; --lh-muted: #56625c; }
+.lh-check-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.lh-check-title { font-size: 13px; font-weight: 600; }
+.lh-check-badge { border: 1px solid var(--lh-ink); border-radius: 2px; background: var(--lh-surface); padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.lh-check-rows { margin-top: 12px; display: grid; gap: 6px; }
+.lh-check-rows > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.lh-check-rows dt { color: var(--lh-muted); }
+.lh-check-rows dd { font-weight: 600; }
+.lh-check-note { margin-top: 12px; border-top: 1px solid var(--lh-line); padding-top: 10px; font-size: 12px; line-height: 1.6; color: var(--lh-muted); }
+.lh-building-caption { margin-top: 12px; font-size: 13px; color: var(--lh-muted); }
+.lh-features { border-top: 1px solid var(--lh-ink); }
+.lh-features li { border-bottom: 1px solid var(--lh-line); padding-block: 20px; }
+.lh-features h3 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.lh-features p { margin-top: 6px; font-size: 15px; line-height: 1.7; color: var(--lh-muted); }
+.lh-features-cta { margin-top: 32px; width: 100%; }
+.lh-features-note { margin-top: 16px; font-size: 13px; line-height: 1.625; color: var(--lh-muted); }
 
-/* ── 04 사업성 검증 ── */
-.lh-feasibility { position: relative; overflow: hidden; background: var(--lh-primary); }
-.lh-feasibility-lead { color: rgb(255 255 255 / 0.7); }
-.lh-feasibility-lead b { white-space: nowrap; font-weight: 600; color: #fff; }
-.lh-sliders { display: grid; align-content: start; gap: 28px; }
-.lh-slider-head { display: flex; align-items: baseline; justify-content: space-between; }
-.lh-slider-head label { font-size: 15px; color: rgb(255 255 255 / 0.75); }
-.lh-slider-head output { font-size: 17px; font-weight: 600; color: #fff; }
-.lh-sliders-note { border-top: 1px solid rgb(255 255 255 / 0.15); padding-top: 20px; font-size: 13px; line-height: 1.625; color: rgb(255 255 255 / 0.55); }
-.lh-verdict { max-width: 20em; font-size: clamp(22px, 2.4vw, 32px); color: #fff; }
-.lh-verdict.is-bad { color: #f2b5a4; }
-.lh-feasibility-stats { margin-top: 40px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid rgb(255 255 255 / 0.2); }
-.lh-feasibility-stats > div { padding: 20px 16px 20px 0; }
-.lh-feasibility-stats > .is-1, .lh-feasibility-stats > .is-3 { border-left: 1px solid rgb(255 255 255 / 0.15); padding-left: 20px; }
-.lh-feasibility-stats > .is-2, .lh-feasibility-stats > .is-3 { border-top: 1px solid rgb(255 255 255 / 0.15); }
-.lh-feasibility-stats dt { font-size: 14px; color: rgb(255 255 255 / 0.6); }
-.lh-feasibility-stats dd { margin-top: 4px; font-size: clamp(20px, 1.9vw, 26px); font-weight: 700; letter-spacing: -0.035em; }
-.lh-feasibility-stats dd.is-good { color: var(--lh-accent); }
-.lh-feasibility-stats dd.is-bad { color: #f2b5a4; }
-.lh-payback-card { margin-top: 32px; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 10px; background: rgb(20 42 35 / 0.6); padding: 16px; }
-.lh-payback-card figcaption { margin-bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.lh-payback-card figcaption .lh-label { color: rgb(255 255 255 / 0.7); }
-.lh-payback-legend { display: flex; align-items: center; gap: 16px; font-size: 12px; color: rgb(255 255 255 / 0.55); }
-.lh-payback-legend > span { display: flex; align-items: center; gap: 6px; }
-.lh-payback-legend .is-line { height: 2px; width: 16px; background: var(--lh-accent); }
-.lh-payback-legend .is-base { height: 1px; width: 16px; background: rgb(255 255 255 / 0.55); }
+/* ── 04 입점 희망서(#proposal) — 2026-12-20 시안의 「사업성 검증」 자리(어두운 절)에 지금 Proposal 이 하는 일을 둔다 ── */
+.lh-proposal { background: var(--lh-primary); }
+.lh-proposal-lead { color: rgb(255 255 255 / 0.72); }
+.lh-proposal-grid { margin-top: 64px; row-gap: 56px; align-items: start; }
+.lh-proposal-steps { border-top: 1px solid rgb(255 255 255 / 0.25); }
+.lh-proposal-steps li { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 16px; border-bottom: 1px solid rgb(255 255 255 / 0.12); padding-block: 18px; }
+.lh-proposal-step-no { padding-top: 3px; font-family: var(--lh-font-mono); font-size: 13px; color: var(--lh-accent); }
+.lh-proposal-steps h3 { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: #fff; }
+.lh-proposal-steps p { margin-top: 6px; font-size: 15px; line-height: 1.7; color: rgb(255 255 255 / 0.68); }
+.lh-proposal-rules { margin-top: 28px; display: grid; gap: 10px; }
+.lh-proposal-rules li { position: relative; padding-left: 20px; font-size: 14px; line-height: 1.7; color: rgb(255 255 255 / 0.78); }
+.lh-proposal-rules li::before { content: ""; position: absolute; left: 0; top: 0.62em; height: 8px; width: 8px; border-radius: 2px; background: var(--lh-accent); }
+.lh-btn-accent { background: var(--lh-accent); color: var(--lh-ink); }
+.lh-btn-accent:hover { background: #d9f892; }
+.lh-proposal-cta { margin-top: 32px; width: 100%; }
+.lh-brief-paper { border-radius: 8px; background: var(--lh-surface); color: var(--lh-ink); padding: 20px; box-shadow: 0 40px 80px -40px rgb(0 0 0 / 0.5); }
+.lh-brief-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 2px solid var(--lh-ink); padding-bottom: 12px; }
+.lh-brief-title { font-size: 20px; font-weight: 700; letter-spacing: -0.03em; }
+.lh-brief-legend { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--lh-muted); }
+.lh-brief-sec { margin-top: 18px; }
+.lh-brief-sec-title { font-size: 13px; font-weight: 700; }
+.lh-brief-sec dl { margin-top: 8px; border-top: 1px solid var(--lh-line); }
+.lh-brief-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: 12px; row-gap: 4px; border-bottom: 1px solid var(--lh-line); padding-block: 9px; font-size: 13px; }
+.lh-brief-row dt { color: var(--lh-muted); }
+.lh-brief-value { min-width: 0; font-weight: 600; }
+.lh-brief-chip { grid-column: 2; justify-self: start; border-radius: 2px; padding: 1px 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.lh-brief-chip.is-page { background: rgb(44 83 69 / 0.12); color: var(--lh-primary); }
+.lh-brief-chip.is-owner { background: var(--lh-accent); color: var(--lh-ink); }
+.lh-brief-chip.is-flow { border: 1px solid var(--lh-line-strong); background: var(--lh-tint); color: #3f4b45; }
+.lh-brief-chip.is-self { border: 1px dashed var(--lh-line-strong); color: var(--lh-muted); }
+.lh-brief-foot { margin-top: 16px; font-size: 12px; line-height: 1.6; color: var(--lh-muted); }
+.lh-brief-caption { margin-top: 12px; font-size: 13px; color: rgb(255 255 255 / 0.6); }
 
 /* ── 05 데이터 ── */
 .lh-data-grid { margin-top: 64px; row-gap: 56px; }
+.lh-sm-cell { display: none; }
 .lh-mock-frame { overflow: hidden; border: 1px solid var(--lh-line); border-radius: 10px; background: var(--lh-surface); box-shadow: 0 40px 80px -60px rgb(23 35 31 / 0.55); }
 .lh-mock-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; border-bottom: 1px solid var(--lh-line); background: rgb(247 248 244 / 0.6); padding: 12px 20px; }
 .lh-mock-crumbs { font-size: 13px; color: var(--lh-muted); }
@@ -503,13 +473,12 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
   .lh-question-link { grid-column-start: 3; margin-top: 6px; }
   .lh-layers { margin-inline: 0; padding-inline: 0; }
   .lh-explore-cta { width: auto; }
-  .lh-cost-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lh-building-body { padding: 24px; }
+  .lh-features-cta, .lh-proposal-cta { width: auto; }
+  .lh-brief-paper { padding: 28px; }
+  .lh-brief-row { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .lh-brief-chip { grid-column: auto; justify-self: end; align-self: center; }
   .lh-sm-cell { display: table-cell; }
-  .lh-cost-cells { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .lh-feasibility-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .lh-feasibility-stats > :not(.is-0) { border-left: 1px solid rgb(255 255 255 / 0.15); padding-left: 20px; }
-  .lh-feasibility-stats > .is-2, .lh-feasibility-stats > .is-3 { border-top: 0; }
-  .lh-payback-card { padding: 24px; }
   .lh-sources tbody th { width: auto; }
   .lh-sources-mobile { display: none; }
   .lh-step { column-gap: 40px; }
@@ -523,13 +492,13 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
   .lh-service-aside { grid-column: span 4; }
   .lh-questions { grid-column: 6 / span 7; }
   .lh-head-title.is-wide { grid-column: span 7; }
-  .lh-head-title.is-half { grid-column: span 6; }
   .lh-head-lead { grid-column: 9 / span 4; }
-  .lh-head-lead.is-cost { grid-column: 8 / span 5; }
   .lh-explore-map { grid-column: span 7; }
   .lh-explore-aside { grid-column: 8 / span 5; }
-  .lh-calc-form, .lh-sliders { grid-column: span 4; }
-  .lh-calc-result { grid-column: 6 / span 7; }
+  .lh-building { grid-column: span 6; }
+  .lh-vacancy-side { grid-column: 8 / span 5; }
+  .lh-proposal-side { grid-column: span 6; }
+  .lh-brief { grid-column: 8 / span 5; }
   .lh-mock { grid-column: span 8; }
   .lh-principles { grid-column: span 4; }
   .lh-process-head { grid-column: span 4; }
@@ -544,6 +513,13 @@ html:has(.lh), body:has(.lh) { overflow-x: clip; }
   .lh-grid > .lh-footer-col.is-home { grid-column: 6 / span 2; }
   .lh-grid > .lh-footer-col.is-product { grid-column: 8 / span 2; }
   .lh-grid > .lh-footer-col.is-support { grid-column: 10 / span 3; }
+}
+/* 03 · 04 의 그림은 오른쪽 목록이 길어 아래가 비지 않게 따라 내려온다(06 이용 방법의 제목과 같은 방식).
+   따라오는 동안 그림 아래가 화면 밖으로 잘리면 안 되므로, 그림이 화면에 다 들어가는 폭 · 높이에서만 붙인다.
+   2026-12-20 실측(헤더 68 + 48 아래): 건물 그림 608~628px · 예시 희망서는 1200px 이상 735~754px(아래 끝 870px),
+   1024~1100px 에서는 값 칸이 줄을 바꿔 798~848px 까지 길어진다 → 그 폭에서는 붙이지 않는다 */
+@media (min-width: 1200px) and (min-height: 920px) {
+  .lh-building, .lh-brief { position: sticky; top: calc(var(--lh-header-h) + 48px); }
 }
 @media (min-width: 1200px) {
   .lh-header-nav { display: block; }

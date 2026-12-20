@@ -15,6 +15,8 @@ const delay = (ms: number) => ({ "--lh-reveal-delay": `${ms}ms` }) as CSSPropert
  * 고친 것: 숫자 네 칸은 PlaceOS 자신을 말하는 숫자라 사실로 바꿨다(시안: 25개 구 · 420개 행정동 · 10개 지표 · 3단계 검토) —
  * 서빙 상권 수(lib/landingFacts) · 층 단위 · 적용한 데이터 출처 수(05 절 표에서 센다) · 화면에 있는 단계 수(lib/screenFlags).
  * 더한 것: 「이미 계정이 있어요」(로그인한 사람은 「이어서 하기」) · 건물주 안내 — 그전 랜딩의 첫 화면에 있던 두 길.
+ * 2026-12-20: 소개의 「입점 비용을 따지고, 사업성을 검증하는」과 둘째 버튼 「입점 비용 계산하기」(#cost)는 화면에서 숨긴 옛 Posting 계산이라
+ * 지금 하는 일(빈 층 찾기 · 입점 희망서)로 바꿨다 — 둘째 버튼은 03 빈 자리 확인(#vacancy)으로 간다(사용자 지시).
  */
 export const Hero = ({ signedIn, resumeHref, trackNames }: { signedIn: boolean; resumeHref: string; trackNames: string[] }) => {
   const vacancy = useMemo(() => metricByGu("vacancyRate"), []);
@@ -51,11 +53,11 @@ export const Hero = ({ signedIn, resumeHref, trackNames }: { signedIn: boolean; 
               보입니다
             </h1>
             <p className="lh-lead lh-reveal lh-hero-lead" style={delay(120)}>
-              PlaceOS는 창업자가 입지를 고르고, 입점 비용을 따지고, 사업성을 검증하는 과정을 하나의 작업 공간에서 이어 줍니다. 계약서에 서명하기 전에 필요한 숫자를 먼저 보여 드립니다.
+              PlaceOS는 창업자가 상권을 읽고, 어느 건물 몇 층이 비었는지 찾고, 입점 희망서로 건물주에게 전하는 과정을 하나의 작업 공간에서 이어 줍니다. 계약서에 서명하기 전에 확인할 것을 먼저 보여 드립니다.
             </p>
             <div className="lh-reveal lh-hero-ctas" style={delay(180)}>
               <a href="#/explore" className="lh-btn lh-btn-primary">상권 탐색 시작 <Arrow /></a>
-              <a href="#cost" className="lh-btn lh-btn-outline">입점 비용 계산하기 <Arrow direction="down" /></a>
+              <a href="#vacancy" className="lh-btn lh-btn-outline">빈 자리 확인하기 <Arrow direction="down" /></a>
             </div>
             <p className="lh-reveal lh-hero-more" style={delay(220)}>
               {signedIn ? <a href={resumeHref}>이어서 하기</a> : <a href="#login">이미 계정이 있어요</a>}
