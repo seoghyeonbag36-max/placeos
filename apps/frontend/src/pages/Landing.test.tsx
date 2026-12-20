@@ -166,12 +166,16 @@ describe("랜딩 — 말하는 것", () => {
       return probe.style.backgroundColor;
     };
     expect(items.map((li) => li.querySelector<HTMLElement>(".lh-key")!.style.backgroundColor)).toEqual(shown.map((status) => asCss(status.color)));
-    // 그림(assets/twin-vacancy-example*.webp)은 이 이름 · 색으로 뽑은 정지 이미지다 — 트윈의 상태 이름이나 색을 바꾸면 범례만 바뀌고 그림은 그대로라
+    // 그림(assets/vacancy-twin-*.webp)은 이 이름 · 색으로 뽑은 정지 이미지다 — 트윈의 상태 이름이나 색을 바꾸면 범례만 바뀌고 그림은 그대로라
     // 여기가 빨개진다. 그때는 그림을 다시 뽑고(docs/decision-landing-twin-image-2026-12-20.md 「다시 뽑는 법」) 이 값을 고친다
     expect([TWIN_STATUS.vacant_confirmed, TWIN_STATUS.vacant_probable, TWIN_STATUS.occupied].map(({ label, color }) => [label, color])).toEqual([
       ["공실확정", "#E03E36"], ["공실의심", "#F2682C"], ["영업 확인", "#22B07D"],
     ]);
     expect(figure.textContent).toContain("현장에서 확인한 것이 아닙니다");
+    // 처음 이름(twin-vacancy-example*)으로 되돌리지 않는다 — 같은 내용이면 같은 주소가 되고, 그 주소는 text/plain 헤더째 CDN · 브라우저 캐시에 최대 1년 남는다
+    const srcs = [img.getAttribute("src"), figure.querySelector("source")?.getAttribute("srcset")];
+    expect(srcs).toEqual([expect.any(String), expect.any(String)]);
+    expect(srcs.join(" ")).not.toMatch(/twin-vacancy-example/);
     // 2D 층 막대는 이 절에서 내렸다(첫 화면 · 04 데이터의 예시 그림은 그대로)
     expect(figure.querySelector(".lh-floor")).toBeNull();
   });

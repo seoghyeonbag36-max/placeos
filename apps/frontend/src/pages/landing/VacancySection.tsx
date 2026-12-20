@@ -1,8 +1,10 @@
 import type { CSSProperties } from "react";
 import { colors } from "@/design/tokens/colors";
 import { Arrow, Eyebrow } from "./ui";
-import twinExample from "./assets/twin-vacancy-example.webp";
-import twinExampleSmall from "./assets/twin-vacancy-example-sm.webp";
+// 처음 이름(twin-vacancy-example*)에서 바꿨다 — 그 주소는 text/plain 헤더째 CDN · 브라우저 캐시에 최대 1년 남는다(같은 이름 · 같은 내용이면 같은 주소).
+// 이유: docs/decision-landing-twin-image-2026-12-20.md 3절
+import twinExample from "./assets/vacancy-twin-wide.webp";
+import twinExampleSmall from "./assets/vacancy-twin-narrow.webp";
 
 /**
  * Page 에서 보는 것 — 지금 화면에 **있는** 것만 적는다(2026-12-20 코드로 확인 · 근거는 docs/decision-landing-drop-posting-2026-12-20.md).
