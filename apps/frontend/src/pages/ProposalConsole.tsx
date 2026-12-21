@@ -165,7 +165,7 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
       <MatchStatus onWrite={() => setPage("place")} />
     </>,
   };
-  return <div className="proposal-console" data-district={districtId}>
+  return <div className="proposal-console ref-theme" data-district={districtId}>
     <StepFlow track="proposal" label="입점 희망서" steps={steps} bodies={bodies} activeId={page}
       onChange={(id) => setPage(id as StepId)} onDone={onOpenPlan} aside={aside} />
   </div>;
