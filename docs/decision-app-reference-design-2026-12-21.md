@@ -31,3 +31,28 @@
 - 휴대폰 하단 탭(홈 · 지도 · 내 정보)은 앱 셸의 것이라 손대지 않았다.
 - IBM Plex Mono 는 받지 않는다(글꼴 파일은 `styles/tokens.css` 의 Pretendard 셋뿐). 눈썹 라벨은 시스템 고정폭으로 내려간다 — 랜딩과 같은 처리다.
 - 관리자 · 보드 · 지도 화면은 범위 밖이다. 같은 방식으로 `ref-theme` 을 더할 수 있지만 PPPP 지도 화면에 붙이려면 사용자 결정이 먼저다.
+  (→ §5 에서 Platform · Page · Proposal 은 사용자 결정으로 들어갔다. 관리자 · 보드는 여전히 범위 밖이다.)
+
+## 5. 범위 확장 — Platform · Page · Proposal (2026-12-21 · 사용자)
+
+사용자 지시: 「UX/UI 디자인 적용 범위를 Platform, Page, Proposal까지 적용해줘.」 — §1 의 「흐름·계정만」을 이 세 트랙에 대해 **뒤집었다**(새 결정). §4 의 「사용자 결정이 먼저다」에 대한 답이다.
+
+- **붙인 곳 둘** — `components/MapHost.tsx` 의 `.maphost`(Platform · Page 는 둘 다 이 안에 선다) · `pages/ProposalConsole.tsx` 의 `.proposal-console`.
+- **그대로 둔 것** — 레일(`.rail`) · 지도 캔버스 · 공실 · 출처 색(`--source-*`, 공실 축) · 트랙 색(`--track-*`) · 네이버 · 카카오 색 · 전역 토큰(`tokens.css :root`).
+- **추가 규칙** — `.ref-theme .side-panel` · `.ref-theme .trackmap-panel` 의 모서리를 시안 10px 로. 위치 · 크기 · 접기 동작은 그대로다.
+- **가드** — `styles/refTheme.test.ts`: 세 붙임 지점을 확인하고, 레일에는 붙이지 않는다는 검사를 더했다.
+- **남긴 것** — 레일과 지도 캔버스는 시안 색으로 바뀌지 않는다(셸 공용 · 지도 데이터 색). 트랙 색 버튼(「다음」 · 「입점 희망서 작성」)은 트랙 색 그대로다(§1 「트랙 색 유지」가 여전히 유효). 관리자 · 보드는 그대로다.
+
+### 확인한 것 (2026-12-21 · 로컬 · 프로덕션 전)
+
+- `npm run lint`(eslint 전체) 종료 0 · 출력 없음.
+- `npm run build` 통과 · 전체 vitest 115 파일 945 테스트 통과(이전 944 + 레일 검사 1).
+- PPPP 실화면 검사 `scripts/pppp_screens_check.py --district garosugil` 22 통과 · 0 실패 · API 5xx 0. 콘솔 에러 41건은 `/api/v1/heatmap/rent` · `/api/v1/commercial-districts/outlines` 의 404 다 — 이 워크트리에 그 데이터 파일이 없어서 나며, 이 변경과 무관하다.
+- 실화면 전후 비교(1440×900, 지도 키 없음 → 지도 칸은 두 경우 모두 「지도를 불러오지 못했습니다」): 차이는 주색 칩 · 버튼 모서리 · 종이색 바탕 · 패널 선이다.
+- 백엔드 pytest 전체 실행: 714 통과 · 305 실패 · 33 건너뜀 · 수집 오류 2. 실패는 전부 워크트리에 없는 데이터 파일을 읽는 테스트다(`assert 404 == 200` · `exists()` 거짓 · `unavailable`). 이 변경은 백엔드 파일을 건드리지 않으므로 판정은 CI(전체 데이터가 있는 체크아웃)에 맡긴다.
+- `data/tests` 실행: 220 통과 · 734 실패 · 오류 60. 실패는 워크트리에 없는 `data/collectors` · `data/pipelines` · `ml` 모듈과 나머지 거점의 Gold 파일 때문이다(`No module named`, `assert None is not None`). 이 변경은 `data/` · `ml/` 을 건드리지 않으므로 판정은 CI 에 맡긴다.
+
+### 남긴 것
+
+- 레일과 지도 캔버스는 시안 색으로 바뀌지 않는다. 바꾸려면 사용자 결정이 먼저다.
+- 관리자 · 보드는 범위 밖이다.

@@ -8,6 +8,8 @@ let flowApp = "";
 let accountDialog = "";
 let home = "";
 let main = "";
+let mapHost = "";
+let proposal = "";
 
 beforeAll(async () => {
   const { readFileSync } = (await import("node:" + "fs")) as { readFileSync(path: string, encoding: "utf8"): string };
@@ -20,6 +22,8 @@ beforeAll(async () => {
   accountDialog = readFileSync(src("components", "AccountDialog.tsx"), "utf8");
   home = readFileSync(src("pages", "Home.tsx"), "utf8");
   main = readFileSync(src("main.tsx"), "utf8");
+  mapHost = readFileSync(src("components", "MapHost.tsx"), "utf8");
+  proposal = readFileSync(src("pages", "ProposalConsole.tsx"), "utf8");
 });
 
 describe("참고 시안 테마 범위", () => {
@@ -27,10 +31,17 @@ describe("참고 시안 테마 범위", () => {
     expect(css).not.toMatch(/(^|[\s,}])(:root|html|body)\s*[{,]/m);
   });
 
-  it("테마 클래스는 흐름 · 계정 창 · 홈에만 붙는다", () => {
+  it("테마 클래스는 흐름 · 계정 창 · 홈 · 지도 위 Platform·Page 패널 · Proposal 에만 붙는다", () => {
     expect(flowApp).toContain('className="flow ref-theme"');
     expect(accountDialog).toContain('className="acct-dialog ref-theme"');
     expect(home).toContain('className="acct home ref-theme"');
+    expect(mapHost).toMatch(/\["maphost", "ref-theme",/);
+    expect(proposal).toContain('className="proposal-console ref-theme"');
+  });
+
+  it("레일(네비게이션)에는 테마 클래스를 붙이지 않는다 — 레일은 셸 공용 크롬이다", () => {
+    expect(mapHost).not.toMatch(/className="rail/);
+    expect(css).not.toMatch(/\.rail\b/);
   });
 
   it("main.tsx 가 테마 스타일을 실어 준다", () => {

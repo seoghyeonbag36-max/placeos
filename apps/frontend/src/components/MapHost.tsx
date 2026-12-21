@@ -171,7 +171,9 @@ export default function MapHost({ active, children }: { active: boolean; childre
     return () => { alive = false; };
   }, [everActive]);
 
-  const cls = ["maphost", active ? "" : "is-hidden", collapsed ? "is-collapsed" : "", `is-sheet-${sheet}`,
+  // ref-theme(2026-12-21 사용자 결정): 지도 위 Platform · Page 화면의 칩 · 패널 · 버튼만 참고 시안 토큰을 받는다.
+  // 레일은 이 안에 없어 그대로다. 지도 캔버스 · 공실 색(--source-* · 공실 축)은 그 토큰을 건드리지 않는다.
+  const cls = ["maphost", "ref-theme", active ? "" : "is-hidden", collapsed ? "is-collapsed" : "", `is-sheet-${sheet}`,
     ...SLOT_NAMES.map((k) => (filled[k] ? "" : `mh-no-${k}`))].filter(Boolean).join(" ");
   return (
     <MapHostCtx.Provider value={{ map, ready, error }}>
