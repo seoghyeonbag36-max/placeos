@@ -43,7 +43,7 @@ function matchReply(body: DistrictMatchBody): DistrictMatch {
   if (body.open_hour != null && body.close_hour != null) add("hours", "여는 시간 추정매출");
   if (body.peaks.length) add("peak", "17~21시 추정매출");
   if (body.item && body.item !== "cafe-icecream") add("item", "커피·음료 가게 비중", { want: body.item_order === "few" ? "low" : "high" });
-  if (body.pay_min != null || body.pay_max != null) add("pay", "커피·음료 건당 결제액", { unit: "won", want: "near", mean: 8100, band: [body.pay_min, body.pay_max], near_pct: 29.63 });
+  if (body.pay_min != null || body.pay_max != null) add("pay", "커피·음료 건당 결제액", { unit: "won", want: "near", mean: 8100, band: [body.pay_min ?? null, body.pay_max ?? null], near_pct: 29.63 });
   if (body.visit === "passing") add("density", "면적당 유동인구", { unit: "ratio", mean: 1 });
   const codes = conditions.some((c) => c.splits_types) ? TYPE_ORDER : [...TYPE_ORDER].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
   // 가격대는 종류에서는 고른 범위에 든 상권의 비율, 상권에서는 금액이다(7,500원부터 100원씩)
@@ -236,8 +236,7 @@ describe("손님 · 시간", () => {
   });
 
   it("비워 두고 넘어가면 그 조건은 보내지 않는다 — 기본값을 지어내지 않는다", () => {
-    expect(matchBody(emptyTarget())).toEqual({ ages: [], gender: null, open_hour: null, close_hour: null, peaks: [], item: null, visit: null, item_order: "many",
-      pay_min: null, pay_max: null });
+    expect(matchBody(emptyTarget())).toEqual({ ages: [], gender: null, open_hour: null, close_hour: null, peaks: [], item: null, visit: null, item_order: "many" });
     // 직접 적은 품목은 셀 수 있는 가게가 없다 — 서버에 보내지 않는다
     expect(matchBody({ ...emptyTarget(), item: "other", itemLabel: "수제 향초" }).item).toBeNull();
   });

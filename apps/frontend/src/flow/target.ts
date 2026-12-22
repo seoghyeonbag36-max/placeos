@@ -43,7 +43,9 @@ export function isOpenIn(open: number | null, close: number | null, band: { from
 
 export const matchBody = (t: TargetAnswers): DistrictMatchBody => ({
   ages: t.ages, gender: t.gender, open_hour: t.open, close_hour: t.close, peaks: t.peaks,
-  item: t.item === "other" ? null : t.item, visit: t.visit, item_order: t.itemOrder, pay_min: t.pay?.min ?? null, pay_max: t.pay?.max ?? null,
+  item: t.item === "other" ? null : t.item, visit: t.visit, item_order: t.itemOrder,
+  // 고르지 않은 가격대는 칸째 뺀다 — 서버는 모르는 칸을 거절하므로, 배포 중 옛 서버가 섞이면 null 만 실어도 422 다
+  ...(t.pay && { pay_min: t.pay.min, pay_max: t.pay.max }),
 });
 
 const won = (n: number) => Math.round(n).toLocaleString("ko-KR");

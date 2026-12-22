@@ -1029,7 +1029,8 @@ export const getFounderItems = () => getJSON<FounderItems>("/founder/items");
 export interface DistrictMatchBody {
   ages: AgeBand[]; gender: "female" | "male" | null; open_hour: number | null; close_hour: number | null;
   peaks: TimeBand[]; item: string | null; visit: Visit | null; item_order: "many" | "few";
-  pay_min: number | null; pay_max: number | null;
+  /** 가격대를 골랐을 때만 싣는다 */
+  pay_min?: number | null; pay_max?: number | null;
 }
 export interface MatchCondition {
   key: string; label: string; unit: "pct" | "ratio" | "won"; want: "high" | "low" | "near"; mean: number;
