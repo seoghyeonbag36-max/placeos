@@ -260,7 +260,7 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
       {at("run") && row("영업 시간", ["open", "close", "off"], <div className="bf-line">
         {text("open", "영업 시작 시", { w: "xs", ph: "시", num: true })}시 ~ {text("close", "영업 끝 시", { w: "xs", ph: "시", num: true })}시 · 쉬는 날 {text("off", "쉬는 날", { w: "s", ph: "예: 월요일" })}
         <label className={"bf-opt" + (v.late ? " is-on" : "")}><input type="checkbox" checked={v.late} onChange={(e) => set("late", e.target.checked)} />{BRIEF_LATE}</label></div>,
-      { refNote: P && (P.hoursPerDay != null || P.openDays != null) ? <>{PLAN_ON_SCREEN ? "Plan 에 적은 값" : "저장된 메뉴 설정"}: {P.hoursPerDay != null && <>하루 <b>{P.hoursPerDay}시간</b></>}{P.hoursPerDay != null && P.openDays != null && " · "}{P.openDays != null && <>월 <b>{P.openDays}일</b></>} — 몇 시부터인지는 적은 적이 없어 비워 둬요</> : undefined })}
+      { refNote: P && (P.hoursPerDay != null || P.openDays != null) ? <>{PLAN_ON_SCREEN ? "Plan 에 적은 값" : "저장된 메뉴 설정"}: {P.hoursPerDay != null && <>하루 <b>{P.hoursPerDay}시간</b></>}{P.hoursPerDay != null && P.openDays != null && " · "}{P.openDays != null && <>월 <b>{P.openDays}일</b></>}{!context.fill.open && " — 몇 시부터인지는 적은 적이 없어 비워 둬요"}</> : undefined })}
       {at("run") && row("냄새·소음", ["noise"], <div className="bf-line">{BRIEF_NOISE.map((x) => <span key={x}>{check("noise", x)}</span>)}</div>)}
       {at("run") && row("신고·허가", ["permit"], text("permit", "필요한 신고·허가", { w: "l", ph: "예: 휴게음식점 영업신고 · 학원 등록" }))}
     </section>}

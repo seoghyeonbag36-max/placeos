@@ -158,7 +158,7 @@ export function ChoiceList<T extends string>({ label, options, value, onChoose, 
   );
 }
 
-/** 여러 개 고르는 낮은 타일 — 누르면 담고 뺀다(다음 화면으로 가지 않는다) */
+/** 여러 개 고르는 낮은 타일 — 누르면 담고 뺀다(다음 화면으로 가지 않는다). 누른 순서가 아니라 선택지 순서로 담는다 */
 export function CheckTiles<T extends string>({ label, options, value, onChange }: {
   label: string; options: { value: T; title: string; desc?: string; disabled?: boolean }[]; value: T[]; onChange: (next: T[]) => void;
 }) {
@@ -168,7 +168,7 @@ export function CheckTiles<T extends string>({ label, options, value, onChange }
         const on = value.includes(o.value);
         return (
           <button key={o.value} type="button" role="checkbox" aria-checked={on} disabled={o.disabled} className={"fl-tile" + (on ? " is-on" : "")}
-            onClick={() => onChange(on ? value.filter((v) => v !== o.value) : [...value, o.value])}>
+            onClick={() => onChange(options.map((x) => x.value).filter((v) => (v === o.value ? !on : value.includes(v))))}>
             <span className="fl-choice-main">
               <span className="fl-choice-title">{o.title}</span>
               {o.desc && <span className="fl-choice-desc">{o.desc}</span>}

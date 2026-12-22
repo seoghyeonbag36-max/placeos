@@ -181,7 +181,8 @@ def match(body: DistrictMatchIn) -> dict:
     values: dict[str, dict[str, float]] = {}
     ranks: dict[str, dict[str, int]] = {}
     for meta, fn in _conditions(body):
-        got = {row["id"]: v for row in rows if (v := fn(row)) is not None}
+        # 비중을 더하며 생긴 소수 오차(25.15 ↔ 25.150000000000002)가 같은 값의 등수를 가르지 않게 맞춘다
+        got = {row["id"]: round(v, 6) for row in rows if (v := fn(row)) is not None}
         if not got or max(got.values()) - min(got.values()) < 1e-9:
             continue
         key, sign = meta["key"], 1 if meta["want"] == "high" else -1

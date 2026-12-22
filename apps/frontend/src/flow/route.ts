@@ -120,10 +120,11 @@ export function stepOf(hash: string): number | null {
   return Number.isInteger(n) && n >= 1 ? n : null;
 }
 
-/** 지도 탐색 주소의 `track` 쿼리(없으면 null) — 단계 화면이 「이 주소가 내 트랙의 것인가」를 가를 때 쓴다 */
+/** 지도 탐색 주소의 트랙(지도 탐색이 아니면 null) — 단계 화면이 「이 주소가 내 트랙의 것인가」를 가를 때 쓴다.
+ *  `track` 이 없으면 Platform 이다 — 허브 탭 「지도」처럼 쿼리 없이 들어온 주소를 App 이 그렇게 연다 */
 export function trackOfHash(hash: string): string | null {
-  const query = hash.split("?")[1];
-  return query ? new URLSearchParams(query).get("track") : null;
+  if (!isExploreHash(hash)) return null;
+  return new URLSearchParams(hash.split("?")[1]).get("track") ?? "platform";
 }
 
 /** 주소에 `step` 을 적거나(n 이 숫자) 뗀다(null). 다른 쿼리(track · district · building)는 그대로 둔다 */

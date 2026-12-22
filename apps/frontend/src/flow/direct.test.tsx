@@ -10,7 +10,7 @@ import { draftMissing, emptyDraft, priceLine } from "./direct";
 import { parseRoute } from "./route";
 import { ListingDetail, Listings } from "./screens/Direct";
 import { Plans } from "./screens/Plans";
-import { emptyFlow } from "./state";
+import { emptyFlow, startSpaceCosts } from "./state";
 
 const NOTICE = "PlaceOS는 부동산 중개를 하지 않으며 중개보수·성사 수수료를 받지 않습니다. 임대 조건은 건물주와 직접 정하고, 계약서 검토가 필요하면 변호사·법무사 등 전문가와 상의하세요.";
 
@@ -107,6 +107,15 @@ describe("매물 상세", () => {
     const next = vi.mocked(ctx.update).mock.calls.slice(-1)[0][0]({ ...emptyFlow(), districtId: "garosugil", spaceId: "vfu-B1-1" });
     expect(next).toMatchObject({ districtId: "garosugil", spaceId: "vfu-B1-1",
       costs: { deposit: 3000, rent: 250, maintenance: 20, premium: 0, listingDistrictId: "seongsu" } });
+  });
+
+  it("상권을 적지 않은 매물의 금액도 매물에서 온 것으로 남는다 — 고른 자리의 금액이 되지 않는다(2026-12-23)", async () => {
+    installFetchStub([{ match: /\/api\/v1\/direct\/listings\/L1/, body: detail({ district_id: null }) }]);
+    const ctx = renderFlow(<ListingDetail id="L1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "이 조건으로 내 예산 점검하기" }));
+    const next = vi.mocked(ctx.update).mock.calls.slice(-1)[0][0]({ ...emptyFlow(), districtId: "garosugil", spaceId: "vfu-B1-1" });
+    expect(next.costs).toMatchObject({ deposit: 3000, rent: 250, listingDistrictId: "unknown" });
+    expect(startSpaceCosts(next).costs).toMatchObject({ deposit: null, rent: null, listingDistrictId: null });
   });
 
   it("확인 전·게시 중지 매물은 404 로 감춘다", async () => {

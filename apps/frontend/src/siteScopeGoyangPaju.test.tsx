@@ -88,8 +88,8 @@ describe("고양·파주 전용 범위 — 주소로 연다", () => {
     const FlowApp = (await import("@/flow/FlowApp")).default;
     const { unmount } = render(<FlowApp token={null} />);
     const field = await screen.findByRole("radio", { name: /카페·디저트/ });
-    // 첫 화면이 여기서 묻지 않을 질문을 예고하지 않는다
-    screen.getByText("분야를 고르면 그 업종의 상권 순위부터 보여 드려요.");
+    // 첫 화면이 여기서 묻지 않을 질문도, 순위가 없는 업종(12개 중 6개)에 없는 순위도 예고하지 않는다
+    screen.getByText("분야를 고른 다음 상권을 골라요.");
     expect(screen.queryByText(/차례로 묻고/)).toBeNull();
     fireEvent.click(field);
     await waitFor(() => expect(window.location.hash).toBe("#/districts"));

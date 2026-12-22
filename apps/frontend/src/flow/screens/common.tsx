@@ -4,8 +4,8 @@ import type { BusinessGoal } from "@/lib/businessProfile";
 import type { DistrictSummary, IndustryOption } from "@/lib/api";
 import { useFlow } from "../context";
 import { useFlowData, useLoad } from "../data";
-import { replace } from "../route";
-import type { FlowState } from "../state";
+import { go, replace } from "../route";
+import { startSpaceCosts, type FlowState } from "../state";
 import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 
 export const GOAL_LABEL: Record<BusinessGoal, string> = { start: "새 가게", pivot: "업종 바꾸기", move: "상권 옮기기" };
@@ -41,6 +41,12 @@ export function useWorkIndustry(): IndustryOption | null {
   const key = state.goal === "pivot" ? state.targetIndustryKey : state.industryKey;
   const custom = state.goal === "pivot" ? null : state.customIndustry;
   return industryOf(key, custom, list.status === "ready" ? list.data : null);
+}
+
+/** 「현장 금액으로 예산 점검」 — 고른 자리의 금액을 적으러 간다 */
+export function useSpaceBudget(): () => void {
+  const { update } = useFlow();
+  return () => { update(startSpaceCosts); go("/budget"); };
 }
 
 /** 상권 이름 — 목록이 아직 없으면 null */

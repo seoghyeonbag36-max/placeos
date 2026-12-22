@@ -165,6 +165,11 @@ describe("맞춤 상권에서 고른 후보(2026-12-22) — 세 화면을 바꾸
     await waitFor(() => expect(current()).toEqual(["가로수길"]));
     expect(document.activeElement?.textContent).toBe("가로수길");
     expect(window.location.hash).toBe("#/explore?track=platform&district=garosugil&step=3");   // 같은 질문을 상권마다 견준다
+    // 허브 탭 「지도」는 트랙 없이 연다 — 그 주소에서도 보던 단계다
+    open("#/explore?step=2");
+    press("성수동 카페거리");
+    await waitFor(() => expect(current()).toEqual(["성수동 카페거리"]));
+    expect(window.location.hash).toBe("#/explore?district=seongsu&step=2");
     // Page 의 단계는 고른 건물에 대한 것이라 처음으로 간다
     open("#/explore?track=page&district=garosugil&building=B1&step=4");
     act(() => { window.dispatchEvent(new HashChangeEvent("hashchange")); });

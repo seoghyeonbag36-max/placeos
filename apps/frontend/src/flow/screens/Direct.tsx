@@ -290,7 +290,7 @@ export function ListingDetail({ id }: { id: string }) {
   }
   const l: DirectListingDetail = res.data;
   const checkBudget = () => {
-    update((s) => ({ ...s, costs: { ...s.costs, deposit: l.deposit_manwon, rent: l.monthly_rent_manwon, maintenance: l.maintenance_manwon, premium: 0, listingDistrictId: l.district_id } }));
+    update((s) => ({ ...s, costs: { ...s.costs, deposit: l.deposit_manwon, rent: l.monthly_rent_manwon, maintenance: l.maintenance_manwon, premium: 0, listingDistrictId: l.district_id || "unknown" } }));
     go("/budget");
   };
   const sent = (threadId: string) => {

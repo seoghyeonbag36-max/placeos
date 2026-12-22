@@ -53,11 +53,11 @@ export function Start() {
     <FlowScreen back={null}
       right={token ? <CloseButton /> : <button type="button" className="fl-textbtn" onClick={openLogin}>로그인</button>}
       title="어떤 분야로 창업하세요?"
-      sub={showsDistrictTypes() ? "분야를 고르면 손님 · 시간 · 파는 것을 차례로 묻고, 맞는 상권을 찾아 드려요." : "분야를 고르면 그 업종의 상권 순위부터 보여 드려요."}>
+      sub={showsDistrictTypes() ? "분야를 고르면 손님 · 시간 · 파는 것을 차례로 묻고, 맞는 상권을 찾아 드려요." : "분야를 고른 다음 상권을 골라요."}>
       {list.status === "loading" && <SkeletonRows n={4} label="분야를 불러오는 중" />}
       {list.status === "error" && <LoadError what="분야 목록" error={list.error} onRetry={list.retry} />}
       {list.status === "ready" && (
-        <ChoiceList tiles label="창업 분야" value={state.goal === "start" && !state.startupOrder ? state.industryKey : null}
+        <ChoiceList tiles label="창업 분야" value={state.goal === "start" ? state.industryKey : null}
           options={industryTiles(list.data)} onChoose={choose} />
       )}
       <div className="fl-actions">

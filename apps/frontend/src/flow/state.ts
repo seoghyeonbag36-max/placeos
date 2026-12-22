@@ -38,7 +38,7 @@ export interface CostAnswers {
   /** 그 밖의 월 고정비(통신·보험·렌탈) — 서버가 이 칸이 비면 총액을 내지 않는다 */
   otherMonthly: number | null;
   reserveMonths: number;
-  /** 건물주 확인 매물의 조건을 옮겨 적은 금액이면 그 매물의 상권(2026-12-22). 없으면 흐름에서 고른 자리에서 들은 금액이다 */
+  /** 건물주 확인 매물의 조건을 옮겨 적은 금액이면 그 매물의 상권(2026-12-22 · 상권을 적지 않은 매물은 "unknown"). 없으면 흐름에서 고른 자리에서 들은 금액이다 */
   listingDistrictId: string | null;
 }
 
@@ -234,15 +234,15 @@ export function setGoal(s: FlowState, goal: BusinessGoal): FlowState {
     target: emptyTarget() });
 }
 
-/** 「마음에 둔 상권이 이미 있어요」 — 상권부터 고르는 길. 처음 들어서면 뒤의 답을 비운다. */
-export function setRegionFirst(s: FlowState): FlowState {
-  if (s.startupOrder === "region") return s;
-  return { ...emptyFlow(), goal: "start", startupOrder: "region", lastPath: s.lastPath };
-}
+/** 「마음에 둔 상권이 이미 있어요」 — 상권부터 고르는 길. 새 가게를 준비하던 사람의 답은 들어서기만 해서는 지우지 않는다. 다른 상권을 고르면 그 뒤가 비워진다(setStartupDistrict) */
+export const setRegionFirst = (s: FlowState): FlowState => (s.startupOrder === "region" ? s : { ...setGoal(s, "start"), startupOrder: "region" });
 
-/** 창업자 경로의 첫 답(2026-12-22) — 분야부터 고르는 새 가게. 바꾸기 · 옮기기 · 상권부터 고르던 길이었으면 그 답을 비우고 들어선다 */
-export const setFieldFirst = (s: FlowState): FlowState =>
-  (s.startupOrder ? { ...emptyFlow(), goal: "start", lastPath: s.lastPath } : setGoal(s, "start"));
+/** 창업자 경로의 첫 답(2026-12-22) — 분야부터 고르는 새 가게. 상권부터 고르던 사람이 같은 분야를 누르면 고른 상권 · 자리 · 금액으로 이어 가고,
+ *  다른 분야를 누르면 그 뒤가 비워진다(setIndustry) */
+export function setFieldFirst(s: FlowState): FlowState {
+  const start = setGoal(s, "start");
+  return start.startupOrder ? { ...start, startupOrder: null, startupRegion: null } : start;
+}
 
 export function setIndustry(s: FlowState, industryKey: string, customIndustry: string | null = null): FlowState {
   if (s.industryKey === industryKey && s.customIndustry === customIndustry) return s;
@@ -253,17 +253,19 @@ export function setIndustry(s: FlowState, industryKey: string, customIndustry: s
   return s.goal === "start" && s.startupOrder === "region" ? { ...next, districtId: s.districtId } : next;
 }
 
-/** 손님 · 시간 · 파는 것. 답이 바뀌면 그 답으로 고른 종류 · 후보와 그 뒤(상권 · 자리 · 비용)를 비운다 */
+/** 손님 · 시간 · 파는 것. 답이 바뀌면 그 답으로 고른 종류 · 후보를 비운다. 보던 상권과 그 뒤(자리 · 비용)는 그 상권이 후보였을 때만 비운다 —
+ *  이 질문들이 생기기 전에, 또는 직접 고른 상권은 이 답에서 나온 것이 아니다 */
 export function setTarget(s: FlowState, patch: Partial<TargetAnswers>): FlowState {
   const target = { ...s.target, ...patch };
   if (JSON.stringify(target) === JSON.stringify(s.target)) return s;
-  return clearDistrictOn({ ...s, target: { ...target, types: null, picks: [] } });
+  const next = { ...s, target: { ...target, types: null, picks: [] } };
+  return s.target.picks.some((p) => p.id === s.districtId) ? clearDistrictOn(next) : next;
 }
 
 /** 상권별 창업의 앞 답인 상권을 바꾸면 업종부터 다시 고른다. */
 export function setStartupDistrict(s: FlowState, id: string): FlowState {
   if (s.districtId === id) return s;
-  return { ...setDistrict(s, id), industryKey: null, customIndustry: null, targetIndustryKey: null };
+  return { ...setDistrict(s, id), industryKey: null, customIndustry: null, targetIndustryKey: null, target: emptyTarget() };
 }
 
 export function setHomeDistrict(s: FlowState, id: string): FlowState {
@@ -283,6 +285,12 @@ export function losesAnswers(s: FlowState, to: string): boolean {
   const c = s.costs;
   return !!s.spaceId || !!s.premium || !!s.tier
     || [c.deposit, c.rent, c.maintenance, c.premium, c.fitout, c.equipment, c.otherMonthly].some((v) => v != null);
+}
+
+/** 고른 자리의 금액을 적으러 간다 — 남아 있는 금액이 건물주 확인 매물에서 옮겨 온 것이면 이 자리 것이 아니라서 비우고 새로 묻는다 */
+export function startSpaceCosts(s: FlowState): FlowState {
+  if (!s.costs.listingDistrictId) return s;
+  return { ...s, costs: { ...s.costs, deposit: null, rent: null, maintenance: null, premium: null, listingDistrictId: null } };
 }
 
 const sameAt = (a: SpaceAt | null, b: SpaceAt | null) =>

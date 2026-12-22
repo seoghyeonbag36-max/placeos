@@ -116,14 +116,15 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
     const industry = industryLabel?.trim() || flow.customIndustry?.trim();
     if (industry) fill.industry = { value: industry, src: "flow" };
     if (flow.goal) fill.party = { value: flow.goal === "start" ? "예비 창업자" : "개인사업자", src: "flow" };
-    const sameField = !industryKey || industryKey === flow.industryKey;
+    // 직접 적은 업종은 열쇠가 모두 "other" 다 — 적은 말까지 같아야 같은 업종이다
+    const sameField = !industryKey || (industryKey === flow.industryKey && (industryKey !== "other" || !industryLabel || industryLabel.trim() === flow.customIndustry));
     if (plan?.menuNames.length) fill.sells = { value: plan.menuNames.slice(0, 4).join(" · "), src: "plan" };
     else if (sameField && flow.target.itemLabel) fill.sells = { value: flow.target.itemLabel, src: "flow" };
     // 영업 시간 — 흐름 답의 「닫는 시각 0시」는 양식의 24시, 여는 시각과 같으면 24시간 영업(0~24시)이다
     const { open, close } = flow.target;
-    if (sameField && open != null && close != null) {
+    if (sameField && open != null) {
       fill.open = { value: String(open === close ? 0 : open), src: "flow" };
-      fill.close = { value: String(open === close ? 24 : close || 24), src: "flow" };
+      if (close != null) fill.close = { value: String(open === close ? 24 : close || 24), src: "flow" };
     }
     if (plan) fill.own = { value: plan.ownership === "franchise" ? "가맹점" : "개인 매장", src: "plan" };
     const facts: BriefListingFacts | null = listing ? {

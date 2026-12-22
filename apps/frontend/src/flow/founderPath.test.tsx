@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DistrictMatch, DistrictMatchBody, FounderItems, MatchCondition } from "@/lib/api";
 import { installFetchStub, type ApiCall, type FetchStub, type Route } from "@/test/fetchStub";
 import FlowApp from "./FlowApp";
-import { emptyTarget, FLOW_KEY, loadFlow, type TargetAnswers } from "./state";
+import { emptyTarget, FLOW_KEY, loadFlow, setStartupDistrict, type TargetAnswers } from "./state";
 import { answerTexts, closeOptions, fitText, isOpenIn, matchBody } from "./target";
 
 vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: () => Promise.reject(new Error("테스트에는 지도가 없다")), describeNaverMapError: String }));
@@ -159,7 +159,62 @@ describe("창업자 경로 — 끝에서 끝까지", { timeout: 30000 }, () => {
   });
 });
 
+describe("이 답에서 나오지 않은 것은 지우지 않는다(2026-12-23 검토에서 찾은 결함)", () => {
+  /** 이 질문들이 생기기 전에 저장한 사람 — 상권 · 자리 · 금액이 있고 손님 · 시간 · 후보는 없다 */
+  const WORK = { districtId: "seongsu", spaceId: "vfu-B1-1", spaceLabel: "B1 건물 1층", rentCap: 300, premium: { kind: "none" }, costs: { budget: 5000, deposit: 3000 } };
+
+  it("전에 고른 상권의 자리 · 금액은 새 질문에 처음 답해도 그대로다 — 후보에서 고른 상권이 아니다", () => {
+    stub();
+    openAt("/customer", {}, WORK);
+    fireEvent.click(check("20대"));
+    expect(saved()).toMatchObject({ ...WORK, target: { ages: ["20"] } });
+  });
+
+  it("상권부터 고르던 사람이 첫 질문에서 같은 분야를 누르면 그대로 이어 가고, 다른 분야면 그 뒤만 비운다 — 예산은 남는다", async () => {
+    stub();
+    const first = openAt("/start", {}, { ...WORK, startupOrder: "region" });
+    const cafe = await screen.findByRole("radio", { name: /카페·디저트/ });
+    expect(checked(cafe)).toBe(true);
+    fireEvent.click(cafe);
+    await title("어떤 손님이 오면 좋겠어요?");
+    expect(saved()).toMatchObject({ ...WORK, startupOrder: null, industryKey: "cafe" });
+    first.unmount();
+    openAt("/start", {}, { ...WORK, startupOrder: "region" });
+    fireEvent.click(await screen.findByRole("radio", { name: /술집/ }));
+    expect(saved()).toMatchObject({ startupOrder: null, industryKey: "bar", districtId: null, spaceId: null, costs: { budget: 5000, deposit: null } });
+  });
+
+  it("「마음에 둔 상권이 이미 있어요」는 누르기만 해서는 답을 지우지 않는다 — 다른 상권을 고르면 그때 업종부터 다시 묻는다", async () => {
+    stub();
+    const target = { ...ANSWERED, types: ["T6"], picks: [{ id: "t6-1", name: "T6 상권1" }] };
+    openAt("/start", target, WORK);
+    fireEvent.click(await screen.findByRole("button", { name: "마음에 둔 상권이 이미 있어요" }));
+    expect(window.location.hash).toBe("#/districts");
+    expect(saved()).toMatchObject({ ...WORK, startupOrder: "region", industryKey: "cafe", target });
+    expect(setStartupDistrict(saved(), "garosugil")).toMatchObject({ districtId: "garosugil", spaceId: null, industryKey: null, target: emptyTarget(),
+      costs: { budget: 5000, deposit: null } });
+  });
+
+  it("그 링크를 눌렀다가 뒤로 돌아온 사람에게도 「업종 순위로 보기」는 순위를 연다 — 상권 고르기가 열리면 한 번 눌러 답이 모두 지워진다", async () => {
+    const api = stub();
+    openAt("/district-types", ANSWERED, { ...WORK, startupOrder: "region" });
+    fireEvent.click(await screen.findByRole("button", { name: "업종 순위로 보기" }));
+    expect(window.location.hash).toBe("#/districts");
+    await waitFor(() => expect(api.count(/\/ai\/industry-fit\?industry=cafe$/)).toBe(1));
+    expect(h1().textContent).not.toContain("어느 상권에서 창업하시나요");
+    expect(saved()).toMatchObject({ ...WORK, startupOrder: null, industryKey: "cafe", target: ANSWERED });
+  });
+});
+
 describe("손님 · 시간", () => {
+  it("나이는 누른 순서가 아니라 선택지 순서로 담는다 — 「30·20대」로 적혔다가 새로고침 뒤 「20·30대」가 되지 않는다", () => {
+    stub();
+    openAt("/customer");
+    fireEvent.click(check("30대"));
+    fireEvent.click(check("20대"));
+    expect(JSON.parse(window.localStorage.getItem(FLOW_KEY)!).target.ages).toEqual(["20", "30"]);
+  });
+
   it("시간대별 매출은 추정한 값이라고 말한다", async () => {
     stub();
     openAt("/hours");
@@ -283,6 +338,24 @@ describe("상권 종류", () => {
     expect(first.textContent).not.toContain("여성 유동인구");
     expect(screen.getByText(/여성 유동인구는 종류끼리 차이가 거의 없어 이 순서에 넣지 않았어요/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/추천 상권|유망|적합도/);
+  });
+
+  it("순서를 매기지 않은 목록에는 순서를 설명하지 않는다 — 조건이 없거나, 고른 조건이 종류를 가르지 않을 때", async () => {
+    stub();
+    const cases: [string, Partial<TargetAnswers>, string, boolean][] = [
+      ["/district-types", ANSWERED, "상권 종류", true], ["/district-types", {}, "상권 종류", false], ["/district-types", { gender: "female" }, "상권 종류", false],
+      ["/matched", { gender: "female", types: ["T6"] }, "맞춤 상권", true], ["/matched", { types: ["T6"] }, "맞춤 상권", false],
+    ];
+    for (const [path, target, list, ordered] of cases) {
+      cleanup();
+      openAt(path, target);
+      await screen.findByRole("list", { name: list });
+      expect(!!screen.queryByText("조건마다 닮은 순서"), `${path} ${JSON.stringify(target)}`).toBe(ordered);
+      expect(screen.queryByText(/이 순서에 넣지 않았어요/)).toBeNull();
+    }
+    cleanup();
+    openAt("/district-types", { gender: "female" });
+    expect(await screen.findByText(/여성 유동인구는 종류끼리 차이가 거의 없어 종류에는 순서를 매기지 않았어요/)).toBeTruthy();
   });
 
   it("받는 동안에도 같은 제목이다 — 결과가 오면서 제목이 바뀌어 깜빡이지 않는다", async () => {
@@ -444,6 +517,13 @@ describe("맞춤 상권", () => {
     expect(names()).toHaveLength(8);
     fireEvent.click(button("앞의 5곳과 고른 곳만 보기"));
     expect(names()).toHaveLength(5);
+  });
+
+  it("종류에 손대지 않은 채 바로 열어 상권을 고르면 그때의 종류를 굳힌다 — 순서를 뒤집어 앞의 셋이 바뀌어도 고른 상권이 빠지지 않는다", async () => {
+    stub();
+    openAt("/matched", ANSWERED);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "T6 상권1" }));
+    expect(saved().target).toMatchObject({ types: ["T6", "T5", "T9"], picks: [{ id: "t6-1", name: "T6 상권1" }] });
   });
 
   it("종류를 하나도 고르지 않았으면 종류부터 고른다", async () => {

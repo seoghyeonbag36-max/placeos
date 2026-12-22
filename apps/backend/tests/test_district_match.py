@@ -1,5 +1,7 @@
 """창업자 조건 → 상권 종류 → 맞춤 상권 — `/founder/items` · `/founder/district-match`(2026-12-22 창업자 경로)."""
 import random
+from decimal import Decimal
+from itertools import combinations
 
 import pytest
 from fastapi.testclient import TestClient
@@ -74,6 +76,17 @@ def test_order_is_the_plain_average_of_the_ranks_shown():
     assert means == sorted(means)
     # 합친 점수는 내보내지 않는다 — 검증한 값이 아니라 「고른 조건과 닮은 정도」다
     assert not {"score", "fit", "closeness"} & set(doc["districts"][0])
+
+
+def test_equal_shares_get_the_same_rank():
+    """나이 몫을 더하며 생긴 소수 오차(25.15 ↔ 25.150000000000002)가 같은 값의 등수를 가르지 않는다 — 고를 수 있는 나이 묶음 62가지 전부."""
+    rows = dm._table()
+    for n in range(1, len(dm._AGE_KEY)):
+        for ages in combinations(dm._AGE_KEY, n):
+            exact = {r["id"]: sum(Decimal(str(r["demand"][dm._AGE_KEY[a]])) for a in ages) for r in rows}
+            got = dm.match(DistrictMatchIn(ages=list(ages)))
+            assert {d["id"]: d["ranks"]["age"] for d in got["districts"]} == {
+                i: 1 + sum(other > v for other in exact.values()) for i, v in exact.items()}, ages
 
 
 def test_each_value_sits_next_to_the_seoul_average():

@@ -10,7 +10,7 @@ import { installFetchStub, type ApiCall, type FetchStub } from "@/test/fetchStub
 import { installNaverStub, removeNaverStub } from "@/test/naverStub";
 import { district, rentHeatmap, rentListing } from "@/test/fixtures";
 import FlowApp from "./FlowApp";
-import { FLOW_KEY } from "./state";
+import { FLOW_KEY, loadFlow } from "./state";
 
 // 서울 밖(경기 · 광주 · 전주) 화면은 2026-11-10 부터 사이트에서 닫혀 있다(lib/siteScope) — 코드가 남아 있으니 범위를 넓혀 계속 지킨다
 vi.mock("@/lib/siteScope", async (orig) => (await import("@/test/siteScopeWide")).wideSiteScope(await orig<typeof import("@/lib/siteScope")>()));
@@ -641,6 +641,48 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(screen.getByRole("link", { name: "월 관리비" })).toBeTruthy();
     // 만원 → 원 으로 보낸다(서버 계약은 원 단위 정수)
     expect(api.matching(/\/founder\/costs$/)[0].body).toMatchObject({ budget: 80_000_000, deposit: 30_000_000, maintenance: null, other_monthly: 100_000 });
+  });
+
+  it("건물주 확인 매물에서 옮겨 온 금액은 그 매물의 것이다 — 고쳐 봐도 그대로고, 고른 자리에서 예산 점검을 열면 비우고 새로 묻는다(2026-12-23)", async () => {
+    stub();
+    const costs = { budget: 8000, deposit: 3000, rent: 250, maintenance: 20, premium: 0, otherMonthly: 10, fitout: 2500, equipment: 500, reserveMonths: 3 };
+    const start = (path: string, listingDistrictId: string | null) => {
+      window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu", spaceId: "vfu-B2-2", spaceLabel: "B2 건물 2층",
+        costs: { ...costs, listingDistrictId } }));
+      open(path);
+      return render(<FlowApp token={null} />);
+    };
+    const contract = start("/contract", "garosugil");
+    await waitFor(() => expect(document.body.textContent).toContain("비용 · 건물주 확인 매물"));      // 고른 자리의 이름을 달지 않는다
+    fireEvent.change(screen.getByRole("textbox", { name: /^월세/ }), { target: { value: "230" } });
+    expect(loadFlow().costs).toEqual({ ...costs, rent: 230, listingDistrictId: "garosugil" });
+    contract.unmount();
+    for (const [from, want] of [["garosugil", { deposit: null, rent: null, maintenance: null, premium: null }], [null, {}]] as const) {
+      const space = start("/space/vfu-B2-2", from);
+      fireEvent.click(await screen.findByRole("button", { name: "현장 금액으로 예산 점검" }));
+      expect(window.location.hash).toBe("#/budget");
+      expect(loadFlow().costs).toEqual({ ...costs, ...want, listingDistrictId: null });      // 이 자리에서 들은 금액이면 다시 열어도 남는다
+      space.unmount();
+    }
+    start("/contract", null);
+    await waitFor(() => expect(document.body.textContent).toContain("비용 · B2 건물 2층"));
+  });
+
+  it("예산 점검의 문의 초안 · 저장 이름도 옮겨 온 금액이면 그 매물의 것이다 — 고른 자리 · 보던 상권의 이름을 달지 않는다(2026-12-23)", async () => {
+    for (const [listingDistrictId, place, area, spaceId] of [["garosugil", "건물주 확인 매물", "가로수길", null], ["unknown", "건물주 확인 매물", "미정", null],
+      [null, "B2 건물 2층", "성수동 카페거리", "vfu-B2-2"]] as const) {
+      const api = stub();
+      window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu", spaceId: "vfu-B2-2", spaceLabel: "B2 건물 2층",
+        costs: { budget: 8000, deposit: 3000, rent: 250, maintenance: 20, premium: 0, otherMonthly: 10, fitout: 2500, equipment: 500, reserveMonths: 3, listingDistrictId } }));
+      open("/budget-check");
+      const view = render(<FlowApp token="tok" />);
+      const draft = await screen.findByLabelText<HTMLTextAreaElement>("문의 초안");
+      await waitFor(() => expect(draft.value).toMatch(new RegExp(`^${place} 입점 문의\\n상권: ${area}\\n`)));
+      fireEvent.click(screen.getByRole("button", { name: "저장" }));
+      await waitFor(() => expect(api.matching(/\/auth\/results$/).find((c) => c.method === "POST")?.body)
+        .toMatchObject({ title: `${place} · 예산 점검`, payload: { budget_check: { space_id: spaceId } } }));
+      view.unmount();
+    }
   });
 
   it("옛 「작게 확인」 주소는 홈으로 가고, 홈은 세 단계만 표시한다", async () => {

@@ -19,7 +19,7 @@ import { useFlow } from "../context";
 import { useFlowData, useLoad } from "../data";
 import { eun } from "../format";
 import { comparePath, explorePath, go, type ExploreTrack } from "../route";
-import { losesAnswers, saveFlow, setDistrict, setTarget, type TargetAnswers } from "../state";
+import { losesAnswers, saveFlow, setDistrict, setFieldFirst, setTarget, type TargetAnswers } from "../state";
 import { AGE_OPTIONS, answerTexts, BANDS, closeOptions, fitText, hourText, isNear, isOpenIn, matchBody, VISIT_TITLE } from "../target";
 import { BottomCTA, CheckTiles, ChoiceList, CloseButton, Details, FlowScreen, IconChevron, LoadError, RowList, SkeletonRows, TextButton } from "../ui";
 import { hasRanking, industryOf, PPPP_STEPS, useIndustries, useNeed } from "./common";
@@ -128,7 +128,7 @@ export function Product() {
   };
   return (
     <FlowScreen back="/hours" right={<CloseButton />} caption={caption} title={ITEM_Q[field] ?? "무엇을 파세요?"}
-      sub="가장 많이 팔 것 하나만 골라 주세요. 상권마다 같은 가게가 얼마나 있는지 세어 봐요."
+      sub="주력 하나만 골라 주세요. 상권마다 같은 가게가 얼마나 있는지 세어 봐요."
       cta={<BottomCTA primary={{ label: wait ? "하나를 골라 주세요" : "상권 종류 보기", disabled: wait, onClick: () => go("/district-types") }} />}>
       {items.status === "loading" && <SkeletonRows n={3} label="품목을 불러오는 중" />}
       {items.status === "error" && <LoadError what="품목" error={items.error} onRetry={items.retry} />}
@@ -242,11 +242,12 @@ function ItemOrder({ m, t, onChange }: { m: DistrictMatch; t: TargetAnswers; onC
   );
 }
 
-function Basis({ m }: { m: DistrictMatch }) {
+/** 순서를 매기지 않은 목록에는 순서의 설명을 달지 않는다 */
+function Basis({ m, ordered }: { m: DistrictMatch; ordered: boolean }) {
   const manual = m.districts.filter((d) => d.type_is_manual).length;
   return (
-    <Details summary="어떻게 견줬나요?">
-      <p className="fl-note">{m.note}</p>
+    <Details summary={ordered ? "어떻게 견줬나요?" : "상권 종류는 어떻게 나눴나요?"}>
+      {ordered && <p className="fl-note">{m.note}</p>}
       <p className="fl-note">상권 종류는 2026-10-09 서울 상권 분류표예요. 사람이 붙인 곳 {manual}곳, 데이터로 나눈 곳 {m.n - manual}곳이에요.</p>
       <p className="fl-note mono">{m.source}</p>
     </Details>
@@ -310,13 +311,14 @@ export function DistrictTypes() {
             <TextButton onClick={() => setExpanded(!all)}>{all ? `앞의 ${SUGGESTED}가지만 보기` : `상권 종류 ${m.types.length}가지 모두 보기`}</TextButton>
           )}
           {flat.length > 0 && (
-            <p className="fl-note">{eun(flat.map((c) => c.label).join(" · "))} 종류끼리 차이가 거의 없어 이 순서에 넣지 않았어요. 다음 화면에서 상권을 고를 때 써요.</p>
+            <p className="fl-note">{eun(flat.map((c) => c.label).join(" · "))} 종류끼리 차이가 거의 없어 {unordered ? "종류에는 순서를 매기지" : "이 순서에 넣지"} 않았어요. 다음 화면에서 상권을 고를 때 써요.</p>
           )}
           <div className="fl-actions">
-            {hasRanking(industry) && <TextButton onClick={() => go("/districts")}>업종 순위로 보기</TextButton>}
+            {/* 「마음에 둔 상권이 이미 있어요」를 눌렀다가 뒤로 돌아온 사람에게도 상권 고르기가 아니라 순위를 연다 */}
+            {hasRanking(industry) && <TextButton onClick={() => { update(setFieldFirst); go("/districts"); }}>업종 순위로 보기</TextButton>}
             <TextButton onClick={() => go("/district-search")}>다른 상권 직접 고르기</TextButton>
           </div>
-          <Basis m={m} />
+          <Basis m={m} ordered={!unordered} />
         </>
       )}
     </FlowScreen>
@@ -371,7 +373,8 @@ export function Matched() {
                   action={<button type="button" className="fl-textbtn" aria-label={`${d.name} 상권 소개`} onClick={() => go(`/district/${encodeURIComponent(d.id)}`)}>소개</button>}
                   onToggle={() => {
                     if (on && list.indexOf(d) >= FIRST) setExpanded(true);      // 접힌 채 빼면 누른 줄이 사라져 초점을 잃는다
-                    update((s) => ({ ...s, target: { ...s.target, picks: on ? picks.filter((p) => p.id !== d.id) : [...picks, { id: d.id, name: d.name }] } }));
+                    // 손대지 않은 종류(앞의 셋)도 여기서 굳힌다 — 순서를 뒤집어 앞의 셋이 바뀌어도 고른 상권이 목록에서 빠지지 않게
+                    update((s) => ({ ...s, target: { ...s.target, types, picks: on ? picks.filter((p) => p.id !== d.id) : [...picks, { id: d.id, name: d.name }] } }));
                   }} />
               );
             })}
@@ -385,7 +388,7 @@ export function Matched() {
             {picks.length > 0 && <TextButton onClick={() => open("proposal")}>입점 희망서(Proposal)부터 쓰기</TextButton>}
             <TextButton onClick={() => go("/district-search")}>다른 상권 직접 고르기</TextButton>
           </div>
-          <Basis m={m} />
+          <Basis m={m} ordered={ordered} />
         </>
       )}
     </FlowScreen>

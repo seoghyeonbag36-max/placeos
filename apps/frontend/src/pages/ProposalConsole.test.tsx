@@ -151,7 +151,7 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
 
   it("흐름에서 답한 영업 시간 · 파는 것을 채운다 — 24시간은 0~24시, 자정에 닫으면 24시(2026-12-22)", async () => {
     vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
-    for (const [open, close, want] of [[18, 2, ["18", "2"]], [9, 0, ["9", "24"]], [7, 7, ["0", "24"]], [9, null, ["", ""]]] as const) {
+    for (const [open, close, want] of [[18, 2, ["18", "2"]], [9, 0, ["9", "24"]], [7, 7, ["0", "24"]], [9, null, ["9", ""]]] as const) {
       flow({ target: { open, close, item: "bar-pub", itemLabel: "호프·맥주" } });
       render(<ProposalConsole districtId="garosugil" industryLabel="술집" />);
       fill();
@@ -163,6 +163,29 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
       fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
       await goToStep(P.run);
       expect([input("영업 시작 시").value, input("영업 끝 시").value]).toEqual(want);
+      cleanup();
+      window.history.replaceState(null, "", "#/explore?track=proposal");
+    }
+  });
+
+  it("지도의 「내 사업」이 다른 업종이면 앞 업종의 영업 시간을 채우지 않는다 — 직접 적은 업종은 적은 말까지 같아야 같은 업종이다(2026-12-23)", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    savePlanSummary({ ownership: "independent", menuNames: [], openDays: 26, hoursPerDay: 10, avgPrice: null, costRate: null, fixedMonthly: null, equipment: [],
+      requiredDaily: null, industryFoodRate: null, place: null });
+    for (const [industryKey, industryLabel, close, want] of [["other", "도자기 공방", 22, ["11", "22"]], ["other", "도자기 공방", null, ["11", ""]],
+      ["other", "꽃 작업실", 22, ["", ""]], ["cafe", "카페·디저트", 22, ["", ""]]] as const) {
+      flow({ industryKey: "other", customIndustry: "도자기 공방", target: { open: 11, close } });
+      render(<ProposalConsole districtId="garosugil" industryKey={industryKey} industryLabel={industryLabel} />);
+      fill();
+      await goToStep(P.term);
+      fireEvent.click(screen.getByRole("radio", { name: "2년" }));
+      fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
+      fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
+      await goToStep(P.run);
+      expect([input("영업 시작 시").value, input("영업 끝 시").value], industryLabel).toEqual(want);
+      // 참고 줄 「몇 시부터인지는 … 비워 둬요」는 정말 비웠을 때만
+      expect(document.body.textContent).toContain("하루 10시간");
+      expect(document.body.textContent!.includes("몇 시부터인지는"), industryLabel).toBe(want[0] === "");
       cleanup();
       window.history.replaceState(null, "", "#/explore?track=proposal");
     }
@@ -197,8 +220,9 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
 
   it("건물주 확인 매물에서 옮겨 적은 금액은 그 매물의 상권 희망서에만 넣는다 — 흐름에서 보던 상권이 달라도(2026-12-22)", async () => {
     vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
-    for (const [flowDistrict, districtId, want] of [["garosugil", "seongsu", "3000"], ["garosugil", "garosugil", ""], [null, "seongsu", "3000"], [null, "garosugil", ""]] as const) {
-      flow({ districtId: flowDistrict, spaceId: null, spaceLabel: null, spaceAt: null, rentCap: null, costs: { deposit: 3000, rent: 250, maintenance: 20, premium: 0, listingDistrictId: "seongsu" } });
+    for (const [flowDistrict, districtId, want, listingDistrictId] of [["garosugil", "seongsu", "3000", "seongsu"], ["garosugil", "garosugil", "", "seongsu"],
+      [null, "seongsu", "3000", "seongsu"], [null, "garosugil", "", "seongsu"], ["garosugil", "garosugil", "", "unknown"]] as const) {
+      flow({ districtId: flowDistrict, spaceId: null, spaceLabel: null, spaceAt: null, rentCap: null, costs: { deposit: 3000, rent: 250, maintenance: 20, premium: 0, listingDistrictId } });
       render(<ProposalConsole districtId={districtId} industryLabel="카페·디저트"
         selection={{ districtId, buildingId: "B9", buildingName: "다른빌딩", unitId: "vfu-B9-4", requestId: 1 }} />);
       fill();

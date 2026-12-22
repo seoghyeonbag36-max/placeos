@@ -7,6 +7,7 @@ import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StepFlow, { type StepDef } from "./StepFlow";
+import type { TrackKey } from "@/design/tokens/colors";
 import { hashWithStep, stepOf } from "@/flow/route";
 
 const STEPS: StepDef[] = [
@@ -15,11 +16,11 @@ const STEPS: StepDef[] = [
   { id: "c", body: "other", title: "셋째 질문", cta: "끝내기" },
 ];
 
-function Harness({ steps = STEPS, onDone, start = "a" }: { steps?: StepDef[]; onDone?: () => void; start?: string }) {
+function Harness({ steps = STEPS, onDone, start = "a", track = "proposal" }: { steps?: StepDef[]; onDone?: () => void; start?: string; track?: TrackKey }) {
   const [id, setId] = useState(start);
   const [text, setText] = useState("");
   const withReady = steps.map((s) => (s.id === "a" ? { ...s, ready: text.trim() !== "" } : s));
-  return <StepFlow track="proposal" label="테스트 화면" steps={withReady} activeId={id} onChange={setId} onDone={onDone}
+  return <StepFlow track={track} label="테스트 화면" steps={withReady} activeId={id} onChange={setId} onDone={onDone}
     bodies={{ form: <input aria-label="값" value={text} onChange={(e) => setText(e.target.value)} />, other: <p>다른 본문</p> }} />;
 }
 const title = () => document.querySelector(".stepflow-title")!.textContent;
@@ -52,6 +53,22 @@ describe("StepFlow — 다른 트랙의 주소", () => {
     expect(title()).toBe("셋째 질문");              // 둘째 단계로 가지 않았다
     expect(window.location.hash).toBe("#/explore?track=page&district=garosugil&step=2");   // 다른 트랙 주소를 건드리지 않았다
     expect(window.history.length).toBe(before + 1);   // 이 테스트가 민 한 칸뿐
+  });
+
+  it("트랙이 없는 지도 주소(허브 탭 「지도」의 #/explore)는 Platform 것이다 — Platform 만 단계를 적고 뒤로가기를 따라간다", () => {
+    window.history.replaceState(null, "", "#/explore");
+    render(<Harness start="b" track="platform" />);
+    fireEvent.click(next());
+    expect(window.location.hash).toBe("#/explore?step=3");
+    window.history.pushState(null, "", "#/explore");
+    act(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
+    expect(title()).toBe("첫 질문");
+    cleanup();
+    window.history.replaceState(null, "", "#/explore?step=2");
+    render(<Harness start="b" track="page" />);
+    fireEvent.click(next());
+    expect(title()).toBe("셋째 질문");
+    expect(window.location.hash).toBe("#/explore?step=2");
   });
 });
 
