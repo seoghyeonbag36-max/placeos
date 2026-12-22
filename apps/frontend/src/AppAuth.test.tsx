@@ -176,7 +176,8 @@ it("랜딩의 「시작하기」는 가입 없이 첫 질문을, 「로그인」
   expect(await screen.findByRole("heading", { level: 1, name: "어떤 입장에서 오셨나요?" })).toBeTruthy();
   fireEvent.click(screen.getByRole("radio", { name: /창업자예요/ }));
   expect(window.location.hash).toBe("#/start");
-  expect(await screen.findByRole("heading", FLOW_FIRST_QUESTION)).toBeTruthy();
+  // 2026-12-22: 창업자의 첫 질문은 분야다(홈 #/home 의 첫 질문은 그대로 「어떤 준비를 하고 계세요?」)
+  expect(await screen.findByRole("heading", { level: 1, name: "어떤 분야로 창업하세요?" })).toBeTruthy();
   expect(screen.queryByRole("heading", LANDING)).toBeNull();
   act(() => { window.location.hash = "#signup"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
   expect(await screen.findByRole("heading", HOME)).toBeTruthy();

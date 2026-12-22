@@ -50,6 +50,8 @@ _SHIPPED = [
     # 2026-11-15 추가 — services/use_check 가 읽는 입점 점검 재료(필지 지역지구 + 토지이음 행위제한).
     # 빠지면 배포 환경에서 점검이 전부 「자료 부족」(missing_inputs)으로 물러나 멀쩡해 보인다.
     "page_use_check_inputs.json",
+    # 2026-12-22 추가 — services/district_match 가 읽는 창업 품목별 가게 수(창업자 경로의 「무엇을 파나요」 · 맞춤 상권).
+    "platform_founder_items.json",
     "platform_page_footfall.json",
     "page_footfall_hourly.json",
     # 2026-08-25 추가 — posting_inputs._unit_jipgyegu_flpop 이 읽는다.

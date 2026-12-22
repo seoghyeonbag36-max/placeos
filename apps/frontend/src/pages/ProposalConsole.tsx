@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import StepFlow, { type StepDef } from "@/components/step/StepFlow";
 import BriefForm, { type BriefContext, type BriefFill, type BriefListingFacts, type BriefPart } from "@/components/proposal/BriefForm";
 import { briefMissing, emptyBrief, type BriefValues } from "@/lib/briefPdf";
@@ -19,7 +19,7 @@ import type { BuildingSelection } from "@/lib/workspaceState";
  * 창업자가 직접 건넨다)이 대신한다 → docs/decision-proposal-plan-split-2026-11-29.md.
  *
  * 「입점 희망서 작성」이 채우는 값(빈칸만 · 칸마다 출처):
- *   흐름 답변(창업자가 적은 것) — 업종 · 보증금 · 월세(상한) · 관리비 · 계약 주체(처음/옮기기·바꾸기)
+ *   흐름 답변(창업자가 적은 것) — 업종 · 보증금 · 월세(상한) · 관리비 · 계약 주체(처음/옮기기·바꾸기) · 영업 시간 · 주로 파는 것(12-22)
  *   Page · 고른 자리 — 건물 · 층(고른 층 `vfu-` · 흐름의 자리 이름)
  *   Page · 건물주가 적은 값 — 그 건물에 소유자 확인 매물이 있으면 주소 · 호실 · 전용 면적 · 관리비(흐름 답이 없을 때)
  *   Plan · 메뉴 설정 — 주로 파는 것(메뉴 이름) · 운영 형태 · 나만 보는 칸(객단가 · 원가율 · 고정비 · 영업일)
@@ -35,8 +35,12 @@ export interface ProposalConsoleProps {
   selection?: BuildingSelection & { requestId: number };
   /** 「내 사업」 업종 이름(해 볼 업종) */
   industryLabel?: string | null;
+  /** 그 업종의 key — 지도의 「내 사업」에서 업종을 바꿨으면 흐름에서 답한 파는 것 · 영업 시간은 앞 업종의 것이라 채우지 않는다 */
+  industryKey?: string | null;
   /** 마지막 단계의 「계약을 맺었다면 Plan 으로」 */
   onOpenPlan?: () => void;
+  /** 단계 화면 위 한 줄 — 고른 상권 후보(2026-12-22) */
+  header?: ReactNode;
 }
 
 /** 단계(= 질문) — 순서가 곧 화면 순서다. `part` 가 있는 단계는 BriefForm 의 그 부분을, 없는 단계(match)는 자기 본문을 보인다 */
@@ -45,7 +49,7 @@ type StepId = "place" | "shop" | "price" | "term" | "run" | "work" | "party" | "
 const listingFloorText = (floor: number) => (floor < 0 ? `지하 ${-floor}` : String(floor));
 const manwon = (n: number | null | undefined) => (n != null && Number.isFinite(n) && n > 0 ? String(Math.round(n)) : "");
 
-export default function ProposalConsole({ districtId, selection, industryLabel, onOpenPlan }: ProposalConsoleProps) {
+export default function ProposalConsole({ districtId, selection, industryLabel, industryKey, onOpenPlan, header }: ProposalConsoleProps) {
   const [page, setPage] = useState<StepId>("place");
   const [values, setValues] = useState<BriefValues>(emptyBrief);
   const onValues = useCallback((v: BriefValues) => setValues(v), []);
@@ -58,10 +62,11 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
   const [emailFor, setEmailFor] = useState<{ token: string; email: string | null } | null>(null);
   const [listingsFor, setListingsFor] = useState<{ buildingId: string; items: DirectListingCard[] } | null>(null);
 
-  // 흐름에서 고른 자리(R4)는 지금 고른 건물과 같을 때만 쓴다 — 다른 건물의 이름 · 층을 섞어 채우지 않는다
-  const flowPlace = !selection || (!!flow.spaceAt?.buildingId && flow.spaceAt.buildingId === selection.buildingId);
+  // 흐름에서 고른 자리(R4)는 지금 고른 건물과 같을 때만 쓴다 — 다른 건물의 이름 · 층을 섞어 채우지 않는다.
+  // 고른 건물이 없으면 지금 보는 상권의 자리일 때만 쓴다 — 후보 상권을 오가면(2026-12-22) 앞 상권의 건물이 남아 있다
+  const flowPlace = selection ? !!flow.spaceAt?.buildingId && flow.spaceAt.buildingId === selection.buildingId : flow.districtId === districtId;
   const fromLabel = flowPlace ? splitSpaceLabel(flow.spaceLabel) : { building: "", floor: "" };
-  const buildingId = selection?.buildingId ?? flow.spaceAt?.buildingId ?? null;
+  const buildingId = selection?.buildingId ?? (flowPlace ? flow.spaceAt?.buildingId ?? null : null);
   const pickedFloor = floorFromUnitId(selection?.unitId) || (flowPlace ? floorFromUnitId(flow.spaceId) || fromLabel.floor : "");
 
   useEffect(() => {
@@ -97,17 +102,30 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
     if (floor) fill.floor = { value: floor, src: listing ? "owner" : "page" };
     if (listing?.unit_label) fill.unit = { value: listing.unit_label.replace(/호$/, ""), src: "owner" };
     if (listing?.area_m2) fill.area = { value: String(Math.round(listing.area_m2 * 10) / 10), src: "owner" };
-    const deposit = manwon(flow.costs.deposit);
+    // 들은 금액은 그 자리의 상권 것이다(건물주 확인 매물에서 옮겨 적었으면 그 매물의 상권) — 다른 후보 상권의 희망서에 넣지 않는다.
+    // 월세 상한은 창업자의 예산이라 어디서나 쓴다
+    const heardIn = flow.costs.listingDistrictId ?? flow.districtId;
+    const heard = !heardIn || heardIn === districtId ? flow.costs : null;
+    const deposit = manwon(heard?.deposit);
     if (deposit) fill.deposit = { value: deposit, src: "flow" };
-    const rent = manwon(flow.rentCap) || manwon(flow.costs.rent);
+    const rent = manwon(flow.rentCap) || manwon(heard?.rent);
     if (rent) fill.rent = { value: rent, src: "flow" };
-    const maint = manwon(flow.costs.maintenance);
+    const maint = manwon(heard?.maintenance);
     if (maint) fill.maint = { value: maint, src: "flow" };
     else if (listing && listing.maintenance_manwon > 0) fill.maint = { value: String(listing.maintenance_manwon), src: "owner" };
     const industry = industryLabel?.trim() || flow.customIndustry?.trim();
     if (industry) fill.industry = { value: industry, src: "flow" };
     if (flow.goal) fill.party = { value: flow.goal === "start" ? "예비 창업자" : "개인사업자", src: "flow" };
+    // 직접 적은 업종은 열쇠가 모두 "other" 다 — 적은 말까지 같아야 같은 업종이다
+    const sameField = !industryKey || (industryKey === flow.industryKey && (industryKey !== "other" || !industryLabel || industryLabel.trim() === flow.customIndustry));
     if (plan?.menuNames.length) fill.sells = { value: plan.menuNames.slice(0, 4).join(" · "), src: "plan" };
+    else if (sameField && flow.target.itemLabel) fill.sells = { value: flow.target.itemLabel, src: "flow" };
+    // 영업 시간 — 흐름 답의 「닫는 시각 0시」는 양식의 24시, 여는 시각과 같으면 24시간 영업(0~24시)이다
+    const { open, close } = flow.target;
+    if (sameField && open != null) {
+      fill.open = { value: String(open === close ? 0 : open), src: "flow" };
+      if (close != null) fill.close = { value: String(open === close ? 24 : close || 24), src: "flow" };
+    }
     if (plan) fill.own = { value: plan.ownership === "franchise" ? "가맹점" : "개인 매장", src: "plan" };
     const facts: BriefListingFacts | null = listing ? {
       deposit: listing.deposit_manwon, rent: listing.monthly_rent_manwon, maintenance: listing.maintenance_manwon,
@@ -166,6 +184,7 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
     </>,
   };
   return <div className="proposal-console ref-theme" data-district={districtId}>
+    {header}
     <StepFlow track="proposal" label="입점 희망서" steps={steps} bodies={bodies} activeId={page}
       onChange={(id) => setPage(id as StepId)} onDone={onOpenPlan} aside={aside} />
   </div>;

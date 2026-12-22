@@ -18,7 +18,7 @@ import {
   Badge, BottomCTA, ChoiceList, CloseButton, Details, FlowScreen, LoadError, MoneyField, ResultView, SkeletonRows,
   TextButton, WarnLine,
 } from "../ui";
-import { useDistrictName, useNeed, useWorkIndustry } from "./common";
+import { useDistrictName, useNeed, useSpaceBudget, useWorkIndustry } from "./common";
 import { floorText, useSpaces } from "../spaces";
 
 /* ── 세 가지 가격대 — 용어 치환(§4-4): 3-Tier 고급화·가성비·기능중심 ──────── */
@@ -38,13 +38,16 @@ function useChosenSpace() {
   const { state } = useFlow();
   const spaces = useSpaces(state.districtId);
   const item = spaces.status === "ready" && state.spaceId ? spaces.data.items.find((s) => s.id === state.spaceId) ?? null : null;
-  return { spaces, item };
+  // 금액 화면의 이름표 — 건물주 확인 매물에서 옮겨 온 금액에 고른 자리의 이름을 달지 않는다
+  const costsOf = state.costs.listingDistrictId ? "건물주 확인 매물" : item ? `${item.name} ${floorText(item.floor)}` : "예산 점검";
+  return { spaces, item, costsOf };
 }
 
 /* ── Q6 권리금 ───────────────────────────────────────────────────────────── */
 
 export function Premium() {
   const { state, update } = useFlow();
+  const toBudget = useSpaceBudget();
   const { spaces, item } = useChosenSpace();
   const [mode, setMode] = useState<"none" | "amount" | "unknown" | null>(state.premium?.kind ?? null);
   const [text, setText] = useState(state.premium?.kind === "amount" ? showManwon(state.premium.manwon) : "");
@@ -54,7 +57,7 @@ export function Premium() {
   if (spaces.status === "ready" && item && !item.calculable) {
     return <FlowScreen back={`/space/${encodeURIComponent(item.id)}`} caption={caption} title="이 자리는 본전 시점을 계산하지 않아요">
       <ResultView title="건물 단위 자리만 계산해요" body="현장에서 들은 금액으로 예산은 점검할 수 있어요."
-        action={{ label: "현장 금액으로 예산 점검", onClick: () => go("/budget") }} />
+        action={{ label: "현장 금액으로 예산 점검", onClick: toBudget }} />
     </FlowScreen>;
   }
   const amount = parseManwon(text);
@@ -113,6 +116,7 @@ function TierCardBody({ k, s }: { k: string; s: TierScenario }) {
 
 export function Payback() {
   const { state, update } = useFlow();
+  const toBudget = useSpaceBudget();
   const { saveOutcome } = useSaved();
   const { spaces, item } = useChosenSpace();
   const work = useWorkIndustry();
@@ -144,12 +148,12 @@ export function Payback() {
   if (spaces.status === "error") return <FlowScreen back="/premium" caption={caption} title="자리를 불러오지 못했어요"><LoadError what="자리" error={spaces.error} onRetry={spaces.retry} /></FlowScreen>;
   const cantCalc = (title: string, body: string) => (
     <FlowScreen back="/premium" right={<CloseButton />} caption={caption} title={title}
-      cta={<BottomCTA primary={{ label: "현장 금액으로 예산 점검", onClick: () => go("/budget") }} secondary={{ label: "다른 빈 자리", onClick: () => go("/spaces") }} />}>
+      cta={<BottomCTA primary={{ label: "현장 금액으로 예산 점검", onClick: toBudget }} secondary={{ label: "다른 빈 자리", onClick: () => go("/spaces") }} />}>
       <p className="fl-note">{body}</p>
     </FlowScreen>
   );
   if (!key) return cantCalc("이 자리는 본전 시점을 계산하지 못했어요", "건물 단위 계산 자료가 없거나 업종을 아직 고르지 않았어요.");
-  if (sim.status === "error") return <FlowScreen back="/premium" caption={caption} title="본전 시점을 계산하지 못했어요"><LoadError what="계산 결과" error={sim.error} onRetry={sim.retry} other={{ label: "현장 금액으로 예산 점검", onClick: () => go("/budget") }} /></FlowScreen>;
+  if (sim.status === "error") return <FlowScreen back="/premium" caption={caption} title="본전 시점을 계산하지 못했어요"><LoadError what="계산 결과" error={sim.error} onRetry={sim.retry} other={{ label: "현장 금액으로 예산 점검", onClick: toBudget }} /></FlowScreen>;
   if (sim.status !== "ready") return null;
   const r = sim.data;
   const entries = TIERS.map((t) => [t.key, r.scenarios[t.key]] as const).filter(([, s]) => !!s) as [string, TierScenario][];
@@ -226,7 +230,7 @@ export function Budget() {
 
 /* ── Q8·Q9 금액 칸 쌓기 — 한 결정 단위를 한 화면에서, 칸은 하나씩 열린다 ──── */
 
-type CostKey = Exclude<keyof CostAnswers, "reserveMonths" | "budget">;
+type CostKey = Exclude<keyof CostAnswers, "reserveMonths" | "budget" | "listingDistrictId">;
 
 function StackedMoney({ fields, onDone, ctaLast }: {
   fields: { key: CostKey; label: string; hint?: string }[];
@@ -275,9 +279,9 @@ function StackedMoney({ fields, onDone, ctaLast }: {
 }
 
 export function Contract() {
-  const { item } = useChosenSpace();
+  const { costsOf } = useChosenSpace();
   return (
-    <FlowScreen back="/budget" caption={`비용 · ${item ? `${item.name} ${floorText(item.floor)}` : "예산 점검"}`}
+    <FlowScreen back="/budget" caption={`비용 · ${costsOf}`}
       title="현장에서 들은 금액을 적어 주세요" sub="모르는 칸은 「모름」을 눌러요. 추정치는 섞지 않아요.">
       <StackedMoney ctaLast="다음" onDone={() => go("/fitout")} fields={[
         { key: "deposit", label: "보증금" },
@@ -291,9 +295,9 @@ export function Contract() {
 }
 
 export function Fitout() {
-  const { item } = useChosenSpace();
+  const { costsOf } = useChosenSpace();
   return (
-    <FlowScreen back="/contract" caption={`비용 · ${item ? `${item.name} ${floorText(item.floor)}` : "예산 점검"}`}
+    <FlowScreen back="/contract" caption={`비용 · ${costsOf}`}
       title="인테리어·설비에는 얼마를 생각하세요?" sub="견적을 받았다면 그 금액을, 아니면 「모름」을 눌러요.">
       <StackedMoney ctaLast="예산 점검하기" onDone={() => go("/budget-check")} fields={[
         { key: "fitout", label: "인테리어" },
@@ -315,9 +319,12 @@ const FIELD_PATH: Record<string, string> = {
 export function BudgetCheck() {
   const { state, update } = useFlow();
   const { saveOutcome } = useSaved();
-  const { item } = useChosenSpace();
-  const name = useDistrictName(state.districtId);
+  const { item, costsOf } = useChosenSpace();
   const c = state.costs;
+  // 건물주 확인 매물에서 옮겨 온 금액이면 그 매물의 상권 — 매물에 상권이 없으면 이름이 없다
+  const did = c.listingDistrictId ?? state.districtId;
+  const name = useDistrictName(did);
+  const place = c.listingDistrictId || item ? costsOf : null;
   // 서버 계약은 원 단위 정수다 — 흐름은 만원으로 묻는다
   const body = useMemo(() => {
     const w = (v: number | null) => (v == null ? null : manwonToWon(v));
@@ -328,10 +335,10 @@ export function BudgetCheck() {
   const ready = res.status === "ready";
   const save = useCallback(() => {
     if (res.status !== "ready") return;
-    saveOutcome("posting", `${item ? `${item.name} ${floorText(item.floor)}` : name ?? "후보"} · 예산 점검`, {
-      budget_check: { input: body, result: res.data, space_id: state.spaceId },
+    saveOutcome("posting", `${place ?? name ?? "후보"} · 예산 점검`, {
+      budget_check: { input: body, result: res.data, space_id: c.listingDistrictId ? null : state.spaceId },
     }, "save-budget");
-  }, [res, item, name, body, state.spaceId, saveOutcome]);
+  }, [res, place, name, body, c.listingDistrictId, state.spaceId, saveOutcome]);
   useResume("save-budget", ready, save);
   const caption = "비용 · 예산 점검";
   if (res.status === "loading") return <FlowScreen back="/fitout" caption={caption} title="예산을 점검하고 있어요"><SkeletonRows n={3} /></FlowScreen>;
@@ -348,8 +355,8 @@ export function BudgetCheck() {
       : a.status === "budget_unknown" ? "쓸 수 있는 돈을 적으면 남는지 볼 수 있어요."
         : "모르는 칸이 있으면 총액을 내지 않아요. 확인한 뒤 채워 주세요.";
   const inquiry = [
-    `${item ? `${item.name} ${floorText(item.floor)}` : "자리"} 입점 문의`,
-    `상권: ${name ?? state.districtId ?? "미정"}`,
+    `${place ?? "자리"} 입점 문의`,
+    `상권: ${name ?? (did === "unknown" ? null : did) ?? "미정"}`,
     "임대 가능한 호실, 업종 가능 여부, 입점 가능일과 방문 일정을 확인하고 싶습니다.",
     ...Object.entries(FIELD_LABEL).map(([k, label]) => {
       const v = (body as Record<string, number | null>)[k];

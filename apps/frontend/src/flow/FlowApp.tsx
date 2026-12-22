@@ -32,7 +32,8 @@ import { BudgetCheck, Budget, Contract, Fitout, Payback, Premium } from "./scree
 import { Compare } from "./screens/Compare";
 import { Corridor, CorridorClosed } from "./screens/Corridor";
 import { showsCrossRegion } from "@/lib/siteScope";
-import { District, Districts, DistrictSearch, HomeDistrict, Industries, Industry, IndustryOther, PivotNext, Start, StartupOrder, StartupRegion, StartupDistrict } from "./screens/Find";
+import { District, Districts, DistrictSearch, HomeDistrict, Industries, Industry, IndustryOther, PivotNext, Start, StartupRegion, StartupDistrict } from "./screens/Find";
+import { Customer, DistrictTypes, Hours, Matched, Product } from "./screens/Match";
 import { Home, LoginPanel, Me } from "./screens/Hub";
 import { RentCap, SpaceDetail, Spaces } from "./screens/Space";
 import { ListingDetail, Listings } from "./screens/Direct";
@@ -51,10 +52,15 @@ const Feedback = lazy(() => import("@/pages/Feedback"));
 
 function Screen({ route }: { route: Route }) {
   switch (route.name) {
-    case "startup-order": return <StartupOrder />;
     case "startup-region": return <StartupRegion />;
     case "startup-district": return <StartupDistrict />;
     case "start": return <Start />;
+    // 창업자 경로(2026-12-22) — 분야(Start) 다음 다섯 화면. 끝은 PPPP 지도 탐색이다
+    case "customer": return <Customer />;
+    case "hours": return <Hours />;
+    case "product": return <Product />;
+    case "district-types": return <DistrictTypes />;
+    case "matched": return <Matched />;
     case "industry": return <Industry />;
     case "industry-other": return <IndustryOther />;
     case "home-district": return <HomeDistrict />;

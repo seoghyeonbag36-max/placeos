@@ -56,7 +56,7 @@ describe("역할 선택 — 주소 · 이동 · 기억", () => {
     expect(loadRole()).toBe("owner");
   });
 
-  it("창업자를 누르면 #/start(6판 그대로의 첫 질문)로 가고, 역할 칸이 망가져 있으면 없는 것으로 본다", () => {
+  it("창업자를 누르면 #/start(첫 질문)로 가고, 역할 칸이 망가져 있으면 없는 것으로 본다", () => {
     renderFlow(<RoleGate />);
     fireEvent.click(screen.getByRole("radio", { name: /창업자예요/ }));
     expect(window.location.hash).toBe("#/start");

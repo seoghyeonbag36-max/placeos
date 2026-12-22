@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { ExploreTrack } from "@/flow/route";
 import { PLAN_ON_SCREEN, stepCountWord, visibleTracks } from "@/lib/screenFlags";
 import "./ExploreStep.css";
@@ -30,6 +31,32 @@ const OWNER_LINKS: Partial<Record<ExploreTrack, { href: string; label: string }>
   page: { href: "#/owner", label: "건물주이신가요? 빈 층 정보와 배치도 사진 올리기 →" },
   proposal: { href: "#/brief", label: "PlaceOS 에 입점 희망서 올리기 — 희망 상권에 확인 매물을 올린 건물주만 봅니다 →" },
 };
+
+/** 고른 상권(2026-12-22) — 창업자가 맞춤 상권에서 고른 후보를 세 화면에서 오간다. 레일 · 단계 · 상권 고르기는 그대로 두고 더한다 */
+export function CandidateBar({ picks, current, onPick, note, focusCurrent }: {
+  picks: { id: string; name: string }[]; current: string; onPick: (id: string) => void; note?: string;
+  /** 이 줄이 새로 그려질 때 지금 상권 단추로 초점을 둔다 — 방금 이 줄에서 눌러 바꾼 상권일 때 */
+  focusCurrent?: boolean;
+}) {
+  const pressed = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!focusCurrent) return;
+    // 휴대폰 시트는 칸이 찬 것을 센 다음에야 보인다(MapHost) — 보일 때까지 몇 프레임 더 해 본다. 그 사이 다른 곳이 초점을 받았으면 그대로 둔다
+    let frame = 0, left = 10;
+    const focus = () => {
+      if (document.activeElement !== document.body) return;
+      pressed.current?.focus({ preventScroll: true });
+      if (left--) frame = requestAnimationFrame(focus);
+    };
+    focus();
+    return () => cancelAnimationFrame(frame);
+  }, [focusCurrent]);
+  return <div className="candidate-bar" role="group" aria-label="고른 상권">
+    <span>고른 상권</span>
+    {picks.map((p) => <button key={p.id} ref={p.id === current ? pressed : undefined} type="button" aria-pressed={p.id === current} onClick={() => onPick(p.id)}>{p.name}</button>)}
+    {note && <small>{note}</small>}
+  </div>;
+}
 
 export function ExploreStepHeader({ track, onNavigate }: { track: ExploreTrack; onNavigate?: (track: ExploreTrack) => void }) {
   // 화면에 보이는 단계만 센다(2026-12-01 Plan 숨김 — lib/screenFlags). 숨긴 트랙의 머리가 그려지면(설정을 켠 테스트 등) 전부로 센다

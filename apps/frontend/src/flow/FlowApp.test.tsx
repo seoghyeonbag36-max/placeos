@@ -10,7 +10,7 @@ import { installFetchStub, type ApiCall, type FetchStub } from "@/test/fetchStub
 import { installNaverStub, removeNaverStub } from "@/test/naverStub";
 import { district, rentHeatmap, rentListing } from "@/test/fixtures";
 import FlowApp from "./FlowApp";
-import { FLOW_KEY } from "./state";
+import { FLOW_KEY, loadFlow } from "./state";
 
 // 서울 밖(경기 · 광주 · 전주) 화면은 2026-11-10 부터 사이트에서 닫혀 있다(lib/siteScope) — 코드가 남아 있으니 범위를 넓혀 계속 지킨다
 vi.mock("@/lib/siteScope", async (orig) => (await import("@/test/siteScopeWide")).wideSiteScope(await orig<typeof import("@/lib/siteScope")>()));
@@ -106,26 +106,24 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect((screen.getByRole("combobox", { name: "정렬" }) as HTMLSelectElement).value).toBe("area");
   });
 
-  it("시작 질문에 건물주 입구가 있다 — 창업자 세 질문은 그대로고 링크만 더해졌다(11-28)", () => {
+  it("첫 질문은 창업 분야다(2026-12-22) — 바꾸기 · 옮기기 · 상권부터 고르기 · 건물주 입구는 링크로 남는다", async () => {
     stub();
     open("/start");
     render(<FlowApp token={null} />);
-    expect(h1().textContent).toBe("어떤 준비를 하고 계세요?");
-    expect(screen.getAllByRole("radio").length).toBe(3);
+    expect(h1().textContent).toBe("어떤 분야로 창업하세요?");
+    expect((await screen.findAllByRole("radio")).map((r) => r.textContent)).toEqual(["카페·디저트", "술집", "기타 · 직접 적기"]);
+    for (const name of ["마음에 둔 상권이 이미 있어요", "지금 가게 업종을 바꿔요", "하던 장사를 다른 동네로 옮겨요"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
     fireEvent.click(screen.getByRole("button", { name: "건물주이신가요? 빈 자리 올리기" }));
     expect(window.location.hash).toBe("#/owner");
   });
 
-  it("F-01·F-03 업종별 창업은 업종을 고르면 지역을 묻지 않고 로그인 없이 상권 순위를 본다", async () => {
+  it("F-01·F-03 분야를 고른 사람은 로그인 없이 상권 순위(업종 순위로 보기)를 본다", async () => {
     const api = stub();
-    open("/start");
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe" }));
+    open("/districts");
     render(<FlowApp token={null} />);
-    expect(h1().textContent).toBe("어떤 준비를 하고 계세요?");
-    pick(/새 가게를 열어요/);
-    await screen.findByRole("heading", { name: "무엇부터 정해 볼까요?" });
-    pick(/업종별 창업/);
-    expect((await screen.findByRole("heading", { level: 1, name: "어떤 가게를 여시나요?" }))).toBeTruthy();
-    fireEvent.click(await screen.findByRole("radio", { name: /카페·디저트/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "카페·디저트 입지 점수가 높은 상권이에요" })).toBeTruthy();
     expect(window.location.hash).toBe("#/districts");
     // F-07 빈 1층 수는 그 상권 층 산출물(by_floor["1"])에서 센다
@@ -143,10 +141,7 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     ] }]);
     open("/start");
     const first = render(<FlowApp token={null} />);
-    pick(/새 가게를 열어요/);
-    await screen.findByRole("heading", { name: "무엇부터 정해 볼까요?" });
-    expect(screen.queryByRole("radio", { name: /지역별 창업/ })).toBeNull();
-    pick(/상권별 창업/);
+    fireEvent.click(screen.getByRole("button", { name: "마음에 둔 상권이 이미 있어요" }));
     // 이 파일은 사이트 범위를 넓혀(서울 밖 포함) 돈다 — 지역이 여럿이라 제목에 지역 이름이 없다. 서울만일 때는 src/siteScope.test.tsx
     await screen.findByRole("heading", { name: "어느 상권에서 창업하시나요?" });
     expect(window.location.hash).toBe("#/districts");
@@ -179,8 +174,7 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     await screen.findByRole("heading", { name: "어느 상권에서 창업하시나요?" });
     expect(window.location.hash).toBe("#/districts");
     fireEvent.click(screen.getByRole("button", { name: "뒤로" }));
-    await screen.findByRole("heading", { name: "무엇부터 정해 볼까요?" });
-    expect(screen.getByRole("radio", { name: /상권별 창업/ }).getAttribute("aria-checked")).toBe("true");
+    await screen.findByRole("heading", { name: "어떤 분야로 창업하세요?" });
     expect(api.count(/\/auth\//)).toBe(0);
   });
 
@@ -216,12 +210,18 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     await screen.findByRole("heading", { name: "어느 상권에서 창업하시나요?" });
     expect(window.location.hash).toBe("#/districts");
     first.unmount();
+    // 「업종별 창업」을 골랐던 옛 답 — 분야가 비었으면 첫 질문으로
     window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", startupOrder: "industry" }));
     open("/startup-region");
-    render(<FlowApp token={null} />);
-    await screen.findByRole("heading", { name: "어떤 가게를 여시나요?" });
-    expect(window.location.hash).toBe("#/industry");
+    const second = render(<FlowApp token={null} />);
+    await screen.findByRole("heading", { name: "어떤 분야로 창업하세요?" });
+    expect(window.location.hash).toBe("#/start");
     expect(screen.queryByRole("heading", { name: "어느 지역에서 창업하시나요?" })).toBeNull();
+    second.unmount();
+    // 2026-12-22 에 뺀 질문 「무엇부터 정해 볼까요?」의 옛 주소도 첫 질문을 연다
+    open("/startup-order");
+    render(<FlowApp token={null} />);
+    await screen.findByRole("heading", { name: "어떤 분야로 창업하세요?" });
   });
 
   it("순위 미지원 업종도 순위 화면에서 고른 지역 안에서 공개 상권을 직접 고른다", async () => {
@@ -230,10 +230,9 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
       district("gwangju-test", { name: "광주 공개 상권", city: "gwangju", city_name: "광주" }),
     ] }]);
     // 지역은 이제 따로 묻지 않는다(2026-11-11) — 상권 순위 화면의 지역 단추로 고른 값이 남아 있는 경우
-    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", startupOrder: "industry", startupRegion: "광주" }));
-    open("/industry");
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "bar", startupRegion: "광주" }));
+    open("/districts");
     render(<FlowApp token={null} />);
-    fireEvent.click(await screen.findByRole("radio", { name: /술집/ }));
     fireEvent.click(await screen.findByRole("button", { name: "상권 직접 고르기" }));
     expect(await screen.findByText("광주 공개 상권")).toBeTruthy();
     expect(screen.queryByText("성수동 카페거리")).toBeNull();
@@ -242,8 +241,9 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
   it("F-02 질문 화면의 제목은 하나이고 물음표로 끝나며, 강한 버튼은 많아야 하나다", async () => {
     stub();
     // 「/validate」(④ 작게 확인 · Q10)는 2026-11-22 Program 범위 축소로 뺐다
-    for (const path of ["/start", "/startup-order", "/industry", "/rent-cap"]) {
-      window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", startupOrder: "industry", industryKey: "cafe", districtId: "seongsu" }));
+    // 창업자 경로(손님 · 시간 · 파는 것 · 맞춤 상권)의 같은 검사는 founderPath.test.tsx 에 있다. 업종(/industry)은 상권부터 고른 사람에게 묻는다
+    for (const path of ["/start", "/industry", "/rent-cap"]) {
+      window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", startupOrder: "region", industryKey: "cafe", districtId: "seongsu" }));
       open(path);
       const { unmount } = render(<FlowApp token={null} />);
       await waitFor(() => expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1));
@@ -257,27 +257,37 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     stub();
     open("/start");
     const first = render(<FlowApp token={null} />);
-    pick(/하던 장사를 다른 동네로/);
-    await screen.findByRole("heading", { level: 1, name: "어떤 가게를 하고 계세요?" });
+    fireEvent.click(await screen.findByRole("radio", { name: /카페·디저트/ }));
+    await screen.findByRole("heading", { level: 1, name: "어떤 손님이 오면 좋겠어요?" });
     fireEvent.click(screen.getByRole("button", { name: "뒤로" }));
-    await screen.findByRole("heading", { level: 1, name: "어떤 준비를 하고 계세요?" });
-    expect(screen.getByRole("radio", { name: /하던 장사를 다른 동네로/ }).getAttribute("aria-checked")).toBe("true");
+    await screen.findByRole("heading", { level: 1, name: "어떤 분야로 창업하세요?" });
+    expect((await screen.findByRole("radio", { name: /카페·디저트/ })).getAttribute("aria-checked")).toBe("true");
     first.unmount();
     // 새로고침 — 같은 브라우저 저장소에서 다시 읽는다
     open("/start");
     render(<FlowApp token={null} />);
-    expect(screen.getByRole("radio", { name: /하던 장사를 다른 동네로/ }).getAttribute("aria-checked")).toBe("true");
+    expect((await screen.findByRole("radio", { name: /카페·디저트/ })).getAttribute("aria-checked")).toBe("true");
+    // 옮기기는 업종 질문으로 가고, 「뒤로」면 첫 질문이다. 옮기기의 「지금 업종」이 창업 분야로 고른 것처럼 보이지 않는다
+    fireEvent.click(screen.getByRole("button", { name: "하던 장사를 다른 동네로 옮겨요" }));
+    await screen.findByRole("heading", { level: 1, name: "어떤 가게를 하고 계세요?" });
+    fireEvent.click(await screen.findByRole("radio", { name: /카페·디저트/ }));
+    await screen.findByRole("heading", { level: 1, name: "지금 가게는 어느 상권에 있나요?" });
+    fireEvent.click(screen.getByRole("button", { name: "뒤로" }));
+    fireEvent.click(await screen.findByRole("button", { name: "뒤로" }));
+    await screen.findByRole("heading", { level: 1, name: "어떤 분야로 창업하세요?" });
+    expect((await screen.findByRole("radio", { name: /카페·디저트/ })).getAttribute("aria-checked")).toBe("false");
   });
 
   it("F-05 업종을 바꾸면 그 뒤 답(상권·자리·비용)을 비운다", async () => {
     stub();
-    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu", spaceId: "vfu-B1-1", premium: { kind: "none" } }));
-    open("/industry");
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu", spaceId: "vfu-B1-1", premium: { kind: "none" },
+      target: { ages: ["20"], item: "cafe-coffee", itemLabel: "커피·음료", picks: [{ id: "seongsu", name: "성수동 카페거리" }] } }));
+    open("/start");
     render(<FlowApp token={null} />);
     fireEvent.click(await screen.findByRole("radio", { name: /술집/ }));
-    await waitFor(() => expect(window.location.hash).toBe("#/districts"));
+    await waitFor(() => expect(window.location.hash).toBe("#/customer"));
     const saved = JSON.parse(window.localStorage.getItem(FLOW_KEY)!);
-    expect(saved).toMatchObject({ industryKey: "bar", districtId: null, spaceId: null, premium: null });
+    expect(saved).toMatchObject({ industryKey: "bar", districtId: null, spaceId: null, premium: null, target: { ages: [], item: null, picks: [] } });
   });
 
   it("R1 순위는 잣대 묶음마다 따로 세운다 — 서울과 고양·파주를 한 줄에 섞지 않는다(2026-10-27 · 묶음 열쇠 없는 옛 응답)", async () => {
@@ -393,10 +403,11 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
 
   it("미지원 업종을 선택하면 추천 요청 없이 실제 미지원 사유를 보여 준다", async () => {
     const api = stub();
-    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start" }));
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "move" }));
     open("/industry");
     render(<FlowApp token={null} />);
     fireEvent.click(await screen.findByRole("radio", { name: /술집/ }));
+    fireEvent.click((await screen.findByText("성수동 카페거리")).closest("button")!);
     expect(await screen.findByText("추천 모델이 다루지 않는 업종")).toBeTruthy();
     expect(api.count(/\/ai\/industry-fit/)).toBe(0);
   });
@@ -630,6 +641,48 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(screen.getByRole("link", { name: "월 관리비" })).toBeTruthy();
     // 만원 → 원 으로 보낸다(서버 계약은 원 단위 정수)
     expect(api.matching(/\/founder\/costs$/)[0].body).toMatchObject({ budget: 80_000_000, deposit: 30_000_000, maintenance: null, other_monthly: 100_000 });
+  });
+
+  it("건물주 확인 매물에서 옮겨 온 금액은 그 매물의 것이다 — 고쳐 봐도 그대로고, 고른 자리에서 예산 점검을 열면 비우고 새로 묻는다(2026-12-23)", async () => {
+    stub();
+    const costs = { budget: 8000, deposit: 3000, rent: 250, maintenance: 20, premium: 0, otherMonthly: 10, fitout: 2500, equipment: 500, reserveMonths: 3 };
+    const start = (path: string, listingDistrictId: string | null) => {
+      window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu", spaceId: "vfu-B2-2", spaceLabel: "B2 건물 2층",
+        costs: { ...costs, listingDistrictId } }));
+      open(path);
+      return render(<FlowApp token={null} />);
+    };
+    const contract = start("/contract", "garosugil");
+    await waitFor(() => expect(document.body.textContent).toContain("비용 · 건물주 확인 매물"));      // 고른 자리의 이름을 달지 않는다
+    fireEvent.change(screen.getByRole("textbox", { name: /^월세/ }), { target: { value: "230" } });
+    expect(loadFlow().costs).toEqual({ ...costs, rent: 230, listingDistrictId: "garosugil" });
+    contract.unmount();
+    for (const [from, want] of [["garosugil", { deposit: null, rent: null, maintenance: null, premium: null }], [null, {}]] as const) {
+      const space = start("/space/vfu-B2-2", from);
+      fireEvent.click(await screen.findByRole("button", { name: "현장 금액으로 예산 점검" }));
+      expect(window.location.hash).toBe("#/budget");
+      expect(loadFlow().costs).toEqual({ ...costs, ...want, listingDistrictId: null });      // 이 자리에서 들은 금액이면 다시 열어도 남는다
+      space.unmount();
+    }
+    start("/contract", null);
+    await waitFor(() => expect(document.body.textContent).toContain("비용 · B2 건물 2층"));
+  });
+
+  it("예산 점검의 문의 초안 · 저장 이름도 옮겨 온 금액이면 그 매물의 것이다 — 고른 자리 · 보던 상권의 이름을 달지 않는다(2026-12-23)", async () => {
+    for (const [listingDistrictId, place, area, spaceId] of [["garosugil", "건물주 확인 매물", "가로수길", null], ["unknown", "건물주 확인 매물", "미정", null],
+      [null, "B2 건물 2층", "성수동 카페거리", "vfu-B2-2"]] as const) {
+      const api = stub();
+      window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu", spaceId: "vfu-B2-2", spaceLabel: "B2 건물 2층",
+        costs: { budget: 8000, deposit: 3000, rent: 250, maintenance: 20, premium: 0, otherMonthly: 10, fitout: 2500, equipment: 500, reserveMonths: 3, listingDistrictId } }));
+      open("/budget-check");
+      const view = render(<FlowApp token="tok" />);
+      const draft = await screen.findByLabelText<HTMLTextAreaElement>("문의 초안");
+      await waitFor(() => expect(draft.value).toMatch(new RegExp(`^${place} 입점 문의\\n상권: ${area}\\n`)));
+      fireEvent.click(screen.getByRole("button", { name: "저장" }));
+      await waitFor(() => expect(api.matching(/\/auth\/results$/).find((c) => c.method === "POST")?.body)
+        .toMatchObject({ title: `${place} · 예산 점검`, payload: { budget_check: { space_id: spaceId } } }));
+      view.unmount();
+    }
   });
 
   it("옛 「작게 확인」 주소는 홈으로 가고, 홈은 세 단계만 표시한다", async () => {

@@ -11,7 +11,7 @@ import PrivacyNote from "@/components/PrivacyNote";
 import SocialSignIn from "@/components/SocialSignIn";
 import { OPEN_VISITOR_FEEDBACK } from "@/components/VisitorFeedback";
 import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
-import { showsCrossRegion } from "@/lib/siteScope";
+import { showsCrossRegion, showsDistrictTypes } from "@/lib/siteScope";
 import { clearToken } from "@/lib/session";
 import { LOGIN_BENEFITS, useFlow, type LoginReason } from "../context";
 import { compareIds } from "@/lib/districtCompare";
@@ -19,7 +19,7 @@ import { ro } from "../format";
 import { comparePath, corridorPath, explorePath, go, type ExploreTrack } from "../route";
 import { useSaved } from "../context";
 import { MiniMap, type MiniMapPin } from "../MiniMap";
-import { clearFlow, emptyFlow, setDistrict, setGoal, type SpaceAt } from "../state";
+import { clearFlow, emptyFlow, setDistrict, setGoal, type FlowState, type SpaceAt } from "../state";
 import { Badge, BottomCTA, ChoiceList, FlowScreen, Row, RowList, Sheet, TextButton } from "../ui";
 import { GOAL_LABEL, industryOf, useDistrictName, useDistricts, useIndustries } from "./common";
 import { visibleTracks } from "@/lib/screenFlags";
@@ -170,10 +170,10 @@ export function Home() {
     return (
       <FlowScreen hub tab="home" title="어떤 준비를 하고 계세요?" sub="고른 목적에 맞춰 상권을 보여 드려요. 로그인 없이 끝까지 볼 수 있어요.">
         <ChoiceList label="준비하는 일" value={null} options={[
-          { value: "start", title: "새 가게를 열어요", desc: "업종은 정했고, 어느 동네가 좋을지 찾고 있어요" },
+          { value: "start", title: "새 가게를 열어요", desc: "분야부터 고르면 맞는 상권을 찾아 드려요" },
           { value: "pivot", title: "지금 가게 업종을 바꿔요", desc: "자리는 그대로, 무엇으로 바꿀지 고민이에요" },
           { value: "move", title: "하던 장사를 다른 동네로 옮겨요", desc: "같은 업종으로 옮길 상권을 찾고 있어요" },
-        ]} onChoose={(g) => { update((s) => setGoal(s, g)); go("/industry"); }} />
+        ]} onChoose={(g) => { if (g === "start") { go("/start"); return; } update((s) => setGoal(s, g)); go("/industry"); }} />
         <div className="fl-actions">
           {/* 상권 흐름(2026-10-26) — 업종을 고르기 전에도 볼 수 있다. 서울만 보일 때는 닫는다(2026-11-10 · lib/siteScope) */}
           {showsCrossRegion() && <TextButton onClick={() => go(corridorPath(CORRIDOR_ID))}>파주 → 고양 → 서울 손님 흐름 보기</TextButton>}
@@ -189,7 +189,7 @@ export function Home() {
       : target ? `${ro(target.label)} 바꾸기 준비` : "업종 바꾸기 준비";
   const stages = [
     { key: "platform", name: "상권", en: "PLATFORM", value: districtName, done: !!(state.districtId ?? (state.goal === "pivot" && state.targetIndustryKey ? state.homeDistrictId : null)),
-      path: state.districtId ? `/district/${encodeURIComponent(state.districtId)}` : state.goal === "pivot" ? "/industries" : !state.industryKey ? "/industry" : "/districts" },
+      path: state.districtId ? `/district/${encodeURIComponent(state.districtId)}` : findPath(state) },
     { key: "page", name: "빈 자리", en: "PAGE", value: state.spaceLabel, done: !!state.spaceId,
       path: state.spaceId ? `/space/${encodeURIComponent(state.spaceId)}` : state.districtId ? "/rent-cap" : "/district-search" },
     { key: "posting", name: "입점 희망서", en: "Proposal", value: state.premium ? "본전 시점을 봤어요" : state.costs.budget != null || state.costs.deposit != null ? "예산을 점검했어요" : null,
@@ -253,12 +253,21 @@ export function Home() {
   );
 }
 
+/** 상권을 아직 안 골랐을 때 「상권」 단계가 여는 화면 */
+function findPath(s: FlowState): string {
+  if (s.goal === "pivot") return "/industries";
+  if (s.goal === "move") return s.industryKey ? "/districts" : "/industry";
+  if (s.startupOrder === "region") return "/districts";
+  if (!s.industryKey) return "/start";
+  return showsDistrictTypes() ? "/customer" : "/districts";
+}
+
 /** 로그인 없이 남기는 의견 창(App 전역 VisitorFeedback)을 연다 */
 const openVisitorFeedback = () => window.dispatchEvent(new Event(OPEN_VISITOR_FEEDBACK));
 
 /** 흐름 주소 → 단계 */
 function stageOf(path: string): string | null {
-  if (/^\/(start|industry|home-district|districts|industries|pivot-next|district-search|district\/|compare\/)/.test(path)) return "platform";
+  if (/^\/(start|customer|hours|product|district-types|matched|industry|home-district|districts|industries|pivot-next|district-search|district\/|compare\/)/.test(path)) return "platform";
   if (/^\/(rent-cap|spaces|space\/)/.test(path)) return "page";
   if (/^\/(premium|payback|budget|contract|fitout|budget-check)/.test(path)) return "posting";
   return null;

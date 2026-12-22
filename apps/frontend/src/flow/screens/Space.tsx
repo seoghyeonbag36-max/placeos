@@ -20,7 +20,7 @@ import {
   Badge, BottomCTA, ChoiceList, Details, FlowScreen, LoadError, ResultView, SaveHeart, Sheet,
   SkeletonRows, TextButton, WarnLine,
 } from "../ui";
-import { districtById, hasRanking, useDistricts, useDistrictName, useNeed, useWorkIndustry } from "./common";
+import { districtById, hasRanking, useDistricts, useDistrictName, useNeed, useSpaceBudget, useWorkIndustry } from "./common";
 import { RequiredSales } from "../RequiredSales";
 import { UseCheckCard } from "../UseCheckCard";
 import { BuildingDirectCard, DirectSupplyCard } from "./Direct";
@@ -222,6 +222,7 @@ function SpaceMap({ lat, lng, name }: { lat: number; lng: number; name: string }
 
 export function SpaceDetail({ id }: { id: string }) {
   const { state, update, token, savedSpaces, toggleSaveSpace } = useFlowSaved();
+  const toBudget = useSpaceBudget();
   const did = state.districtId;
   const ok = useNeed(!!did, "/district-search");
   const spaces = useSpaces(did);
@@ -271,9 +272,9 @@ export function SpaceDetail({ id }: { id: string }) {
       <WarnLine>호가가 아닌 추정이에요. 보증금·권리금·관리비는 빠져 있어요.</WarnLine>
       {saved && <div className="fl-actions" role="status">후보에 저장했어요.
         <TextButton onClick={() => go("/spaces")}>다른 자리 보기</TextButton>
-        <TextButton onClick={() => go(calculable ? "/premium" : "/budget")}>이 자리 비용 검토</TextButton>
+        <TextButton onClick={() => (calculable ? go("/premium") : toBudget())}>이 자리 비용 검토</TextButton>
       </div>}
-      {!calculable && <div className="fl-actions"><TextButton onClick={() => go("/budget")}>현장 금액으로 예산 점검</TextButton></div>}
+      {!calculable && <div className="fl-actions"><TextButton onClick={toBudget}>현장 금액으로 예산 점검</TextButton></div>}
       {city && REQUIRED_SALES_CITIES.includes(city) && item.monthlyRent != null && spaces.status === "ready" &&
         <RequiredSales key={item.id} rentMan={item.monthlyRent} rentIsShared={spaces.data.rentShared} />}
       <h2 className="fl-h2">이 건물의 층</h2>

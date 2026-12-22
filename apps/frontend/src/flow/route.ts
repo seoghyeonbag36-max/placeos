@@ -9,9 +9,11 @@ import { useEffect, useState } from "react";
 import { screenTrack } from "@/lib/screenFlags";
 
 export type RouteName =
-  | "startup-order" | "startup-region" | "startup-district" | "start" | "industry" | "industry-other" | "home-district" | "districts" | "industries" | "pivot-next"
+  | "startup-region" | "startup-district" | "start" | "industry" | "industry-other" | "home-district" | "districts" | "industries" | "pivot-next"
   | "district-search" | "district" | "rent-cap" | "spaces" | "space" | "premium" | "payback"
   | "budget" | "contract" | "fitout" | "budget-check"
+  // 창업자 경로(2026-12-22) — 분야(start) 다음: 손님 · 시간 · 파는 것 → 상권 종류(T1~T10) → 맞춤 상권 → 지도 탐색
+  | "customer" | "hours" | "product" | "district-types" | "matched"
   // ④ 「작게 확인」(validate · item · period · test-budget · plan)은 2026-11-22 Program 범위 축소로 뺐다 — 옛 주소는 모르는 주소(→ 홈)
   | "home" | "me" | "explore" | "compare" | "corridor"
   // 직거래 연결 층(2026-11-18) — 건물주 확인 매물 · 건물주 등록·관리 · 문의함 · 정액 상품. PPPP 세 화면을 대신하지 않고 더한다
@@ -26,8 +28,10 @@ export interface Route { name: RouteName; param: string | null; path: string }
 /* 「/explore」는 흐름 화면이 아니라 PPPP 지도 탐색이다(App.tsx 가 먼저 가른다). 흐름 안에 지도를 따로 두어 그 자리를
    대신하지 않는다 — 10-18 의 /spaces/map · /space/…/map 은 그래서 10-21 에 걷었다(PPPP 화면 보존 규칙). */
 const SIMPLE: Record<string, RouteName> = {
-  "/startup-order": "startup-order", "/startup-region": "startup-region",
+  // 「무엇부터 정해 볼까요?」(#/startup-order)는 2026-12-22 에 뺐다 — 창업자는 분야부터 고른다. 옛 주소는 그 첫 질문을 연다
+  "/startup-order": "start", "/startup-region": "startup-region",
   "/startup-district": "startup-district",
+  "/customer": "customer", "/hours": "hours", "/product": "product", "/district-types": "district-types", "/matched": "matched",
   "/start": "start", "/industry": "industry", "/industry/other": "industry-other", "/home-district": "home-district",
   "/districts": "districts", "/industries": "industries", "/pivot-next": "pivot-next", "/district-search": "district-search",
   "/rent-cap": "rent-cap", "/spaces": "spaces", "/premium": "premium", "/payback": "payback", "/budget": "budget",
@@ -116,10 +120,11 @@ export function stepOf(hash: string): number | null {
   return Number.isInteger(n) && n >= 1 ? n : null;
 }
 
-/** 지도 탐색 주소의 `track` 쿼리(없으면 null) — 단계 화면이 「이 주소가 내 트랙의 것인가」를 가를 때 쓴다 */
+/** 지도 탐색 주소의 트랙(지도 탐색이 아니면 null) — 단계 화면이 「이 주소가 내 트랙의 것인가」를 가를 때 쓴다.
+ *  `track` 이 없으면 Platform 이다 — 허브 탭 「지도」처럼 쿼리 없이 들어온 주소를 App 이 그렇게 연다 */
 export function trackOfHash(hash: string): string | null {
-  const query = hash.split("?")[1];
-  return query ? new URLSearchParams(query).get("track") : null;
+  if (!isExploreHash(hash)) return null;
+  return new URLSearchParams(hash.split("?")[1]).get("track") ?? "platform";
 }
 
 /** 주소에 `step` 을 적거나(n 이 숫자) 뗀다(null). 다른 쿼리(track · district · building)는 그대로 둔다 */
@@ -162,6 +167,9 @@ export function useHash(): string {
   useEffect(() => {
     const on = () => setHash(window.location.hash);
     window.addEventListener("hashchange", on);
+    // 안쪽 화면의 이펙트가 이보다 먼저 돈다 — 주소로 바로 열었는데 앞 답이 없으면 useNeed 가 이미 주소를 바꾼 뒤다. 그 신호를 놓쳤으니
+    // 한 번 다시 읽는다. 읽지 않으면 빈 화면에 멈춘다(2026-12-22 실화면: 저장값 없이 #/rent-cap · #/industry 를 바로 열었을 때)
+    on();
     return () => window.removeEventListener("hashchange", on);
   }, []);
   return hash;

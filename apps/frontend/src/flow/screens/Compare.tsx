@@ -13,17 +13,9 @@ import { useFlow } from "../context";
 import { useFlowData } from "../data";
 import { eun, ro } from "../format";
 import { go } from "../route";
-import { setDistrict, type FlowState } from "../state";
+import { losesAnswers, setDistrict } from "../state";
 import { CloseButton, Details, FlowScreen, LoadError, ResultView, Sheet, SkeletonRows, WarnLine } from "../ui";
 import { hasRanking, useDistricts, useWorkIndustry } from "./common";
-
-/** 상권을 바꾸면 비워지는 답이 있는가 — setDistrict 가 자리·권리금·가격대·금액(예산 빼고)을 비운다(state.ts §2-3) */
-function losesAnswers(s: FlowState, to: string): boolean {
-  if (s.districtId === to) return false;
-  const c = s.costs;
-  return !!s.spaceId || !!s.premium || !!s.tier
-    || [c.deposit, c.rent, c.maintenance, c.premium, c.fitout, c.equipment, c.otherMonthly].some((v) => v != null);
-}
 
 export function Compare({ param }: { param: string }) {
   const { state, update } = useFlow();
