@@ -12,8 +12,8 @@ export type RouteName =
   | "startup-region" | "startup-district" | "start" | "industry" | "industry-other" | "home-district" | "districts" | "industries" | "pivot-next"
   | "district-search" | "district" | "rent-cap" | "spaces" | "space" | "premium" | "payback"
   | "budget" | "contract" | "fitout" | "budget-check"
-  // 창업자 경로(2026-12-22) — 분야(start) 다음: 손님 · 시간 · 파는 것 → 상권 종류(T1~T10) → 맞춤 상권 → 지도 탐색
-  | "customer" | "hours" | "product" | "district-types" | "matched"
+  // 창업자 경로(2026-12-22) — 분야(start) 다음: 손님 · 시간 · 파는 것 · 가격대 → 상권 종류(T1~T10) → 맞춤 상권 → 지도 탐색
+  | "customer" | "hours" | "product" | "price" | "district-types" | "matched"
   // ④ 「작게 확인」(validate · item · period · test-budget · plan)은 2026-11-22 Program 범위 축소로 뺐다 — 옛 주소는 모르는 주소(→ 홈)
   | "home" | "me" | "explore" | "compare" | "corridor"
   // 직거래 연결 층(2026-11-18) — 건물주 확인 매물 · 건물주 등록·관리 · 문의함 · 정액 상품. PPPP 세 화면을 대신하지 않고 더한다
@@ -31,7 +31,7 @@ const SIMPLE: Record<string, RouteName> = {
   // 「무엇부터 정해 볼까요?」(#/startup-order)는 2026-12-22 에 뺐다 — 창업자는 분야부터 고른다. 옛 주소는 그 첫 질문을 연다
   "/startup-order": "start", "/startup-region": "startup-region",
   "/startup-district": "startup-district",
-  "/customer": "customer", "/hours": "hours", "/product": "product", "/district-types": "district-types", "/matched": "matched",
+  "/customer": "customer", "/hours": "hours", "/product": "product", "/price": "price", "/district-types": "district-types", "/matched": "matched",
   "/start": "start", "/industry": "industry", "/industry/other": "industry-other", "/home-district": "home-district",
   "/districts": "districts", "/industries": "industries", "/pivot-next": "pivot-next", "/district-search": "district-search",
   "/rent-cap": "rent-cap", "/spaces": "spaces", "/premium": "premium", "/payback": "payback", "/budget": "budget",

@@ -52,6 +52,8 @@ _SHIPPED = [
     "page_use_check_inputs.json",
     # 2026-12-22 추가 — services/district_match 가 읽는 창업 품목별 가게 수(창업자 경로의 「무엇을 파나요」 · 맞춤 상권).
     "platform_founder_items.json",
+    # 2026-12-23 추가 — 같은 서비스가 읽는 업종별 건당 결제액(「손님이 한 번에 얼마쯤 낼까요?」).
+    "platform_founder_pay.json",
     "platform_page_footfall.json",
     "page_footfall_hourly.json",
     # 2026-08-25 추가 — posting_inputs._unit_jipgyegu_flpop 이 읽는다.

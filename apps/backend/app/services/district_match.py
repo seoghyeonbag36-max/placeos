@@ -10,6 +10,10 @@
 상권 종류를 무작위로 붙여도 나오는 만큼만 갈리는 조건은 종류 순서에 넣지 않는다(`_ETA2_NULL99`). 여성 비중 · 10대 · 중식 가게 비중이
 그렇다. 상권을 고를 때는 쓴다 — 상권끼리는 차이가 있다.
 
+## 가격대(2026-12-23)
+다른 조건은 「높을수록」이나 「낮을수록」인데 가격대는 **고른 범위에 가까울수록**이다. 범위 안은 모두 1등이고, 밖은 몇 원 떨어졌는지로 줄 세운다.
+견주는 값은 서울시 업종의 건당 결제액이다(`data/pipelines/build_founder_pay.py`). 견줄 자료가 없는 품목에는 묻지 않는다(`items()` 의 `pay` 가 없다).
+
 유형은 서울 81곳에만 있다(`data/config/hub_types.py` — 사람이 붙인 라벨 54 · 원본의 데이터 분류 27). 서울 밖은 지어내지 않는다.
 """
 from __future__ import annotations
@@ -26,6 +30,7 @@ from app.services import districts as districts_svc
 
 ROOT = Path(__file__).resolve().parents[4]
 _COUNTS = ROOT / "data" / "gold" / "platform_founder_items.json"
+_PAY = ROOT / "data" / "gold" / "platform_founder_pay.json"
 
 # 종류(10) · 상권(81)에서 라벨을 무작위로 섞었을 때 η²(종류가 설명하는 몫)의 99% 상한 — F(9, 71) 의 99% 점 2.66 에서 나온다.
 # 임계값을 고른 것이 아니라 무정보 기준에서 유도했다(KPI 규칙 1). tests/test_district_match.py 가 실제 자료를 섞어 확인한다.
@@ -34,6 +39,8 @@ _ETA2_NULL99 = 0.25
 _MIN_STORES_PER_HUB = 5
 # 층이 적힌 가게의 이 몫 이상이 1층이면 「지나가다 들러요」를 미리 골라 둔다. 기획이 정한 첫 값이고 창업자가 바꾼다 — 검증한 선이 아니다
 _PASSING_FIRST_FLOOR = 0.75
+# 서울시 업종 가게의 이 몫(%) 이상이 그 품목이면 업종의 금액을 품목의 금액으로 읽는다. 못 미치면 화면이 그 몫을 적는다. 역시 기획이 정한 선이다
+_MOSTLY_ITEM = 80
 
 BANDS = (("00_06", 0, 6, "새벽"), ("06_11", 6, 11, "아침"), ("11_14", 11, 14, "점심"), ("14_17", 14, 17, "오후"), ("17_21", 17, 21, "저녁"),
          ("21_24", 21, 24, "밤"))
@@ -42,7 +49,9 @@ _AGE_KEY = {"10": "agrde_10", "20": "agrde_20", "30": "agrde_30", "40": "agrde_4
 NOTE = ("조건마다 서울 상권 가운데 몇 번째로 닮았는지 매기고, 그 평균이 앞선 순서로 놓았어요. 매출이나 생존으로 검증한 순위가 아니에요. "
         "유동인구와 추정매출은 그 상권 전체(모든 업종)의 구성비예요. 추정매출은 서울시가 카드 결제를 바탕으로 추정한 값이고, 배달 주문은 따로 "
         "나뉘어 있지 않아요. 같은 가게 비중은 상권의 모든 사업체(사무실 포함) 가운데 그 품목 가게의 몫이라 가게 수의 순서와 달라요.")
-SOURCE = ("서울시 상권분석(유동인구 · 추정매출 구성비) · 소상공인 상가정보(품목별 가게 수 · 모든 사업체 수) · R-ONE 소규모상가 1층 임대료 · "
+PAY_NOTE = (" 건당 결제액은 서울시가 추정한 업종 매출을 결제 건수로 나눈 최근 네 분기 값이에요. 여럿이 함께 내면 합친 금액이고 법인카드도 들어 있어 "
+            "1인 금액이 아니에요. 고른 가격대에 든 상권은 모두 1등으로 보고 나머지는 가까운 순으로 놓았고, 결제가 적어 금액을 낼 수 없는 상권은 맨 뒤로 봤어요.")
+SOURCE = ("서울시 상권분석(유동인구 · 추정매출 구성비 · 업종별 건당 결제액) · 소상공인 상가정보(품목별 가게 수 · 모든 사업체 수) · R-ONE 소규모상가 1층 임대료 · "
           "상권 유형 = 2026-10-09 서울 81개 상권 분류표")
 
 Value = Callable[[dict], float | None]
@@ -61,6 +70,34 @@ def _catalog() -> dict[str, dict]:
 @lru_cache(maxsize=1)
 def _counts() -> dict:
     return json.loads(_COUNTS.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def _pay_table() -> dict[str, dict]:
+    return json.loads(_PAY.read_text(encoding="utf-8"))["industries"]
+
+
+def _pay_of(item: str | None) -> dict | None:
+    """그 품목을 견주는 서울시 업종의 상권별 건당 결제액. 맞는 업종이 없거나 값이 있는 상권이 적으면 None — 가격대를 묻지도 쓰지도 않는다."""
+    seoul = _catalog()[item]["seoul"] if item else None
+    return _pay_table().get(seoul[0]) if seoul else None
+
+
+def _away(won: float, low: int | None, high: int | None) -> float:
+    """고른 가격대에서 몇 원 떨어졌나 — 안이면 0. 위쪽 경계는 다음 칸의 시작이라 안이 아니다(그래서 1원을 더한다)."""
+    if low is not None and won < low:
+        return low - won
+    return won - high + 1 if high is not None and won >= high else 0
+
+
+def _pay_question(item: str) -> dict | None:
+    pay = _pay_of(item)
+    if pay is None:
+        return None
+    edges, mine = pay["edges"], _catalog()[item]["seoul"][2]
+    return {"industry": pay["name"], "share": mine if mine < _MOSTLY_ITEM else None, "n": len(pay["hubs"]),
+            "bands": [{"min": low, "max": high, "hubs": sum(not _away(v, low, high) for v in pay["hubs"].values())}
+                      for low, high in zip([None, *edges], [*edges, None])]}
 
 
 def known_item(key: str) -> bool:
@@ -83,7 +120,8 @@ def items() -> dict:
         share = stat["floors"]["first"] / known if known else None
         out.append({**{k: item[k] for k in ("key", "industry", "label", "hint")}, "stores": stat["stores"], "floor_known": known,
                     "first_floor_share": None if share is None else round(share, 2),
-                    "visit": "passing" if (share or 0) >= _PASSING_FIRST_FLOOR else "destination", "ranked": _ranked(key)})
+                    "visit": "passing" if (share or 0) >= _PASSING_FIRST_FLOOR else "destination", "ranked": _ranked(key),
+                    "pay": _pay_question(key)})
     return {"items": out, "n": len(doc["hubs"]), "as_of": doc["as_of"], "note": doc["note"], "source": doc["source"]}
 
 
@@ -136,8 +174,8 @@ def _ages_label(ages: list[str]) -> str:
 def _conditions(body: DistrictMatchIn) -> list[tuple[dict, Value]]:
     out: list[tuple[dict, Value]] = []
 
-    def add(key: str, label: str, value: Value, unit: str = "pct", want: str = "high") -> None:
-        out.append(({"key": key, "label": label, "unit": unit, "want": want}, value))
+    def add(key: str, label: str, value: Value, unit: str = "pct", want: str = "high", band: tuple[int | None, int | None] | None = None) -> None:
+        out.append(({"key": key, "label": label, "unit": unit, "want": want, "band": band}, value))
 
     ages = [a for a in _AGE_KEY if a in body.ages]
     if ages and len(ages) < len(_AGE_KEY):      # 여섯을 다 고르면 「누구나」다 — 어느 상권이나 100%
@@ -156,6 +194,9 @@ def _conditions(body: DistrictMatchIn) -> list[tuple[dict, Value]]:
         add("item", f"{_catalog()[body.item]['label']} 가게 비중",
             lambda row: row["stores"]["items"].get(body.item, 0) / row["stores"]["stores"] * 100 if row["stores"] else None,
             want="low" if body.item_order == "few" else "high")
+    pay = _pay_of(body.item)
+    if pay and (body.pay_min or body.pay_max):
+        add("pay", f"{pay['name']} 건당 결제액", lambda row: pay["hubs"].get(row["id"]), unit="won", want="near", band=(body.pay_min, body.pay_max))
     if body.visit == "passing":
         known = [r["density"] for r in _table() if r["density"] is not None]
         mean = sum(known) / len(known)
@@ -172,6 +213,13 @@ def _eta2(groups: list[list[float]]) -> float:
     return between / total if total else 0.0
 
 
+def _splits_types(spread: dict[str, float], by_type: dict[str, list[str]]) -> bool:
+    """종류끼리 갈리나 — 종류를 무작위로 섞으면 1%만 넘는 선보다 더 갈리는지 본다. 값이 없는 상권이 있으면 무작위로 나오는 몫이 그만큼 커져
+    선도 올린다((상권 수 − 1) × η² 의 99% 점은 상권 수와 거의 무관하다)."""
+    eta2 = _eta2([[spread[i] for i in ids if i in spread] for ids in by_type.values()])
+    return eta2 >= _ETA2_NULL99 * (sum(map(len, by_type.values())) - 1) / (len(spread) - 1)
+
+
 def match(body: DistrictMatchIn) -> dict:
     rows = _table()
     by_type: dict[str, list[str]] = {code: [] for code in hub_outlines._types().TYPE_NAMES}
@@ -179,17 +227,26 @@ def match(body: DistrictMatchIn) -> dict:
         by_type[row["type_code"]].append(row["id"])
     conditions: list[dict] = []
     values: dict[str, dict[str, float]] = {}
+    for_types: dict[str, dict[str, float]] = {}      # 종류의 값은 이것의 평균이다
     ranks: dict[str, dict[str, int]] = {}
     for meta, fn in _conditions(body):
         # 비중을 더하며 생긴 소수 오차(25.15 ↔ 25.150000000000002)가 같은 값의 등수를 가르지 않게 맞춘다
         got = {row["id"]: round(v, 6) for row in rows if (v := fn(row)) is not None}
-        if not got or max(got.values()) - min(got.values()) < 1e-9:
+        key, near = meta["key"], meta["want"] == "near"
+        # 고른 쪽에서 먼 정도 — 작을수록 닮았다
+        far = {did: _away(v, *meta["band"]) if near else v if meta["want"] == "low" else -v for did, v in got.items()}
+        if not far or max(far.values()) - min(far.values()) < 1e-9:
             continue
-        key, sign = meta["key"], 1 if meta["want"] == "high" else -1
         values[key] = got
-        ranks[key] = {did: 1 + sum(sign * other > sign * v for other in got.values()) for did, v in got.items()}
-        eta2 = _eta2([[got[i] for i in ids if i in got] for ids in by_type.values()])
-        conditions.append({**meta, "mean": round(sum(got.values()) / len(got), 2), "splits_types": eta2 >= _ETA2_NULL99})
+        ranks[key] = {did: 1 + sum(other < f for other in far.values()) for did, f in far.items()}
+        # 가격대는 금액 평균이 아니라 고른 범위에 든 상권의 비율로 종류를 견준다 — 평균은 비싼 상권 하나에 끌려가 가장 닮은 종류가 범위 밖으로 보인다
+        # (2026-12-23 실측: 닮은 순서 앞의 세 종류가 고른 쪽으로 읽히는 몫이 평균이면 58%, 비율이면 93%). 금액이 없는 상권은 든 것으로 세지 않는다 —
+        # 빼고 나누면 두 곳 중 한 곳만 잰 종류가 100%로 보인다. 순서도 그 상권을 맨 뒤로 본다
+        for_types[key] = {row["id"]: 100.0 if far.get(row["id"]) == 0 else 0.0 for row in rows} if near else got
+        conditions.append({**meta, "mean": round(sum(got.values()) / len(got), 2),
+                           "near_pct": round(sum(for_types[key].values()) / len(rows), 2) if near else None,
+                           # 가격대에서 떨어진 거리는 한쪽으로 길게 늘어져 무작위로 섞어도 선을 자주 넘는다 — 순서에 쓰는 등수로 잰다
+                           "splits_types": _splits_types(ranks[key] if near else got, by_type)})
 
     def closeness(did: str, keys: list[str]) -> float:
         """등수 평균 — 작을수록 닮았다. 자료가 없는 조건은 꼴찌로 본다(빈 칸이 앞서게 두지 않는다)."""
@@ -200,8 +257,9 @@ def match(body: DistrictMatchIn) -> dict:
     position = {r["id"]: i for i, r in enumerate(ordered)}
 
     def type_values(ids: list[str]) -> dict[str, float]:
-        inside = {key: [got[i] for i in ids if i in got] for key, got in values.items()}
-        return {key: round(sum(v) / len(v), 2) for key, v in inside.items() if v}
+        """종류에 든 상권들의 평균. 잰 상권이 하나도 없는 종류는 값을 내지 않는다 — 화면이 「자료 없음」이라 적는다(0% 가 아니다)."""
+        inside = {key: [got[i] for i in ids if i in got] for key, got in for_types.items() if any(i in values[key] for i in ids)}
+        return {key: round(sum(v) / len(v), 2) for key, v in inside.items()}
 
     # 정렬은 안정적이라 갈리는 조건이 없으면 T1~T10 순서 그대로다
     codes = sorted((c for c, ids in by_type.items() if ids),
@@ -217,5 +275,5 @@ def match(body: DistrictMatchIn) -> dict:
             "item_stores": r["stores"]["items"].get(body.item, 0) if body.item and r["stores"] else None,
             "rent_1f_per_pyeong": r["rent"],
         } for r in ordered],
-        "note": NOTE, "source": SOURCE,
+        "note": NOTE + (PAY_NOTE if "pay" in values else ""), "source": SOURCE,
     }

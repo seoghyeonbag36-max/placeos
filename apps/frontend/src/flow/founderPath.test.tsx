@@ -1,14 +1,14 @@
 /**
- * 창업자 경로(2026-12-22 사용자 지시) — 분야 → 손님 · 시간 · 파는 것 → 상권 종류(T1~T10) → 맞춤 상권 → PPPP 지도 탐색.
+ * 창업자 경로(2026-12-22 사용자 지시) — 분야 → 손님 · 시간 · 파는 것 · 가격대(12-23) → 상권 종류(T1~T10) → 맞춤 상권 → PPPP 지도 탐색.
  * 상권 이름 · 숫자는 테스트 전용 합성값이다. 순서 계산은 서버 몫이라 apps/backend/tests/test_district_match.py 가 본다.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DistrictMatch, DistrictMatchBody, FounderItems, MatchCondition } from "@/lib/api";
+import type { DistrictMatch, DistrictMatchBody, FounderItems, FounderPay, MatchCondition } from "@/lib/api";
 import { installFetchStub, type ApiCall, type FetchStub, type Route } from "@/test/fetchStub";
 import FlowApp from "./FlowApp";
 import { emptyTarget, FLOW_KEY, loadFlow, setStartupDistrict, type TargetAnswers } from "./state";
-import { answerTexts, closeOptions, fitText, isOpenIn, matchBody } from "./target";
+import { answerTexts, closeOptions, fitText, isOpenIn, matchBody, payText } from "./target";
 
 vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: () => Promise.reject(new Error("테스트에는 지도가 없다")), describeNaverMapError: String }));
 
@@ -16,13 +16,18 @@ const INDUSTRIES = [
   { key: "cafe", label: "카페·디저트", input: "카페", model_label: "카페", fit_unavailable_reason: null },
   { key: "bar", label: "술집", input: "주점", model_label: null, fit_unavailable_reason: "추천 모델이 다루지 않는 업종" },
 ];
+const pay = (industry: string, share: number | null, edges: number[], hubs: number[]): FounderPay => ({
+  industry, share, n: hubs.reduce((a, b) => a + b), bands: hubs.map((h, i) => ({ min: edges[i - 1] ?? null, max: edges[i] ?? null, hubs: h })),
+});
 const ITEMS: FounderItems = {
   n: 81, as_of: ["2026-06"], note: "", source: "",
   items: [
-    { key: "cafe-coffee", industry: "cafe", label: "커피·음료", hint: "카페 · 테이크아웃", stores: 5120, floor_known: 4000, first_floor_share: 0.78, visit: "passing", ranked: true },
-    { key: "cafe-bakery", industry: "cafe", label: "빵·베이커리", hint: "", stores: 900, floor_known: 600, first_floor_share: 0.61, visit: "destination", ranked: true },
-    { key: "cafe-icecream", industry: "cafe", label: "아이스크림·빙수", hint: "", stores: 201, floor_known: 150, first_floor_share: 0.9, visit: "passing", ranked: false },
-    { key: "bar-pub", industry: "bar", label: "호프·맥주", hint: "", stores: 2400, floor_known: 2000, first_floor_share: 0.5, visit: "destination", ranked: true },
+    { key: "cafe-coffee", industry: "cafe", label: "커피·음료", hint: "카페 · 테이크아웃", stores: 5120, floor_known: 4000, first_floor_share: 0.78, visit: "passing", ranked: true,
+      pay: pay("커피·음료", null, [6500, 8000, 9500], [16, 24, 22, 19]) },
+    { key: "cafe-bakery", industry: "cafe", label: "빵·베이커리", hint: "", stores: 900, floor_known: 600, first_floor_share: 0.61, visit: "destination", ranked: true,
+      pay: pay("제과점", 66, [9500, 10500, 12000], [18, 17, 23, 19]) },
+    { key: "cafe-icecream", industry: "cafe", label: "아이스크림·빙수", hint: "", stores: 201, floor_known: 150, first_floor_share: 0.9, visit: "passing", ranked: false, pay: null },
+    { key: "bar-pub", industry: "bar", label: "호프·맥주", hint: "", stores: 2400, floor_known: 2000, first_floor_share: 0.5, visit: "destination", ranked: true, pay: null },
   ],
 };
 /** 종류마다 상권 둘(T5 만 넷) — 이름 뒤 숫자가 그 종류 안 순서다 */
@@ -32,21 +37,24 @@ const PLACES = TYPE_ORDER.flatMap((code) => Array.from({ length: code === "T5" ?
 function matchReply(body: DistrictMatchBody): DistrictMatch {
   const conditions: MatchCondition[] = [];
   const add = (key: string, label: string, over: Partial<MatchCondition> = {}) =>
-    conditions.push({ key, label, unit: "pct", want: "high", mean: 20, splits_types: true, ...over });
+    conditions.push({ key, label, unit: "pct", want: "high", mean: 20, splits_types: true, band: null, near_pct: null, ...over });
   if (body.ages.length) add("age", `${body.ages.join("·")}대 유동인구`);
   if (body.gender) add("gender", "여성 유동인구", { splits_types: false });
   if (body.open_hour != null && body.close_hour != null) add("hours", "여는 시간 추정매출");
   if (body.peaks.length) add("peak", "17~21시 추정매출");
   if (body.item && body.item !== "cafe-icecream") add("item", "커피·음료 가게 비중", { want: body.item_order === "few" ? "low" : "high" });
+  if (body.pay_min != null || body.pay_max != null) add("pay", "커피·음료 건당 결제액", { unit: "won", want: "near", mean: 8100, band: [body.pay_min, body.pay_max], near_pct: 29.63 });
   if (body.visit === "passing") add("density", "면적당 유동인구", { unit: "ratio", mean: 1 });
   const codes = conditions.some((c) => c.splits_types) ? TYPE_ORDER : [...TYPE_ORDER].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
-  const values = (rank: number) => Object.fromEntries(conditions.map((c) => [c.key, c.unit === "ratio" ? 2 - rank / 11 : 31 - rank]));
+  // 가격대는 종류에서는 고른 범위에 든 상권의 비율, 상권에서는 금액이다(7,500원부터 100원씩)
+  const values = (rank: number, won: boolean) => Object.fromEntries(conditions.map((c) =>
+    [c.key, c.unit === "ratio" ? 2 - rank / 11 : c.unit === "won" ? (won ? 7500 + 100 * rank : 50 - 5 * rank) : 31 - rank]));
   return {
     n: 81, conditions, note: "조건마다 닮은 순서", source: "자료 출처",
-    types: codes.map((code, i) => ({ code, name: `${code} 종류`, values: values(i), district_ids: PLACES.filter((p) => p.code === code).map((p) => p.id) })),
+    types: codes.map((code, i) => ({ code, name: `${code} 종류`, values: values(i, false), district_ids: PLACES.filter((p) => p.code === code).map((p) => p.id) })),
     districts: PLACES.map((p, i) => ({
       id: p.id, name: p.name, gu: "성동구", type_code: p.code, type_name: `${p.code} 종류`, type_is_manual: i % 2 === 0,
-      values: values(i), ranks: Object.fromEntries(conditions.map((c) => [c.key, i + 1])),
+      values: values(i, true), ranks: Object.fromEntries(conditions.map((c) => [c.key, i + 1])),
       item_stores: body.item ? 100 - i : null, rent_1f_per_pyeong: i === 1 ? null : 21.5, rent_shared: i === 0,
     })),
   };
@@ -83,7 +91,7 @@ const ANSWERED: Partial<TargetAnswers> = { ages: ["20"], item: "cafe-coffee", it
 afterEach(() => { window.sessionStorage.clear(); });
 
 describe("창업자 경로 — 끝에서 끝까지", { timeout: 30000 }, () => {
-  it("분야 → 손님 → 시간 → 파는 것 → 상권 종류 → 맞춤 상권 → Platform. 로그인을 묻지 않고, 답한 것만 서버에 보낸다", async () => {
+  it("분야 → 손님 → 시간 → 파는 것 → 가격대 → 상권 종류 → 맞춤 상권 → Platform. 로그인을 묻지 않고, 답한 것만 서버에 보낸다", async () => {
     const api = stub();
     window.history.replaceState(null, "", "/#/start");
     render(<FlowApp token={null} />);
@@ -109,13 +117,18 @@ describe("창업자 경로 — 끝에서 끝까지", { timeout: 30000 }, () => {
     // 1층에 몰린 품목이라 「지나가다 들러요」가 골라져 있고, 근거(가게 수 · 1층 비중)를 같이 말한다
     expect(checked(screen.getByRole("radio", { name: /지나가다 들러요/ }))).toBe(true);
     expect(screen.getByText(/서울 상권 81곳에 커피·음료는 5,120곳 있어요. 층이 적힌 가게의 78%가 1층이에요./)).toBeTruthy();
+    expect(cta().textContent).toBe("다음");
+    fireEvent.click(cta());
+
+    await title("손님이 한 번에 얼마쯤 낼까요?");
+    fireEvent.click(await screen.findByRole("radio", { name: /^6,500~8,000원/ }));
     fireEvent.click(cta());
 
     await title("고른 조건과 닮은 상권 종류예요");
     expect(checkedNames("상권 종류")).toEqual(["T6 종류", "T5 종류", "T9 종류"]);
     expect(cta().textContent).toBe("고른 종류 3가지에서 상권 보기");
     expect(lastBody(api)).toEqual({ ages: ["20", "30"], gender: "female", open_hour: 11, close_hour: 22, peaks: ["17_21"],
-      item: "cafe-coffee", visit: "passing", item_order: "many" });
+      item: "cafe-coffee", visit: "passing", item_order: "many", pay_min: 6500, pay_max: 8000 });
     fireEvent.click(cta());
 
     await title("어느 상권부터 살펴볼까요?");
@@ -134,7 +147,7 @@ describe("창업자 경로 — 끝에서 끝까지", { timeout: 30000 }, () => {
 
   it("질문 화면은 제목 하나 · 물음표 · 강한 버튼 하나다(설계서 F-02) — 뒤로는 앞 질문이다", async () => {
     stub();
-    const before: Record<string, string> = { "/customer": "#/start", "/hours": "#/customer", "/product": "#/hours", "/matched": "#/district-types" };
+    const before: Record<string, string> = { "/customer": "#/start", "/hours": "#/customer", "/product": "#/hours", "/price": "#/product", "/matched": "#/district-types" };
     for (const [path, prev] of Object.entries(before)) {
       const { unmount } = openAt(path, ANSWERED);
       await waitFor(() => expect(h1().textContent).toMatch(/\?$/));
@@ -150,7 +163,7 @@ describe("창업자 경로 — 끝에서 끝까지", { timeout: 30000 }, () => {
     // 테스트 준비(setup.ts)가 주소를 비우며 낸 신호가 늦게 온다. 그 신호가 화면을 살려 결함을 가리지 않게 먼저 흘려보낸다
     await new Promise((r) => setTimeout(r, 0));
     const first = "어떤 분야로 창업하세요?";
-    for (const [path, want] of [["/customer", first], ["/hours", first], ["/product", first], ["/district-types", first], ["/matched", first],
+    for (const [path, want] of [["/customer", first], ["/hours", first], ["/product", first], ["/price", first], ["/district-types", first], ["/matched", first],
       ["/industry", first], ["/rent-cap", "어느 상권을 볼까요?"]]) {
       const { unmount } = openAt(path, {}, { industryKey: null });
       await title(want);
@@ -223,7 +236,8 @@ describe("손님 · 시간", () => {
   });
 
   it("비워 두고 넘어가면 그 조건은 보내지 않는다 — 기본값을 지어내지 않는다", () => {
-    expect(matchBody(emptyTarget())).toEqual({ ages: [], gender: null, open_hour: null, close_hour: null, peaks: [], item: null, visit: null, item_order: "many" });
+    expect(matchBody(emptyTarget())).toEqual({ ages: [], gender: null, open_hour: null, close_hour: null, peaks: [], item: null, visit: null, item_order: "many",
+      pay_min: null, pay_max: null });
     // 직접 적은 품목은 셀 수 있는 가게가 없다 — 서버에 보내지 않는다
     expect(matchBody({ ...emptyTarget(), item: "other", itemLabel: "수제 향초" }).item).toBeNull();
   });
@@ -324,6 +338,126 @@ describe("파는 것", () => {
     expect(cta().textContent).toBe("종류를 골라 주세요");
     fireEvent.click(button("뒤로"));      // 흐름 안에서 연 화면이라 브라우저 뒤로가기다(늦게 온다)
     await waitFor(() => expect(window.location.hash).toBe("#/hours"));
+  });
+});
+
+describe("가격대(2026-12-23)", () => {
+  const PRICED: Partial<TargetAnswers> = { ...ANSWERED, pay: { min: 6500, max: 8000 } };
+
+  it("칸마다 상권 수를 보이고, 무엇의 금액인지 말한다. 안 고르면 「아직 모르겠어요」다 — 막지 않는다", async () => {
+    stub();
+    openAt("/price", ANSWERED);
+    const unknown = await screen.findByRole("radio", { name: /아직 모르겠어요/ });
+    expect(screen.getAllByRole("radio").map((el) => el.textContent)).toEqual(["6,500원 미만상권 16곳", "6,500~8,000원상권 24곳", "8,000~9,500원상권 22곳",
+      "9,500원 이상상권 19곳", "아직 모르겠어요이 조건은 빼고 찾아요"]);
+    expect(checked(unknown)).toBe(true);
+    expect(cta().disabled).toBe(false);
+    expect(screen.getByText("카드로 한 번 결제하는 금액이에요. 여럿이 함께 내면 합친 금액이에요.")).toBeTruthy();
+    expect(screen.getByText(/상권별 「커피·음료」 매출을 결제 건수로 나눈 값\(최근 네 분기\)과 견줘요. 오른쪽은 이 값이 그 가격대에 드는 상권 수예요\(모두 81곳\)/).textContent)
+      .not.toContain("다른 가게도 섞여");
+    fireEvent.click(screen.getByRole("radio", { name: /^9,500원 이상/ }));
+    expect(saved().target.pay).toEqual({ min: 9500, max: null });
+    fireEvent.click(unknown);
+    expect(saved().target.pay).toBeNull();
+  });
+
+  it("가격대를 바꾸면 앞의 답으로 고른 종류와 후보를 비운다. 같은 가격대를 다시 누르면 그대로다", async () => {
+    stub();
+    openAt("/price", { ...PRICED, types: ["T6"], picks: [{ id: "t6-1", name: "T6 상권1" }] });
+    fireEvent.click(await screen.findByRole("radio", { name: /^6,500~8,000원/ }));
+    expect(saved().target).toMatchObject({ types: ["T6"], picks: [{ id: "t6-1" }] });
+    fireEvent.click(screen.getByRole("radio", { name: /^9,500원 이상/ }));
+    expect(saved().target).toMatchObject({ pay: { min: 9500, max: null }, types: null, picks: [] });
+  });
+
+  it("더 넓은 업종으로 견주는 품목은 그 업종에서 차지하는 몫을 말한다 — 그 품목만의 금액으로 읽히지 않게", async () => {
+    stub();
+    openAt("/price", { item: "cafe-bakery", itemLabel: "빵·베이커리" });
+    expect(await screen.findByText(/서울시의 「제과점」 업종에는 다른 가게도 섞여 있어요. 빵·베이커리는 그중 66%예요/)).toBeTruthy();
+  });
+
+  it("견줄 자료가 없는 품목에는 묻지 않는다 — 파는 것 다음이 상권 종류고, 주소로 열어도 지나간다", async () => {
+    stub();
+    openAt("/product", { item: "cafe-icecream", itemLabel: "아이스크림·빙수", visit: "passing" });
+    await screen.findByRole("radio", { name: /아이스크림·빙수/ });
+    expect(cta().textContent).toBe("상권 종류 보기");
+    fireEvent.click(cta());
+    expect(window.location.hash).toBe("#/district-types");
+    await screen.findByRole("list", { name: "상권 종류" });
+    expect(screen.queryByRole("button", { name: /^가격대 바꾸기/ })).toBeNull();
+    cleanup();
+    openAt("/price", { item: "cafe-icecream", itemLabel: "아이스크림·빙수", visit: "passing" });
+    await title("고른 조건과 닮은 상권 종류예요");
+    cleanup();
+    openAt("/price");
+    await title("무엇을 파세요?");
+  });
+
+  it("품목 목록을 받는 동안 눌러도 가격대를 건너뛰지 않는다 — 물을 것이 없는 품목이면 그 화면이 지나간다", async () => {
+    for (const [item, next] of [["cafe-coffee", "손님이 한 번에 얼마쯤 낼까요?"], ["cafe-icecream", "고른 조건과 닮은 상권 종류예요"]]) {
+      let arrive = (_: FounderItems) => {};
+      stub([{ match: /\/founder\/items$/, body: () => new Promise<FounderItems>((r) => { arrive = r; }) }]);
+      openAt("/product", { ...ANSWERED, item });
+      await title("무엇을 파세요?");
+      expect(cta().textContent).toBe("다음");
+      fireEvent.click(cta());
+      expect(window.location.hash).toBe("#/price");
+      arrive(ITEMS);
+      await title(next);
+      if (item === "cafe-coffee") await screen.findByRole("radio", { name: /^9,500원 이상/ });
+      cleanup();
+    }
+  });
+
+  it("품목을 바꾸면 비운다 — 선택지가 품목마다 다르다. 같은 품목을 다시 누르면 그대로다", async () => {
+    stub();
+    openAt("/product", PRICED);
+    fireEvent.click(await screen.findByRole("radio", { name: /커피·음료/ }));
+    expect(saved().target.pay).toEqual(PRICED.pay);
+    fireEvent.click(screen.getByRole("radio", { name: /빵·베이커리/ }));
+    expect(saved().target).toMatchObject({ item: "cafe-bakery", pay: null });
+  });
+
+  it("종류는 고른 가격대에 든 상권의 비율로, 상권은 금액과 「고른 가격대 안」 · 가까운 순으로 견준다", async () => {
+    stub();
+    openAt("/district-types", PRICED);
+    const row = await screen.findByRole("checkbox", { name: "T6 종류" });
+    expect(row.textContent).toContain("고른 가격대인 상권50.0%평균 29.6%");
+    expect(row.textContent).not.toContain("원");
+    fireEvent.click(button("가격대 바꾸기: 한 번에 6,500~8,000원"));
+    expect(window.location.hash).toBe("#/price");
+    expect(checked(await screen.findByRole("radio", { name: /^6,500~8,000원/ }))).toBe(true);
+    cleanup();
+    openAt("/matched", { ...PRICED, types: ["T6", "T5"] });
+    const inside = await screen.findByRole("checkbox", { name: "T6 상권1" });
+    fireEvent.click(button("6곳 모두 보기"));
+    const fit = (el: HTMLElement) => [...el.querySelectorAll(".fl-fit")].find((x) => x.textContent!.startsWith("커피·음료 건당 결제액"))!;
+    expect(fit(inside).textContent).toBe("커피·음료 건당 결제액7,500원고른 가격대 안");
+    expect(fit(inside).className).toContain("is-near");
+    // 위쪽 경계(8,000원)는 다음 칸의 시작이다 — 서울 평균(8,100원)보다 낮아도 고른 가격대가 아니다
+    expect(fit(check("T5 상권4")).textContent).toBe("커피·음료 건당 결제액8,000원81곳 중 가까운 순 6번째");
+    expect(fit(check("T5 상권4")).className).not.toContain("is-near");
+  });
+
+  it("이 질문이 생기기 전에 답한 사람에게도 그 질문으로 가는 길이 보인다 — 뒤로도 그 질문이다", async () => {
+    stub();
+    openAt("/district-types", ANSWERED);
+    fireEvent.click(await screen.findByRole("button", { name: "가격대 바꾸기: 가격대는 안 정했어요" }));
+    expect(window.location.hash).toBe("#/price");
+    for (const [item, prev] of [["cafe-coffee", "#/price"], ["cafe-icecream", "#/product"]]) {
+      cleanup();
+      openAt("/district-types", { ...ANSWERED, item });
+      await screen.findByRole("list", { name: "상권 종류" });
+      fireEvent.click(button("뒤로"));
+      expect(window.location.hash).toBe(prev);
+    }
+  });
+
+  it("가격대 목록을 못 받아도 막지 않는다", async () => {
+    stub([{ match: /\/founder\/items$/, status: 500 }]);
+    openAt("/price", ANSWERED);
+    await screen.findByRole("heading", { name: "가격대 목록을 불러오지 못했어요" });
+    expect(cta().disabled).toBe(false);
   });
 });
 
@@ -535,23 +669,28 @@ describe("맞춤 상권", () => {
 
 describe("답을 말로 옮기기 · 저장", () => {
   it("비운 답은 비웠다고 말한다", () => {
-    expect(answerTexts(emptyTarget())).toEqual({ who: "손님은 안 정했어요", when: "시간은 안 정했어요", what: "파는 것은 안 정했어요" });
-    expect(answerTexts({ ...emptyTarget(), ages: ["20", "30", "60"], gender: "female", open: 18, close: 2, peaks: ["17_21", "21_24"], itemLabel: "호프·맥주", visit: "destination" }))
-      .toEqual({ who: "20·30대·60대 이상 · 여성", when: "오후 6시~새벽 2시 · 저녁·밤에 바빠요", what: "호프·맥주 · 일부러 찾아와요" });
+    expect(answerTexts(emptyTarget())).toEqual({ who: "손님은 안 정했어요", when: "시간은 안 정했어요", what: "파는 것은 안 정했어요", pay: "가격대는 안 정했어요" });
+    expect(answerTexts({ ...emptyTarget(), ages: ["20", "30", "60"], gender: "female", open: 18, close: 2, peaks: ["17_21", "21_24"], itemLabel: "호프·맥주", visit: "destination", pay: { min: 43000, max: 53000 } }))
+      .toEqual({ who: "20·30대·60대 이상 · 여성", when: "오후 6시~새벽 2시 · 저녁·밤에 바빠요", what: "호프·맥주 · 일부러 찾아와요", pay: "한 번에 43,000~53,000원" });
+    expect([payText({ min: null, max: 6500 }), payText({ min: 9500, max: null })]).toEqual(["6,500원 미만", "9,500원 이상"]);
   });
 
   it("평균이 1%도 안 되는 비중은 한 자리 더 보인다", () => {
-    const c: MatchCondition = { key: "item", label: "", unit: "pct", want: "high", mean: 0.34, splits_types: true };
+    const c: MatchCondition = { key: "item", label: "", unit: "pct", want: "high", mean: 0.34, splits_types: true, band: null, near_pct: null };
     expect([fitText(c, 0.32), fitText({ ...c, mean: 12 }, 12.34), fitText({ ...c, unit: "ratio", mean: 1 }, 1.27)]).toEqual(["0.32%", "12.3%", "1.3배"]);
   });
 
   it("저장값이 깨졌으면 그 칸만 비운다", () => {
     window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", target: {
-      ages: ["20", "70", 30], gender: "x", open: 25, close: 9, peaks: ["17_21", "21_24", "06_11"], item: "cafe-coffee", itemOrder: "none", types: "T1",
+      ages: ["20", "70", 30], gender: "x", open: 25, close: 9, peaks: ["17_21", "21_24", "06_11"], item: "cafe-coffee", itemOrder: "none", types: "T1", pay: { min: 8000, max: 6500 },
       picks: [{ id: "a", name: "가" }, { id: "b" }, null, { id: "c", name: "다", extra: 1 }, { id: "d", name: "라" }, { id: "e", name: "마" }],
     } }));
     expect(loadFlow().target).toEqual({ ages: ["20"], gender: null, open: null, close: 9, peaks: ["06_11", "17_21"], item: "cafe-coffee", itemLabel: null,
-      visit: null, itemOrder: "many", types: null, picks: [{ id: "a", name: "가" }, { id: "c", name: "다" }, { id: "d", name: "라" }] });
+      visit: null, pay: null, itemOrder: "many", types: null, picks: [{ id: "a", name: "가" }, { id: "c", name: "다" }, { id: "d", name: "라" }] });
+    const payOf = (pay: unknown) => { window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, target: { pay } })); return loadFlow().target.pay; };
+    // 마지막 값은 서버가 받는 1억 원을 넘는다 — 보내면 거절당한다
+    expect([{ min: 6500, max: 8000 }, { max: 6500 }, { min: 9500, max: "x" }, { min: 0 }, {}, "6500", null, { min: 100_000_001 }].map(payOf))
+      .toEqual([{ min: 6500, max: 8000 }, { min: null, max: 6500 }, { min: 9500, max: null }, null, null, null, null, null]);
     // 12-22 이전 저장값에는 이 칸이 없다
     window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe" }));
     expect(loadFlow().target).toEqual(emptyTarget());

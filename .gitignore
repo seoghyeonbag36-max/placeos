@@ -146,6 +146,9 @@ apps/frontend/tsconfig.tsbuildinfo
 # 예외: 창업 품목별 가게 수(~128KB · 서울 81곳, 2026-12-22) — services/district_match 가 디스크에서 읽는다.
 # 빠지면 배포에서 창업자 경로의 「무엇을 파나요」부터 500 이다. 재생성: data.pipelines.build_founder_items
 !data/gold/platform_founder_items.json
+# 예외: 업종별 건당 결제액(~40KB · 서울 81곳, 2026-12-23) — 같은 경로의 「한 번에 얼마쯤」이 읽는다. 빠지면 품목 목록부터 500 이다.
+# 원천이 bronze(278MB)라 배포에서 다시 만들 수 없다. 재생성: data.pipelines.build_founder_pay
+!data/gold/platform_founder_pay.json
 !data/gold/platform_store_brands.json
 !data/gold/platform_industry_colocation.json
 !data/gold/platform_rone_history.json

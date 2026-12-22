@@ -126,6 +126,10 @@ describe("고양·파주 전용 범위 — 주소로 연다", () => {
     expect(text).toContain(`고양·파주 ${LANDING_HUBS_GOYANG_PAJU}개 상권`);
     expect(text).toContain("고양·파주만 제공");
     expect(text).not.toContain("서울 81개 상권");
+    // 「이용 방법」 첫 단계 — 이 범위는 업종 다음이 바로 상권이라, 묻지 않는 손님 · 영업 시간을 예고하지 않는다(12-23)
+    const first = screen.getByRole("list", { name: /네 단계면/ }).firstElementChild!.textContent;
+    expect(first).toContain("업종을 정합니다");
+    expect(first).not.toMatch(/손님|시간|예산/);
     const links = screen.getAllByRole("link", { name: "서울 상권 보기" });
     expect(links.length).toBeGreaterThan(0);
     expect(links[0].getAttribute("href")).toBe("/?region=seoul");

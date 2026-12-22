@@ -57,7 +57,7 @@ export const emptySpaceBrowse = (): SpaceBrowse => ({ first: false, confirmed: f
  *  자리 id(`vfu-{지번}-{층}`)에는 건물 id 가 없다 — 한 지번에 건물이 여럿일 수 있어서다. 그래서 고르는 순간 같이 적는다. */
 export interface SpaceAt { buildingId: string | null; name: string; lat: number; lng: number }
 
-/** 창업자 경로(2026-12-22)의 답 — 손님 · 시간 · 파는 것과, 그 답으로 고른 상권 종류 · 상권. 빈 답은 조건에서 뺀다 */
+/** 창업자 경로(2026-12-22)의 답 — 손님 · 시간 · 파는 것 · 가격대와, 그 답으로 고른 상권 종류 · 상권. 빈 답은 조건에서 뺀다 */
 export interface TargetAnswers {
   ages: AgeBand[];
   gender: "female" | "male" | null;
@@ -71,6 +71,8 @@ export interface TargetAnswers {
   /** 고른 품목 이름 또는 직접 적은 말 */
   itemLabel: string | null;
   visit: Visit | null;
+  /** 손님이 한 번에 내는 금액(원 · min 이상 max 미만). null = 안 정했다. 선택지가 품목마다 달라서 품목을 바꾸면 비운다 */
+  pay: { min: number | null; max: number | null } | null;
   /** 같은 가게의 비중이 높은 곳부터 · 낮은 곳부터 */
   itemOrder: "many" | "few";
   /** 고른 상권 종류(T1~T10). null = 아직 손대지 않았다(닮은 순서 위의 셋을 골라 둔 것으로 본다) */
@@ -125,7 +127,7 @@ const AGES: readonly AgeBand[] = ["10", "20", "30", "40", "50", "60"];
 const TIME_BANDS: readonly TimeBand[] = ["00_06", "06_11", "11_14", "14_17", "17_21", "21_24"];
 
 export const emptyTarget = (): TargetAnswers => ({
-  ages: [], gender: null, open: null, close: null, peaks: [], item: null, itemLabel: null, visit: null, itemOrder: "many", types: null, picks: [],
+  ages: [], gender: null, open: null, close: null, peaks: [], item: null, itemLabel: null, visit: null, pay: null, itemOrder: "many", types: null, picks: [],
 });
 
 export const emptyFlow = (): FlowState => ({
@@ -146,6 +148,12 @@ const parseAt = (v: unknown): SpaceAt | null => {
 };
 
 const hour = (v: unknown): number | null => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 23 ? (v as number) : null);
+/** 서버가 받는 범위(1원 ~ 1억 원 · schemas/founder `Won`) 밖이면 버린다 — 그대로 보내면 거절당해 상권 종류를 볼 수 없다 */
+const won = (v: unknown): number | null => (Number.isInteger(v) && (v as number) > 0 && (v as number) <= 100_000_000 ? (v as number) : null);
+function parsePay(raw: Partial<NonNullable<TargetAnswers["pay"]>> | null | undefined): TargetAnswers["pay"] {
+  const min = won(raw?.min), max = won(raw?.max);
+  return (min ?? 0) < (max ?? Infinity) && (min ?? max) != null ? { min, max } : null;
+}
 function parseTarget(raw: unknown): TargetAnswers {
   const v = (raw ?? {}) as Partial<TargetAnswers>;
   const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
@@ -156,6 +164,7 @@ function parseTarget(raw: unknown): TargetAnswers {
     peaks: TIME_BANDS.filter((b) => list(v.peaks).includes(b)).slice(0, 2),
     item: str(v.item), itemLabel: str(v.itemLabel),
     visit: v.visit === "passing" || v.visit === "destination" ? v.visit : null,
+    pay: parsePay(v.pay),
     itemOrder: v.itemOrder === "few" ? "few" : "many",
     types: Array.isArray(v.types) ? v.types.filter((t) => str(t)) : null,
     picks: (list(v.picks) as TargetAnswers["picks"]).filter((p) => str(p?.id) && str(p?.name)).map(({ id, name }) => ({ id, name })).slice(0, COMPARE_MAX),
@@ -253,7 +262,7 @@ export function setIndustry(s: FlowState, industryKey: string, customIndustry: s
   return s.goal === "start" && s.startupOrder === "region" ? { ...next, districtId: s.districtId } : next;
 }
 
-/** 손님 · 시간 · 파는 것. 답이 바뀌면 그 답으로 고른 종류 · 후보를 비운다. 보던 상권과 그 뒤(자리 · 비용)는 그 상권이 후보였을 때만 비운다 —
+/** 손님 · 시간 · 파는 것 · 가격대. 답이 바뀌면 그 답으로 고른 종류 · 후보를 비운다. 보던 상권과 그 뒤(자리 · 비용)는 그 상권이 후보였을 때만 비운다 —
  *  이 질문들이 생기기 전에, 또는 직접 고른 상권은 이 답에서 나온 것이 아니다 */
 export function setTarget(s: FlowState, patch: Partial<TargetAnswers>): FlowState {
   const target = { ...s.target, ...patch };

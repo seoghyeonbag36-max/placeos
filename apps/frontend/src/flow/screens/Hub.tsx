@@ -267,7 +267,7 @@ const openVisitorFeedback = () => window.dispatchEvent(new Event(OPEN_VISITOR_FE
 
 /** 흐름 주소 → 단계 */
 function stageOf(path: string): string | null {
-  if (/^\/(start|customer|hours|product|district-types|matched|industry|home-district|districts|industries|pivot-next|district-search|district\/|compare\/)/.test(path)) return "platform";
+  if (/^\/(start|customer|hours|product|price|district-types|matched|industry|home-district|districts|industries|pivot-next|district-search|district\/|compare\/)/.test(path)) return "platform";
   if (/^\/(rent-cap|spaces|space\/)/.test(path)) return "page";
   if (/^\/(premium|payback|budget|contract|fitout|budget-check)/.test(path)) return "posting";
   return null;

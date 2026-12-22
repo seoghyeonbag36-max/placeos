@@ -1,6 +1,6 @@
 /**
  * 창업자 경로(2026-12-22)의 답 — 화면에 쓰는 말과 서버에 보내는 모양.
- * 손님 · 시간 · 파는 것 → 상권 종류(T1~T10) → 맞춤 상권 → docs/decision-founder-path-2026-12-22.md
+ * 손님 · 시간 · 파는 것 · 가격대 → 상권 종류(T1~T10) → 맞춤 상권 → docs/decision-founder-path-2026-12-22.md
  */
 import type { AgeBand, DistrictMatchBody, MatchCondition, TimeBand, Visit } from "@/lib/api";
 import type { TargetAnswers } from "./state";
@@ -43,11 +43,16 @@ export function isOpenIn(open: number | null, close: number | null, band: { from
 
 export const matchBody = (t: TargetAnswers): DistrictMatchBody => ({
   ages: t.ages, gender: t.gender, open_hour: t.open, close_hour: t.close, peaks: t.peaks,
-  item: t.item === "other" ? null : t.item, visit: t.visit, item_order: t.itemOrder,
+  item: t.item === "other" ? null : t.item, visit: t.visit, item_order: t.itemOrder, pay_min: t.pay?.min ?? null, pay_max: t.pay?.max ?? null,
 });
 
+const won = (n: number) => Math.round(n).toLocaleString("ko-KR");
+/** 「6,500원 미만」 · 「6,500~8,000원」 · 「9,500원 이상」 */
+export const payText = ({ min, max }: NonNullable<TargetAnswers["pay"]>): string =>
+  min == null ? `${won(max!)}원 미만` : max == null ? `${won(min)}원 이상` : `${won(min)}~${won(max)}원`;
+
 /** 고른 답 한 줄씩 — 상권 종류 화면이 보여 주고, 누르면 그 질문으로 돌아간다 */
-export function answerTexts(t: TargetAnswers): { who: string; when: string; what: string } {
+export function answerTexts(t: TargetAnswers): { who: string; when: string; what: string; pay: string } {
   const young = t.ages.filter((a) => a !== "60");
   const ages = t.ages.length === AGE_OPTIONS.length ? "모든 나이"
     : [young.length ? `${young.join("·")}대` : "", t.ages.includes("60") ? "60대 이상" : ""].filter(Boolean).join("·");
@@ -59,14 +64,29 @@ export function answerTexts(t: TargetAnswers): { who: string; when: string; what
     who: [ages, gender].filter(Boolean).join(" · ") || "손님은 안 정했어요",
     when: [hours, busy && `${busy}에 바빠요`].filter(Boolean).join(" · ") || "시간은 안 정했어요",
     what: [t.itemLabel, t.visit ? VISIT_TITLE[t.visit] : ""].filter(Boolean).join(" · ") || "파는 것은 안 정했어요",
+    pay: t.pay ? `한 번에 ${payText(t.pay)}` : "가격대는 안 정했어요",
   };
 }
 
-/** 35.49 → 「35.5%」 · 1.27 → 「1.3배」. 평균이 1% 도 안 되는 비중은 한 자리 더 보인다(0.32% 와 0.36% 가 같아 보이지 않게) */
+/** 35.49 → 「35.5%」 · 1.27 → 「1.3배」 · 7900 → 「7,900원」. 평균이 1% 도 안 되는 비중은 한 자리 더 보인다(0.32% 와 0.36% 가 같아 보이지 않게) */
 export function fitText(c: MatchCondition, value: number): string {
+  if (c.unit === "won") return `${won(value)}원`;
   const digits = c.unit === "pct" && c.mean < 1 ? 2 : 1;
   return `${value.toFixed(digits)}${c.unit === "pct" ? "%" : "배"}`;
 }
 
-/** 서울 평균보다 고른 쪽에 가까운가 */
-export const isNear = (c: MatchCondition, value: number): boolean => (c.want === "low" ? value < c.mean : value > c.mean);
+/** 서울 평균보다 고른 쪽에 가까운가 — 가격대는 고른 범위에 드나 */
+export function isNear(c: MatchCondition, value: number): boolean {
+  if (c.band) return value >= (c.band[0] ?? 0) && value < (c.band[1] ?? Infinity);
+  return c.want === "low" ? value < c.mean : value > c.mean;
+}
+
+/** 상권의 등수 한 마디. 고른 가격대에 든 상권은 모두 1등이라 등수 대신 그렇게 말한다 */
+export function rankText(c: MatchCondition, value: number, rank: number, n: number): string {
+  if (c.band && isNear(c, value)) return "고른 가격대 안";
+  return `${n}곳 중 ${{ high: "", low: "낮은 순 ", near: "가까운 순 " }[c.want]}${rank}번째`;
+}
+
+/** 종류를 견줄 때의 조건. 가격대는 금액 평균이 아니라 고른 가격대에 든 상권의 비율로 본다(까닭은 services/district_match) */
+export const typeCondition = (c: MatchCondition): MatchCondition =>
+  (c.near_pct == null ? c : { ...c, label: "고른 가격대인 상권", unit: "pct", want: "high", mean: c.near_pct, band: null });
