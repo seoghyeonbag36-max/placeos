@@ -997,6 +997,45 @@ export interface IndustryOption {
 
 export const listIndustries = () => getJSON<{ industries: IndustryOption[] }>("/ai/industries");
 
+/* ===== 창업자 조건 → 상권 종류 → 맞춤 상권(2026-12-22) — GET /founder/items · POST /founder/district-match ===== */
+
+export type AgeBand = "10" | "20" | "30" | "40" | "50" | "60";
+export type TimeBand = "00_06" | "06_11" | "11_14" | "14_17" | "17_21" | "21_24";
+/** 손님이 어떻게 오나 — 지나가다(유동인구를 본다) · 일부러(보지 않는다) */
+export type Visit = "passing" | "destination";
+export interface FounderItem {
+  key: string; industry: string; label: string; hint: string;
+  stores: number; floor_known: number; first_floor_share: number | null;
+  /** 미리 고른 답 — 1층에 몰린 품목이면 passing. 검증한 값이 아니라 첫 값이다(창업자가 바꾼다) */
+  visit: Visit;
+  /** false = 가게가 적어 상권 순서에는 쓰지 않는다(개수만 보인다) */
+  ranked: boolean;
+}
+export interface FounderItems { items: FounderItem[]; n: number; as_of: string[]; note: string; source: string }
+export const getFounderItems = () => getJSON<FounderItems>("/founder/items");
+
+/** 빈 칸(빈 배열 · null)은 조건에서 빠진다 */
+export interface DistrictMatchBody {
+  ages: AgeBand[]; gender: "female" | "male" | null; open_hour: number | null; close_hour: number | null;
+  peaks: TimeBand[]; item: string | null; visit: Visit | null; item_order: "many" | "few";
+}
+export interface MatchCondition {
+  key: string; label: string; unit: "pct" | "ratio"; want: "high" | "low"; mean: number;
+  /** false = 상권 종류끼리 차이가 거의 없어 종류 순서에는 쓰지 않았다(상권 순서에는 쓴다) */
+  splits_types: boolean;
+}
+export interface MatchType { code: string; name: string; values: Record<string, number>; district_ids: string[] }
+export interface MatchDistrict {
+  id: string; name: string; gu: string; type_code: string; type_name: string; type_is_manual: boolean;
+  values: Record<string, number>; ranks: Record<string, number>;
+  item_stores: number | null; rent_1f_per_pyeong: number | null; rent_shared: boolean;
+}
+/** ⚠ 순서는 「고른 조건과 닮은 정도」다 — 매출·생존이 아니고, 합친 점수는 응답에 없다(조건마다의 값·평균·등수만) */
+export interface DistrictMatch {
+  n: number; conditions: MatchCondition[]; types: MatchType[]; districts: MatchDistrict[]; note: string; source: string;
+}
+export const matchDistricts = (body: DistrictMatchBody) => postJSON<DistrictMatch>("/founder/district-match", body);
+
 /** 입점 점검 — 「이 층에 내 업종이 들어갈 수 있나」(2026-11-15 · services/use_check).
  *  대장 용도코드(별표1 호) × 필지 용도지역 × 토지이음 행위제한. **허가 판정이 아니다** — `permission` 은 늘 null. */
 export type UseCheckStatus = "ledger_ok" | "needs_check" | "use_change_needed" | "zoning_prohibited" | "missing_inputs";

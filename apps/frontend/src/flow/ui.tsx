@@ -123,8 +123,8 @@ export interface Choice<T extends string> {
 /** 라디오 묶음. 화살표로 옮기고 Enter·Space·클릭으로 고른다. 고르면 `onChoose` — 화면이 다음으로 보낸다 */
 export function ChoiceList<T extends string>({ label, options, value, onChoose, tiles }: {
   label: string; options: Choice<T>[]; value: T | null | undefined; onChoose: (v: T) => void;
-  /** 업종처럼 짧은 선택지가 많으면 타일(3열) */
-  tiles?: boolean;
+  /** 업종처럼 짧은 선택지가 많으면 타일(3열) · 한 낱말짜리면 낮은 타일("short") */
+  tiles?: boolean | "short";
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const enabled = options.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0);
@@ -141,7 +141,7 @@ export function ChoiceList<T extends string>({ label, options, value, onChoose, 
     if (step) { e.preventDefault(); move(i, step); }
   };
   return (
-    <div role="radiogroup" aria-label={label} className={tiles ? "fl-tiles" : "fl-choices"}>
+    <div role="radiogroup" aria-label={label} className={tiles ? "fl-tiles" + (tiles === "short" ? " is-short" : "") : "fl-choices"}>
       {options.map((o, i) => (
         <button key={o.value} ref={(el) => { refs.current[i] = el; }} type="button" role="radio"
           aria-checked={o.value === value} disabled={o.disabled} tabIndex={i === focusable ? 0 : -1}
@@ -154,6 +154,28 @@ export function ChoiceList<T extends string>({ label, options, value, onChoose, 
           {o.aside != null && <span className="fl-choice-aside">{o.aside}</span>}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** 여러 개 고르는 낮은 타일 — 누르면 담고 뺀다(다음 화면으로 가지 않는다) */
+export function CheckTiles<T extends string>({ label, options, value, onChange }: {
+  label: string; options: { value: T; title: string; desc?: string; disabled?: boolean }[]; value: T[]; onChange: (next: T[]) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="fl-tiles is-short">
+      {options.map((o) => {
+        const on = value.includes(o.value);
+        return (
+          <button key={o.value} type="button" role="checkbox" aria-checked={on} disabled={o.disabled} className={"fl-tile" + (on ? " is-on" : "")}
+            onClick={() => onChange(on ? value.filter((v) => v !== o.value) : [...value, o.value])}>
+            <span className="fl-choice-main">
+              <span className="fl-choice-title">{o.title}</span>
+              {o.desc && <span className="fl-choice-desc">{o.desc}</span>}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

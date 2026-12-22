@@ -1,49 +1,70 @@
 /**
- * ① 상권 찾기(PLATFORM) — 화면설계서 5판 §5-1: Q1 목적 · Q2 업종 · Q2-1 직접 적기 · Q3 지금 상권 ·
+ * ① 상권 찾기(PLATFORM) — 2026-12-22 부터 창업자의 첫 질문은 **분야**다(Start → 손님 · 시간 · 파는 것 → 상권 종류 → 맞춤 상권은 screens/Match).
+ * 화면설계서 5판 §5-1: Q2 업종(바꾸기 · 옮기기 · 상권부터 고르기) · Q2-1 직접 적기 · Q3 지금 상권 ·
  * R1 상권 순위(+ 비교 모드 → R1-c 상권 나란히 보기 · screens/Compare) · R1-p 업종 순위(바꾸기) · Q-p 무엇부터 ·
  * Q4 상권 직접 고르기 · R2 상권 소개.
  */
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { BusinessGoal } from "@/lib/businessProfile";
-import { CORRIDOR_ID, type DistrictSummary, type IndustryFitRow } from "@/lib/api";
+import { CORRIDOR_ID, type DistrictSummary, type IndustryFitRow, type IndustryOption } from "@/lib/api";
 import { COMPARE_MAX } from "@/lib/districtCompare";
 import { fitGroups, rankText } from "@/lib/fitGroups";
 import { groupName, groupOf, siteRankGroups } from "@/lib/districtMapModel";
-import { SITE_DEFAULT_REGION, SITE_LABEL, SITE_SCOPE_KEY, showsCrossRegion } from "@/lib/siteScope";
+import { SITE_DEFAULT_REGION, SITE_LABEL, SITE_SCOPE_KEY, showsCrossRegion, showsDistrictTypes } from "@/lib/siteScope";
 import { distinctDistrictColors } from "@/lib/districtColors";
 import { DistrictMap } from "../DistrictMap";
 import { useFlow } from "../context";
 import { httpStatus, useFlowData, useLoad } from "../data";
 import { eun, iga, ro } from "../format";
 import { comparePath, corridorPath, explorePath, go, replace } from "../route";
-import { setDistrict, setGoal, setHomeDistrict, setIndustry, setStartupOrder, setStartupDistrict } from "../state";
+import { setDistrict, setFieldFirst, setGoal, setHomeDistrict, setIndustry, setRegionFirst, setStartupDistrict } from "../state";
 import {
   Badge, BottomCTA, ChoiceList, CloseButton, Details, FlowScreen, IconChevron, LoadError, ResultView, Row, RowList, Sheet,
   SkeletonRows, TextButton, WarnLine,
 } from "../ui";
 import {
-  GOAL_LABEL, districtById, hasRanking, industryOf, matches, useDistrictName, useDistricts,
+  GOAL_LABEL, PPPP_STEPS, districtById, hasRanking, industryOf, matches, useDistrictName, useDistricts,
   useIndustries, useNeed,
 } from "./common";
 import IndustryIcon from "@/components/IndustryIcons";
 import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 
-/* ── Q1 목적 ─────────────────────────────────────────────────────────────── */
+/* ── 분야 — 창업자의 첫 질문 ─────────────────────────────────────────────── */
 
-const GOALS: { value: BusinessGoal; title: string; desc: string }[] = [
-  { value: "start", title: "새 가게를 열어요", desc: "지역이나 업종부터 내 가게에 맞는 상권을 찾아요" },
-  { value: "pivot", title: "지금 가게 업종을 바꿔요", desc: "자리는 그대로, 무엇으로 바꿀지 고민이에요" },
-  { value: "move", title: "하던 장사를 다른 동네로 옮겨요", desc: "같은 업종으로 옮길 상권을 찾고 있어요" },
+/** 업종 타일 — 이름 위에 그림. 끝에 「기타 · 직접 적기」 */
+const industryTiles = (list: IndustryOption[], desc?: (o: IndustryOption) => string | undefined) => [
+  ...list.map((o) => ({ value: o.key, title: <><span className="fl-tile-icon"><IndustryIcon industryKey={o.key} /></span>{o.label}</>, desc: desc?.(o) })),
+  { value: "other", title: <><span className="fl-tile-icon"><IndustryIcon industryKey="other" /></span>기타 · 직접 적기</> },
 ];
 
+/** 2026-12-22 사용자 지시 「창업자는 우선 창업하는 분야 선택」 — 그전 두 질문(어떤 준비를 하고 계세요? · 무엇부터 정해 볼까요?)을 대신한다.
+ *  업종 바꾸기 · 상권 옮기기 · 상권부터 고르기는 아래 링크로 남긴다. 상권 종류가 없는 범위(서울 밖)는 종전 상권 순위로 간다 */
 export function Start() {
   const { state, update, token, openLogin } = useFlow();
+  const data = useFlowData();
+  const list = useIndustries();
+  const choose = (key: string) => {
+    if (showsDistrictTypes()) data.prefetch(data.founderItems);
+    update((s) => (key === "other" ? setFieldFirst(s) : setIndustry(setFieldFirst(s), key)));
+    go(key === "other" ? "/industry/other" : showsDistrictTypes() ? "/customer" : "/districts");
+  };
+  const already = (goal: BusinessGoal) => { update((s) => setGoal(s, goal)); go("/industry"); };
   return (
     <FlowScreen back={null}
       right={token ? <CloseButton /> : <button type="button" className="fl-textbtn" onClick={openLogin}>로그인</button>}
-      title="어떤 준비를 하고 계세요?" sub="고른 목적에 맞춰 상권을 보여 드려요.">
-      <ChoiceList label="준비하는 일" value={state.goal} options={GOALS}
-        onChoose={(g) => { update((s) => setGoal(s, g)); go(g === "start" ? "/startup-order" : "/industry"); }} />
+      title="어떤 분야로 창업하세요?"
+      sub={showsDistrictTypes() ? "분야를 고르면 손님 · 시간 · 파는 것을 차례로 묻고, 맞는 상권을 찾아 드려요." : "분야를 고르면 그 업종의 상권 순위부터 보여 드려요."}>
+      {list.status === "loading" && <SkeletonRows n={4} label="분야를 불러오는 중" />}
+      {list.status === "error" && <LoadError what="분야 목록" error={list.error} onRetry={list.retry} />}
+      {list.status === "ready" && (
+        <ChoiceList tiles label="창업 분야" value={state.goal === "start" && !state.startupOrder ? state.industryKey : null}
+          options={industryTiles(list.data)} onChoose={choose} />
+      )}
+      <div className="fl-actions">
+        <TextButton onClick={() => { update(setRegionFirst); go("/districts"); }}>마음에 둔 상권이 이미 있어요</TextButton>
+        <TextButton onClick={() => already("pivot")}>지금 가게 업종을 바꿔요</TextButton>
+        <TextButton onClick={() => already("move")}>하던 장사를 다른 동네로 옮겨요</TextButton>
+      </div>
       <p className="fl-foot">로그인 없이 끝까지 볼 수 있어요. 저장할 때만 로그인해요.</p>
       {/* 2026-11-28: 시작 질문은 창업자 세 가지뿐이라 건물주가 들어올 문이 없었다. 창업자 흐름은 그대로 두고 조용한 링크만 더한다. */}
       <p className="fl-foot"><TextButton onClick={() => go("/owner")}>건물주이신가요? 빈 자리 올리기</TextButton></p>
@@ -53,27 +74,14 @@ export function Start() {
   );
 }
 
-export function StartupOrder() {
-  const { state, update } = useFlow();
-  const ok = useNeed(state.goal === "start", "/start");
-  if (!ok) return null;
-  return <FlowScreen back="/start" caption="상권 찾기 · 새 가게" title="무엇부터 정해 볼까요?" sub="먼저 정하고 싶은 조건을 골라 주세요.">
-    <ChoiceList label="창업 탐색 방식" value={state.startupOrder ?? null} options={[
-      { value: "region", title: "상권별 창업", desc: "상권을 먼저 고르고, 그곳에서 할 업종을 골라요" },
-      { value: "industry", title: "업종별 창업", desc: "업종을 먼저 고르고, 가게를 열 상권을 골라요" },
-    ]} onChoose={(order) => { update((s) => setStartupOrder(s, order)); go(order === "region" ? "/districts" : "/industry"); }} />
-  </FlowScreen>;
-}
-
 /** 「어느 지역에서 창업하시나요?」 단계는 뺐다(2026-11-11 사용자 결정 — 사이트가 서울만 보여 고를 지역이 하나다 · lib/siteScope).
- *  상권별 창업은 상권 고르기로, 업종별 창업은 업종 다음 상권 순위로 바로 간다. 옛 주소(#/startup-region)로 오면 다음 단계로 넘긴다 */
+ *  옛 주소(#/startup-region)로 오면 다음 단계로 넘긴다 */
 export function StartupRegion() {
   const { state } = useFlow();
-  const to = state.goal !== "start" || !state.startupOrder ? "/startup-order"
-    : state.startupOrder === "industry" && !state.industryKey ? "/industry" : "/districts";
+  const to = state.goal === "start" && (state.startupOrder === "region" || state.industryKey) ? "/districts" : "/start";
   // 주소만 바꾸고 그 화면을 바로 그린다 — 주소로 바로 열면 화면 전환 신호가 흐름의 귀보다 먼저 나가 빈 화면에 멈출 수 있다
   useEffect(() => { replace(to); }, [to]);
-  return to === "/districts" ? <Districts /> : to === "/industry" ? <Industry /> : <StartupOrder />;
+  return to === "/districts" ? <Districts /> : <Start />;
 }
 
 /** 보이는 지역이 하나면 그 이름(「서울」) — 상권 고르기 제목과 목록 범위에 쓴다 */
@@ -84,12 +92,12 @@ function onlySiteRegion(): string | null {
 
 export function StartupDistrict() {
   const { state, update } = useFlow();
-  const ok = useNeed(state.goal === "start" && state.startupOrder === "region", "/startup-order");
+  const ok = useNeed(state.goal === "start" && state.startupOrder === "region", "/start");
   if (!ok) return null;
   // 지역을 따로 묻지 않는다(2026-11-11) — 보이는 지역이 하나면 그 지역, 아니면 전에 고른 지역(없으면 보이는 상권 전부)
   const region = onlySiteRegion() ?? state.startupRegion ?? null;
   // 2026-11-08: 목록 옆에 그 지역 상권 지도를 깐다 — 상권마다 다른 색으로 구역을 칠한다(서울 81곳 81색 · DistrictMap)
-  return <FlowScreen mapWide back="/startup-order" caption={`상권별 창업${region ? ` · ${region}` : ""}`}
+  return <FlowScreen mapWide back="/start" caption={`상권별 창업${region ? ` · ${region}` : ""}`}
     title={region ? `${region}의 어느 상권에서 창업하시나요?` : "어느 상권에서 창업하시나요?"}
     sub="공개된 상권 중 한 곳을 고른 다음 업종을 선택해요. 지도에서 색칠된 구역을 눌러도 돼요.">
     <DistrictMapPicker region={region} emptyHint="다른 검색어를 입력해 주세요." onPick={(d) => {
@@ -213,7 +221,7 @@ function DistrictMapPicker({ region, onPick, emptyHint }: { region: string | nul
   );
 }
 
-/* ── Q2 업종 ─────────────────────────────────────────────────────────────── */
+/* ── Q2 업종 — 바꾸기 · 옮기기 · 상권부터 고르기(새 가게의 분야는 첫 화면 Start 가 묻는다) ─────────── */
 
 const INDUSTRY_Q: Record<BusinessGoal, string> = {
   start: "어떤 가게를 여시나요?", move: "어떤 가게를 하고 계세요?", pivot: "지금은 어떤 가게인가요?",
@@ -223,39 +231,26 @@ export function Industry() {
   const { state, update } = useFlow();
   const data = useFlowData();
   const list = useIndustries();
-  const ok = useNeed(!!state.goal, "/start");
   const regionFirst = state.goal === "start" && state.startupOrder === "region";
+  const ok = useNeed(!!state.goal && (state.goal !== "start" || regionFirst), "/start");
   const districtOk = useNeed(!regionFirst || !!state.districtId, "/districts");
   if (!ok || !districtOk || !state.goal) return null;
   const goal = state.goal;
   const next = (key: string) => {
     if (key === "other") { go("/industry/other"); return; }
     update((s) => setIndustry(s, key));
-    if (goal === "start") {
-      // 미리 받기 — R1 이 열릴 때 이미 와 있게(No More Loading)
-      if (!regionFirst && list.status === "ready" && hasRanking(list.data.find((o) => o.key === key))) {
-        data.prefetch(() => data.industryFit(key));
-      }
-      data.prefetch(data.districts);
-      go(regionFirst ? `/district/${encodeURIComponent(state.districtId!)}` : "/districts");
-    } else {
-      data.prefetch(data.districts);
-      go("/home-district");
-    }
+    data.prefetch(data.districts);
+    go(regionFirst ? `/district/${encodeURIComponent(state.districtId!)}` : "/home-district");
   };
   return (
-    <FlowScreen back={goal === "start" && state.startupOrder ? (state.startupOrder === "region" ? "/districts" : "/startup-order") : "/start"} caption={`상권 찾기 · ${GOAL_LABEL[goal]}`} title={INDUSTRY_Q[goal]}
+    <FlowScreen back={regionFirst ? "/districts" : "/start"} caption={`상권 찾기 · ${GOAL_LABEL[goal]}`} title={INDUSTRY_Q[goal]}
       sub={regionFirst ? "고른 상권에서 시작할 업종을 선택해요. 다음으로 이 상권의 결과를 보여 드려요." : goal === "pivot" ? "지금 업종을 기준으로 이 상권에 맞는 업종을 견줘 드려요." : "업종에 맞는 상권부터 보여 드려요."}>
       {list.status === "loading" && <SkeletonRows n={4} label="업종 목록을 불러오는 중" />}
       {list.status === "error" && <LoadError what="업종 목록" error={list.error} onRetry={list.retry}
         other={{ label: regionFirst ? "상권 다시 고르기" : "상권부터 고르기", onClick: () => go(regionFirst ? "/districts" : "/district-search") }} />}
       {list.status === "ready" && (
         <ChoiceList tiles label="업종" value={state.industryKey} onChoose={next}
-          options={[...list.data.map((o) => ({
-            value: o.key,
-            title: <><span className="fl-tile-icon"><IndustryIcon industryKey={o.key} /></span>{o.label}</>,
-            desc: !regionFirst && goal !== "pivot" && !hasRanking(o) ? "상권은 직접 골라요" : undefined,
-          })), { value: "other", title: <><span className="fl-tile-icon"><IndustryIcon industryKey="other" /></span>기타 · 직접 적기</> }]} />
+          options={industryTiles(list.data, (o) => (goal === "move" && !hasRanking(o) ? "상권은 직접 골라요" : undefined))} />
       )}
     </FlowScreen>
   );
@@ -275,10 +270,11 @@ export function IndustryOther() {
   const submit = () => {
     if (!value) return;
     update((s) => setIndustry(s, "other", value.slice(0, 120)));
-    go(regionFirst ? `/district/${encodeURIComponent(state.districtId!)}` : goal === "start" ? "/districts" : "/home-district");
+    go(regionFirst ? `/district/${encodeURIComponent(state.districtId!)}` : goal !== "start" ? "/home-district"
+      : showsDistrictTypes() ? "/customer" : "/districts");
   };
   return (
-    <FlowScreen back="/industry" caption={`상권 찾기 · ${GOAL_LABEL[goal]}`} title="어떤 가게인지 적어 주세요"
+    <FlowScreen back={goal === "start" && !regionFirst ? "/start" : "/industry"} caption={`상권 찾기 · ${GOAL_LABEL[goal]}`} title="어떤 가게인지 적어 주세요"
       sub="적은 업종은 순위·본전 계산 없이 빈 자리와 월세까지 볼 수 있어요."
       cta={<BottomCTA primary={{ label: "다음", onClick: submit, disabled: !value }} />}>
       <label className="fl-textfield">
@@ -397,7 +393,9 @@ function DistrictRankings() {
   const data = useFlowData();
   const list = useIndustries();
   const ok = useNeed(!!state.goal && !!state.industryKey && (state.goal === "start" || !!state.homeDistrictId),
-    !state.goal ? "/start" : !state.industryKey ? "/industry" : "/home-district");
+    !state.goal || (state.goal === "start" && !state.industryKey) ? "/start" : !state.industryKey ? "/industry" : "/home-district");
+  // 새 가게는 분야부터 골라 상권 종류까지 본 뒤 「업종 순위로 보기」로 온다. 상권 종류가 없는 범위는 분야 다음이 이 화면이다
+  const backTo = state.goal !== "start" ? "/home-district" : showsDistrictTypes() ? "/district-types" : "/start";
   const ind = industryOf(state.industryKey, state.customIndustry, list.status === "ready" ? list.data : null);
   const ranked = hasRanking(ind);
   const fit = useLoad(ok && ranked && ind ? `fit:${ind.key}` : null, () => data.industryFit(ind!.key));
@@ -415,18 +413,18 @@ function DistrictRankings() {
     go(`/district/${encodeURIComponent(id)}`);
   };
   if (list.status === "loading" || (ranked && fit.status === "loading")) {
-    return <FlowScreen back={state.goal === "start" ? "/industry" : "/home-district"} right={<CloseButton />} caption={caption}
+    return <FlowScreen back={backTo} right={<CloseButton />} caption={caption}
       title="상권 순위를 세고 있어요"><SkeletonRows n={5} label="상권 순위를 불러오는 중" /></FlowScreen>;
   }
   if (list.status === "error") {
-    return <FlowScreen back="/industry" caption={caption} title="업종 정보를 불러오지 못했어요">
+    return <FlowScreen back={backTo} caption={caption} title="업종 정보를 불러오지 못했어요">
       <LoadError what="업종 목록" error={list.error} onRetry={list.retry} />
     </FlowScreen>;
   }
   // 모델 밖 업종 — 같은 주소, 다른 결론(가까운 업종 점수로 채우지 않는다)
   if (!ranked || (fit.status === "ready" && (!fit.data.model_covered || fit.data.ranked_n === 0))) {
     return (
-      <FlowScreen back={state.goal === "start" ? "/industry" : "/home-district"} right={<CloseButton />} caption={caption}
+      <FlowScreen back={backTo} right={<CloseButton />} caption={caption}
         title={ind ? `${eun(ind.label)} 상권 순위를 아직 못 드려요` : "상권 순위를 아직 못 드려요"}
         sub="상권을 직접 고르면 빈 자리와 월세는 볼 수 있어요."
         cta={<BottomCTA primary={{ label: "상권 직접 고르기", onClick: () => go("/district-search") }} />}>
@@ -436,7 +434,7 @@ function DistrictRankings() {
     );
   }
   if (fit.status === "error") {
-    return <FlowScreen back="/industry" right={<CloseButton />} caption={caption} title="상권 순위를 불러오지 못했어요">
+    return <FlowScreen back={backTo} right={<CloseButton />} caption={caption} title="상권 순위를 불러오지 못했어요">
       <LoadError what="상권 순위" error={fit.error} onRetry={fit.retry} other={{ label: "상권 직접 고르기", onClick: () => go("/district-search") }} />
     </FlowScreen>;
   }
@@ -495,7 +493,7 @@ function DistrictRankings() {
         disabled={full && !picked.includes(r.district_id)} onToggle={() => toggle(r.district_id)} />
     );
     return (
-      <FlowScreen wide back={state.goal === "start" ? "/industry" : "/home-district"} right={<CloseButton />} caption={caption}
+      <FlowScreen wide back={backTo} right={<CloseButton />} caption={caption}
         title="나란히 볼 상권을 골라 주세요" sub={`${COMPARE_MAX}곳까지 고르면 입지 점수·빈 층·월세를 같은 줄로 놓아 드려요.`}
         cta={<BottomCTA
           primary={{ label: picked.length >= 2 ? `${picked.length}곳 나란히 보기` : `${2 - picked.length}곳 더 골라 주세요`,
@@ -512,7 +510,7 @@ function DistrictRankings() {
     );
   }
   return (
-    <FlowScreen wide back={state.goal === "start" ? "/industry" : "/home-district"} right={<CloseButton />} caption={caption}
+    <FlowScreen wide back={backTo} right={<CloseButton />} caption={caption}
       title={regionalTops.length ? `${ind.label} 입지 점수가 높은 상권이에요` : `${activeRegion}에서 살펴볼 상권이에요`}
       sub={regionalTops.length ? `비슷한 자리에 ${iga(ind.label)} 얼마나 들어서 있는지로 매긴 순위예요. 매출 순위는 아니에요.`
         : "입지 점수를 계산할 모델 자료가 없어 순위 없이 보여 드려요. 빈 자리와 월세는 확인할 수 있어요."}>
@@ -688,9 +686,6 @@ const archetypePhrase = (a: string) => a.replace(/중심형$/, "중심").replace
  *  181px 이라 320px 폰(버튼 안 폭 248px)에서도 한 줄이다(Pretendard 17px 실측). 앞서 쓴 「Platform·Page·Posting·Program 보기」(285px)는
  *  320px 에서 「보기」가 다음 줄로 접혔고, 영어 이름만 늘어놓아 안내로 읽히지 않았다 */
 const PPPP_CTA = PLAN_ON_SCREEN ? "이 상권 네 단계로 따져 보기" : "이 상권 세 단계로 따져 보기";
-/** 버튼 위 한 줄 — 「네 단계」의 이름. 다음 화면(지도 탐색) 레일의 순서·이름 그대로다(2026-11-29 넷 — Proposal 새로 · 계산은 Plan) */
-// 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) 세 단계 — 레일과 같다
-const PPPP_STEPS = PLAN_ON_SCREEN ? "Platform → Page → Proposal → Plan" : "Platform → Page → Proposal";
 
 export function District({ id }: { id: string }) {
   const { state, update } = useFlow();

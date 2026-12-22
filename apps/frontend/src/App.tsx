@@ -13,12 +13,13 @@ import { NOTICE_HASH } from "@/lib/notices";
 import { isQnaHash } from "@/lib/qna";
 import { IconDoc, IconFeedback, IconKey, IconPin, IconSpark, IconUser } from "@/components/TrackIcons";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ExploreStepHeader } from "@/components/ExploreStep";
+import { CandidateBar, ExploreStepHeader } from "@/components/ExploreStep";
 import type { PostingDraft } from "@/pages/PostingConsole";
 import type { TrackKey } from "@/design/tokens/colors";
 import PageDashboard from "@/pages/PageDashboard";
 import AdminCoverage from "@/pages/AdminCoverage";
 import MapHost from "@/components/MapHost";
+import MapSlot from "@/components/MapSlot";
 import TrackMapFrame from "@/components/TrackMapFrame";
 import BusinessSetup from "@/components/BusinessSetup";
 import AccountDialog, { type AccountScreen } from "@/components/AccountDialog";
@@ -30,6 +31,7 @@ import FlowApp from "@/flow/FlowApp";
 import { explorePath, hashWithStep, isExploreHash, isFlowHash, parseExplore, stepOf, type ExploreTrack } from "@/flow/route";
 import { clearFlow, flowToBusiness, loadFlow } from "@/flow/state";
 import { PLAN_ON_SCREEN, visibleTracks } from "@/lib/screenFlags";
+import { showsDistrictTypes } from "@/lib/siteScope";
 import "./App.css";
 
 /** 흐름 ④ 「작게 확인」이 이 탭에 남기던 검증 계획(아이템·브리프)의 옛 열쇠. 2026-11-22 그 화면을 뺐지만(Program 범위 축소),
@@ -230,6 +232,30 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     }));
     setView("map", selection);
   }, [setView]);
+  // 창업자가 맞춤 상권에서 고른 후보(2026-12-22 · flow/screens/Match). 후보가 아닌 상권으로 열었으면(「다른 상권 직접 고르기」) 고른 것은
+  // 그 상권이라 줄을 그리지 않는다. 답은 브라우저에 하나뿐이라, 후보가 없는 범위(고양·파주 전용 지도)로 열 때도 그리지 않는다
+  const [picks] = useState(() => {
+    const { picks: all } = openedFlow.target;
+    return showsDistrictTypes() && all.length > 1 && all.some((p) => p.id === pageWorkspace.districtId) ? all : null;
+  });
+  // Platform · Page 는 그 자리에서 상권만 바꾼다. 상권이 바뀌면 오른쪽 칸이 통째로 새로 그려져(아래 기록의 key) 누른 단추가 사라진다 —
+  // 새로 그린 단추로 초점을 돌려준다. Platform 은 보던 단계도 지킨다(같은 질문을 상권마다 견준다). Page 의 단계는 고른 건물에 대한 것이라 처음부터다
+  const [pressedCandidate, setPressedCandidate] = useState<string | null>(null);
+  const switchCandidate = (id: string) => {
+    const step = view === "platform" ? stepOf(window.location.hash) : null;
+    setPressedCandidate(id);
+    setDistrictId(id);
+    if (step) window.history.replaceState(null, "", hashWithStep(window.location.hash, step));
+  };
+  // Proposal 은 자리 하나에 대한 문서라 그 상권의 빈 자리(Page)부터 연다. 떠나는 주소는 그대로 둔다 — 뒤로 오면 쓰던 상권의 Proposal 이다
+  const openCandidate = (id: string) => {
+    if (id === districtId) return;
+    setPressedCandidate(id);
+    postingDrafts.clear();
+    setPostingSelection(undefined);      // 남기면 레일로 다시 연 Proposal 의 주소가 앞 상권 · 앞 건물이 된다
+    setPageWorkspace((w) => ({ ...w, districtId: id, query: "", status: "all", selectedId: null }));
+    setView("map", { districtId: id, buildingId: "" });
+  };
   // 핸들러 수명을 고정한다. 입력·건물 선택마다 목록 조회 이펙트를 재시작하지 않는다.
   const changePageWorkspace = useCallback((update: React.SetStateAction<PageWorkspace>) => {
     const next = typeof update === "function" ? update(pageWorkspaceRef.current) : update;
@@ -436,6 +462,10 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
           기록(WorkspaceRecordsProvider)과 「내 사업」 창은 두 모드가 같이 쓰므로 지도 밖에 둔다. */}
       <WorkspaceRecordsProvider key={`${districtId}:${token ?? "anonymous"}`} districtId={districtId}>
       <MapHost active={view === "platform" || view === "map"}>
+        {/* 단계 머리에 넣지 않는다 — 휴대폰에서는 머리가 시트 맨 아래로 내려가(MapHost.css) 후보를 못 본다 */}
+        {picks && <MapSlot name="right" className="candidate-slot" track={view === "map" ? "page" : "platform"}>
+          <CandidateBar picks={picks} current={districtId} onPick={switchCandidate} focusCurrent={pressedCandidate === districtId} />
+        </MapSlot>}
         <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
           {view === "platform" && (
             <TrackMapFrame track="platform" label="상권 정체성" header={<ExploreStepHeader track="platform" onNavigate={navigateStep} />}>
@@ -453,11 +483,13 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
           <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
             {view === "proposal" && (
               /* 채울 자리 — Page 「이 자리 비용 확인」 · 「입점 검토」로 넘긴 자리(층까지). Page 에서 그 뒤 다른 건물을 골랐으면 그 건물(층은 모른다) */
-              <ProposalConsole districtId={districtId} onOpenPlan={PLAN_ON_SCREEN ? () => setView("posting") : undefined}
+              <ProposalConsole districtId={districtId}
+                header={picks && <CandidateBar picks={picks} current={districtId} onPick={openCandidate} note="다른 상권을 누르면 그 상권의 빈 자리(Page)부터 열려요. 여기 적은 내용은 남지 않아요." />}
+                onOpenPlan={PLAN_ON_SCREEN ? () => setView("posting") : undefined}
                 selection={pageWorkspace.selectedId && pageWorkspace.selectedId !== (postingSelection?.districtId === districtId ? postingSelection.buildingId : null)
                   ? { districtId, buildingId: pageWorkspace.selectedId, buildingName: "고른 건물", requestId: 0 }
                   : postingSelection?.districtId === districtId ? postingSelection : undefined}
-                industryLabel={workIndustry?.label ?? customIndustry ?? null} />
+                industryKey={workIndustryKey(profile)} industryLabel={workIndustry?.label ?? customIndustry ?? null} />
             )}
             {view === "posting" && PLAN_ON_SCREEN && (customIndustry ? <div className="fitcard"><h2>{customIndustry} · 입점 비용 검토</h2>
                 <p>이 업종의 매출·순익·회수기간 자동 계산은 미지원입니다. 지도에서 후보를 저장해 「후보 비교」에서 직접 확인한 조건을 비교하세요.</p>

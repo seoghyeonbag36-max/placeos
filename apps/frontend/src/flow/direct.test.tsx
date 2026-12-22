@@ -100,6 +100,15 @@ describe("매물 상세", () => {
     expect(ctx.requireLogin).toHaveBeenCalledWith("login", null, expect.any(Function));
   });
 
+  it("이 조건으로 예산을 점검하면 금액 옆에 그 매물의 상권을 적어 둔다 — 고른 상권 · 자리는 바꾸지 않는다(2026-12-22)", async () => {
+    installFetchStub([{ match: /\/api\/v1\/direct\/listings\/L1/, body: detail({ district_id: "seongsu" }) }]);
+    const ctx = renderFlow(<ListingDetail id="L1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "이 조건으로 내 예산 점검하기" }));
+    const next = vi.mocked(ctx.update).mock.calls.slice(-1)[0][0]({ ...emptyFlow(), districtId: "garosugil", spaceId: "vfu-B1-1" });
+    expect(next).toMatchObject({ districtId: "garosugil", spaceId: "vfu-B1-1",
+      costs: { deposit: 3000, rent: 250, maintenance: 20, premium: 0, listingDistrictId: "seongsu" } });
+  });
+
   it("확인 전·게시 중지 매물은 404 로 감춘다", async () => {
     installFetchStub([{ match: /\/api\/v1\/direct\/listings\/L2/, status: 404, body: { detail: "매물을 찾지 못했어요" } }]);
     renderFlow(<ListingDetail id="L2" />);

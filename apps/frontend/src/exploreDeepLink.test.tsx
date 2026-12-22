@@ -5,7 +5,7 @@
  * 가는지만 본다. 세 구현 모듈은 가드와 같은 방식(data-pppp-impl 표식)으로 대신 그린다. 보려는 것은 배선이다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "@/App";
 import FlowApp from "@/flow/FlowApp";
 import { clearFlow, FLOW_KEY } from "@/flow/state";
@@ -128,5 +128,132 @@ describe("깊은 링크로 연 지도 탐색 — PPPP 화면(2026-11-29 넷) 그
     });
     await new Promise((r) => setTimeout(r, 50));
     expect(window.location.hash).toBe("#/explore?track=page&district=seongsu&building=B1");
+  });
+});
+
+describe("맞춤 상권에서 고른 후보(2026-12-22) — 세 화면을 바꾸지 않고 상권만 오간다", { timeout: 60000 }, () => {
+  const PICKS = [{ id: "seongsu", name: "성수동 카페거리" }, { id: "garosugil", name: "가로수길" }];
+  const save = (picks: typeof PICKS) => window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu", target: { picks } }));
+  const bar = () => screen.getByRole("group", { name: "고른 상권" });
+  const current = () => within(bar()).getAllByRole("button").filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
+  const proposalOf = (id: string) => waitFor(() => expect(document.querySelector(".proposal-console")?.getAttribute("data-district")).toBe(id), LOAD);
+
+  it("Platform 에서 다른 후보를 누르면 그 자리에서 상권만 바뀌고, Page 로 넘어가도 그 상권이다", async () => {
+    stub();
+    save(PICKS);
+    open("#/explore?track=platform&district=seongsu");
+    render(<App />);
+    await impl("platform");
+    expect(current()).toEqual(["성수동 카페거리"]);
+    fireEvent.click(within(bar()).getByRole("button", { name: "가로수길" }));
+    await waitFor(() => expect(document.querySelector('[data-pppp-impl="platform"]')!.getAttribute("data-district")).toBe("garosugil"));
+    expect(current()).toEqual(["가로수길"]);
+    fireEvent.click(screen.getByRole("button", { name: "Page" }));
+    expect((await impl("page")).getAttribute("data-district")).toBe("garosugil");
+    fireEvent.click(within(bar()).getByRole("button", { name: "성수동 카페거리" }));
+    await waitFor(() => expect(document.querySelector('[data-pppp-impl="page"]')!.getAttribute("data-district")).toBe("seongsu"));
+  });
+
+  it("상권을 바꾸면 오른쪽 칸이 새로 그려져도 초점은 누른 상권 단추에 남고, Platform 은 보던 단계 그대로다", async () => {
+    stub();
+    save(PICKS);
+    open("#/explore?track=platform&district=seongsu&step=3");
+    render(<App />);
+    await impl("platform");
+    const press = (name: string) => { const b = within(bar()).getByRole("button", { name }); b.focus(); fireEvent.click(b); };
+    press("가로수길");
+    await waitFor(() => expect(current()).toEqual(["가로수길"]));
+    expect(document.activeElement?.textContent).toBe("가로수길");
+    expect(window.location.hash).toBe("#/explore?track=platform&district=garosugil&step=3");   // 같은 질문을 상권마다 견준다
+    // Page 의 단계는 고른 건물에 대한 것이라 처음으로 간다
+    open("#/explore?track=page&district=garosugil&building=B1&step=4");
+    act(() => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    await impl("page");
+    press("성수동 카페거리");
+    await waitFor(() => expect(current()).toEqual(["성수동 카페거리"]));
+    expect(document.activeElement?.textContent).toBe("성수동 카페거리");
+    expect(window.location.hash).toBe("#/explore?track=page&district=seongsu");
+  });
+
+  it("Proposal 은 자리 하나에 대한 문서라, 다른 후보를 누르면 그 상권의 빈 자리(Page)부터 연다", async () => {
+    stub();
+    save(PICKS);
+    open("#/explore?track=proposal&district=seongsu&building=B1");
+    render(<App />);
+    await proposalOf("seongsu");
+    expect(within(bar()).getByText("다른 상권을 누르면 그 상권의 빈 자리(Page)부터 열려요. 여기 적은 내용은 남지 않아요.")).toBeTruthy();
+    const press = (b: HTMLElement) => { b.focus(); fireEvent.click(b); };
+    press(within(bar()).getByRole("button", { name: "가로수길" }));
+    const page = await impl("page");
+    expect(page.getAttribute("data-district")).toBe("garosugil");
+    expect(page.getAttribute("data-selected")).toBe("");        // 앞 상권에서 고른 건물을 끌고 가지 않는다
+    expect(document.activeElement?.textContent).toBe("가로수길");   // 화면이 바뀌어도 초점은 누른 상권 단추다
+    // 레일로 다시 연 Proposal 의 주소도 새 상권이다 — 앞 상권 · 건물이 남으면 새로고침 · 뒤로가기에서 앞 상권으로 돌아간다
+    press(screen.getByRole("button", { name: "Proposal" }));
+    await proposalOf("garosugil");
+    expect(window.location.hash).toBe("#/explore?track=proposal&district=garosugil");
+    // 레일로 오갈 때는 레일에 남는다 — 상권 단추가 초점을 뺏지 않는다
+    press(screen.getByRole("button", { name: "Page" }));
+    await impl("page");
+    expect(document.activeElement?.textContent).toContain("Page");
+    act(() => { window.history.back(); });
+    await proposalOf("garosugil");
+    // 거기서 뒤로 두 번이면 떠나온 희망서다 — 그 상권 · 그 건물 그대로
+    act(() => { window.history.back(); });
+    await waitFor(() => expect(window.location.hash).toBe("#/explore?track=page&district=garosugil"));
+    act(() => { window.history.back(); });
+    await proposalOf("seongsu");
+    expect(window.location.hash).toBe("#/explore?track=proposal&district=seongsu&building=B1");
+  });
+
+  it("후보가 한 곳이거나 없으면, 또 후보가 아닌 상권으로 열었으면(「다른 상권 직접 고르기」) 줄을 그리지 않는다", async () => {
+    stub();
+    for (const [picks, district] of [[[], "seongsu"], [PICKS.slice(0, 1), "seongsu"], [PICKS, "yeonnam"]] as const) {
+      save([...picks]);
+      open(`#/explore?track=platform&district=${district}`);
+      const { unmount } = render(<App />);
+      await impl("platform");
+      expect(screen.queryByRole("group", { name: "고른 상권" })).toBeNull();
+      unmount();
+    }
+  });
+
+  it("서울에서 고른 후보는 고양·파주 전용 지도에 나오지 않는다 — 누를 상권이 그 지도에 없다", async () => {
+    stub();
+    save(PICKS);
+    vi.resetModules();                    // 범위는 모듈이 불릴 때 주소로 정해진다(lib/siteScope)
+    window.history.replaceState(null, "", "/?region=goyang-paju#/explore?track=platform&district=seongsu");
+    try {
+      const Scoped = (await import("@/App")).default;
+      render(<Scoped />);
+      await impl("platform");
+      expect(screen.queryByRole("group", { name: "고른 상권" })).toBeNull();
+    } finally { window.sessionStorage.clear(); vi.resetModules(); }
+  });
+
+  it("지도에서 「내 사업」 업종을 바꾸면, 흐름에서 답한 앞 업종의 파는 것은 희망서에 넣지 않는다", async () => {
+    installFetchStub([
+      { match: /\/ai\/industries$/, body: { industries: [
+        { key: "cafe", label: "카페·디저트", input: "카페", model_label: "카페", fit_unavailable_reason: null },
+        { key: "bar", label: "술집", input: "주점", model_label: null, fit_unavailable_reason: "추천 모델이 다루지 않는 업종" }] } },
+      { match: /\/commercial-districts$/, body: [district("seongsu", { name: "성수동 카페거리", gu: "성동구" })] },
+      { match: /\/auth\/providers$/, body: { google_client_id: null, naver_enabled: false, kakao_enabled: false } },
+    ]);
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "seongsu", target: { item: "cafe-coffee", itemLabel: "커피·음료" } }));
+    open("#/explore?track=platform&district=seongsu");
+    render(<App />);
+    await impl("platform");
+    fireEvent.click(await screen.findByRole("button", { name: /카페·디저트 창업/ }, LOAD));
+    fireEvent.click(await screen.findByRole("radio", { name: /술집/ }));
+    fireEvent.click(screen.getByRole("button", { name: "시작" }));
+    fireEvent.click(screen.getByRole("button", { name: "Proposal" }));
+    await proposalOf("seongsu");
+    fireEvent.click(screen.getByRole("button", { name: /PlaceOS 에 입력한 정보로 채우기/ }));
+    const field = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
+    fireEvent.change(field("건물·주소"), { target: { value: "합성빌딩" } });
+    fireEvent.change(field("층"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "다음" }));
+    await waitFor(() => expect(field("업종").value).toBe("술집"));
+    expect(field("주로 파는 것").value).toBe("");
   });
 });

@@ -61,9 +61,15 @@
 .fl-tile.is-on { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); }
 .fl-tile .fl-choice-title { font-size: .9375rem; display: grid; justify-items: center; gap: var(--sp-1); }
 .fl-tile .fl-choice-desc { font-size: .75rem; }
+/* 고른 답의 옅은 바탕 위 작은 글자 — --muted 는 4.46:1 이라 한 단계 진하게(tokens.css 규칙) */
+.fl-choice.is-on .fl-choice-desc, .fl-tile.is-on .fl-choice-desc { color: var(--sub); }
 .fl-tile-icon { display: inline-flex; color: var(--grey-700); }
 .fl-tile-icon svg { width: 1.75rem; height: 1.75rem; }
 .fl-tile.is-on .fl-tile-icon { color: var(--primary); }
+.fl-tile:disabled { cursor: not-allowed; opacity: .55; }
+/* 한 낱말짜리 타일(나이 · 시간대 · 2026-12-22) — 낮게, 폭과 상관없이 3열 */
+.fl-tiles.is-short { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fl-tiles.is-short .fl-tile { min-height: 56px; }
 
 /* ── 목록 행(TDS ListRow) ── */
 .fl-rows { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -111,6 +117,11 @@ button.fl-row-btn:hover { background: var(--grey-50); }
 .fl-textfield input, .fl-search input { width: 100%; height: 52px; padding: 0 var(--sp-4); border: 1px solid transparent;
   border-radius: var(--radius-md); background: var(--grey-50); font: inherit; font-size: 1.0625rem; color: var(--ink); }
 .fl-textfield input:focus, .fl-search input:focus { border-color: var(--primary); background: var(--surface); outline: none; }
+.fl-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.fl-hours label { display: grid; gap: var(--sp-1); min-width: 0; font-size: .875rem; font-weight: var(--fw-semibold); color: var(--grey-700); }
+.fl-hours select { width: 100%; height: 52px; padding: 0 var(--sp-3); border: 1px solid var(--grey-200); border-radius: var(--radius-md);
+  background: var(--grey-50); font: inherit; font-size: 1rem; font-weight: 400; color: var(--ink); }
+.fl-hours select:disabled { opacity: .55; }
 .fl-money { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); min-width: 0; }
 .fl-money-label { font-size: .875rem; font-weight: var(--fw-semibold); color: var(--grey-700); }
 .fl-money-box { display: flex; align-items: baseline; gap: var(--sp-2); border-bottom: 2px solid var(--primary); padding: var(--sp-1) 0; }
@@ -297,6 +308,19 @@ button.fl-row-btn:hover { background: var(--grey-50); }
   box-shadow: inset 0 0 0 2px var(--grey-300); font-size: .8125rem; font-weight: var(--fw-bold); color: #fff; }
 .fl-pick.is-on { background: var(--primary); box-shadow: none; }
 button.fl-row-btn:disabled { cursor: not-allowed; opacity: .55; }
+/* 상권 종류 · 맞춤 상권(2026-12-22) — 행마다 조건의 실제 값과 서울 평균(종류) 또는 등수(상권) */
+.fl-match { position: relative; }
+.fl-match .fl-row-btn { align-items: flex-start; }
+.fl-match .fl-row-action { position: absolute; top: var(--sp-1); right: 0; }
+.fl-match:has(.fl-row-action) .fl-row-title { padding-right: 3.5rem; }
+.fl-fits { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-2); }
+.fl-fits:empty { display: none; }
+.fl-fit { display: grid; align-content: start; font-size: .8125rem; line-height: 1.45; color: var(--grey-600); }
+.fl-fit b { font-size: .9375rem; font-weight: var(--fw-semibold); color: var(--grey-700); font-variant-numeric: tabular-nums; }
+.fl-fit.is-near b { font-weight: var(--fw-bold); color: var(--primary); }
+/* 앞에서 고른 답 — 누르면 그 질문으로. 답이 길면(영업 시간 + 바쁜 때) 칩 안에서 줄을 바꾼다 */
+.fl-answers { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.fl-answers .fl-chip { display: inline-flex; align-items: center; gap: 2px; padding-right: 8px; flex: 0 1 auto; height: auto; min-height: 36px; padding-block: var(--sp-1); text-align: left; }
 /* R1-c 상권 나란히 보기 — 열 아래 「빈 자리 보기」 */
 .fl-compare-go { width: 100%; height: 44px; font-size: .9375rem; }
 .fl-loginhint { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-4);

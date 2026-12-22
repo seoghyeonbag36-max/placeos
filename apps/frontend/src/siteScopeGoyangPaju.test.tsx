@@ -4,7 +4,7 @@
  *
  * 범위는 모듈이 불릴 때 한 번 정해지므로(`lib/siteScope`) 주소를 바꾼 뒤 모듈을 새로 불러 확인한다.
  */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { detectScopeKey } from "@/lib/siteScope";
 import { installFetchStub } from "@/test/fetchStub";
@@ -77,6 +77,28 @@ describe("고양·파주 전용 범위 — 주소로 연다", () => {
     expect(fit.districts.map((r) => [r.district_id, r.fit_rank])).toEqual([["bamgasi", 2], ["geumchon", 67]]);
     expect(fit.rank_groups?.map((g) => g.name)).toEqual(["경기"]);
     expect(fit.ranked_n).toBe(2);
+  });
+
+  it("상권 종류(T1~T10)가 없는 범위라, 분야를 고르면 손님 · 시간을 묻지 않고 종전 상권 순위로 간다(2026-12-22)", async () => {
+    open("/?region=goyang-paju#/start");
+    const api = installFetchStub([
+      { match: /\/ai\/industries$/, body: { industries: [{ key: "cafe", label: "카페·디저트", input: "카페", model_label: "카페", fit_unavailable_reason: null }] } },
+      { match: /\/commercial-districts$/, body: DISTRICTS },
+    ]);
+    const FlowApp = (await import("@/flow/FlowApp")).default;
+    const { unmount } = render(<FlowApp token={null} />);
+    const field = await screen.findByRole("radio", { name: /카페·디저트/ });
+    // 첫 화면이 여기서 묻지 않을 질문을 예고하지 않는다
+    screen.getByText("분야를 고르면 그 업종의 상권 순위부터 보여 드려요.");
+    expect(screen.queryByText(/차례로 묻고/)).toBeNull();
+    fireEvent.click(field);
+    await waitFor(() => expect(window.location.hash).toBe("#/districts"));
+    unmount();
+    // 새 화면의 주소를 직접 열어도 상권 순위다 — 없는 종류를 지어내지 않는다
+    open("/?region=goyang-paju#/district-types");
+    render(<FlowApp token={null} />);
+    await waitFor(() => expect(window.location.hash).toBe("#/districts"));
+    expect(api.count(/\/founder\//)).toBe(0);
   });
 
   it("한 번 고르면 같은 탭에서는 쿼리가 없어도 유지되고, ?region=seoul 이 되돌린다", async () => {

@@ -6,8 +6,13 @@ import { useFlow } from "../context";
 import { useFlowData, useLoad } from "../data";
 import { replace } from "../route";
 import type { FlowState } from "../state";
+import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
 
 export const GOAL_LABEL: Record<BusinessGoal, string> = { start: "새 가게", pivot: "업종 바꾸기", move: "상권 옮기기" };
+
+/** 지도 탐색으로 가는 주 버튼 위 한 줄 — 다음 화면(지도 탐색) 레일의 순서 · 이름 그대로다(2026-11-29 넷 — Proposal 새로 · 계산은 Plan) */
+// 2026-12-01: Plan 을 화면에서 숨긴 동안(lib/screenFlags) 세 단계 — 레일과 같다
+export const PPPP_STEPS = PLAN_ON_SCREEN ? "Platform → Page → Proposal → Plan" : "Platform → Page → Proposal";
 
 /** 상권 순위를 낼 수 있는 업종인가 — 모델 라벨이 있고 서빙 어휘 안(사유 없음) */
 export const hasRanking = (o: IndustryOption | null | undefined) => !!o && !!o.model_label && !o.fit_unavailable_reason;

@@ -226,7 +226,7 @@ export function Budget() {
 
 /* ── Q8·Q9 금액 칸 쌓기 — 한 결정 단위를 한 화면에서, 칸은 하나씩 열린다 ──── */
 
-type CostKey = Exclude<keyof CostAnswers, "reserveMonths" | "budget">;
+type CostKey = Exclude<keyof CostAnswers, "reserveMonths" | "budget" | "listingDistrictId">;
 
 function StackedMoney({ fields, onDone, ctaLast }: {
   fields: { key: CostKey; label: string; hint?: string }[];

@@ -101,16 +101,12 @@ describe("사이트 범위 — 서울만 보인다(2026-11-10)", () => {
     expect(screen.queryByRole("button", { name: /손님 흐름/ })).toBeNull();
   });
 
-  it("상권별 창업은 지역을 묻지 않고 서울 상권 고르기로 바로 간다(2026-11-11)", async () => {
+  it("상권부터 고르는 창업자에게 지역을 묻지 않고 서울 상권 고르기로 바로 간다(2026-11-11 · 입구는 12-22 부터 첫 질문의 링크)", async () => {
     installFetchStub([{ match: /\/commercial-districts$/, body: DISTRICTS }]);
     window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start" }));
-    window.history.replaceState(null, "", "/#/startup-order");
+    window.history.replaceState(null, "", "/#/start");
     render(<FlowApp token={null} />);
-    await screen.findByRole("heading", { name: "무엇부터 정해 볼까요?" });
-    expect(screen.getAllByRole("radio").map((r) => r.querySelector("b, strong, span")?.textContent ?? r.textContent))
-      .toEqual(expect.arrayContaining([expect.stringContaining("상권별 창업"), expect.stringContaining("업종별 창업")]));
-    expect(screen.queryByRole("radio", { name: /지역별 창업/ })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: /상권별 창업/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "마음에 둔 상권이 이미 있어요" }));
     await screen.findByRole("heading", { name: "서울의 어느 상권에서 창업하시나요?" });
     expect(window.location.hash).toBe("#/districts");
     expect(screen.queryByRole("heading", { name: "어느 지역에서 창업하시나요?" })).toBeNull();
