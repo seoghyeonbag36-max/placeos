@@ -1,10 +1,11 @@
 {
  "dates": [
   "2026-11-17",
-  "2026-11-24"
+  "2026-11-24",
+  "2026-12-14"
  ],
- "n_snapshots": 2,
- "n_intervals": 1,
+ "n_snapshots": 3,
+ "n_intervals": 2,
  "preregistered": {
   "min_snapshots": 4,
   "G1_max_negative_share": 0.05,
@@ -21,14 +22,17 @@
   }
  },
  "G1_negative": {
-  "n": 162,
-  "negative": 45,
+  "n": 324,
+  "negative": 207,
   "zero": 1,
-  "share_negative": 0.2778
+  "share_negative": 0.6389
  },
- "G2_rank_persistence": null,
+ "G2_rank_persistence": {
+  "pairs": [],
+  "median": null
+ },
  "verdict": "표본부족",
- "reason": "스냅샷 2개 < 4개 — 증가분 3구간(약 3~4주)이 쌓이면 판정한다",
- "computed_at": "2026-11-24",
+ "reason": "스냅샷 3개 < 4개 — 증가분 3구간(약 3~4주)이 쌓이면 판정한다",
+ "computed_at": "2026-12-14",
  "datalab_source": "naver_datalab_hub_trend_long.json"
 }

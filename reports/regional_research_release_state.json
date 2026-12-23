@@ -1,1 +1,1 @@
-{"status":"needs_review","reason":"APPROVED_SOURCE_CHANGED: reports/regional_research_automation.json","updated_at":"2026-12-06T09:23:22.444416+09:00"}
+{"status":"merged","reason":"APPROVED_SOURCE_CHANGED: .gitattributes","updated_at":"2026-12-15T19:52:47.105210+09:00","owned_worktree":true,"error_type":"RuntimeError","error":"gh.EXE: exit 1","commit":"9fad0fc2b62cf5f564dc83c91ac029ae54757c00","pr_url":"https://github.com/seoghyeonbag36-max/placeos/pull/311","merge_commit":"9aa43a774c271c7881c98f25135f31ad409b0942"}
