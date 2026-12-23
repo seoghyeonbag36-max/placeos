@@ -36,7 +36,7 @@ const TWIN: BuildingTwin = {
   notes: ["현장 미확인"],
 };
 
-const FALLBACK = { name: "보배빌딩", capacity: 2, active: 1, statusColor: "red", comFloors: [1, 2], occFloors: [2], floors: 3 };
+const FALLBACK = { name: "보배빌딩", capacity: 2, active: 1, comFloors: [1, 2], occFloors: [2], floors: 3 };
 
 function mount(body: BuildingTwin | null = TWIN, extra: Partial<React.ComponentProps<typeof BuildingTwinDialog>> = {}) {
   installFetchStub(body ? [{ match: /\/api\/v1\/buildings\/b1\/twin/, body }] : []);

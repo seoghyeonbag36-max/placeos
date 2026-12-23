@@ -27,7 +27,8 @@
 @media (max-width: 768px) { .candidate-slot .candidate-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .candidate-slot .candidate-bar > * { flex: none; } }
 .explore-step-footer { display: flex; gap: var(--sp-2); padding: var(--sp-3); border-top: 1px solid var(--line); background: var(--surface); }
 .explore-step-footer button { min-height: 44px; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink); background: var(--surface); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.explore-step-footer .explore-step-next { flex: 1; background: var(--tm-accent, var(--track-page)); color: var(--on-accent); border-color: transparent; }
+.explore-step-footer .explore-step-next { flex: 1; background: var(--action); color: var(--on-accent); border-color: transparent; }
+.explore-step-footer .explore-step-next:hover:not(:disabled) { background: var(--action-pressed); }
 .explore-step-footer button:disabled { background: var(--bg); color: var(--sub); cursor: default; }
 @media (max-width: 768px) {
   .explore-step-header { padding: var(--sp-3); padding-right: 40px; }

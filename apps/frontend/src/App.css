@@ -47,20 +47,21 @@
 .appshell .rail-btn.active { background: var(--rail-accent, var(--ui-navy)); color: var(--surface); }
 
 /* ── 트랙 색 (2026-09-06) ──
-   활성 버튼 여섯이 다 같은 남색이면 "눌린 자리"만 알고 "어느 트랙인지"는 모른다.
-   PPPP 넷만 --rail-accent 를 자기 트랙 색으로 갈아끼운다(App.tsx 가 data-track 으로
-   이름만 준다). 2026-09-13 서울·거점 탭이 빠져 레일 버튼은 전부 트랙이다 — 위 규칙의
-   남색 폴백은 한동안 쓰이지 않다가 2026-09-23 「계정」(B9, 트랙 아님)이 다시 쓴다.
+   활성 버튼이 다 같은 남색이면 "눌린 자리"만 알고 "어느 트랙인지"는 모른다.
+   트랙 버튼은 자기 트랙 색을 쓴다(App.tsx 가 data-track 으로 이름만 준다). 위 규칙의 남색 폴백은
+   트랙이 아닌 「계정」(B9)이 쓴다.
+   2026-12-24: 진한 색으로 꽉 채우고 흰 글자를 얹던 것을 옅은 바탕(tint) + 먹색 글자 + 왼쪽 표시(mark)로 바꿨다 —
+   파랑 · 노랑 · 빨강이 한눈에 갈리고, 색을 못 가려도 왼쪽 표시로 지금 자리가 보인다.
    색값은 여기서도 짓지 않는다 — styles/tokens.css 의 --track-* 가 단일 출처다.
    ⚠ 이번 변경은 레일까지다. 화면 본문에 트랙 색을 칠하는 건 D5-4·D5-6 몫. */
-.appshell .rail-btn[data-track="platform"] { --rail-accent: var(--track-platform); --rail-soft: var(--track-platform-soft); }
-.appshell .rail-btn[data-track="page"]     { --rail-accent: var(--track-page);     --rail-soft: var(--track-page-soft); }
-.appshell .rail-btn[data-track="proposal"] { --rail-accent: var(--track-proposal); --rail-soft: var(--track-proposal-soft); }
-.appshell .rail-btn[data-track="posting"]  { --rail-accent: var(--track-posting);  --rail-soft: var(--track-posting-soft); }
+.appshell .rail-btn[data-track="platform"] { --rail-accent: var(--track-platform); --rail-soft: var(--track-platform-soft); --rail-tint: var(--track-platform-tint); --rail-mark: var(--track-platform-mark); }
+.appshell .rail-btn[data-track="page"]     { --rail-accent: var(--track-page);     --rail-soft: var(--track-page-soft);     --rail-tint: var(--track-page-tint);     --rail-mark: var(--track-page-mark); }
+.appshell .rail-btn[data-track="proposal"] { --rail-accent: var(--track-proposal); --rail-soft: var(--track-proposal-soft); --rail-tint: var(--track-proposal-tint); --rail-mark: var(--track-proposal-mark); }
+.appshell .rail-btn[data-track="posting"]  { --rail-accent: var(--track-posting);  --rail-soft: var(--track-posting-soft);  --rail-tint: var(--track-posting-tint);  --rail-mark: var(--track-posting-mark); }
 /* 비활성 hover 도 트랙 색으로 미리 말해 준다 — 누르기 전에 무슨 색인지 보인다.
    base 는 자기 soft 위에서 AA 4.5:1 을 넘으므로 라벨이 흐려지지 않는다. */
 .appshell .rail-btn[data-track]:hover { background: var(--rail-soft); color: var(--rail-accent); }
-.appshell .rail-btn[data-track].active:hover { background: var(--rail-accent); color: var(--surface); }
+.appshell .rail-btn[data-track].active, .appshell .rail-btn[data-track].active:hover { background: var(--rail-tint); color: var(--action); box-shadow: inset 4px 0 0 var(--rail-mark); }
 /* 계정(B9) — 트랙이 아니라 레일 맨 아래에 둔다. 색은 위 남색 폴백을 그대로 쓴다.
    밀어 내리는 margin-top:auto 는 바로 위 「의견 보내기」가 받는다 — 둘이 한 덩어리로 맨 아래에 붙는다. */
 .appshell .rail-feedback + .rail-account { margin-top: var(--sp-1); }

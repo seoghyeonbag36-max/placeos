@@ -1,25 +1,26 @@
+const RING = 2;
+
 /**
- * 지도 위 공실 점(red dot)의 HTML. 네이버 SDK `icon.content` 에 그대로 넣는다.
- * 흰 테두리 + 이중 그림자는 위성/일반 지도 어느 배경에서도 점이 묻히지 않게 한다.
+ * 지도 위 공실 점의 HTML. 네이버 SDK `icon.content` 에 그대로 넣는다.
+ * 채움 + 먹색 테두리 + 흰 둘레 — 연두만으로는 공원 · 2호선에 묻히므로 테두리가 점을 세운다(확정 실선 · 추정 점선).
  */
-export function vacancyDotHTML(color: string, size = 13, hot = false): string {
+export function vacancyDotHTML({ fill, line, dashed = false }: { fill: string; line: string; dashed?: boolean }, size = 13, hot = false): string {
   // hot = 목록에서 이 건물에 마우스를 올린 상태(지도↔목록 호버 동기화, 2026-09-13).
   // **크기를 키우지 않는다** — 점이 커지면 이웃 점을 덮어 주변 밀도가 달라 보인다.
-  // 대신 테두리를 두껍게 하고 불투명하게 올린다. 위치도 모양도 그대로다.
+  // 대신 둘레에 먹색 고리를 하나 더 두른다(그림자라 점의 크기 · 위치는 그대로다).
   // → design/references/INDEX.md §2-3(Zillow·Redfin 호버 동기화)
-  const ring = hot ? 3 : 1.5;
   const shadow = hot
-    ? "0 0 0 2px rgba(28,37,51,.55),0 2px 6px rgba(0,0,0,.45)"
-    : "0 0 0 1px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.35)";
+    ? `0 0 0 2px #fff,0 0 0 4.5px ${line},0 2px 8px 4px rgba(0,0,0,.3)`
+    : "0 0 0 1px rgba(255,255,255,.9),0 1px 3px 1px rgba(0,0,0,.28)";
   return (
     `<div style="width:${size}px;height:${size}px;border-radius:50%;`
-    + `background:${color};border:${ring}px solid #fff;`
-    + `box-shadow:${shadow};opacity:${hot ? 1 : 0.92}"></div>`
+    + `background:${fill};border:${RING}px ${dashed ? "dashed" : "solid"} ${line};`
+    + `box-shadow:${shadow}"></div>`
   );
 }
 
-/** 점의 앵커 오프셋 — 테두리 1.5px 를 포함한 중심. SDK 의 `icon.anchor` 에 쓴다. */
-export const vacancyDotAnchor = (size = 13) => size / 2 + 1.5;
+/** 점의 앵커 오프셋 — 테두리를 포함한 중심. SDK 의 `icon.anchor` 에 쓴다. */
+export const vacancyDotAnchor = (size = 13) => size / 2 + RING;
 
 /** HTML 문자열에 사용자·데이터 문자열을 넣기 전에 반드시 거친다(건물명에 `<` 가 온다). */
 export function escapeHTML(s: string): string {
@@ -29,7 +30,7 @@ export function escapeHTML(s: string): string {
 /**
  * 지도 위 **라벨 칩** — 금액·업종처럼 "값을 글자로 말해야 하는" 마커(2026-09-13).
  *
- * 공실 점은 색이 곧 값이라 글자가 없어도 되지만, 임대시세·입점 자리는 **숫자가 답**이다.
+ * 공실 점은 생김새가 곧 값이라 글자가 없어도 되지만, 임대시세·입점 자리는 **숫자가 답**이다.
  * 색 칸으로 칠하면 "진한 곳이 비싸다"만 남고 "얼마냐"가 사라진다(종전 임대 격자가 그랬다).
  * 호갱노노·직방이 지도 위에 가격 말풍선을 거는 것과 같은 자리다.
  *

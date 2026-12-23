@@ -686,7 +686,7 @@ describe("MapShell — 사이드패널", () => {
     expect(screen.queryByText(/\+2\.4%p/)).toBeNull();
   });
 
-  it("목록은 빈 건물부터 선다 — 지도의 빨간 점과 목록 첫 줄이 같은 답을 말한다", async () => {
+  it("목록은 빈 건물부터 선다 — 지도의 빈 건물 점과 목록 첫 줄이 같은 답을 말한다", async () => {
     // API 순서는 g1(공실의심) · g2(만실) · g3(고공실)다. 종전에는 그대로 그려 만실이 둘째 줄에 섰다.
     mount();
     await screen.findByText("가로수 C");

@@ -5,8 +5,8 @@ export interface ViewerBuilding {
   capacity: number;    // 상가 수용 **호** 수(분모). 층 근거가 있으면 상업 **층** 수
   active: number;      // 영업 **호** 수(분자)
   floors?: number;     // 건축물대장 지상 **층** 수 — 스택의 실제 높이
-  statusColor: string; // 공실 상태색
-  statusLabel?: string;
+  /** 빈 층을 「공실확정」으로 칠할 근거가 있나 — 없으면 추정(빗금)으로 칠한다 */
+  vacantConfirmed?: boolean;
   center?: { lat: number; lng: number };   // 건물 위치
   // ── 층 실배치 근거 (gold page_building_master.geojson, 층 근거가 있는 건물만) ──
   comFloors?: number[];

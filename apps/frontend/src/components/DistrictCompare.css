@@ -43,8 +43,8 @@
 .dcmp-btn:focus-visible { outline: 2px solid var(--track-platform); outline-offset: 2px; }
 .dcmp-btn[aria-pressed="true"] { border-color: var(--track-platform); color: var(--track-platform); font-weight: var(--fw-semibold); }
 .dcmp-btn:disabled { cursor: not-allowed; opacity: .55; }
-.dcmp-btn.is-strong { background: var(--track-platform); border-color: var(--track-platform); color: var(--on-accent); font-weight: var(--fw-bold); }
-.dcmp-btn.is-strong:hover { background: var(--track-platform-pressed); }
+.dcmp-btn.is-strong { background: var(--action); border-color: var(--action); color: var(--on-accent); font-weight: var(--fw-bold); }
+.dcmp-btn.is-strong:hover { background: var(--action-pressed); }
 .dcmp-open { width: 100%; }
 
 .dcmp-dialog { width: min(1000px, calc(100vw - var(--sp-6))); max-height: 85dvh; box-sizing: border-box; padding: var(--sp-5);

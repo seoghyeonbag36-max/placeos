@@ -9,6 +9,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { recommendIndustry } from "@/lib/api";
 import { kakaoMapUrl } from "@/lib/externalMap";
+import type { VacKey } from "@/lib/vacancyLook";
 import { useFlow, useResume, useSaved } from "../context";
 import { MiniMap } from "../MiniMap";
 import { httpStatus, useFlowData, useLoad } from "../data";
@@ -45,15 +46,14 @@ export function FloorStack({ item, siblings, big }: { item: SpaceItem; siblings:
   const top = Math.min(total, Math.max(MAX_FLOORS, item.floor));
   const bottom = Math.max(1, top - MAX_FLOORS + 1);
   const floors = Array.from({ length: top - bottom + 1 }, (_, i) => top - i);
-  const kind = (f: number) => vacant.get(f) === "confirmed" ? "is-vacant" : vacant.get(f) === "probable" ? "is-probable"
-    : occ.has(f) ? "is-occupied" : com.has(f) ? "is-unknown" : "is-noncom";
+  const kind = (f: number): VacKey => vacant.get(f) ?? (occ.has(f) ? "full" : com.has(f) ? "unknown" : "noncom");
   const vacantList = [...vacant.keys()].filter((f) => f >= 1).sort((a, b) => a - b).map((f) => `${f}층`).join("·");
   const label = `${total}층 건물 · 빈 층 ${vacantList || "없음"}${occ.size ? ` · 영업 중 ${occ.size}개 층` : ""}`;
   return (
     <div className={"fl-stack" + (big ? " is-big" : "")} role="img" aria-label={label}>
       {top < total && <span className="fl-stack-more">+{total - top}층</span>}
       {floors.map((f) => (
-        <span key={f} className={`fl-stack-floor ${kind(f)}${f === item.floor ? " is-here" : ""}`}>{big ? `${f}층` : ""}</span>
+        <span key={f} data-vac={kind(f)} className={`fl-stack-floor${f === item.floor ? " is-here" : ""}`}>{big ? `${f}층` : ""}</span>
       ))}
       {item.floor < 1 && <span className="fl-stack-basement">{floorText(item.floor)}</span>}
     </div>
@@ -62,8 +62,8 @@ export function FloorStack({ item, siblings, big }: { item: SpaceItem; siblings:
 
 export const StackLegend = () => (
   <p className="fl-legend" aria-hidden="true">
-    <span><i className="is-vacant" />빈 층</span><span><i className="is-probable" />빈 층 추정</span>
-    <span><i className="is-occupied" />영업 중</span><span><i className="is-noncom" />상가 아님·미상</span>
+    <span><i data-vac="confirmed" />빈 층</span><span><i data-vac="probable" />빈 층 추정</span>
+    <span><i data-vac="full" />영업 중</span><span><i data-vac="noncom" />상가 아님</span><span><i data-vac="unknown" />미상</span>
   </p>
 );
 
@@ -316,7 +316,7 @@ export function SpaceDetail({ id }: { id: string }) {
         <Suspense fallback={<SkeletonRows n={3} />}>
           {viewer && <BuildingViewer b={{
             name: item.name, buildingId: item.buildingId, capacity: item.unit?.com_floors.length ?? 1, active: item.unit?.occ_floors.length ?? 0,
-            floors: item.unit?.bld_floors, statusColor: "#E03E36", statusLabel: "빈 층 있음", center: { lat: item.lat, lng: item.lng },
+            floors: item.unit?.bld_floors, vacantConfirmed: item.certainty === "confirmed", center: { lat: item.lat, lng: item.lng },
             comFloors: item.unit?.com_floors, occFloors: item.unit?.occ_floors, unknownN: item.unit?.unknown_n,
           }} />}
         </Suspense>

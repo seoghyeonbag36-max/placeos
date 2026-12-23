@@ -12,7 +12,8 @@ import type {
   VacancySource, FloorVacancyList, FloorVacancyUnit,
 } from "@/lib/api";
 import { loadNaverMaps, describeNaverMapError } from "@/lib/naverMap";
-import { colors } from "@/design/tokens/colors";
+import { vacancyDotAnchor, vacancyDotHTML } from "@/design/components/mapMarkerHtml";
+import { VAC_LOOK } from "@/lib/vacancyLook";
 import "./PageDashboard.css";
 
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
@@ -20,13 +21,8 @@ const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 // 층 근거·공실 이력을 끌고 들어오므로 눌렀을 때만 받는다.
 const BuildingViewer = lazy(() => import("@/components/BuildingViewer"));
 
-// 건물 공실 상태 → 색·라벨 (design 토큰 vacancy 색계열 재사용 — MapShell 과 동일 규칙)
-const B_STATUS: Record<string, { color: string; label: string }> = {
-  full: { color: colors.vacancy[0], label: "만실" },
-  partial: { color: colors.vacancy[2], label: "부분공실" },
-  high: { color: colors.vacancy[3], label: "고공실" },
-  empty: { color: colors.vacancy[4], label: "공실의심" },
-};
+// 이 지도는 공실의심(empty) 건물만 찍는다. 점 · 범례의 생김새는 MapShell 과 같은 한 벌(lib/vacancyLook)을 쓴다.
+const EMPTY_LABEL = "공실의심";
 
 interface TwinSel {
   name: string; capacity: number; active: number; status: string;
@@ -324,12 +320,11 @@ function VacancyMap({ detail }: { detail: DistrictDetail }) {
     clearOverlays();
 
     if (layer === "buildings" && bld) {
-      // 공실 지도: 공실의심(empty) 건물만 개별 red dot 으로 — "어디가 비었나".
+      // 공실 지도: 공실의심(empty) 건물만 개별 점으로 — "어디가 비었나".
       // 만실·부분공실·고공실은 숨긴다(PlaceOS 공실 개별값 목표: 진짜 빈 건물만). 점 클릭 → 상세+공실 이력.
       bld.features.forEach((f) => {
         const p = f.properties;
         if (p.status !== "empty") return;
-        const st = B_STATUS[p.status];
         const ring = f.geometry.coordinates[0] as [number, number][];
         const lats = ring.map((r) => r[1]); const lngs = ring.map((r) => r[0]);
         const c = new naver.maps.LatLng(
@@ -340,17 +335,15 @@ function VacancyMap({ detail }: { detail: DistrictDetail }) {
         const dot = new naver.maps.Marker({
           map, position: c, zIndex: 60,
           icon: {
-            content: `<div style="width:${size}px;height:${size}px;border-radius:50%;`
-              + `background:${st.color};border:1.5px solid #fff;`
-              + `box-shadow:0 0 0 1px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.35);opacity:.92"></div>`,
-            anchor: new naver.maps.Point(size / 2 + 1.5, size / 2 + 1.5),
+            content: vacancyDotHTML(VAC_LOOK.empty, size),
+            anchor: new naver.maps.Point(vacancyDotAnchor(size), vacancyDotAnchor(size)),
           },
         });
         listenersRef.current.push(naver.maps.Event.addListener(dot, "click", () => {
           info.setContent(
             `<div style="background:#fff;border:1px solid #e5e7eb;border-radius:9px;padding:8px 11px;`
             + `font:700 11.5px 'Pretendard','Malgun Gothic',sans-serif;color:#1f2937;box-shadow:0 2px 8px rgba(0,0,0,.12);max-width:200px">`
-            + `${p.name || "건물"} · <span style="color:${st.color}">${st.label}</span><br>`
+            + `${p.name || "건물"} · ${EMPTY_LABEL}<br>`
             + `<span style="color:#6b7280;font-weight:600">영업 ${p.active}/${p.capacity}호`
             + `${p.industry ? " · " + p.industry : ""}</span></div>`,
           );
@@ -374,7 +367,7 @@ function VacancyMap({ detail }: { detail: DistrictDetail }) {
             new naver.maps.LatLng(c.lat, c.lng),
             new naver.maps.LatLng(c.lat + c.dlat, c.lng + c.dlng),
           ),
-          fillColor: vacHex(c.v), fillOpacity: 0.45,
+          fillColor: vacHex(c.v), fillOpacity: 0.6,
           strokeColor: "#ffffff", strokeOpacity: 0.25, strokeWeight: 1,
           clickable: true,
         });
@@ -417,7 +410,7 @@ function VacancyMap({ detail }: { detail: DistrictDetail }) {
       <div className="maplegend">
         {layer === "buildings" ? (
           <>
-            <span className="ml-chip"><i style={{ background: B_STATUS.empty.color }} />공실의심</span>
+            <span className="ml-chip"><i data-vac="empty" />{EMPTY_LABEL}</span>
             {bld && (() => {
               const vac = bld.features.filter((f) => f.properties.status === "empty").length;
               return <span className="ml-stat">공실의심 {vac.toLocaleString()}동(추정) · 점 클릭 시 상세·공실 이력</span>;
@@ -456,8 +449,7 @@ function VacancyMap({ detail }: { detail: DistrictDetail }) {
               <Suspense fallback={<div className="twinload">불러오는 중…</div>}>
                 <BuildingViewer b={{
                   name: sel.name, capacity: sel.capacity, active: sel.active, floors: sel.floors,
-                  statusColor: B_STATUS[sel.status]?.color ?? colors.vacancy[4],
-                  statusLabel: B_STATUS[sel.status]?.label, center: sel.center,
+                  center: sel.center,
                   comFloors: sel.comFloors, occFloors: sel.occFloors, unknownN: sel.unknownN,
                 }} />
               </Suspense>

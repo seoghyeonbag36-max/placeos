@@ -1,6 +1,6 @@
 /* Proposal › 첫 쪽 「매칭 · 계약 현황」 · 마지막 쪽 「입점 희망서 제출」(2026-11-22 · 11-26 순서) — 토큰만 쓴다(Tailwind 없음). */
 .pmatch { display: grid; gap: var(--sp-3); min-width: 0; font-size: 14px; line-height: var(--lh-body); color: var(--ink); }
-.pmatch a { color: var(--track-posting); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pmatch a { color: var(--track-proposal); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .pmatch h4 { margin: 0 0 var(--sp-2); font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .pmatch p { margin: 0; overflow-wrap: anywhere; }
 
@@ -11,7 +11,7 @@
 }
 .pm-steps li::before {
   content: counter(pm); grid-row: span 2; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
-  background: var(--track-posting); color: #fff; font-size: 12px; font-weight: 700;
+  background: var(--track-proposal-tint); color: var(--action); font-size: 12px; font-weight: 700;
 }
 .pm-steps li b { font-size: 14px; }
 .pm-steps li span { color: var(--sub); font-size: var(--fs-caption); line-height: var(--lh-caption, 1.5); }
@@ -23,7 +23,7 @@
 
 .pm-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; border: 1px solid var(--line);
   font-size: 12px; font-weight: 600; color: var(--sub); background: var(--surface); }
-.pm-chip.is-on { border-color: var(--track-posting); color: var(--track-posting); background: var(--track-posting-soft, var(--surface)); }
+.pm-chip.is-on { border-color: var(--track-proposal); color: var(--track-proposal); background: var(--track-proposal-soft); }
 .pm-chip.is-here { border-color: var(--ink); color: var(--ink); }
 .pm-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 
@@ -34,9 +34,9 @@
 .pm-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .pm-btn { min-height: 40px; padding: 0 var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface);
   color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.pm-btn.is-strong { background: var(--track-posting); border-color: var(--track-posting); color: #fff; }
+.pm-btn.is-strong { background: var(--action); border-color: var(--action); color: var(--on-accent); }
 .pm-btn:disabled { opacity: .6; cursor: wait; }
-.pm-btn:focus-visible { outline: 2px solid var(--track-posting); outline-offset: 2px; }
+.pm-btn:focus-visible { outline: 2px solid var(--track-proposal); outline-offset: 2px; }
 
 .pm-fit, .pm-send { display: grid; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md); background: var(--surface-sunken, var(--surface)); }
 .pm-fit ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; }

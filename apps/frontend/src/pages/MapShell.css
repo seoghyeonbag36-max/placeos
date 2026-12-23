@@ -73,9 +73,9 @@
 }
 .mapshell .legend .chip { display: inline-flex; align-items: center; gap: 5px; }
 .mapshell .legend .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
-/* 점 모드(줌 15 이하)의 범례 스와치는 지도 위 마커와 같은 모양이어야 한다 —
+/* 점 모드(줌 16 이하)의 범례 스와치는 지도 위 마커와 같은 모양이어야 한다 —
    네모 칩을 두고 지도에는 동그란 점을 찍으면 둘이 같은 것인지 읽히지 않는다. */
-.mapshell .legend .sw.dot { border-radius: 50%; border: 1.5px solid var(--surface); box-shadow: 0 0 0 1px rgba(0, 0, 0, .12); }
+.mapshell .legend .sw.dot { border-radius: 50%; }
 .mapshell .legend .note { color: var(--ink); font-weight: 700; }
 
 /* 좌측 리스트 패널 (데스크탑) */
@@ -92,7 +92,7 @@
 .mapshell .side-panel .sp-title { font-size: 15px; font-weight: 700; }
 /* 4P 전환 라벨 — Page 트랙이 무엇의 디지털 전환인지 화면에서 밝힌다(2026-09-05 재정의). */
 .mapshell .side-panel .sp-track { font-size: var(--fs-caption); font-weight: 700; letter-spacing: var(--ls-label);
-  color: #2BC8D9; margin-bottom: 2px; }
+  color: var(--track-page); margin-bottom: 2px; }
 .mapshell .side-panel .sp-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 /* R-ONE 앵커 대조 — 판정이 아니라 참고 지표라 중립색(PageDashboard .anchorchip 과 동일 규칙) */
 .mapshell .side-panel .sp-anchor {
@@ -149,6 +149,9 @@
   background: var(--ink); color: var(--surface); font-weight: 700; font-size: 13px;
   cursor: pointer; font-family: inherit;
 }
+/* 상세의 보조 링크(거리뷰 · 층별 공실) — 3D 단추가 트랙 색에서 먹색이 되어 셋이 똑같아 보이지 않게 테두리만 둔다 */
+.mapshell .b-twin:not(.b-twin-3d) { border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.mapshell .b-twin:not(.b-twin-3d):hover { background: var(--bg); }
 
 /* 시간 슬라이더 (유동인구 레이어에서만) */
 .mapshell .time-bar {
@@ -231,12 +234,12 @@
 .mapshell .b-detail { overflow-y: auto; max-height: 38dvh; flex: 0 1 auto; min-height: 0; background: var(--bg); }
 .mapshell .building-back { border: 0; background: transparent; color: var(--track-page); padding: 0 0 var(--sp-2); font: inherit; font-size: var(--fs-caption); cursor: pointer; }
 .mapshell .detail-save { margin: var(--sp-2) 0 0; width: 100%; }
-.mapshell .building-review { width: 100%; padding: var(--sp-3); min-height: 44px; border: 0; border-radius: var(--radius-md); margin-top: var(--sp-2); background: var(--track-posting); color: var(--surface); font: inherit; font-weight: var(--fw-semibold); cursor: pointer; }
-.mapshell .building-review:hover { background: var(--track-posting-pressed); }
+.mapshell .building-review { width: 100%; padding: var(--sp-3); min-height: 44px; border: 0; border-radius: var(--radius-md); margin-top: var(--sp-2); background: var(--action); color: var(--surface); font: inherit; font-weight: var(--fw-semibold); cursor: pointer; }
+.mapshell .building-review:hover { background: var(--action-pressed); }
 .mapshell .candidate-tray { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-3); border-top: 1px solid var(--line); background: var(--surface); font-size: var(--fs-caption); }
 .mapshell .candidate-tray strong, .mapshell .candidate-tray span { display: block; }
 .mapshell .candidate-tray span { margin-top: var(--sp-1); color: var(--muted); }
-.mapshell .candidate-tray button { padding: var(--sp-2) var(--sp-3); min-height: 44px; border-radius: var(--radius-md); border: 0; background: var(--track-page); color: var(--surface); font: inherit; font-weight: var(--fw-semibold); cursor: pointer; }
+.mapshell .candidate-tray button { padding: var(--sp-2) var(--sp-3); min-height: 44px; border-radius: var(--radius-md); border: 0; background: var(--action); color: var(--surface); font: inherit; font-weight: var(--fw-semibold); cursor: pointer; }
 @media (max-width: 1050px) and (min-width: 769px) { .mapshell .overlay-top .search { flex-basis: 180px; } .mapshell .seg button { padding-inline: var(--sp-2); } .mapshell .side-panel { top: 112px; } }
 @media (max-width: 768px) {
   .mapshell .side-panel { width: auto; height: 52dvh; }
@@ -435,10 +438,11 @@
 .mapshell .b-mine { font-size: var(--fs-caption); color: var(--track-page); margin-top: 2px; }
 /* 링크(거리뷰 · 층별 보기)도 버튼처럼 글씨를 가로 · 세로 가운데에 — block 이면 36px 칸 위쪽에 붙는다(2026-11-09) */
 .mapshell a.b-twin { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; box-sizing: border-box; }
-.mapshell .b-twin-3d { background: var(--track-page); border-color: var(--track-page); color: var(--on-accent); font-weight: 700; }
+.mapshell .b-twin-3d { background: var(--action); color: var(--on-accent); font-weight: 700; }
+.mapshell .b-twin-3d:hover { background: var(--action-pressed); }
 .mapshell .time-bar .daytype { display: inline-flex; flex-shrink: 0; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
 .mapshell .time-bar .daytype button { border: 0; background: var(--surface); font: inherit; font-size: var(--fs-caption); padding: 4px 10px; cursor: pointer; color: var(--ink); }
-.mapshell .time-bar .daytype button[aria-pressed="true"] { background: var(--track-page); color: var(--on-accent); }
+.mapshell .time-bar .daytype button[aria-pressed="true"] { background: var(--track-page-tint); color: var(--action); font-weight: 700; }
 
 /* ── 칸 배치(2026-11-08) — 지도 탐색에서 목록은 왼쪽 칸, 상세는 오른쪽 칸(MapSlot .mapshell-slot) ──
    겉 상자가 .mapshell 을 다시 달아 위의 `.mapshell …` 규칙이 그대로 걸린다. 지도 위 오버레이용 자리·폭·테두리는 칸이 대신한다. */

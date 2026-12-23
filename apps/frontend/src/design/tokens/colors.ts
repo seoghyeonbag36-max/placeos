@@ -3,20 +3,22 @@
 export const colors = {
   naver: { green: "#03C75A", greenPressed: "#02B350", greenSoft: "#E6F8EE" },
   brand: { primary: "#0EA5B7", primaryPressed: "#0B8294", soft: "#E6F7F9" },
-  // PPPP 네 트랙 색 (2026-09-06) — 레일·헤더·범례가 "지금 어느 트랙인지"를 색으로 말한다.
-  // 색상각 242·272·302·332 도. 그 밖은 이미 임자가 있다 — 공실 축 3~160도, 네이버 147도,
-  // brand teal 186도, UI 남색 #3A5A98 220도. 채도는 전부 S46% 로 teal(S86%)의 절반이라
-  // 주색을 이기지 않고, 명도는 색맹·흑백 구분을 위해 일부러 어긋냈다.
-  // base 넷 모두 bg(#F4F7FB)·surface(#FFFFFF)·자기 soft 위에서 AA 4.5:1 통과.
-  // ⚠ 값은 styles/tokens.css · design/tokens/tokens.json 과 같아야 한다.
+  // PPPP 트랙 색 (2026-12-24 사용자 결정 — docs/decision-track-vacancy-colors-2026-12-24.md) —
+  // 파랑 · 노랑 · 빨강. 공실이 연두 하나만 쓰면서 비운 자리다(종전 넷은 242~332도 한 구간에 몰려 서로 닮았다).
+  //   base 글자 · 선 / pressed 누를 때 / mark 레일 표시 · 고른 단추 둘레 / tint 고른 단추 바탕(글자는 먹색) / soft 옅은 바탕
+  // base 는 surface(#FFFFFF) · bg(#F2F4F6) · 자기 soft 위에서, 먹색(action)은 tint · mark 위에서 AA 4.5:1 을 넘는다.
+  // ⚠ mark · tint 는 글자색으로 쓰지 않는다(흰 바탕 대비 부족). 값은 styles/tokens.css · design/tokens/tokens.json 과 같아야 한다(trackColors.test.ts).
   track: {
-    platform: { base: "#6460C4", pressed: "#4945B9", soft: "#F0F0FB" },
-    page:     { base: "#753DA6", pressed: "#61338A", soft: "#F6F0FB" },
-    posting:  { base: "#A23C9F", pressed: "#863284", soft: "#FBF0FB" },
-    program:  { base: "#7E2F53", pressed: "#622541", soft: "#FBF0F5" },
-    // Proposal(입점 희망서 · 2026-11-29) — 화면이 빠진 Program 색을 물려받았다. 레일 키 posting 의 이름은 Plan 이다
-    proposal: { base: "#7E2F53", pressed: "#622541", soft: "#FBF0F5" },
+    platform: { base: "#1B71BC", pressed: "#165A96", mark: "#5DAAF5", tint: "#B8DAFE", soft: "#EFF6FF" },
+    page:     { base: "#8A6200", pressed: "#6E4E00", mark: "#E6A92F", tint: "#FDDB98", soft: "#FFF7E8" },
+    // 레일 키 posting 의 이름은 Plan 이다(지금은 감춘 화면 — lib/screenFlags). base · pressed · soft 는 종전 값 그대로
+    posting:  { base: "#A23C9F", pressed: "#863284", mark: "#CF7CCB", tint: "#F0C4EE", soft: "#FBF0FB" },
+    program:  { base: "#9A1C37", pressed: "#7B162C", mark: "#E76A7B", tint: "#FEBEC5", soft: "#FFF1F2" },
+    // Proposal(입점 희망서 · 2026-11-29) — 화면이 빠진 Program 과 같은 값
+    proposal: { base: "#9A1C37", pressed: "#7B162C", mark: "#E76A7B", tint: "#FEBEC5", soft: "#FFF1F2" },
   },
+  // 앞으로 가는 단추(「다음」 · 「3D 트윈으로 보기」)와 빈 층 윤곽 — 트랙 색이 아니라 먹색 하나다(2026-12-24)
+  action: { base: "#16271D", pressed: "#2C4638" },
   // 실측 출처(R-ONE·대장) 색 — 임대시세 금액·출처 배지 (2026-09-13, 화면설계서 2판 §토큰)
   source: { real: { base: "#0F7A55", soft: "#E3F5EE", line: "#B7E3D2" } },
   ink: "#1C2533",
@@ -26,7 +28,7 @@ export const colors = {
   bg: "#F4F7FB",
   // UI 보조 색 (2026-09-28 · 2차 hex 이관) — styles/tokens.css 의 같은 블록과 1:1.
   // pages/*.css 에 흩어져 있던 값을 그대로 이름만 붙였다(반올림·통합 없음).
-  // ⚠ ui.danger 는 semantic.danger(공실 축 빨강 #E03E36)와 다른 계열 — 오류 박스·문구용.
+  // ⚠ ui.danger 는 semantic.danger(#E03E36 · 증감·경고)와 다른 계열 — 오류 박스·문구용.
   ui: {
     textSecondary: "#5A6B85",
     textSubtle: "#9AA3AF",
@@ -46,8 +48,18 @@ export const colors = {
     blue: "#2E6FB7",
     navyDeep: "#1E3A5F",
   },
-  // 공실 히트맵 색계열 (저위험→고위험)
-  vacancy: ["#22B07D", "#9CCB3B", "#EFA50F", "#F2682C", "#E03E36"],
+  // 공실 상태 색 (2026-12-24) — 건물 한 동 · 층 하나가 비었는지. 색이 있는 것은 빈 곳뿐이고 나머지는 무채색이다.
+  // 확정은 꽉 찬 연두, 추정(probable)은 같은 연두 빗금(지도 면에는 빗금을 못 넣어 옅은 연두 + 점선). 연두는 글자색으로 쓰지 않는다.
+  vacancyState: {
+    confirmed: "#BCE04F", probable: "#E3F2BC", line: "#16271D",
+    partial: "#DDE6C2", high: "#D2E693", // 3분류가 없는 옛 자료의 부분공실 · 고공실 — 회색에서 연두로 가는 중간
+    occupied: "#C3CCC2", occupiedLine: "#98A598",
+    hold: "#F4F5F1", // 판정 보류 — occupiedLine 빗금을 얹는다
+    noncom: "#DCE3EA", noncomLine: "#B4C0CC",
+    unknown: "#FFFFFF", unknownLine: "#AEB8AE",
+  },
+  // 공실 비율 색 (낮음→높음 · 2026-12-24) — 상권 · 격자의 %. 상태가 아니라 많고 적음이라 한 색을 옅고 짙게 쓴다.
+  vacancy: ["#EAF4CE", "#D0E889", "#A6C936", "#6F8F1E", "#3B4D0E"],
   semantic: { success: "#22B07D", warning: "#EFA50F", danger: "#E03E36", info: "#0EA5B7" },
 } as const;
 export type Colors = typeof colors;

@@ -36,6 +36,10 @@ const VACANCY_BANDS = [
   { label: "15~20%", max: 20 }, { label: "20% 이상", max: Infinity },
 ];
 
+/** 칠한 상권의 윤곽 · 이름표 색 — 공실률의 낮은 단(옅은 연두)은 바탕 지도에 묻혀서 가장 짙은 단으로 두른다 */
+export const lineColor = (mode: ColorMode, fill: string) =>
+  mode === "vacancy" && fill !== NO_VALUE_COLOR ? colors.vacancy[4] : fill;
+
 export function vacancyColor(rate: number | null | undefined): string {
   if (rate == null || !Number.isFinite(rate)) return NO_VALUE_COLOR;
   return colors.vacancy[VACANCY_BANDS.findIndex((b) => rate < b.max)];

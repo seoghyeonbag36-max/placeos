@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getHourlyProfile } from "@/lib/api";
 import type { DistrictSummary, HubOutlines, IndustryFit, IndustryOption } from "@/lib/api";
 import {
-  siteRankGroups, fitBasisLine, groupName, groupOf, hubColors, legendFor, NO_VALUE_COLOR, outlineBounds, rankWithin,
+  siteRankGroups, fitBasisLine, groupName, groupOf, hubColors, legendFor, lineColor, NO_VALUE_COLOR, outlineBounds, rankWithin,
   type ColorMode, type RankGroupKey, type RankedRow,
 } from "@/lib/districtMapModel";
 import { useMapHost } from "@/components/mapHostContext";
@@ -22,7 +22,7 @@ const LABEL_ALL_ZOOM = 14;
 const TOP_N = 5;
 
 /** 모든 상권 외곽선 — 처음 한 번만 만들고 색이 바뀌면 `setOptions` 로 고친다. */
-function useOutlinePolygons(outlines: HubOutlines | null, painted: Map<string, string>, selectedId: string,
+function useOutlinePolygons(outlines: HubOutlines | null, mode: ColorMode, painted: Map<string, string>, selectedId: string,
   shownIds: Set<string>, onSelect: (id: string) => void) {
   const { map, ready } = useMapHost();
   const polys = useRef(new Map<string, NaverOverlay>());
@@ -54,18 +54,21 @@ function useOutlinePolygons(outlines: HubOutlines | null, painted: Map<string, s
   }, [ready, map, outlines]);
 
   useEffect(() => {
+    // 공실률은 한 색의 짙고 옅음이라 유형 · 적합도보다 진하게 칠해야 이웃한 단이 갈린다
+    const [onFill, shownFill, restFill] = mode === "vacancy" ? [0.7, 0.55, 0.2] : [0.48, 0.35, 0.12];
     polys.current.forEach((poly, id) => {
       const on = id === selectedId;
       const shown = shownIds.has(id);
+      const fill = painted.get(id) ?? NO_VALUE_COLOR;
       poly.setOptions?.({
-        fillColor: painted.get(id) ?? NO_VALUE_COLOR,
-        fillOpacity: on ? 0.48 : shown ? 0.35 : 0.12,
-        strokeColor: on ? colors.track.platform.base : painted.get(id) ?? NO_VALUE_COLOR,
+        fillColor: fill,
+        fillOpacity: on ? onFill : shown ? shownFill : restFill,
+        strokeColor: on ? colors.track.platform.base : lineColor(mode, fill),
         strokeWeight: on ? 3 : 1, strokeOpacity: shown ? 0.9 : 0.4,
       });
     });
     // 다각형이 먼저 만들어지는 같은 커밋에서 칠하도록 외곽선·지도도 본다
-  }, [painted, selectedId, shownIds, outlines, ready, map]);
+  }, [mode, painted, selectedId, shownIds, outlines, ready, map]);
 }
 
 export default function DistrictMapExplorer({ districts, districtId, onSelect, outlines, outlineErr = false, fit, industries, industryKey, onIndustry }: {
@@ -106,7 +109,7 @@ export default function DistrictMapExplorer({ districts, districtId, onSelect, o
   const top = useMemo(() => (mode === "fit" ? ranked.slice(0, TOP_N) : []), [mode, ranked]);
   const covered = fitReady?.model_covered ?? false;
 
-  useOutlinePolygons(outlines, painted, districtId, shownIds, onSelect);
+  useOutlinePolygons(outlines, mode, painted, districtId, shownIds, onSelect);
 
   // 상위 5곳의 피크 시각 — 서울만 원천이 있다. 다른 묶음은 부르지 않는다.
   const topIds = top.map((r) => r.row.district_id).join(",");
@@ -153,11 +156,11 @@ export default function DistrictMapExplorer({ districts, districtId, onSelect, o
       if (!wanted) continue;
       items.push({
         id: `hub:${d.id}`, lat: d.center[0], lng: d.center[1], zIndex: 40,
-        html: mapLabelHTML({ text: d.name, color: painted.get(d.id) ?? NO_VALUE_COLOR }),
+        html: mapLabelHTML({ text: d.name, color: lineColor(mode, painted.get(d.id) ?? NO_VALUE_COLOR) }),
       });
     }
     return items;
-  }, [top, districts, districtId, shown, zoom, painted]);
+  }, [mode, top, districts, districtId, shown, zoom, painted]);
   useMapMarkers(markers, (id) => onSelect(id.replace(/^hub:/, "")));
 
   /** 묶음 전체가 보이게 — 사용자가 버튼을 눌렀을 때만 움직인다. 상권을 고르면 지도는 그 상권으로 간다 */

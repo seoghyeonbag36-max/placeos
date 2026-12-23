@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { colors } from "@/design/tokens/colors";
+import type { VacKey } from "@/lib/vacancyLook";
 import { Arrow, Eyebrow } from "./ui";
 // 처음 이름(twin-vacancy-example*)에서 바꿨다 — 그 주소는 text/plain 헤더째 CDN · 브라우저 캐시에 최대 1년 남는다(같은 이름 · 같은 내용이면 같은 주소).
 // 이유: docs/decision-landing-twin-image-2026-12-20.md 3절
@@ -20,14 +20,14 @@ const FEATURES = [
 ];
 
 /**
- * 그림 속 층 색 — 앱 3D 트윈의 상태 이름 · 색 그대로(lib/twinGeometry 의 TWIN_STATUS 와 같은 이름 · 같은 토큰 · 그림에 나온 셋만).
+ * 그림 속 층 색 — 앱 3D 트윈의 상태 이름 · 견본 그대로(lib/twinGeometry 의 TWIN_STATUS 와 같은 이름 · 같은 `data-vac` · 그림에 나온 셋만).
  * TWIN_STATUS 를 읽지 않고 옮겨 적었다 — 랜딩은 첫 청크에 실려서, 그 모듈을 읽으면 3D 기하 계산 전체(약 7KB gzip · 원래 트윈을 열 때만 받는 청크)가
  * 모든 화면의 첫 내려받기에 낀다(12-20 검토). 같은지는 Landing.test 가 본다.
  */
-const TWIN_KEYS = [
-  { label: "공실확정", color: colors.vacancy[4] },
-  { label: "공실의심", color: colors.vacancy[3] },
-  { label: "영업 확인", color: colors.vacancy[0] },
+const TWIN_KEYS: { label: string; vac: VacKey }[] = [
+  { label: "공실확정", vac: "confirmed" },
+  { label: "공실의심", vac: "probable" },
+  { label: "영업 확인", vac: "full" },
 ];
 
 /**
@@ -77,13 +77,13 @@ export const VacancySection = () => (
                 height={900}
                 loading="lazy"
                 decoding="async"
-                alt="3D 디지털 트윈 화면 예시. 5층짜리 예시 건물의 층마다 상태 색이 칠해져 있다. 4층 공실확정, 3층 공실의심, 1층 · 2층 · 5층 영업 확인. 4층이 선택되어 있다."
+                alt="3D 디지털 트윈 화면 예시. 5층짜리 예시 건물에서 빈 층만 연두로 칠해져 있다. 4층 공실확정은 꽉 찬 연두, 3층 공실의심은 연두 빗금, 1층 · 2층 · 5층은 영업 확인. 4층이 선택되어 있다."
               />
             </picture>
             <div className="lh-building-body">
               <ul className="lh-keys" aria-label="층 색">
                 {TWIN_KEYS.map((key) => (
-                  <li key={key.label}><span className="lh-key" style={{ background: key.color }} aria-hidden="true" />{key.label}</li>
+                  <li key={key.label}><span className="lh-key" data-vac={key.vac} aria-hidden="true" />{key.label}</li>
                 ))}
               </ul>
               <div className="lh-check">

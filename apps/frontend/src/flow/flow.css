@@ -167,19 +167,14 @@ button.fl-row-btn:hover { background: var(--grey-50); }
 .fl-more { justify-self: center; height: 44px; padding: 0 var(--sp-5); border: 1px solid var(--grey-200); border-radius: var(--radius-pill);
   background: var(--surface); font: inherit; font-weight: var(--fw-semibold); color: var(--grey-800); cursor: pointer; }
 
-/* ── 층 그림 — 데이터인 그림. 색만으로 말하지 않는다(빗금·테두리) ── */
+/* ── 층 그림 — 데이터인 그림. 색만으로 말하지 않는다(빗금·테두리 — 칠은 tokens.css [data-vac]) ── */
 .fl-stack { position: relative; display: grid; gap: 2px; width: 46%; }
 .fl-stack-floor { display: block; height: 8px; border-radius: 2px; }
-.fl-stack-floor.is-vacant, .fl-legend i.is-vacant { background: var(--danger); }
-.fl-stack-floor.is-probable, .fl-legend i.is-probable { background: repeating-linear-gradient(45deg, #EFA50F 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px #EFA50F; }
-.fl-stack-floor.is-occupied, .fl-legend i.is-occupied { background: var(--grey-400); }
-.fl-stack-floor.is-unknown { background: var(--grey-300); }
-.fl-stack-floor.is-noncom, .fl-legend i.is-noncom { background: var(--surface); box-shadow: inset 0 0 0 1px var(--grey-300); }
-.fl-stack-floor.is-here { outline: 2px solid var(--grey-900); outline-offset: 1px; }
+/* 지금 보는 층 — 고리는 그림자로 두른다. outline 은 칠의 윤곽(확정 실선 · 추정 점선)이 쓴다 */
+.fl-stack-floor.is-here { position: relative; z-index: 1; box-shadow: 0 0 0 1px var(--surface), 0 0 0 3px var(--grey-900); }
 .fl-stack-more, .fl-stack-basement { font-size: .75rem; font-weight: var(--fw-semibold); color: var(--grey-700); text-align: center; }
 .fl-stack.is-big { width: 120px; }
 .fl-stack.is-big .fl-stack-floor { height: 24px; font-size: .75rem; font-weight: var(--fw-semibold); line-height: 24px; padding-left: var(--sp-2); color: var(--grey-900); }
-.fl-stack.is-big .fl-stack-floor.is-vacant { color: #fff; }
 .fl-stack-row { display: flex; gap: var(--sp-5); align-items: flex-end; }
 .fl-legend { display: grid; gap: var(--sp-1); margin: 0 0 var(--sp-2); font-size: .8125rem; color: var(--grey-700); }
 .fl-legend span { display: inline-flex; align-items: center; gap: var(--sp-2); }
