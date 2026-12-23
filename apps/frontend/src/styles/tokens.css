@@ -26,34 +26,36 @@
   --brand: #0EA5B7; --brand-pressed: #0B8294;
 
   /* ── PPPP 트랙 색 (2026-12-24 사용자 결정 · docs/decision-track-vacancy-colors-2026-12-24.md) ──────
-     Platform 파랑 · Page 노랑 · Proposal 빨강. 종전 넷은 242~332도 한 구간에 몰려 서로 닮아 보였다.
+     Platform 파랑 · Page 노랑 · Proposal 장미. 종전 넷은 242~332도 한 구간에 몰려 서로 닮아 보였다.
      그 구간밖에 못 쓴 까닭이 공실 축(초록→빨강 다섯 색)이었는데, 공실이 연두 하나만 쓰게 되어 자리가 났다.
-       (맨 이름)  글자 · 선 — --surface · --bg · 자기 soft 위에서 AA 4.5:1 통과
+       (맨 이름)  글자 · 링크 · 가는 선 — 넓은 면에 쓰면 노랑이 갈색으로 보인다. --surface · --bg · 자기 soft 위에서 AA 4.5:1 통과
        -pressed   누를 때
-       -mark      레일 왼쪽 표시 · 고른 단추 둘레 (면 전용 — 글자색으로 쓰지 않는다)
+       -mark      면 — 레일 표시 · 진행 막대 · 단계 번호 · 패널 위 띠. 위에 얹는 글자는 --action (글자색으로 쓰지 않는다)
        -tint      고른 단추 바탕. 글자는 --action (면 전용)
        -soft      옅은 바탕
      ⚠ 앞으로 가는 단추(「다음」 등)는 트랙 색이 아니라 --action 이다 — 어느 트랙에서나 같은 단추로 보인다.
+     ⚠ Proposal 을 순한 빨강 쪽(색상각 345도 너머)으로 되돌리지 않는다 — 경고 빨강(--danger-text)과 섞인다.
      ⚠ #03C75A 를 트랙 색으로 쓰지 말 것(네이버 연동 맥락 전용).
      ⚠ 값은 세 파일이 같아야 한다 — design/tokens/tokens.json · src/design/tokens/colors.ts · 여기
         (styles/trackColors.test.ts 가 본다). */
   --track-platform: #1B71BC; --track-platform-pressed: #165A96; --track-platform-mark: #5DAAF5; --track-platform-tint: #B8DAFE; --track-platform-soft: #EFF6FF;
   --track-page:     #8A6200; --track-page-pressed:     #6E4E00; --track-page-mark:     #E6A92F; --track-page-tint:     #FDDB98; --track-page-soft:     #FFF7E8;
-  --track-posting:  #A23C9F; --track-posting-pressed:  #863284; --track-posting-mark:  #CF7CCB; --track-posting-tint:  #F0C4EE; --track-posting-soft:  #FBF0FB;
-  --track-program:  #9A1C37; --track-program-pressed:  #7B162C; --track-program-mark:  #E76A7B; --track-program-tint:  #FEBEC5; --track-program-soft:  #FFF1F2;
+  --track-posting:  #A23C9F; --track-posting-pressed:  #863284; --track-posting-mark:  #D18CCF; --track-posting-tint:  #F0C4EE; --track-posting-soft:  #FBF0FB;
+  --track-program:  #B62B5C; --track-program-pressed:  #95224A; --track-program-mark:  #EE7E9A; --track-program-tint:  #FFC1CE; --track-program-soft:  #FEF2F4;
   /* Proposal(입점 희망서 · 2026-11-29 신설) — 화면이 빠진 Program 과 같은 값이다.
      --track-program 은 남긴다: TrackMapFrame 의 data-track="program" 이 그 이름으로 읽는다. */
-  --track-proposal: #9A1C37; --track-proposal-pressed: #7B162C; --track-proposal-mark: #E76A7B; --track-proposal-tint: #FEBEC5; --track-proposal-soft: #FFF1F2;
-  /* 앞으로 가는 단추 · 빈 층 윤곽. pressed 는 올리거나 누를 때 — 먹색은 더 어두워지면 티가 안 나 조금 밝힌다 */
-  --action: #16271D; --action-pressed: #2C4638;
+  --track-proposal: #B62B5C; --track-proposal-pressed: #95224A; --track-proposal-mark: #EE7E9A; --track-proposal-tint: #FFC1CE; --track-proposal-soft: #FEF2F4;
+  /* 숲색 = PlaceOS — 로고 · 앞으로 가는 단추(어느 트랙에서나 같다) · PlaceOS 가 채워 준 칸(-soft 바탕 · -line 테두리).
+     -pressed 는 올리거나 누를 때 — 짙은 색은 더 어두워지면 티가 안 나 조금 밝힌다 */
+  --action: #1D3B31; --action-pressed: #2A5245; --action-soft: #E4EEE8; --action-line: #C5D8CD;
 
   /* ── 공실 색 (2026-12-24) ────────────────────────────────────────────────────
      상태(건물 한 동 · 층 하나가 비었나)와 비율(상권 · 격자의 %)은 다른 말이라 색도 나눈다.
-     상태 — 색이 있는 것은 빈 곳뿐이다: 확정 = 꽉 찬 연두, 추정 = 같은 연두 빗금. 나머지는 무채색.
+     상태 — 색이 있는 것은 빈 곳뿐이다: 확정 = 꽉 찬 연두 + 먹색 실선, 추정 = 같은 연두 빗금 + 올리브 점선. 나머지는 무채색.
             견본(범례 · 목록 점 · 층 막대)은 아래 [data-vac] 가 칠한다 — 화면 CSS 에 이 색을 또 적지 않는다.
      비율 — 한 색을 옅고(낮음) 짙게(높음).
      ⚠ 연두는 글자색으로 쓰지 않는다(흰 바탕 1.5:1). 글자는 --ink. */
-  --vacant: #BCE04F; --vacant-soft: #E3F2BC; --vacant-line: #16271D;
+  --vacant: #BCE04F; --vacant-soft: #E3F2BC; --vacant-line: #16271D; --vacant-soft-line: #66763A;
   --vacant-high: #D2E693; --vacant-partial: #DDE6C2;   /* 3분류가 없는 옛 자료의 고공실 · 부분공실 */
   --occupied: #C3CCC2; --occupied-line: #98A598;
   --hold: #F4F5F1;
@@ -62,7 +64,8 @@
   --vacancy-1: #EAF4CE; --vacancy-2: #D0E889; --vacancy-3: #A6C936; --vacancy-4: #6F8F1E; --vacancy-5: #3B4D0E;
 
   /* ── 실측 출처 색 (2026-09-13) ──────────────────────────────────────────────
-     R-ONE·대장 같은 **실측 출처**를 말하는 초록. 종전에는 Posting 출처 배지·Page R-ONE 배지·
+     R-ONE·대장 같은 **실측 출처**를 말하는 초록. 그 밖의 뜻(추정 · 완료 · 안내)에는 쓰지 않는다 —
+     임대시세 금액도 추정이라 먹색 글자 + 점선 「추정」 딱지다(2026-12-24). 종전에는 Posting 출처 배지·Page R-ONE 배지·
      임대시세 금액이 같은 #0F7A55 를 파일마다 hex 로 적고 있었다(11곳) — 하나를 고치면 나머지가
      어긋난다. 화면설계서 2판 §토큰이 이 이름을 정본으로 정했다.
      ⚠ 공실 연두(--vacant)와 한 표식 안에 섞지 말 것 — 임대시세 레이어는 공실 도형을 그리지 않아
@@ -74,20 +77,21 @@
      반올림·통합하지 않았다(비슷한 회색끼리 합치면 픽셀이 움직인다. 그건 별도 결정).
      ⚠ --danger-* 는 맨 이름 --danger(#E03E36 · 증감·경고 · colors.ts semantic.danger)와
         다른 계열이다 — 오류 박스·오류 문구용. 둘을 섞지 말 것.
-     ⚠ 경고는 세 벌이다(값이 달라 합치지 않았다):
-        --warn-*    호박색 안내 박스(지도 공지·HA 블록)
-        --caution-* 결측·미확인 배지(Posting 출처 · Platform is-warn)
-        --note-*    합성·HA·보류 배지(Page · Program)
+     ⚠ 알림은 세 벌이다. 셋 다 호박색이라 Page 노랑과 섞여 2026-12-24 에 갈랐다:
+        --warn-*    살구색 안내 박스(지도 공지·HA 블록)
+        --caution-* 주황 — 확인이 필요한 것(조건부 · 미확인). 색맹에서는 Page 글자색과 가까우므로 낱말 · 아이콘을 늘 같이 쓴다
+        --note-*    무채색 — 합성·HA·보류 배지(Page · Program)
+     추정 · 계산 · 예상값은 이 셋이 아니라 **점선 무채색 딱지**다(EvidenceBadge 의 .evid-soft).
      ⚠ --on-accent 는 --surface 와 값이 같지만 역할이 다르다 — 트랙·brand 색 위의 글자. */
   --brand-soft: #E6F7F9;
-  --text-secondary: #5A6B85; --text-subtle: #9AA3AF;
+  --text-secondary: #5A6B85; --text-subtle: #626D7D;
   --surface-sunken: #F1F4F8; --surface-subtle: #FAFBFC;
   --ui-navy: #3A5A98;
   --on-accent: #FFFFFF;
   --danger-soft: #FEF2F2; --danger-line: #FECACA; --danger-text: #B91C1C; --danger-ink: #7F1D1D;
-  --warn-soft: #FFFBEB;    --warn-line: #FDE68A;    --warn-ink: #78350F;
-  --caution-soft: #FDF5E3; --caution-line: #F0DCAE; --caution-ink: #8A5A00;
-  --note-soft: #FDF8EC;    --note-line: #F3E6C4;    --note-ink: #8A6D3B;
+  --warn-soft: #FFF6EF;    --warn-line: #F5CFB0;    --warn-ink: #6E3410;
+  --caution-soft: #FFF2E8; --caution-line: #F5CFB0; --caution-ink: #9A4A0A;
+  --note-soft: #F4F5F1;    --note-line: #D3D8CF;    --note-ink: #56625C;
 
   /* ── 3차 이관 (2026-09-28) ── 역시 기존 값 그대로다.
      --ink-alt · --line-alt 는 대시보드 계열(PageDashboard · PlatformConsole · PostingConsole
@@ -96,8 +100,8 @@
      --success · --danger 는 colors.ts semantic.success/danger 와 같은 값 — 증감(상승·하락)·경고 색이다.
      공실에는 쓰지 않는다(2026-12-24 부터 --vacant). */
   --ink-alt: #1F2937; --line-alt: #E5E7EB;
-  --text-tertiary: #8A93A0; --surface-muted: #F6F7F9;
-  --ui-blue: #2E6FB7; --ui-navy-deep: #1E3A5F;
+  --text-tertiary: #626D7D; --surface-muted: #F6F7F9;
+  --ui-blue: #1B71BC;
   --success: #22B07D; --danger: #E03E36;
 
   /* ── 5판 회색 10단 · 주색 (2026-10-13 · 화면설계서 5판 §7) ───────────────────────
@@ -154,12 +158,18 @@ html, body { margin: 0; padding: 0; }
 /* 검색 결과로 문서 스크롤바가 사라져도 가운데 열의 위치를 유지한다. */
 html { scrollbar-gutter: stable; }
 /* 스크롤은 문서(창) 한 곳에서만 일어난다 — App 은 내부 overflow 컨테이너를 두지 않는다. */
-html, body { font-family: var(--font-sans); color: var(--ink); background: #eef1f4; }
+html, body { font-family: var(--font-sans); color: var(--ink); background: #F7F8F4; }
+/* 창(3D)이 떠 있는 동안 — 스크롤바 자리는 창 밖이라 흐려지지 않고 밝은 띠로 남는다. 흐려진 바탕과 같은 색으로 칠한다. */
+html:has(.twin3d-modal) { background: #878E8A; }
+/* 한 페이지씩 화면(Proposal · 입점 계산)은 바탕이 흰색이다 — 스크롤바 자리만 종이색 띠로 남지 않게 맞춘다. */
+html:has(.steppage > .proposal-console > .stepflow), html:has(.steppage > .postconsole) { background: var(--surface); }
 /* 입력·버튼의 UA 기본 Arial 대신 본문 글꼴과 행간을 상속한다.
    화면별 크기·굵기 선언은 이 낮은 우선순위의 기본값보다 우선한다. */
 :where(button, input, select, textarea) { font: inherit; letter-spacing: inherit; }
 :where(h1, h2, h3) { letter-spacing: var(--ls-heading); }
 :where(small) { font-size: var(--fs-caption); line-height: var(--lh-caption); }
+/* 색을 따로 안 적은 링크가 브라우저 기본 파랑(#0000EE)으로 나오던 것을 그 화면의 색으로 받는다. 우선순위 0 이라 화면 CSS 가 적은 색이 늘 이긴다. */
+:where(a[href]) { color: var(--sf-accent, var(--tm-accent, var(--action))); }
 /* 본문 기준값은 body 에만 건다 — html 에 px 을 박으면 rem 의 기준(사용자 브라우저
    글꼴 크기 설정)까지 덮어써 버린다. 여기가 15px/1.5 의 단일 출처다. */
 body {
@@ -226,7 +236,7 @@ body {
    칠은 여기 한 곳이 정한다. 색을 못 가려도 채움 · 빗금 · 점선으로 갈린다.
    선은 outline 이다 — border 로 그리면 견본 크기가 바뀌어 줄이 밀린다. 지도 · 3D 는 CSS 를 못 써 lib/vacancyLook.ts 를 읽는다. */
 [data-vac] { outline: 1.5px solid var(--vacant-line); outline-offset: -1.5px; background: var(--vacant); }
-[data-vac="probable"] { background: repeating-linear-gradient(135deg, var(--vacant) 0 2px, var(--vacant-soft) 2px 4px); outline-style: dashed; }
+[data-vac="probable"] { background: repeating-linear-gradient(135deg, var(--vacant) 0 2px, var(--vacant-soft) 2px 4px); outline-style: dashed; outline-color: var(--vacant-soft-line); }
 [data-vac="empty"] { outline-style: dashed; }
 [data-vac="high"] { background: var(--vacant-high); outline: 1px solid var(--occupied-line); outline-offset: -1px; }
 [data-vac="partial"] { background: var(--vacant-partial); outline: 1px solid var(--occupied-line); outline-offset: -1px; }

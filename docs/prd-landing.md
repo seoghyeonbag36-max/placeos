@@ -199,7 +199,7 @@ Lovable 이 가장 먼저 읽어야 할 네 줄이다. 이걸 어기면 나머�
   | **Platform** | Place ▶ Platform | 이 상권은 어떤 플랫폼인가 | `--track-platform` #1B71BC |
   | **Page** | Product ▶ Page | 어디에 자리가 비었나 | `--track-page` #8A6200 |
   | **Posting** | Price ▶ Posting | 그 자리 얼마고 몇 개월에 회수되나 | `--track-posting` #A23C9F |
-  | **Program** | Promotion ▶ Program | 들어간 뒤 어떻게 알리나 | `--track-program` #9A1C37 |
+  | **Program** | Promotion ▶ Program | 들어간 뒤 어떻게 알리나 | `--track-program` #B62B5C |
 
   카드 본문은 **한 줄씩만**. 카드 사이에 `→` 커넥터(데스크톱만, `--line` 색).
 - **이미지 슬롯**: `img/diagram-pppp-flow.svg`
@@ -408,7 +408,7 @@ CTA 옆 캡션 한 줄로 `앱이 열리면 Page 탭의 연남동 카드부터 �
 | 선·테두리 | line | #E3E9F2 |
 | 카드 바탕 | surface | #FFFFFF |
 | 섹션 바탕(S8 등) | bg | #F4F7FB |
-| PPPP 4트랙 (S4 카드 바) | track platform/page/posting/program | #1B71BC / #8A6200 / #A23C9F / #9A1C37 (2026-12-24 부터) |
+| PPPP 4트랙 (S4 카드 바) | track platform/page/posting/program | #1B71BC / #8A6200 / #A23C9F / #B62B5C (2026-12-24 부터) |
 
 **#03C75A(네이버 그린) 사용 규칙 — 페이지 전체에서 한 곳뿐이다.**
 S3 스크린샷 캡션 옆의 `네이버 거리뷰 연동` 배지에만 쓴다. 버튼·헤드라인·아이콘·구분선에 쓰지 마라 —

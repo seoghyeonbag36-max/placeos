@@ -28,7 +28,7 @@ description: PPPP 네 트랙 산출물을 하나의 앱으로 묶는 디자인�
   남긴다(접힌 `<details>` 로 감추는 것도 제외다). 새 화면은 **더하지, 대신하지 않는다.** 정본 `CLAUDE.md` · 가드 `src/ppppScreens.test.tsx`.
 - 대시보드 1화면에서 3트랙을 본다: 감성(Platform)·히트맵(Page)·입점(Posting).
 - 색상은 **토큰만** 사용(하드코딩 금지). 네이버 green은 네이버 연동 맥락만, brand teal은 PlaceOS 고유 기능.
-  트랙 색은 「지금 어느 화면인가」, 연두는 「빈 곳」, 먹색 `--action` 은 「앞으로 가는 단추」만 말한다(2026-12-24 · docs/decision-track-vacancy-colors-2026-12-24.md).
+  트랙 색은 「지금 어느 화면인가」, 연두는 「빈 곳」, 숲색 `--action` 은 「PlaceOS · 앞으로 가는 단추」, 초록 `--source-real` 은 「실측」, 점선 무채색은 「추정」만 말한다(2026-12-24 · docs/decision-track-vacancy-colors-2026-12-24.md).
 
 ## 외부 확장 스킬 (2026-11-19 설치 · local scope · 정본 docs/decision-claude-extensions-2026-11-19.md)
 - `/unslop` — 완성된 화면의 「AI 티」 점검·수정. 한 번에 한 화면. 구성·순서·기능은 그대로, 「자료 부족」 · 「구분 불가」 같은 근거 표기는 지우지 않는다.

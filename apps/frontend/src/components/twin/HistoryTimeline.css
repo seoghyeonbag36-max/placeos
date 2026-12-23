@@ -7,6 +7,6 @@
 .htl-date { color: var(--muted); }
 .htl-track { position: relative; display: block; height: 6px; border-radius: 3px; background: var(--surface-sunken); }
 .htl-bar { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--muted); }
-.htl-bar.is-open { background: var(--track-page); }
+.htl-bar.is-open { background: var(--track-page-mark); }
 .htl-axis { display: flex; justify-content: space-between; color: var(--muted); margin-top: 2px; }
 .htl-more { margin-top: var(--sp-2); padding: 4px 10px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); cursor: pointer; }

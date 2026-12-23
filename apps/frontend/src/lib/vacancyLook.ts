@@ -3,7 +3,8 @@
  * DOM 견본(범례 · 목록 점 · 층 막대)은 `data-vac="키"` 를 달면 styles/tokens.css 가 같은 토큰으로 칠한다.
  *
  * 색이 있는 것은 빈 곳뿐이다 — 확정은 꽉 찬 연두, 추정은 같은 연두 빗금, 나머지는 무채색(2026-12-24 결정).
- * 네이버 지도의 면에는 빗금을 넣을 수 없어 추정은 옅은 연두 + 점선 윤곽으로 그린다.
+ * 네이버 지도의 면에는 빗금을 넣을 수 없어 추정은 옅은 연두 + 올리브색 점선으로 그린다.
+ * 추정 윤곽까지 먹색이면 확정과 같은 세기로 보여 「확실히 빈 곳」이 묻힌다(2026-12-24 다듬기).
  */
 import { colors } from "@/design/tokens/colors";
 
@@ -22,7 +23,7 @@ export interface VacLook {
 const s = colors.vacancyState;
 export const VAC_LOOK: Record<VacKey, VacLook> = {
   confirmed: { fill: s.confirmed, line: s.line },
-  probable: { fill: s.probable, line: s.line, dashed: true, stripe: s.confirmed },
+  probable: { fill: s.probable, line: s.probableLine, dashed: true, stripe: s.confirmed },
   empty: { fill: s.confirmed, line: s.line, dashed: true },
   high: { fill: s.high, line: s.occupiedLine },
   partial: { fill: s.partial, line: s.occupiedLine },
@@ -55,10 +56,10 @@ export function drawVacSwatch(g: CanvasRenderingContext2D, { fill, line, dashed,
   g.restore();
 }
 
-/** 네이버 지도 다각형 옵션 — 빈 건물(확정 · 추정)만 꽉 채우고 먹색 윤곽을 두른다. 나머지는 지도가 비쳐 보이게 옅다 */
+/** 네이버 지도 다각형 옵션 — 빈 건물(확정 · 추정)만 꽉 채우고 굵은 윤곽을 두른다. 나머지는 지도가 비쳐 보이게 옅다 */
 export function vacPolygonStyle(key: VacKey) {
   const { fill, line, dashed } = VAC_LOOK[key];
-  const vacant = line === s.line;
+  const vacant = key === "confirmed" || key === "probable" || key === "empty";
   return {
     fillColor: fill, fillOpacity: vacant ? 1 : key === "unknown" ? 0.55 : 0.75,
     strokeColor: line, strokeWeight: vacant ? 2 : 1, strokeOpacity: 1,

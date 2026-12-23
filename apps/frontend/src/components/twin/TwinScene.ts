@@ -157,7 +157,7 @@ const MAX_POLAR = Math.PI * 0.49;
 const MIN_POLAR = 0.12;
 const PICK_MIN_OPACITY = 0.5;   // 이보다 투명한 층은 클릭을 통과시킨다(시안 결함: 투명한 위층이 맞던 것) — 층 분리 화면은 예외
 const PY = 3.305785;
-const SEL = colors.action.base;   // 고른 층 윤곽(먹색) — 화면 픽셀 2.6px
+const SEL = colors.action.base;   // 고른 층 윤곽(숲색) — 화면 픽셀 2.6px
 const EDGE_SPLIT = "#98A2AD";   // 층 분리 때 다른 층 윤곽
 const GROUND = "#ECEAE5";       // 지면(보도 블록 톤)
 const SKY_TOP = "#B9CEE6";
@@ -174,6 +174,7 @@ const markDot = (tag: HTMLElement, vac: VacKey) => {
   tag.dataset.look = vac;
   tag.style.setProperty("--dot", vacBackground(VAC_LOOK[vac]));
   tag.style.setProperty("--dot-line", VAC_LOOK[vac].line);
+  tag.style.setProperty("--dot-style", VAC_LOOK[vac].dashed ? "dashed" : "solid");
 };
 const reducedMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -543,7 +544,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   }
   const treeCount = treeMeshes.length ? treeMeshes[0].count : 0;
 
-  // 고른 층 굵은 윤곽 — 화면 픽셀 두께 선(LineSegments2 · 먹색). 층고별 윤곽 형상을 한 번씩만 만든다.
+  // 고른 층 굵은 윤곽 — 화면 픽셀 두께 선(LineSegments2 · 숲색). 층고별 윤곽 형상을 한 번씩만 만든다.
   const selLineMat = trackM(new LineMaterial({ color: new Color(SEL).getHex(), linewidth: 2.6, worldUnits: false }));
   const selGeos = new Map<number, LineSegmentsGeometry>();
   const selLine = new LineSegments2(undefined, selLineMat);
@@ -1005,7 +1006,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     glass: trackM(new MeshStandardMaterial({ color: "#9cc3e4", roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.38, depthWrite: false, fog: false })),
     store: trackM(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, fog: false })),
     ghost: trackM(new MeshStandardMaterial({ color: "#ffffff", roughness: 1, transparent: true, opacity: 0.22, depthWrite: false, fog: false })),
-    noStore: trackM(new LineBasicMaterial({ color: VAC_LOOK.probable.line })),
+    noStore: trackM(new LineBasicMaterial({ color: VAC_LOOK.confirmed.line })),
   };
   const floorMats = new Map<VacKey, MeshStandardMaterial>();
   /** 임대 공간 바닥 — 빈 층은 상태의 생김새 그대로(확정 꽉 찬 연두 · 추정 빗금), 나머지는 밝은 바닥에 상태 색을 조금 섞는다 */

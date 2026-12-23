@@ -46,12 +46,14 @@ const SITES_PAGE = 9;
 /** 묶음 임대 중앙값을 얻을 때 쓰는 업종 — `/ai/industry-fit` 은 어느 업종이든 줄마다 같은 임대를 싣는다 */
 const RENT_ONLY_INDUSTRY = "cafe";
 
-/** 업종 군 색 — 순위 순서대로 집는다(군 이름에 색을 고정하면 거점마다 범례가 뒤바뀐다) */
+/** 업종 군 색 — 순위 순서대로 집는다(군 이름에 색을 고정하면 거점마다 범례가 뒤바뀐다).
+ *  많은 군일수록 짙은 Platform 파랑 한 계열이다 — 열 가지 색을 쓰면 그 안의 노랑 · 붉은색 · 초록이
+ *  Page · Proposal · 실측 표시와 헷갈린다(2026-12-24). 미분류만 파랑이 아닌 회색. */
 const GROUP_COLORS = [
-  "#3A5A98", "#0EA5B7", "#22B07D", "#E0A13E", "#B07AA1",
-  "#7C9BC7", "#D9736A", "#6BA368", "#9A8CD0", "#C2A25A",
+  "#165A96", "#1B71BC", "#3F8EDB", "#5DAAF5", "#87C0F9",
+  "#A3CFFB", "#B8DAFE", "#C8E2FE", "#D6E9FE", "#E1EFFF",
 ];
-const UNGROUPED_COLOR = "#CBD5E1";
+const UNGROUPED_COLOR = "#D5D9D2";
 
 /** 분기 코드(20262) → 사람이 읽는 표기(26년 2분기) */
 function quarterLabel(q?: string): string {
@@ -846,7 +848,7 @@ function IdentitySection({ ident, hub, part }: { ident: NonNullable<PlatformProf
           <div className="kwcloud">
             {keywords.words.map((w) => (
               <span key={w.word} className="kwc"
-                style={{ fontSize: `${12 + (w.n / maxKw) * 7}px`, opacity: 0.55 + (w.n / maxKw) * 0.45 }}>
+                style={{ fontSize: `${12 + (w.n / maxKw) * 7}px` }}>
                 {w.word}<i>{w.n}</i>
               </span>
             ))}
@@ -937,7 +939,7 @@ function Spark({ points, direction }: { points: number[]; direction: string }) {
   const d = points
     .map((v, i) => `${(i / (points.length - 1)) * w},${h - ((v - min) / span) * (h - 4) - 2}`)
     .join(" ");
-  const color = direction === "up" ? "#E03E36" : direction === "down" ? "#2E6FB7" : "#8A93A0";
+  const color = direction === "up" ? "#E03E36" : direction === "down" ? colors.track.platform.base : colors.ui.textTertiary;
   return (
     <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
       <polyline points={d} fill="none" stroke={color} strokeWidth="1.6"
@@ -980,7 +982,7 @@ function OpeningsSection({ openings, districtName, selectedIds, onToggle: toggle
   return (
     // 지도 칩으로 후보를 고르면 이 접힌 자리를 편다 — 고른 결과가 접힌 채 안 보이면
     // 칩을 눌러도 아무 일이 안 일어난 것처럼 읽힌다.
-    <Fold title="어느 자리에 어떤 업소가 들어오면 좋나" badge="실측 공실" open={pinnedOpen || undefined}
+    <Fold title="어느 자리에 어떤 업소가 들어오면 좋나" badge="실측 공실" tone="real" open={pinnedOpen || undefined}
       summary={<>공실 <b>{openings.unit_count}곳</b> · 추천이 붙은 자리 <b>{openings.matched_count}곳</b>
         {" · "}{mySite ? <><b>{mySite.input}</b> 점수 높은 자리부터</> : "상권 평균과 가장 다른 자리부터"}</>}>
 
@@ -1200,7 +1202,7 @@ function RecommendCard({ rec, err }: { rec: IndustryRecommend | null; err: strin
 
 function SentimentSection({ zones, hub }: { zones: Zone[] | null; hub?: DistrictSummary }) {
   return (
-    <Fold title="동네별 공간 현황" badge="행정동 실측"
+    <Fold title="동네별 공간 현황" badge="행정동 실측" tone="real"
       summary={zones === null ? "구역 불러오는 중…" : `행정동 ${zones.length}개`}>
       <div className="zonenote">행정동별 점포·건물 수를 비교하세요.</div>
       {hub && <CaveatNote district={hub} />}

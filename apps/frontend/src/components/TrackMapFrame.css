@@ -10,11 +10,11 @@
   color: var(--ink);
 }
 /* 칸으로 옮긴 덩어리(.mh-slot — MapSlot)도 같은 트랙 색을 쓴다 */
-:is(.trackmap, .mh-slot)[data-track="platform"] { --tm-accent: var(--track-platform); --tm-soft: var(--track-platform-soft); }
-:is(.trackmap, .mh-slot)[data-track="page"]     { --tm-accent: var(--track-page);     --tm-soft: var(--track-page-soft); }
-:is(.trackmap, .mh-slot)[data-track="proposal"] { --tm-accent: var(--track-proposal); --tm-soft: var(--track-proposal-soft); }
-:is(.trackmap, .mh-slot)[data-track="posting"]  { --tm-accent: var(--track-posting);  --tm-soft: var(--track-posting-soft); }
-:is(.trackmap, .mh-slot)[data-track="program"]  { --tm-accent: var(--track-program);  --tm-soft: var(--track-program-soft); }
+:is(.trackmap, .mh-slot)[data-track="platform"] { --tm-accent: var(--track-platform); --tm-mark: var(--track-platform-mark); --tm-soft: var(--track-platform-soft); }
+:is(.trackmap, .mh-slot)[data-track="page"]     { --tm-accent: var(--track-page);     --tm-mark: var(--track-page-mark);     --tm-soft: var(--track-page-soft); }
+:is(.trackmap, .mh-slot)[data-track="proposal"] { --tm-accent: var(--track-proposal); --tm-mark: var(--track-proposal-mark); --tm-soft: var(--track-proposal-soft); }
+:is(.trackmap, .mh-slot)[data-track="posting"]  { --tm-accent: var(--track-posting);  --tm-mark: var(--track-posting-mark);  --tm-soft: var(--track-posting-soft); }
+:is(.trackmap, .mh-slot)[data-track="program"]  { --tm-accent: var(--track-program);  --tm-mark: var(--track-program-mark);  --tm-soft: var(--track-program-soft); }
 
 .trackmap-panel {
   position: absolute; top: 12px; left: 12px; bottom: 12px;
@@ -23,7 +23,7 @@
   background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: var(--shadow-card, 0 1px 3px rgba(11,27,51,.08));
   overflow: hidden; pointer-events: auto; z-index: 5;   /* z 축: 지도 0 · 오버레이 5 · 모달 20 */
-  border-top: 3px solid var(--tm-accent);
+  border-top: 3px solid var(--tm-mark);
 }
 /* `hidden` 만으로는 안 닫힌다 — 위 display:flex 가 UA 의 [hidden] 보다 특정도가 높다. */
 .trackmap-panel[hidden] { display: none; }
@@ -77,7 +77,7 @@
   /* 모바일: 하단 바텀시트 — Page(MapShell R4)와 같은 형태 언어 */
   .trackmap-panel {
     top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 72dvh;
-    border: 0; border-top: 3px solid var(--tm-accent);
+    border: 0; border-top: 3px solid var(--tm-mark);
     border-radius: var(--radius-lg, 16px) var(--radius-lg, 16px) 0 0;
     box-shadow: var(--shadow-sheet);
   }
@@ -100,7 +100,7 @@
 .mh-left > .mh-slot {
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: var(--shadow-card, 0 1px 3px rgba(11,27,51,.08));
-  border-top: 3px solid var(--tm-accent, var(--line));
+  border-top: 3px solid var(--tm-mark, var(--line));
 }
 /* 머리 칸 — 단계 · 질문. 넓은 화면에서는 한 줄 머리(왼쪽 질문 · 오른쪽 단계)다 */
 .mh-head .explore-step-header { border: 1px solid var(--line); border-radius: 14px; }

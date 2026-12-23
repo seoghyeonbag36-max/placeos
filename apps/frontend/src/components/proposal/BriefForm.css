@@ -1,9 +1,9 @@
-/* Proposal 「입점 희망서 작성」(2026-11-29) — 칸 머리는 종이 양식(한/글 최소 양식)과 같은 청록, 앞으로 가는 버튼은 먹색(--action) */
+/* Proposal 「입점 희망서 작성」(2026-11-29) — 칸 머리는 종이 양식(한/글 최소 양식)과 같은 청록, 앞으로 가는 버튼은 숲색(--action) */
 .bf { display: grid; gap: var(--sp-3); font-size: 13px; color: var(--ink-alt, var(--ink)); }
 .bf-cta { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--radius-md); background: var(--track-proposal-soft); border: 1px solid var(--line-alt, var(--line)); }
 .bf-cta-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .bf-legend { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
-.bf-summary { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: #ECFDF3; border: 1px solid #ABEFC6; color: #067647; font-size: 12.5px; }
+.bf-summary { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--action-soft); border: 1px solid var(--action-line); color: var(--action); font-size: 12.5px; }
 
 .bf-btn { font: inherit; font-size: 13px; font-weight: 700; padding: 7px 14px; border-radius: var(--radius-md); border: 1px solid var(--line-alt, var(--line)); background: var(--surface); color: var(--ink-alt, var(--ink)); cursor: pointer; }
 .bf-btn.is-strong { background: var(--action); border-color: var(--action); color: var(--on-accent); }
@@ -13,11 +13,11 @@
 .bf-btn:focus-visible, .bf-in:focus-visible, .bf-opt:focus-within, .bf-etc textarea:focus-visible { outline: 2px solid var(--track-proposal); outline-offset: 2px; }
 
 .bf-chip { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 19px; white-space: nowrap; border: 1px solid transparent; }
-.bf-chip.is-flow { color: #B45309; background: #FEF3E2; border-color: #F7D9AE; }
+.bf-chip.is-flow { color: var(--action); background: var(--action-soft); border-color: var(--action-line); }
 .bf-chip.is-page, .bf-chip.is-owner { color: var(--track-page); background: var(--track-page-soft); border-color: var(--track-page-tint); }
 .bf-chip.is-plan { color: var(--track-posting); background: var(--track-posting-soft); border-color: var(--track-posting-tint); }
-.bf-chip.is-account { color: #475569; background: #EEF2F6; border-color: #D8DFE8; }
-.bf-chip.is-self { color: var(--muted); background: var(--surface-sunken, #F1F4F8); border-color: var(--line-alt, var(--line)); }
+.bf-chip.is-account { color: var(--sub); background: var(--surface-sunken); border-color: var(--grey-300); }
+.bf-chip.is-self { color: var(--sub); background: var(--surface); border-color: var(--grey-300); }
 .bf-src { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .bf-sec { border: 1px solid var(--line-alt, var(--line)); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); }
@@ -26,12 +26,13 @@
 .bf-sec > header .bf-hright, .bf-sec > .bf-sec-head .bf-hright { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 12.5px; color: #08626D; white-space: nowrap; }
 .bf-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); border-top: 1px solid var(--line-alt, var(--line)); }
 .bf-lab { display: flex; align-items: center; gap: 4px; padding: 8px 10px; background: #F7F9FA; font-size: 12.5px; font-weight: 700; }
-.bf-req { width: 6px; height: 6px; border-radius: 50%; background: #F04438; flex: none; }
+.bf-req { width: 6px; height: 6px; border-radius: 50%; background: var(--track-proposal); flex: none; }
 .bf-val { display: grid; gap: 5px; padding: 7px 10px; min-width: 0; }
 .bf-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bf-in { font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--line-alt, var(--line)); border-radius: 7px; background: var(--surface); min-width: 0; transition: background .2s, border-color .2s; }
 .bf-in.w-xs { width: 58px; } .bf-in.w-s { width: 84px; } .bf-in.w-m { width: 140px; } .bf-in.w-l { flex: 1 1 200px; }
-.bf-in.is-filled, .bf-opt.is-filled { background: #F2FBFA; border-color: #8ED3D9; }
+/* PlaceOS 가 채워 준 칸 — 트랙 색(장미)으로 칠하면 입력 오류처럼 보인다(2026-12-24) */
+.bf-in.is-filled, .bf-opt.is-filled { background: color-mix(in srgb, var(--action-soft) 55%, var(--surface)); border-color: var(--action-line); }
 .bf-opt { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line-alt, var(--line)); border-radius: 7px; background: var(--surface); font-size: 12.5px; cursor: pointer; }
 .bf-opt input { margin: 0; width: auto; accent-color: var(--track-proposal); }
 .bf-opt.is-on { border-color: var(--track-proposal); }
@@ -47,8 +48,8 @@
 .bf-box p { margin: 0 0 6px; color: var(--muted); }
 .bf-box.is-private { border: 1px solid var(--line); background: var(--surface-subtle); }
 .bf-box.is-private h4 { color: var(--ink); }
-.bf-box.is-l16 { border: 1px solid #F9DBAF; background: #FFFCF5; }
-.bf-box.is-l16 h4 { color: #B54708; }
+.bf-box.is-l16 { border: 1px solid var(--caution-line); background: var(--caution-soft); }
+.bf-box.is-l16 h4 { color: var(--caution-ink); }
 .bf-box ul { margin: 0 0 6px; padding: 0; list-style: none; display: grid; gap: 4px; }
 .bf-box li { display: flex; justify-content: space-between; gap: 8px; }
 .bf-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
@@ -57,8 +58,9 @@
 
 .bf-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; background: var(--surface); border-top: 1px solid var(--line-alt, var(--line)); }
 .bf-left { margin-right: auto; font-size: 12.5px; color: var(--muted); }
-.bf-left b { color: #B42318; } .bf-left.is-done b { color: #067647; }
-.bf-status { margin: 0; font-size: 12.5px; color: #067647; }
+.bf-left b { color: var(--danger-text); } .bf-left.is-done b { color: var(--action); }
+.bf-status { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+.bf-status[role="alert"] { color: var(--danger-text); }
 
 /* 미리보기 — 네이티브 <dialog>(showModal). 열린 동안만 flex 로 세운다(닫힌 dialog 를 author display 가 덮어 보이게 하지 않게) */
 .bf-dlg { width: min(780px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border: 0; color: inherit; background: var(--surface); border-radius: 16px; box-shadow: 0 20px 50px rgba(16, 24, 40, .25); overflow: hidden; }
@@ -72,7 +74,7 @@
 .bf-pages img { width: 100%; max-width: 620px; height: auto; background: #fff; box-shadow: 0 2px 12px rgba(16, 24, 40, .18); }
 .bf-dlg-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line-alt, var(--line)); }
 .bf-dlg-foot > span { flex: 1 1 240px; font-size: 12px; color: var(--muted); }
-.bf-dlg-note { margin: 0; padding: 0 16px 12px; font-size: 12.5px; color: #067647; }
+.bf-dlg-note { margin: 0; padding: 0 16px 12px; font-size: 12.5px; color: var(--text-secondary); }
 
 @media (max-width: 640px) {
   .bf-row { grid-template-columns: 1fr; }
@@ -98,8 +100,9 @@
 .bf-review li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line-alt, var(--line)); border-radius: 12px; font-size: 14px; }
 .bf-review li > span { color: var(--text-secondary, #4E5968); }
 .bf-review li > b { text-align: right; overflow-wrap: anywhere; }
-.bf-review li.is-missing { border-color: #FDA29B; background: #FFF6F5; }
-.bf-review li button { font: inherit; font-size: 13px; font-weight: 700; border: 0; background: none; color: #B42318; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+/* 빈 칸은 틀린 것이 아니라 아직 안 적은 것이다 — 열 줄이 다 붉으면 오류처럼 보였다(2026-12-24). 바탕은 무채색, 갈 곳(링크)만 트랙 색 */
+.bf-review li.is-missing { background: var(--surface-subtle); }
+.bf-review li button { font: inherit; font-size: 13px; font-weight: 700; border: 0; background: none; color: var(--track-proposal); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .bf-inline-preview { display: grid; gap: 10px; }
 .bf-inline-preview .bf-pages { max-height: none; overflow: visible; }
 .interior-strategy { display: grid; gap: 4px; margin: 16px 0 0; font-weight: 700; font-size: 14px; }

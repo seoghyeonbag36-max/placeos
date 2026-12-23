@@ -208,7 +208,7 @@ function rampColor(v: number, min: number, max: number, ramp: string[]) {
 const RENT_CLUSTER_RADIUS_M = 160;
 const metersBetween = (aLat: number, aLng: number, bLat: number, bLng: number) =>
   Math.hypot((aLat - bLat) * 111_000, (aLng - bLng) * 88_300);   // 서울 위도 기준 근사
-const RENT_CHIP_COLOR = colors.source.real.base;   // 실측 출처 토큰 — R-ONE 배지와 같은 색으로 읽힌다
+const RENT_CHIP_COLOR = colors.action.base;   // 금액은 추정이다 — 실측 출처 초록을 쓰면 「실측」으로 읽힌다(2026-12-24)
 
 /** 층 라벨 정렬 키 — B1 < 1F < 2F … */
 const floorOrder = (label: string) => (label.startsWith("B") ? -Number(label.slice(1)) || -1 : parseInt(label, 10) || 0);

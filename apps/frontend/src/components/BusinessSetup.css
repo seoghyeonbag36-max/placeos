@@ -37,7 +37,7 @@
   width: min(520px, calc(100% - 24px)); max-height: calc(100% - 96px); overflow-y: auto;
   display: grid; gap: var(--sp-3);
   padding: 20px 20px 16px;
-  background: var(--bg); border: 1px solid var(--line); border-top: 3px solid var(--track-page);
+  background: var(--bg); border: 1px solid var(--line); border-top: 3px solid var(--track-page-mark);
   border-radius: var(--radius-lg, 16px);
   box-shadow: 0 8px 32px rgba(11,27,51,.18);
   z-index: 30;

@@ -211,7 +211,7 @@ button.fl-row-btn:hover { background: var(--grey-50); }
   font-size: .75rem; font-weight: var(--fw-bold); white-space: nowrap; vertical-align: middle; }
 .fl-body > .fl-badge { justify-self: start; }   /* 그리드 칸에 늘어나 막대가 되지 않게 */
 .fl-badge.is-real { background: var(--source-real-soft); color: var(--source-real); }
-.fl-badge.is-est { background: var(--caution-soft); color: var(--caution-ink); }
+.fl-badge.is-est { background: var(--surface); color: var(--grey-700); outline: 1px dashed var(--grey-400); outline-offset: -1px; }
 .fl-badge.is-obs { background: var(--grey-100); color: var(--grey-700); }
 .fl-badge.is-primary { background: var(--primary-soft); color: var(--primary-pressed); }
 

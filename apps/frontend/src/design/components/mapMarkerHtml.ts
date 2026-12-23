@@ -2,7 +2,7 @@ const RING = 2;
 
 /**
  * 지도 위 공실 점의 HTML. 네이버 SDK `icon.content` 에 그대로 넣는다.
- * 채움 + 먹색 테두리 + 흰 둘레 — 연두만으로는 공원 · 2호선에 묻히므로 테두리가 점을 세운다(확정 실선 · 추정 점선).
+ * 채움 + 테두리 + 흰 둘레 — 연두만으로는 공원 · 2호선에 묻히므로 테두리가 점을 세운다(확정 먹색 실선 · 추정 올리브색 점선).
  */
 export function vacancyDotHTML({ fill, line, dashed = false }: { fill: string; line: string; dashed?: boolean }, size = 13, hot = false): string {
   // hot = 목록에서 이 건물에 마우스를 올린 상태(지도↔목록 호버 동기화, 2026-09-13).
@@ -43,15 +43,15 @@ export function mapLabelHTML({ text, sub, color, active = false, hot = false, da
   text: string; sub?: string; color: string; active?: boolean; hot?: boolean; dashed?: boolean;
 }): string {
   const bg = active ? color : "#fff";
-  const fg = active ? "#fff" : "#1C2533";
-  const border = hot ? "#1C2533" : color;
-  const subColor = active ? "rgba(255,255,255,.85)" : "#6B7280";
+  const fg = active ? "#fff" : "#17231F";
+  const border = hot ? "#17231F" : color;
+  const subColor = active ? "rgba(255,255,255,.85)" : "#56625C";
   return (
     `<div style="position:relative;transform:translate(-50%,-100%);display:inline-flex;flex-direction:column;align-items:center;`
     + `font-family:var(--font-sans);cursor:pointer;white-space:nowrap">`
     + `<div style="display:flex;align-items:baseline;gap:4px;padding:3px 7px;border-radius:8px;background:${bg};color:${fg};`
     + `border:${hot ? 2 : 1.5}px ${dashed ? "dashed" : "solid"} ${border};`
-    + `box-shadow:0 1px 4px rgba(11,27,51,.28);font-size:var(--fs-caption);font-weight:700;line-height:var(--lh-caption);font-variant-numeric:tabular-nums">`
+    + `box-shadow:0 1px 4px rgba(23,35,31,.28);font-size:var(--fs-caption);font-weight:700;line-height:var(--lh-caption);font-variant-numeric:tabular-nums">`
     + `${escapeHTML(text)}${sub ? `<span style="font-size:var(--fs-caption);font-weight:600;color:${subColor}">${escapeHTML(sub)}</span>` : ""}</div>`
     + `<div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid ${border};margin-top:-1px"></div>`
     + `</div>`
