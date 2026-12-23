@@ -11,7 +11,7 @@
 > 상권 소개 주 버튼은 「이 상권 세 단계로 따져 보기」(위 「Platform → Page → Proposal」), 건물주 탭은 Page · Proposal 둘이다.
 > `PostingConsole` · `PlanShare` · 서버 API · 문서 표 · 저장값은 **지우지 않는다** — 이 값 말고 다른 방법으로 Plan 을 숨기거나 다른 트랙을 줄이지 않는다
 > → docs/decision-plan-hidden-2026-12-01.md.
-> **2026-12-22 사용자 지시** — 창업자 흐름은 **분야부터** 묻는다: `#/start` → `#/customer` → `#/hours` → `#/product` → `#/district-types`(T1~T10) → `#/matched`(3곳까지)
+> **2026-12-22 사용자 지시** — 창업자 흐름은 **분야부터** 묻는다: `#/start` → `#/customer` → `#/hours` → `#/product` → `#/price`(가격대 · 12-23 · 자료가 있는 품목만) → `#/district-types`(T1~T10) → `#/matched`(3곳까지)
 > → 지도 탐색. 건물주 경로 · 네 트랙 · 진입로는 그대로다. 순서는 「고른 조건과 닮은 정도」라 합친 점수 · 「추천」 문구를 만들지 않는다 → docs/decision-founder-path-2026-12-22.md.
 > (이력: 2026-11-25 사용자 결정으로 Program 을 제품 화면에서 제거 · 11-29 Program 코드 삭제 — CampaignStudio · components/program · 서버 /program·/marketing.)
 

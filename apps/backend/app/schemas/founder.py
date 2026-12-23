@@ -1,7 +1,7 @@
 """창업 후보 비용 계약. 미입력은 0원이 아닌 미확인이다."""
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Money = Annotated[int, Field(ge=0, le=1_000_000_000_000, strict=True)]
 
@@ -36,6 +36,22 @@ AgeBand = Literal["10", "20", "30", "40", "50", "60"]
 TimeBand = Literal["00_06", "06_11", "11_14", "14_17", "17_21", "21_24"]
 Visit = Literal["passing", "destination"]
 Hour = Annotated[int, Field(ge=0, le=23, strict=True)]
+Won = Annotated[int, Field(gt=0, le=100_000_000, strict=True)]
+
+
+class PayBand(BaseModel):
+    """min 이상 max 미만(원). 끝 칸은 한쪽이 없다."""
+    min: int | None
+    max: int | None
+    hubs: int                   # 건당 결제액이 이 칸에 드는 서울 상권 수
+
+
+class FounderPay(BaseModel):
+    """「손님이 한 번에 얼마쯤 낼까요」의 선택지 — 서울시 업종의 상권별 건당 결제액을 네 칸으로 나눈 것(2026-12-23)."""
+    industry: str               # 견주는 서울시 업종 이름
+    share: int | None           # 그 업종 가게 중 이 품목의 몫(%) — 거의 그 품목뿐인 업종이면 없다
+    n: int                      # 값이 있는 상권 수
+    bands: list[PayBand]
 
 
 class FounderItem(BaseModel):
@@ -48,6 +64,7 @@ class FounderItem(BaseModel):
     first_floor_share: float | None
     visit: Visit                # 「손님이 어떻게 오나요」의 미리 고른 답 — 1층에 몰린 품목이면 passing
     ranked: bool                # False = 가게가 적어 상권 순서에는 쓰지 않는다(개수만 보인다)
+    pay: FounderPay | None      # 없으면 견줄 자료가 없는 품목이다 — 가격대를 묻지 않는다
 
 
 class FounderItems(BaseModel):
@@ -71,21 +88,33 @@ class DistrictMatchIn(BaseModel):
     visit: Visit | None = None
     # 같은 품목 가게의 비중이 높은 곳부터(many) · 낮은 곳부터(few) — 어느 쪽이 나은지는 자료로 정할 수 없어 창업자가 고른다
     item_order: Literal["many", "few"] = "many"
+    # 손님이 한 번에 내는 금액 — 견줄 자료가 없는 품목이면(`FounderItem.pay` 가 없다) 쓰지 않는다
+    pay_min: Won | None = None
+    pay_max: Won | None = None
+
+    @model_validator(mode="after")
+    def _pay_in_order(self) -> "DistrictMatchIn":
+        if self.pay_min is not None and self.pay_max is not None and self.pay_min >= self.pay_max:
+            raise ValueError("pay_min 은 pay_max 보다 작아야 합니다")
+        return self
 
 
 class MatchCondition(BaseModel):
     key: str
     label: str
-    unit: Literal["pct", "ratio"]
-    want: Literal["high", "low"]
+    unit: Literal["pct", "ratio", "won"]
+    want: Literal["high", "low", "near"]
     mean: float                 # 서울 상권 평균 — 값은 늘 이것과 나란히 읽는다
     splits_types: bool          # False = 상권 종류끼리는 차이가 거의 없어 종류 순서에 넣지 않았다
+    # near(가격대) 만 — 고른 범위와, 그 범위에 든 서울 상권의 비율(% · 금액이 없는 상권도 분모에 든다). 종류의 값은 금액 평균이 아니라 이 비율이다
+    band: tuple[int | None, int | None] | None = None
+    near_pct: float | None = None
 
 
 class MatchType(BaseModel):
     code: str
     name: str
-    values: dict[str, float]    # 조건 key → 그 종류에 든 상권들의 평균
+    values: dict[str, float]    # 조건 key → 그 종류에 든 상권들의 평균(near 는 고른 범위에 든 상권의 비율 %)
     district_ids: list[str]     # 조건과 닮은 순서
 
 

@@ -47,6 +47,7 @@ def test_unknown_item_is_refused_not_ignored():
 
 @pytest.mark.parametrize("body", [
     {"open_hour": 24}, {"open_hour": "9"}, {"ages": ["70"]}, {"peaks": ["11_14", "14_17", "17_21"]}, {"visit": "maybe"}, {"busy_days": "weekday"},
+    {"item": "cafe-coffee", "pay_min": 8000, "pay_max": 8000}, {"pay_min": 0}, {"pay_max": "8000"},
 ])
 def test_match_rejects_answers_it_cannot_measure(body):
     assert client.post(URL, json=body).status_code == 422
@@ -69,9 +70,9 @@ def test_every_district_sits_in_exactly_one_type():
 
 def test_order_is_the_plain_average_of_the_ranks_shown():
     """화면에 보이는 등수만으로 순서를 다시 만들 수 있어야 한다 — 숨은 가중치가 없다."""
-    doc = _match(ages=["20", "30"], open_hour=11, close_hour=22, peaks=["17_21"], item="cafe-coffee", visit="passing")
+    doc = _match(ages=["20", "30"], open_hour=11, close_hour=22, peaks=["17_21"], item="cafe-coffee", pay_min=6500, pay_max=8000, visit="passing")
     keys = [c["key"] for c in doc["conditions"]]
-    assert keys == ["age", "hours", "peak", "item", "density"]
+    assert keys == ["age", "hours", "peak", "item", "pay", "density"]
     means = [sum(d["ranks"][k] for k in keys) / len(keys) for d in doc["districts"]]
     assert means == sorted(means)
     # 합친 점수는 내보내지 않는다 — 검증한 값이 아니라 「고른 조건과 닮은 정도」다
@@ -153,6 +154,75 @@ def test_a_district_without_data_never_comes_first(monkeypatch):
     assert "age" not in doc["districts"][-1]["values"]
 
 
+# ── 가격대(2026-12-23) ──────────────────────────────────────────────────────
+def test_price_is_asked_only_where_it_can_be_compared():
+    items = {i["key"]: i for i in client.get("/api/v1/founder/items").json()["items"]}
+    assert items["cafe-coffee"]["pay"]["industry"] == "커피·음료" and items["cafe-coffee"]["pay"]["share"] is None
+    for item in items.values():
+        if item["pay"] is None:
+            continue
+        bands = item["pay"]["bands"]
+        # 네 칸이 빈틈도 겹침도 없이 이어지고, 칸의 상권 수를 더하면 값이 있는 상권 전부다
+        assert len(bands) == 4 and bands[0]["min"] is None and bands[-1]["max"] is None
+        assert [b["max"] for b in bands[:-1]] == [b["min"] for b in bands[1:]]
+        assert sum(b["hubs"] for b in bands) == item["pay"]["n"]
+    # 서울시가 따로 재지 않는 품목은 더 넓은 업종으로 견주므로 그 업종에서 차지하는 몫을 준다 — 고기집만의 금액으로 읽히지 않게
+    assert (items["restaurant-meat"]["pay"]["industry"], items["restaurant-meat"]["pay"]["share"]) == ("한식음식점", 22)
+    # 값이 있는 상권이 적은 업종(여관) · 이름이 품목을 담지 않는 업종(당구장에 든 볼링장) · 넷으로 갈리는 품목에는 묻지 않는다
+    assert [items[k]["pay"] for k in ("lodging-motel", "fitness-ball", "convenience-fresh")] == [None] * 3
+
+
+def test_price_ranks_districts_by_how_far_they_are_from_the_band():
+    doc = _match(item="cafe-coffee", pay_min=6500, pay_max=8000)
+    pay = next(c for c in doc["conditions"] if c["key"] == "pay")
+    assert (pay["label"], pay["unit"], pay["want"], pay["band"]) == ("커피·음료 건당 결제액", "won", "near", [6500, 8000])
+    amount = {d["id"]: d["values"]["pay"] for d in doc["districts"]}
+    inside = {i for i, v in amount.items() if 6500 <= v < 8000}
+    ranks = {d["id"]: d["ranks"]["pay"] for d in doc["districts"]}
+    assert 0 < len(inside) < doc["n"] and {ranks[i] for i in inside} == {1}         # 범위 안은 모두 같다
+    outside = sorted(set(amount) - inside, key=ranks.get)
+    gaps = [6500 - amount[i] if amount[i] < 6500 else amount[i] - 8000 for i in outside]
+    assert gaps == sorted(gaps) and ranks[outside[0]] == len(inside) + 1
+    # 종류의 값은 금액 평균이 아니라 범위에 든 상권의 비율이다
+    assert pay["near_pct"] == pytest.approx(100 * len(inside) / doc["n"], abs=0.01)
+    for kind in doc["types"]:
+        assert kind["values"]["pay"] == pytest.approx(100 * len(inside & set(kind["district_ids"])) / len(kind["district_ids"]), abs=0.01)
+    assert "1인 금액이 아니에요" in doc["note"] and "1인 금액" not in _match(item="cafe-coffee")["note"]
+
+
+def test_the_upper_edge_belongs_to_the_next_band():
+    assert [dm._away(v, 6500, 8000) for v in (6400, 6500, 7900, 8000, 8100)] == [100, 0, 0, 1, 101]
+    assert (dm._away(5000, None, 6500), dm._away(12000, 9500, None)) == (0, 0)
+
+
+def test_a_district_without_price_data_is_placed_as_last():
+    doc = _match(item="beauty-nail", pay_min=60000, pay_max=80000)
+    keys = [c["key"] for c in doc["conditions"]]
+    missing = [d for d in doc["districts"] if "pay" not in d["values"]]
+    assert keys == ["item", "pay"] and 0 < len(missing) < doc["n"] and all("pay" not in d["ranks"] for d in missing)
+    means = [sum(d["ranks"].get(k, doc["n"]) for k in keys) for d in doc["districts"]]
+    assert means == sorted(means)
+    # 비율에서도 든 것으로 세지 않는다 — 빼고 나누면 두 곳 중 한 곳만 잰 종류가 「100%」로 보인다
+    inside = {d["id"] for d in doc["districts"] if 60000 <= d["values"].get("pay", 0) < 80000}
+    assert next(c for c in doc["conditions"] if c["key"] == "pay")["near_pct"] == pytest.approx(100 * len(inside) / doc["n"], abs=0.01)
+    for kind in doc["types"]:
+        assert kind["values"].get("pay", 0) == pytest.approx(100 * len(inside & set(kind["district_ids"])) / len(kind["district_ids"]), abs=0.01)
+
+
+def test_a_type_without_any_price_data_says_so(monkeypatch):
+    """잰 상권이 하나도 없는 종류를 「0%」로 적으면 재고 나서 없다고 말하는 것이 된다(네일숍 · 예술학원 등에 실제로 있다)."""
+    pay, gone = dm._pay_of("cafe-coffee"), {r["id"] for r in dm._table() if r["type_code"] == "T3"}
+    monkeypatch.setattr(dm, "_pay_of", lambda _: {**pay, "hubs": {i: v for i, v in pay["hubs"].items() if i not in gone}})
+    kinds = {k["code"]: k["values"] for k in _match(item="cafe-coffee", pay_min=6500, pay_max=8000)["types"]}
+    assert [code for code, got in kinds.items() if "pay" not in got] == ["T3"]
+
+
+def test_price_does_not_rank_where_it_was_not_asked_or_fits_everywhere():
+    assert [c["key"] for c in _match(item="lodging-motel", pay_min=50000)["conditions"]] == ["item"]
+    assert _match(pay_min=6500)["conditions"] == []
+    assert [c["key"] for c in _match(item="cafe-coffee", pay_min=100)["conditions"]] == ["item"]
+
+
 # ── 종류가 갈리는지 ─────────────────────────────────────────────────────────
 def test_type_threshold_is_what_random_labels_reach():
     """`_ETA2_NULL99` 는 고른 숫자가 아니다 — 상권 종류를 무작위로 섞었을 때 1%만 넘는 값이어야 한다."""
@@ -168,6 +238,36 @@ def test_type_threshold_is_what_random_labels_reach():
             null.append(dm._eta2(list(groups.values())))
     null.sort()
     assert null[int(len(null) * 0.99)] == pytest.approx(dm._ETA2_NULL99, abs=0.03)
+
+
+def test_random_labels_rarely_pass_for_price_bands_too():
+    """가격대는 거리가 길게 늘어지고 값이 없는 상권도 있다 — 그래도 섞은 라벨이 통과하는 몫은 1% 안팎이어야 한다."""
+    rows, rng = dm._table(), random.Random(20261223)
+    labels, passed, tries = [r["type_code"] for r in rows], 0, 0
+    for item in ("cafe-coffee", "beauty-nail", "fashion-cosmetics"):            # 값이 있는 상권 81 · 59 · 72곳
+        for band in dm._pay_question(item)["bands"]:
+            doc = dm.match(DistrictMatchIn(item=item, pay_min=band["min"], pay_max=band["max"]))
+            ranks = {d["id"]: d["ranks"]["pay"] for d in doc["districts"] if "pay" in d["ranks"]}
+            for _ in range(250):
+                rng.shuffle(labels)
+                shuffled: dict[str, list[str]] = {}
+                for label, row in zip(labels, rows):
+                    shuffled.setdefault(label, []).append(row["id"])
+                passed, tries = passed + dm._splits_types(ranks, shuffled), tries + 1
+    assert passed / tries < 0.02
+
+
+def test_price_splits_types_by_the_ranks_shown():
+    """종류가 갈리는지는 등수로 잰다. 떨어진 거리나 금액으로 재면 갈린다는 칸이 42 → 54 · 68칸으로 늘고, 섞은 라벨도 더 자주 통과한다(120칸 · 2026-12-23)."""
+    by_type: dict[str, list[str]] = {}
+    for row in dm._table():
+        by_type.setdefault(row["type_code"], []).append(row["id"])
+    for item in {i["pay"]["industry"]: i for i in dm.items()["items"] if i["pay"]}.values():       # 업종마다 품목 하나
+        for band in item["pay"]["bands"]:
+            doc = dm.match(DistrictMatchIn(item=item["key"], pay_min=band["min"], pay_max=band["max"]))
+            ranks = {d["id"]: d["ranks"]["pay"] for d in doc["districts"] if "pay" in d["ranks"]}
+            pay = next(c for c in doc["conditions"] if c["key"] == "pay")
+            assert pay["splits_types"] == dm._splits_types(ranks, by_type), (item["key"], band)
 
 
 def test_conditions_that_do_not_split_types_do_not_order_them():

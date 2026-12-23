@@ -1003,6 +1003,15 @@ export type AgeBand = "10" | "20" | "30" | "40" | "50" | "60";
 export type TimeBand = "00_06" | "06_11" | "11_14" | "14_17" | "17_21" | "21_24";
 /** 손님이 어떻게 오나 — 지나가다(유동인구를 본다) · 일부러(보지 않는다) */
 export type Visit = "passing" | "destination";
+/** 「손님이 한 번에 얼마쯤 낼까요?」의 선택지(2026-12-23) — 서울시 업종의 상권별 건당 결제액을 네 칸으로 나눈 것. 칸은 min 이상 max 미만(원), 끝 칸은 한쪽이 없다 */
+export interface FounderPay {
+  industry: string;
+  /** 그 업종 가게 중 이 품목의 몫(%) — 거의 그 품목뿐인 업종이면 null */
+  share: number | null;
+  /** 값이 있는 상권 수 */
+  n: number;
+  bands: { min: number | null; max: number | null; hubs: number }[];
+}
 export interface FounderItem {
   key: string; industry: string; label: string; hint: string;
   stores: number; floor_known: number; first_floor_share: number | null;
@@ -1010,6 +1019,8 @@ export interface FounderItem {
   visit: Visit;
   /** false = 가게가 적어 상권 순서에는 쓰지 않는다(개수만 보인다) */
   ranked: boolean;
+  /** null = 견줄 자료가 없는 품목 — 가격대를 묻지 않는다 */
+  pay: FounderPay | null;
 }
 export interface FounderItems { items: FounderItem[]; n: number; as_of: string[]; note: string; source: string }
 export const getFounderItems = () => getJSON<FounderItems>("/founder/items");
@@ -1018,11 +1029,15 @@ export const getFounderItems = () => getJSON<FounderItems>("/founder/items");
 export interface DistrictMatchBody {
   ages: AgeBand[]; gender: "female" | "male" | null; open_hour: number | null; close_hour: number | null;
   peaks: TimeBand[]; item: string | null; visit: Visit | null; item_order: "many" | "few";
+  /** 가격대를 골랐을 때만 싣는다 */
+  pay_min?: number | null; pay_max?: number | null;
 }
 export interface MatchCondition {
-  key: string; label: string; unit: "pct" | "ratio"; want: "high" | "low"; mean: number;
+  key: string; label: string; unit: "pct" | "ratio" | "won"; want: "high" | "low" | "near"; mean: number;
   /** false = 상권 종류끼리 차이가 거의 없어 종류 순서에는 쓰지 않았다(상권 순서에는 쓴다) */
   splits_types: boolean;
+  /** near(가격대)만 — 고른 범위(min 이상 max 미만)와, 그 범위에 든 서울 상권의 비율(%). 종류의 값은 금액 평균이 아니라 이 비율이다 */
+  band: [number | null, number | null] | null; near_pct: number | null;
 }
 export interface MatchType { code: string; name: string; values: Record<string, number>; district_ids: string[] }
 export interface MatchDistrict {

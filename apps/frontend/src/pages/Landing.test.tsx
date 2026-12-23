@@ -54,6 +54,13 @@ describe("랜딩 — 말하는 것", () => {
     expect(screen.getByRole("link", { name: "이미 계정이 있어요" }).getAttribute("href")).toBe("#login");
   });
 
+  it("「이용 방법」 첫 단계는 창업자에게 실제로 처음 묻는 것이다 — 예산은 앞에서 묻지 않는다(2026-12-23 사용자 지시)", () => {
+    render(<Landing />);
+    const first = screen.getByRole("list", { name: /네 단계면/ }).firstElementChild!.textContent;
+    expect(first).toContain("업종과 손님을 정합니다");
+    expect(first).not.toContain("예산");
+  });
+
   it("머리에 절 메뉴 다섯과 고객센터 · 공지사항 · Q&A 가 있다", () => {
     render(<Landing />);
     const nav = screen.getByRole("navigation", { name: "주요 메뉴" });

@@ -1,8 +1,9 @@
 /**
- * 창업자 경로(2026-12-22 사용자 지시) — 분야(`#/start`) 다음 다섯 화면:
- *   손님(`#/customer`) → 시간(`#/hours`) → 파는 것(`#/product`) → 상권 종류 T1~T10(`#/district-types`) → 맞춤 상권(`#/matched`)
- *   → 고른 상권(3곳까지)으로 지도 탐색(Platform → Page → Proposal).
+ * 창업자 경로(2026-12-22 사용자 지시) — 분야(`#/start`) 다음 여섯 화면:
+ *   손님(`#/customer`) → 시간(`#/hours`) → 파는 것(`#/product`) → 가격대(`#/price` · 2026-12-23) → 상권 종류 T1~T10(`#/district-types`)
+ *   → 맞춤 상권(`#/matched`) → 고른 상권(3곳까지)으로 지도 탐색(Platform → Page → Proposal).
  *
+ * - 가격대는 상권마다 견줄 자료가 있는 품목에만 묻는다(`FounderItem.pay`). 견주는 값은 카드 한 건의 금액이라 1인 객단가라고 적지 않는다.
  * - 빈 답은 조건에서 뺀다. 기본값을 지어내지 않는다 — 답한 조건만 견준다(서버 services/district_match).
  * - 순서는 **고른 조건과 닮은 정도**다. 매출 · 생존으로 검증한 값이 아니라서 합친 점수를 만들지 않고, 조건마다 실제 값을
  *   서울 평균 · 등수와 나란히 둔다(KPI 규칙 — 임계값 단독 금지).
@@ -20,11 +21,11 @@ import { useFlowData, useLoad } from "../data";
 import { eun } from "../format";
 import { comparePath, explorePath, go, type ExploreTrack } from "../route";
 import { losesAnswers, saveFlow, setDistrict, setFieldFirst, setTarget, type TargetAnswers } from "../state";
-import { AGE_OPTIONS, answerTexts, BANDS, closeOptions, fitText, hourText, isNear, isOpenIn, matchBody, VISIT_TITLE } from "../target";
+import { AGE_OPTIONS, answerTexts, BANDS, closeOptions, fitText, hourText, isNear, isOpenIn, matchBody, payText, rankText, typeCondition, VISIT_TITLE } from "../target";
 import { BottomCTA, CheckTiles, ChoiceList, CloseButton, Details, FlowScreen, IconChevron, LoadError, RowList, SkeletonRows, TextButton } from "../ui";
 import { hasRanking, industryOf, PPPP_STEPS, useIndustries, useNeed } from "./common";
 
-/** 다섯 화면이 서는 조건 — 분야를 골랐고, 상권 종류가 있는 범위(서울)다. 아니면 그 질문(다른 범위는 종전 상권 순위)으로 보낸다 */
+/** 여섯 화면이 서는 조건 — 분야를 골랐고, 상권 종류가 있는 범위(서울)다. 아니면 그 질문(다른 범위는 종전 상권 순위)으로 보낸다 */
 function useFounderPath() {
   const { state, update } = useFlow();
   const list = useIndustries();
@@ -121,15 +122,18 @@ export function Product() {
   const first = picked?.first_floor_share == null ? null : Math.round(picked.first_floor_share * 100);
   // 「목록에 없어요」도 답이다. 목록을 못 받았으면 막지 않는다 — 품목 없이도 종류는 볼 수 있다
   const wait = !t.item && items.status !== "error";
+  // 목록을 받는 동안에는 가격대를 묻는 품목인지 모른다 — 물을 것이 없으면 가격대 화면이 지나가게 하므로 그리로 보낸다
+  const asksPay = !!picked?.pay || (items.status === "loading" && t.item !== "other");
   const choose = (key: string) => {
     if (key === t.item) return;
     const item = mine.find((i) => i.key === key);
-    set({ item: key, itemLabel: item?.label ?? null, visit: item?.visit ?? null });
+    set({ item: key, itemLabel: item?.label ?? null, visit: item?.visit ?? null, pay: null });
   };
   return (
     <FlowScreen back="/hours" right={<CloseButton />} caption={caption} title={ITEM_Q[field] ?? "무엇을 파세요?"}
       sub="주력 하나만 골라 주세요. 상권마다 같은 가게가 얼마나 있는지 세어 봐요."
-      cta={<BottomCTA primary={{ label: wait ? "하나를 골라 주세요" : "상권 종류 보기", disabled: wait, onClick: () => go("/district-types") }} />}>
+      cta={<BottomCTA primary={{ label: wait ? "하나를 골라 주세요" : asksPay ? "다음" : "상권 종류 보기", disabled: wait,
+        onClick: () => go(asksPay ? "/price" : "/district-types") }} />}>
       {items.status === "loading" && <SkeletonRows n={3} label="품목을 불러오는 중" />}
       {items.status === "error" && <LoadError what="품목" error={items.error} onRetry={items.retry} />}
       {items.status === "ready" && (
@@ -157,6 +161,46 @@ export function Product() {
             { value: "passing", title: VISIT_TITLE.passing, desc: "지나는 사람이 많은 상권을 앞에 놓아요" },
             { value: "destination", title: VISIT_TITLE.destination, desc: "지나는 사람 수는 따지지 않아요" },
           ]} />
+        </>
+      )}
+    </FlowScreen>
+  );
+}
+
+/* ── 가격대 ──────────────────────────────────────────────────────────────── */
+
+/** 고른 품목 — 가격대를 물을 수 있는 품목인지 여기서 안다 */
+function usePicked(ok: boolean, key: string | null) {
+  const data = useFlowData();
+  const items = useLoad(ok && key ? "founder-items" : null, data.founderItems);
+  return { items, item: items.status === "ready" ? items.data.items.find((i) => i.key === key) ?? null : null };
+}
+
+export function Price() {
+  const { ok, state, t, set, caption } = useFounderPath();
+  const { items, item } = usePicked(ok, t.item);
+  const pay = item?.pay ?? null;
+  // 품목을 고르기 전이면 그 질문부터 · 견줄 자료가 없는 품목이면 묻지 않고 지나간다
+  const asked = useNeed(!ok || (!!t.item && (items.status !== "ready" || !!pay)), t.item ? "/district-types" : "/product");
+  if (!ok || !asked) return null;
+  const at = pay?.bands.findIndex((b) => b.min === t.pay?.min && b.max === t.pay?.max) ?? -1;
+  return (
+    <FlowScreen back="/product" right={<CloseButton />} caption={caption} title={`${VISITOR[state.industryKey!] ?? "손님이"} 한 번에 얼마쯤 낼까요?`}
+      sub="카드로 한 번 결제하는 금액이에요. 여럿이 함께 내면 합친 금액이에요."
+      cta={<BottomCTA primary={{ label: "상권 종류 보기", onClick: () => go("/district-types") }} />}>
+      {items.status === "loading" && <SkeletonRows n={5} label="가격대를 불러오는 중" />}
+      {items.status === "error" && <LoadError what="가격대 목록" error={items.error} onRetry={items.retry} />}
+      {item && pay && (
+        <>
+          <ChoiceList label="가격대" value={at >= 0 ? String(at) : t.pay ? null : "any"}
+            onChoose={(v) => { const b = pay.bands[Number(v)]; set({ pay: b ? { min: b.min, max: b.max } : null }); }}
+            options={[...pay.bands.map((b, i) => ({ value: String(i), title: payText(b), aside: `상권 ${b.hubs}곳` })),
+              { value: "any", title: "아직 모르겠어요", desc: "이 조건은 빼고 찾아요" }]} />
+          <p className="fl-note">
+            서울시가 추정한 상권별 「{pay.industry}」 매출을 결제 건수로 나눈 값(최근 네 분기)과 견줘요. 오른쪽은 이 값이 그 가격대에 드는 상권 수예요(모두 {pay.n}곳).
+            카드 결제를 바탕으로 추정했고 법인카드도 들어 있어요.
+            {pay.share != null && ` 서울시의 「${pay.industry}」 업종에는 다른 가게도 섞여 있어요. ${eun(item.label)} 그중 ${pay.share}%예요.`}
+          </p>
         </>
       )}
     </FlowScreen>
@@ -192,7 +236,7 @@ function FitCells({ id, conditions, values, ranks, n }: {
           <span key={c.key} className={"fl-fit" + (v != null && isNear(c, v) ? " is-near" : "")}>
             <span>{c.label}</span>
             <b>{v == null ? "자료 없음" : fitText(c, v)}</b>
-            <span>{!ranks ? `평균 ${fitText(c, c.mean)}` : ranks[c.key] ? `${n}곳 중 ${c.want === "low" ? "낮은 순 " : ""}${ranks[c.key]}번째` : ""}</span>
+            <span>{!ranks ? `평균 ${fitText(c, c.mean)}` : ranks[c.key] ? rankText(c, v!, ranks[c.key], n) : ""}</span>
           </span>
         );
       })}
@@ -259,13 +303,16 @@ function Basis({ m, ordered }: { m: DistrictMatch; ordered: boolean }) {
 export function DistrictTypes() {
   const { ok, state, update, industry, t, caption } = useFounderPath();
   const { m, ...res } = useMatch(ok, t);
+  const { item } = usePicked(ok, t.item);
   const [expanded, setExpanded] = useState(false);
   if (!ok) return null;
-  const back = state.industryKey === "other" ? "/hours" : "/product";
+  // 가격대를 안 정한 사람에게도 그 질문으로 가는 길을 보인다 — 이 질문이 생기기 전에 답한 사람은 물어본 적이 없다
+  const priced = !!t.pay || !!item?.pay;
+  const back = state.industryKey === "other" ? "/hours" : priced ? "/price" : "/product";
   const answers = answerTexts(t);
   const chips = [["/customer", "손님", answers.who], ["/hours", "시간", answers.when],
-    ...(state.industryKey === "other" ? [] : [["/product", "파는 것", answers.what]])];
-  const splitting = m?.conditions.filter((c) => c.splits_types) ?? [];
+    ...(state.industryKey === "other" ? [] : [["/product", "파는 것", answers.what]]), ...(priced ? [["/price", "가격대", answers.pay]] : [])];
+  const splitting = m?.conditions.filter((c) => c.splits_types).map(typeCondition) ?? [];
   const flat = m?.conditions.filter((c) => !c.splits_types) ?? [];
   const selected = m ? typesOf(t, m) : [];
   // 종류를 빼면 그 종류에서 고른 후보만 같이 뺀다 — 남은 종류의 후보도, 따져 보던 상권의 자리 · 금액도 그대로 둔다
