@@ -3,6 +3,7 @@
 // 타입만 가져온다(런타임 순환 없음) — 정의는 clientTiming.ts 에 둔다(백엔드 드리프트 테스트가 거기서 읽는다).
 import type { ClientMetric } from "@/lib/clientTiming";
 import type { Notice, NoticeTag } from "@/lib/notices";
+import type { SceneFile } from "@/lib/sceneGeo";
 import type { QnaAdminList, QnaAdminQuestion, QnaList, QnaQuestion } from "@/lib/qna";
 import { clearToken, loadToken } from "@/lib/session";
 import { isSiteCity, isSiteRankGroup, isSiteSido } from "@/lib/siteScope";
@@ -1646,6 +1647,10 @@ export interface HubOutline {
   type_is_manual: boolean;
 }
 export interface HubOutlines { note: string | null; hubs: HubOutline[] }
+/** 상권 그림 자료 — 길 · 건물 · 공원 · 물의 면(3D 트윈과 지도가 같이 쓴다 · 2026-12-24). 부르는 곳은 `lib/sceneGeo.loadScene` 하나다. 404 = 자료 없음 */
+export const getDistrictScene = (id: string, signal?: AbortSignal) =>
+  getOptional<SceneFile>(`/commercial-districts/${encodeURIComponent(id)}/scene`, signal);
+
 /** 상권 외곽선 — 사이트 범위(서울) 상권만(2026-11-10 · `lib/siteScope`) */
 export const getHubOutlines = (signal?: AbortSignal) =>
   Promise.all([getOptional<HubOutlines>("/commercial-districts/outlines", signal), outsideSiteIds()])
