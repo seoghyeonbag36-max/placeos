@@ -24,6 +24,7 @@
 .stage-wait { animation: stage-late .2s .4s backwards; }
 @keyframes stage-late { from { opacity: 0; } }
 .stage-note { top: auto; bottom: 78px; transform: translateX(-50%); max-width: calc(100% - 28px); font-size: 13px; white-space: normal; }
+.stage.is-3d .stage-note { bottom: 132px; }   /* 좁은 무대에서는 아래 단추가 두 줄이다 */
 
 /* ── 이름표 ── */
 .stage-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -92,7 +93,8 @@
 .stage-nav .is-sun svg { width: 24px; height: 24px; }
 
 /* ── 아래 ── 보는 방식 · 계절 · 시각 */
-.stage-bar { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 var(--stage-side); pointer-events: none; }
+/* 출처 글(.stage-credit · 높이 20px)은 자료 이용 조건이라 늘 읽혀야 한다 — 단추를 그 위에 세운다 */
+.stage-bar { position: absolute; left: 0; right: 0; bottom: 24px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 var(--stage-side); pointer-events: none; }
 .stage-sun { display: flex; align-items: center; gap: 10px; border-radius: 11px; background: var(--stage-card); box-shadow: var(--stage-shadow); pointer-events: auto; }
 .stage-sun .stage-seg { background: none; box-shadow: none; }
 .stage-sun .stage-seg button { padding: 0 10px; }
@@ -156,8 +158,11 @@
   .stage-lit { width: 122px; }
 }
 @media (max-width: 768px) {
-  .stage, .appshell.is-folded .stage { --stage-top: 60px; --stage-side: 8px; font-size: 12.5px; }
-  .stage-gl { bottom: -16px; }
+  /* 그림은 시트의 둥근 모서리 뒤까지 깔고(16px), 글과 단추는 시트 위에서 끝난다 */
+  .stage, .appshell.is-folded .stage { --stage-top: 60px; --stage-side: 8px; font-size: 12.5px; overflow: visible; }
+  .formstage > .stage { bottom: 16px; }
+  .stage-gl, .plan-still { bottom: -16px; }
+  .plan-still .stage-credit { bottom: 16px; }
   .stage-seg button { height: 32px; padding: 0 12px; font-size: 13.5px; }
   .stage-legend { left: calc(var(--stage-side) + 106px); height: 40px; padding: 0 4px; }
   .stage .stage-legend span { display: none; }
@@ -169,8 +174,8 @@
   .stage-nav .is-home { padding: 0 6px; }
   .stage-nav button { min-width: 38px; }
   .stage-source { left: 8px; top: 58px; width: calc(100% - 16px); max-height: calc(100% - 80px); }
-  .stage-bar, .appshell.is-folded .stage .stage-bar { bottom: 9px; gap: 6px; padding: 0 8px; }
-  .stage-note { bottom: 60px; }
+  .stage-bar, .appshell.is-folded .stage .stage-bar { gap: 6px; padding: 0 8px; }
+  .stage-note, .stage.is-3d .stage-note { bottom: 74px; }
   /* 아래에는 지도 범례가 있다 — 위 단추 줄 바로 아래 오른쪽에 하나만 둔다 */
   .plan-tools, .appshell.is-folded .stage .plan-tools { right: 8px; top: calc(var(--stage-top) + 48px); bottom: auto; }
   .plan-tools[data-base="plan"] .plan-base { display: none; }

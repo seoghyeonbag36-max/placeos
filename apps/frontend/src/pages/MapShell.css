@@ -227,7 +227,7 @@
 .mapshell .candidate-tray strong, .mapshell .candidate-tray span { display: block; }
 .mapshell .candidate-tray span { margin-top: var(--sp-1); color: var(--muted); }
 .mapshell .candidate-tray button { padding: var(--sp-2) var(--sp-3); min-height: 44px; border-radius: var(--radius-md); border: 0; background: var(--action); color: var(--surface); font: inherit; font-weight: var(--fw-semibold); cursor: pointer; }
-@media (max-width: 1050px) and (min-width: 769px) { .mapshell .overlay-top .search { flex-basis: 180px; } .mapshell .seg button { padding-inline: var(--sp-2); } .mapshell .side-panel { top: 112px; } }
+@media (max-width: 1100px) and (min-width: 769px) { .mapshell .overlay-top .search { flex-basis: 180px; } .mapshell .seg button { padding-inline: var(--sp-2); } .mapshell .side-panel { top: 112px; } }
 @media (max-width: 768px) {
   .mapshell .side-panel { width: auto; height: 52dvh; }
   .mapshell .side-panel .sp-head { padding: var(--sp-3); }
@@ -424,9 +424,9 @@
 .mapshell-slot .b-detail > .row { padding: 7px 0; margin: 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .mapshell-slot .b-detail > .row:first-of-type { margin-top: 8px; border-top: 1px solid var(--line); }
 
-/* ── 무대 위 ── 지도 위에는 레이어 토글만 남는다. 오른쪽 위 「내 사업」 칩(BusinessSetup.css .biz-chip 최대 300px · 휴대폰 45%) 자리는 비우고,
+/* ── 무대 위 ── 지도 위에는 레이어 토글만 남는다. 오른쪽 위 「내 사업」 칩(BusinessSetup.css --biz-chip-max · 휴대폰 45%) 자리는 비우고,
    좁은 무대에서는 토글이 잘리지 않고 가로로 스크롤한다(2026-11-08 리뷰 — 칩이 「인구밀도」를 덮거나 58% 상한이 잘라 먹었다) */
-.mapshell.is-slotted .overlay-top { right: calc(min(300px, 45%) + 24px); max-width: none; }
+.mapshell.is-slotted .overlay-top { right: calc(var(--biz-chip-max) + 24px); max-width: none; }
 .mapshell.is-slotted .seg { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .mapshell.is-slotted .seg button { flex: 0 0 auto; }
 /* 접으면 도크가 왼쪽 위에 카드로 남는다(App.css) — 레이어 토글은 그 옆에서, 펴기 단추는 그 아래에서 시작한다 */

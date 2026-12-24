@@ -1,7 +1,7 @@
 /** 무대 — 무엇으로 열리고, 못 그릴 때 어디로 물러나는가. 3D 장면과 그림 지도 층은 모의다(픽셀은 실제 화면 확인이 본다) */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MapHostCtx } from "@/components/mapHostContext";
+import { MapHostCtx, type MapHostValue } from "@/components/mapHostContext";
 import type { BuildingTwin } from "@/lib/api";
 import { saveStageView } from "@/lib/sceneSupport";
 import { sceneFixture } from "@/test/sceneFixture";
@@ -18,7 +18,7 @@ vi.mock("./StageScene", () => ({ default: ({ twin, floor, onFail }: { twin: Buil
 vi.mock("@/components/plan/PlanStill", () => ({ PlanStill: ({ twin }: { twin: BuildingTwin | null }) => <p>희망서 지도 {twin?.name ?? "상권"}</p> }));
 
 const twin = (id: string, name: string) => ({ id, name, floors: [], floors_above: 3, floors_below: 0, ring: [], lat: 37.52, lng: 127.02 }) as unknown as BuildingTwin;
-function open(props: Partial<StageViewProps> = {}, host = { map: null, ready: true, error: null }) {
+function open(props: Partial<StageViewProps> = {}, host: MapHostValue = { map: null, ready: true, error: null }) {
   const ui = (p: Partial<StageViewProps>) => <MapHostCtx.Provider value={host}>
     <StageView track="page" districtId="demo" buildingId={null} floor={null} prefer="3d" {...props} {...p} /></MapHostCtx.Provider>;
   const r = render(ui({}));
@@ -124,6 +124,17 @@ describe("물러나기", () => {
 });
 
 describe("그림 지도와 네이버 지도", () => {
+  it("네이버 지도를 못 띄우면 색 풀이와 바탕 고르기를 걷고, 3D 는 그대로 고를 수 있다", async () => {
+    saveStageView("map");
+    open({}, { map: null, ready: false, error: "지도 SDK 를 받지 못했습니다" });
+    expect(await screen.findByRole("button", { name: "3D" })).toBeTruthy();
+    await waitFor(() => expect(m.scene).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "그림 지도" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "지도 색" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "3D" }));
+    expect(await screen.findByText("3D 장면 상권 -")).toBeTruthy();
+  });
+
   it("바탕을 바꾸면 그림을 걷고, 고른 것을 기억한다. 색 풀이는 그림 지도에서만 보인다", async () => {
     open({ prefer: "map" });
     await waitFor(() => expect(laid()).toMatchObject({ id: "demo" }));

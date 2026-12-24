@@ -6,6 +6,8 @@
   --workspace-control-inset: var(--sp-3);
   --workspace-control-height: 40px;
   --workspace-control-gap: var(--sp-2);
+  /* 칩의 최대 폭 — 무대가 좁으면 「지도 | 3D」 + 레이어 단추 넷(362px)이 설 자리를 먼저 남긴다. MapShell.css 가 같은 값만큼 비운다 */
+  --biz-chip-max: clamp(110px, calc(100% - 398px), 300px);
 }
 
 .biz {
@@ -21,7 +23,7 @@
 .biz-chip {
   position: absolute; top: var(--workspace-control-inset); right: var(--workspace-control-inset);
   display: flex; align-items: center; gap: 6px;
-  max-width: 300px; height: var(--workspace-control-height); padding: 0 14px;
+  max-width: var(--biz-chip-max); height: var(--workspace-control-height); padding: 0 14px;
   border: 1px solid var(--line); border-radius: 10px;
   background: var(--surface); color: var(--ink);
   box-shadow: var(--shadow-card, 0 1px 3px rgba(11,27,51,.08));

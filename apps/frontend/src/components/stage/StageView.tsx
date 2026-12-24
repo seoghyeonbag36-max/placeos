@@ -50,8 +50,7 @@ function useLoaded<T>(key: string | null, load: () => Promise<T>): T | null | un
 
 /** 지도가 먼저다 — 3D 모형은 네이버 지도가 선 뒤에(늦으면 1.8초 뒤에) 짓기 시작한다. Proposal 에는 지도가 없어 기다리지 않는다 */
 const MAP_FIRST_MS = 1800;
-function useMapSettled(skip: boolean): boolean {
-  const { ready, error } = useMapHost();
+function useMapSettled(skip: boolean, ready: boolean, error: string | null): boolean {
   const [late, setLate] = useState(false);
   useEffect(() => {
     if (skip) return;
@@ -75,7 +74,8 @@ export default function StageView({ track, districtId, districtName, buildingId,
   const units = useLoaded(can ? districtId : null, () => loadVacant(districtId));
   const loaded = useLoaded(buildingId && (can || form) ? `${districtId}/${buildingId}` : null, () => loadStageTwin(districtId, buildingId!));
   const twin = buildingId ? loaded : null;
-  const settled = useMapSettled(form);
+  const { ready, error } = useMapHost();
+  const settled = useMapSettled(form, ready, error);
   const drawable = can && file !== null;
   const missing = !!file && !!buildingId && (twin === null || (!!twin && !sceneBuilding(file, twin)));
   const wants = (choice ?? (support === "full" ? prefer : "map")) === "3d";
@@ -109,7 +109,8 @@ export default function StageView({ track, districtId, districtName, buildingId,
           onPick={onPick} onFloor={onFloor} onFail={setFailed} />
         : <p className="stage-wait" role="status">3D 모형을 받고 있어요</p>)}
       {plan && form && <PlanStill file={plan} twin={next} floor={next?.id === buildingId ? floor : null} />}
-      {!form && view === "map" && canPaint && file !== null && <PlanTools base={base} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
+      {/* 네이버 지도를 못 띄웠으면 풀이할 그림도 없다 — 안내(MapHost)만 남긴다 */}
+      {!form && view === "map" && canPaint && file !== null && !error && <PlanTools base={base} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
       {note && <p className="stage-note" role="status">{note}</p>}
     </div>
   );

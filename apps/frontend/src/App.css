@@ -62,7 +62,7 @@
 }
 .appshell .dock-tab > svg { grid-row: 1 / 3; align-self: center; width: 20px; height: 20px; color: var(--dock-accent); }
 .appshell .dock-tab > button {
-  justify-self: start; max-width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
+  justify-self: start; max-width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; white-space: nowrap;
   font: inherit; font-size: 15px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; color: var(--ink);
 }
 /* 단추는 이름만 담고, 누르는 자리는 탭 전체다 */
@@ -80,6 +80,11 @@
 .appshell .dock-tab:hover { background: var(--dock-soft); }
 .appshell .dock-tab.active, .appshell .dock-tab.active:hover { background: var(--dock-tint); }
 .appshell .dock-tab.active > small { color: #2f3e35; }
+/* 패널이 가장 좁은 폭(344px) — 아이콘과 여백을 줄여 「Platform」이 한 줄에 다 선다 */
+@media (min-width: 769px) and (max-width: 900px) {
+  .appshell .dock-tab { grid-template-columns: 17px minmax(0, 1fr); column-gap: 5px; padding: 0 6px; }
+  .appshell .dock-tab > svg { width: 17px; height: 17px; }
+}
 /* 탭이 넷이면(Plan 을 켰을 때 · lib/screenFlags) 아이콘 자리를 이름에 준다 */
 .appshell .dock-tabs:has(> :nth-child(4)) .dock-tab { grid-template-columns: minmax(0, 1fr); padding: 0 8px; }
 .appshell .dock-tabs:has(> :nth-child(4)) .dock-tab > svg { display: none; }

@@ -24,7 +24,7 @@ const LANDING_MS = 2350;
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 const phone = () => window.innerWidth <= 768;
 /** 휴대폰에서 위쪽 단추 두 줄 · 아래 막대가 가리는 폭(px) — stage.css 의 자리와 같다 */
-const COVER = { top: 104, bottom: 54, city: 20 };
+const COVER = { top: 104, bottom: 68, city: 20 };
 
 export default function StageScene({ track, file, units, districtName, twin, floor, onPick, onFloor, onFail }: {
   track: "platform" | "page" | "proposal";

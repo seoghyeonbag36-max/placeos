@@ -214,7 +214,7 @@ export default function MapHost({ active, children, onShape }: { active: boolean
           <div className="map-note" role="status">
             <strong>지도를 불러오지 못했습니다</strong>
             <div>
-              왼쪽 패널의 목록과 수치는 그대로 볼 수 있습니다. 건물을 고르면 그 자리를 카카오맵에서 열 수 있습니다.
+              목록과 수치는 그대로 볼 수 있습니다. 건물을 고르면 그 자리를 카카오맵에서 열 수 있습니다.
             </div>
             <details className="map-note-cause">
               <summary>원인(운영자용)</summary>
