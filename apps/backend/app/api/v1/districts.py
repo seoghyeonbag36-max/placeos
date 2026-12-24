@@ -3,7 +3,9 @@
 거점별 데이터를 백엔드 단일 소스(app/data + app/services/districts)로 제공한다.
 프론트엔드는 이 엔드포인트로 정적 임베드를 대체할 수 있다.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+import gzip
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -15,7 +17,7 @@ from app.schemas.renewal import (DistrictReport, HubOutlines, NearbyStores, Rent
 from app.services import districts as svc
 from app.services import startup_fit
 from app.services import (district_report, floor_vacancy, hub_outlines, nearby_stores, platform_profile,
-                          research_locations, rone_history)
+                          research_locations, rone_history, scene_geo)
 
 router = APIRouter()
 
@@ -52,6 +54,22 @@ async def get_district_summary(district_id: str) -> dict:
     if s is None:
         raise HTTPException(status_code=404, detail=f"unknown district: {district_id}")
     return s
+
+
+@router.get("/{district_id}/scene", response_class=Response)
+def get_scene(district_id: str, request: Request) -> Response:
+    """상권 그림 자료 — 지도와 3D 트윈이 그리는 길 · 건물 외곽선 · 공원 · 물(모양은 `data/pipelines/build_scene_geo.py`).
+
+    길 폭 · 차선 · 횡단보도 자리는 추정이다. 공실 상태는 들어 있지 않다."""
+    scene = scene_geo.load(district_id)
+    if scene is None:
+        raise HTTPException(status_code=404, detail=f"no scene for district: {district_id}")
+    headers = {"Cache-Control": "public, max-age=3600, stale-while-revalidate=86400", "ETag": scene.etag, "Vary": "Accept-Encoding"}
+    if scene.etag in request.headers.get("if-none-match", ""):
+        return Response(status_code=304, headers=headers)
+    if "gzip" not in request.headers.get("accept-encoding", ""):
+        return Response(gzip.decompress(scene.gz), media_type="application/json", headers=headers)
+    return Response(scene.gz, media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
 
 
 @router.get("/{district_id}")

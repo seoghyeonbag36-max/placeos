@@ -3,7 +3,7 @@
  * 트랙 화면이 MapSlot 으로 꽂히는가. 화면 배치(그리드 폭)는 CSS 라 jsdom 이 못 본다 — 그건 실화면 검사 몫이다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import MapHost from "@/components/MapHost";
 import MapSlot from "@/components/MapSlot";
 import TrackMapFrame from "@/components/TrackMapFrame";
@@ -28,6 +28,17 @@ describe("MapSlot — 지도 셸 밖에서는 제자리", () => {
   });
 });
 
+describe("지도 캔버스", () => {
+  it("SDK 가 탭 순서에 넣어도 다시 뺀다 — 3D 뒤에 깔린 지도로 초점이 가지 않는다", async () => {
+    const maps = window.naver!.maps as unknown as { Map: new (el: HTMLElement, opts: unknown) => object }, Stub = maps.Map;
+    let made = false;
+    maps.Map = class extends Stub { constructor(el: HTMLElement, opts: unknown) { super(el, opts); el.tabIndex = 0; made = true; } };
+    render(<MapHost active><p>화면</p></MapHost>);
+    await waitFor(() => expect(made).toBe(true));
+    expect(document.querySelector<HTMLElement>(".map-canvas")!.tabIndex).toBe(-1);
+  });
+});
+
 describe("F-20 지도 탐색 칸 배치 — 머리 · 왼쪽 · 지도 · 오른쪽", () => {
   it("TrackMapFrame 은 머리를 머리 칸에, 패널을 오른쪽 칸에 꽂고, 콘솔의 고르기 덩어리는 왼쪽 칸에 선다", async () => {
     render(<MapHost active>
@@ -44,7 +55,8 @@ describe("F-20 지도 탐색 칸 배치 — 머리 · 왼쪽 · 지도 · 오른
     expect(slot("left").querySelector(".mh-slot")!.getAttribute("data-track")).toBe("posting");
     // 지도는 가운데 칸 하나 — 패널은 지도 칸(.map-frame) 밖이다
     expect(document.querySelector(".map-frame")!.contains(aside)).toBe(false);
-    expect(host().className).not.toMatch(/mh-no-(left|right|head)/);
+    // 칸이 찼는지는 MutationObserver 가 알려 다음 렌더에서 붙는다 — 바로 보면 느린 기계에서 한 박자 이르다(2026-12-24 CI)
+    await waitFor(() => expect(host().className).not.toMatch(/mh-no-(left|right|head)/));
   });
 
   it("접기는 좌우 칸을 함께 걷고(is-collapsed) 지도 위 펴기 버튼으로 돌아온다", async () => {
@@ -66,8 +78,8 @@ describe("F-20 지도 탐색 칸 배치 — 머리 · 왼쪽 · 지도 · 오른
       <TrackMapFrame track="posting" label="입점 계산"><p>계산 결과</p></TrackMapFrame>
     </MapHost>);
     await screen.findByRole("complementary", { name: "입점 계산" });
+    await waitFor(() => expect(host().classList.contains("mh-no-right")).toBe(false));
     expect(host().classList.contains("mh-no-left")).toBe(true);
-    expect(host().classList.contains("mh-no-right")).toBe(false);
   });
 
   it("ConsolePages 의 navSlot 은 쪽 목록을 왼쪽 칸의 세로 메뉴(이름 + 한 줄 설명)로 세운다 — 버튼 이름은 쪽 이름 그대로다", async () => {

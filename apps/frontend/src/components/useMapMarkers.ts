@@ -29,6 +29,9 @@ export interface MapMarkerItem {
   /** `icon.content` 에 들어갈 HTML. 데이터 문자열은 `escapeHTML` 을 거쳐 넣는다. */
   html: string;
   zIndex?: number;
+  /** 겹치면 줄일 점과, 겹침을 볼 칩의 크기(px · 좌표 위쪽 가운데로 선다). 둘 다 있을 때만 줄인다 */
+  dot?: string;
+  size?: [number, number];
 }
 
 export function useMapMarkers(items: MapMarkerItem[], onClick?: (id: string) => void): void {
@@ -41,17 +44,40 @@ export function useMapMarkers(items: MapMarkerItem[], onClick?: (id: string) => 
     if (!ready || !map || !naver?.maps) return;
     const overlays: NaverOverlay[] = [];
     const listeners: NaverListener[] = [];
+    const chips: { it: MapMarkerItem; at: NaverLatLng; marker: NaverOverlay; full: boolean }[] = [];
     for (const it of items) {
       if (!Number.isFinite(it.lat) || !Number.isFinite(it.lng)) continue;
+      const at = new naver.maps.LatLng(it.lat, it.lng);
       const marker = new naver.maps.Marker({
         map,
-        position: new naver.maps.LatLng(it.lat, it.lng),
+        position: at,
         zIndex: it.zIndex ?? 70,
         // 칩 HTML 이 스스로 translate(-50%,-100%) 로 꼬리 끝을 좌표에 맞춘다 — 앵커는 0,0.
         icon: { content: it.html, anchor: new naver.maps.Point(0, 0) },
       });
       listeners.push(naver.maps.Event.addListener(marker, "click", () => clickRef.current?.(it.id)));
       overlays.push(marker);
+      if (it.dot && it.size) chips.push({ it, at, marker, full: true });
+    }
+    // 겹치는 칩은 뒤 순서부터 점으로 줄인다(2026-12-24) — 서로 덮인 칩은 어느 것도 읽히지 않는다. 확대하면 다시 펼쳐진다
+    if (chips.length > 1) {
+      chips.sort((a, b) => (b.it.zIndex ?? 70) - (a.it.zIndex ?? 70));
+      const arrange = () => {
+        const proj = map.getProjection?.();
+        if (!proj?.fromCoordToOffset) return;
+        const kept: number[][] = [];
+        for (const c of chips) {
+          const p = proj.fromCoordToOffset(c.at), [w, h] = c.it.size!;
+          const [l, t, r, b] = [p.x - w / 2, p.y - h, p.x + w / 2, p.y];
+          const full = kept.every((k) => r + 4 < k[0] || l - 4 > k[2] || b + 3 < k[1] || t - 3 > k[3]);
+          if (full) kept.push([l, t, r, b]);
+          if (full === c.full) continue;
+          c.full = full;   // 점은 칩 아래로 — 칩 글자를 덮지 않는다
+          c.marker.setOptions({ zIndex: full ? c.it.zIndex ?? 70 : 60, icon: { content: full ? c.it.html : c.it.dot, anchor: new naver.maps.Point(0, 0) } });
+        }
+      };
+      arrange();
+      listeners.push(naver.maps.Event.addListener(map, "zoom_changed", arrange), naver.maps.Event.addListener(map, "idle", arrange));
     }
     return () => {
       // 리스너를 **먼저** 뗀다 — 오버레이 참조를 버린 뒤에는 짝을 찾을 자리가 없다.
@@ -69,32 +95,29 @@ const CHIP_CLEARANCE = 72;
 /**
  * 지도 캔버스 중 **UI 가 덮고 있는 가장자리**(px) — 카메라를 맞출 때 이만큼 비킨다.
  *
- * 캔버스는 레일 **밑**(x=0)부터 깔리고 오버레이는 `--rail-w` 부터 시작한다(MapHost.css).
- * 2026-09-13 실사이트 확인: 종전 여백은 `패널 폭 + 48` 이라 레일 64px + 패널 좌측 여백 12px 가
- * 빠져 있었고, Posting 에서 가장 왼쪽 자리 칩(월 1,307만 · 월 562만)이 패널 가장자리에 잘렸다.
- * 상수를 더하지 않고 **그려진 패널을 잰다** — 접힌 패널(=레일만)·모바일 시트 높이·좁은 화면의
- * `min(560px, 100% − 24px)` 가 저절로 맞는다. DOM 이 없으면(단위 테스트) 레일·패널 0 으로 본다.
- *
- * 2026-11-08 칸 배치: 넓은 화면(≥1200px)에서는 지도가 가운데 칸이라 패널이 지도를 덮지 않는다 — 패널 묶음
- * (.mh-panel)은 그때 `display: contents` 라 상자가 없고(크기 0), 여백은 레일 0 + 칩 반폭만 남는다.
- * 좁은 화면에서는 예전처럼 지도가 뷰포트 전체이고 패널 묶음이 그 위를 덮는다. 좌표는 **지도 캔버스 기준**으로 잰다.
+ * 상수를 더하지 않고 **그려진 상자를 잰다**. 2026-12-24 부터 지도 캔버스는 왼쪽 패널 오른쪽 전부(무대)라 평소에는
+ * 덮는 것이 없고 칩 반폭만 남는다. 패널을 접으면 도크(로고 · 탭 카드)가 캔버스 왼쪽 위에 남고, 휴대폰에서는 시트가
+ * 캔버스 아래쪽을 조금 덮는다(MapHost.css) — 둘 다 겹친 만큼만 비킨다. 좌표는 **지도 캔버스 기준**이다.
+ * 지도 셸 밖에서 뜨는 패널(.trackmap-panel 단독 렌더)도 같은 식으로 잰다. DOM 이 없으면(단위 테스트) 0 으로 본다.
  */
 export function mapFitPadding(): FitPadding {
   const canvas = document.querySelector(".maphost .map-canvas")?.getBoundingClientRect();
-  const originX = canvas?.left ?? 0;
-  const bottomY = canvas && canvas.height > 0 ? canvas.bottom : window.innerHeight;
-  const overlays = document.querySelector(".maphost .map-overlays")?.getBoundingClientRect();
-  // 지도 위 UI 가 시작하는 곳 — 좁은 화면에서는 레일(과 패널)을 비킨 자리다
-  const rail = Math.max(0, (overlays?.left ?? 0) - originX);
-  const panel = document.querySelector(".maphost .mh-panel")?.getBoundingClientRect()
-    ?? document.querySelector(".trackmap-panel:not([hidden])")?.getBoundingClientRect();
-  const shown = !!panel && panel.width > 0 && panel.height > 0;
+  const view = canvas && canvas.width > 0 && canvas.height > 0 ? canvas
+    : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+  const box = (selector: string) => {
+    const r = document.querySelector(selector)?.getBoundingClientRect();
+    return r && r.width > 0 && r.height > 0 ? r : null;
+  };
+  const panel = box(".maphost .mh-panel") ?? box(".trackmap-panel:not([hidden])");
   if (window.innerWidth <= 768) {
-    // 모바일: 패널은 하단 시트다 — 시트 윗변부터 아래가 가려진다.
-    const covered = shown ? Math.max(0, bottomY - panel.top) : 0;
-    return { top: 72, right: 24, bottom: Math.round(covered) + 24, left: Math.round(Math.min(rail, 96)) + 24 };
+    // 모바일: 패널은 하단 시트다 — 시트 윗변부터 아래가 가려진다. 위에는 로고 · 레이어 단추가 한 줄 선다
+    const covered = panel ? Math.max(0, view.bottom - Math.max(view.top, panel.top)) : 0;
+    return { top: 72, right: 24, bottom: Math.round(covered) + 24, left: 24 };
   }
-  return { top: 72, right: CHIP_CLEARANCE, bottom: 48, left: Math.round(shown ? panel.right - originX : rail) + CHIP_CLEARANCE };
+  // 넓은 화면: 패널이 캔버스와 겹치면(단독 렌더) 그 오른쪽 끝까지, 접었으면 도크 카드 아래로 비킨다
+  const covered = panel && panel.right > view.left ? panel.right - view.left : 0;
+  const dock = document.querySelector(".appshell.is-folded") ? box(".dock") : null;
+  return { top: dock ? Math.max(72, Math.round(dock.bottom - view.top) + 24) : 72, right: CHIP_CLEARANCE, bottom: 48, left: Math.round(covered) + CHIP_CLEARANCE };
 }
 
 /**
@@ -132,9 +155,12 @@ function centerInView(map: NaverMap, naver: NaverSDK, lat: number, lng: number):
  * 맞춘 뒤 줌을 정수로 내리는데, 그때 치우침(px)도 같이 줄어든다 — 09-13 Posting 실측: left 710 ·
  * right 72 를 줬는데 자리들의 중심이 화면 가운데에서 +160px(기대 319px)에 그쳐 가장 왼쪽 칩이 패널
  * 끝에 걸렸다. 줌은 네이버가 고른 대로 두고, 범위 중심만 가려지지 않은 영역 가운데로 다시 민다.
+ *
+ * `minZoom` 은 그보다 멀어지지 않게 한다 — 휴대폰은 지도 칸이 낮아 상권 전체를 담으면 그림 지도가 걷히는 배율까지 내려간다.
  */
-export function fitInView(map: NaverMap, naver: NaverSDK, bounds: NaverBounds, pad: FitPadding = mapFitPadding()): void {
+export function fitInView(map: NaverMap, naver: NaverSDK, bounds: NaverBounds, pad: FitPadding = mapFitPadding(), minZoom = 0): void {
   map.fitBounds?.(bounds, pad);
+  if (minZoom && (map.getZoom?.() ?? minZoom) < minZoom) map.setZoom?.(minZoom);
   const center = bounds.getCenter?.();
   if (center) shiftIntoView(map, naver, center, pad);
 }

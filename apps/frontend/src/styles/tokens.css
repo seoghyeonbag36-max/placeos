@@ -147,11 +147,19 @@
   --fs-heading: 19px; --lh-heading: 1.35;   /* 섹션 제목 h2 · h3 */
   --fs-title:   24px; --lh-title:   1.3;    /* 페이지 제목 h1 */
   --fs-display: 30px; --lh-display: 1.2;    /* 대형 KPI 수치 */
-  /* 좌측 내비 레일 폭 — App.css 의 레일과 MapShell 의 좌측 오프셋이 같이 쓴다.
-     여기가 단일 출처다(두 곳에 숫자를 적으면 지도가 레일 밑으로 파고든다). */
-  --rail-w: 72px;
+  /* 왼쪽 패널(도크)과 오른쪽 무대의 치수 — 2026-12-24 「세로 메뉴를 없애고 세 화면을 패널 위쪽 탭으로, 오른쪽은 화면 높이 전체가 지도와 3D」
+     (사용자 승인 · docs/decision-panel-tabs-stage-2026-12-24.md). 도크(App.css) · 패널과 무대(MapHost.css) · 「내 사업」 층(BusinessSetup.css)이 같이 쓴다.
+     여기가 단일 출처다 — 두 곳에 숫자를 적으면 탭과 패널이 어긋난다. */
+  --dock-w: 424px;
+  --dock-head-h: 56px;    /* 로고 줄 */
+  --dock-tabs-h: 58px;    /* Platform · Page · Proposal 탭 줄 */
+  --dock-grab-h: 20px;    /* 휴대폰 시트 손잡이(탭 위) */
+  --dock-top: calc(var(--dock-head-h) + var(--dock-tabs-h));
+  --dock-bg: #FCFCF9;     /* 패널 종이색 — 지도 · 3D 옆에서 흰색보다 한 톤 따뜻하다 */
 }
-@media (max-width: 768px) { :root { --rail-w: 64px; } }
+@media (max-width: 1240px) { :root { --dock-w: 376px; } }
+@media (max-width: 900px) { :root { --dock-w: 344px; } }
+@media (max-height: 760px), (max-width: 768px) { :root { --dock-head-h: 46px; --dock-tabs-h: 52px; } }
 /* UA 기본 body 여백(8px)을 지우지 않으면 100dvh 레이아웃이 뷰포트를 넘겨
    창 스크롤바가 하나 더 생긴다(2026-07-24 스크롤바 2개 증상의 원인). */
 html, body { margin: 0; padding: 0; }
@@ -161,8 +169,10 @@ html { scrollbar-gutter: stable; }
 html, body { font-family: var(--font-sans); color: var(--ink); background: #F7F8F4; }
 /* 창(3D)이 떠 있는 동안 — 스크롤바 자리는 창 밖이라 흐려지지 않고 밝은 띠로 남는다. 흐려진 바탕과 같은 색으로 칠한다. */
 html:has(.twin3d-modal) { background: #878E8A; }
-/* 한 페이지씩 화면(Proposal · 입점 계산)은 바탕이 흰색이다 — 스크롤바 자리만 종이색 띠로 남지 않게 맞춘다. */
-html:has(.steppage > .proposal-console > .stepflow), html:has(.steppage > .postconsole) { background: var(--surface); }
+/* 한 페이지씩 화면(입점 계산)은 바탕이 흰색이다 — 스크롤바 자리만 종이색 띠로 남지 않게 맞춘다. */
+html:has(.steppage > .postconsole) { background: var(--surface); }
+/* 지도 탐색은 문서가 스크롤하지 않는다 — 스크롤바 자리를 비워 두면 무대(지도 · 3D) 오른쪽 끝에 종이색 띠가 남는다(2026-12-24) */
+html:has(.appshell.is-map) { scrollbar-gutter: auto; }
 /* 입력·버튼의 UA 기본 Arial 대신 본문 글꼴과 행간을 상속한다.
    화면별 크기·굵기 선언은 이 낮은 우선순위의 기본값보다 우선한다. */
 :where(button, input, select, textarea) { font: inherit; letter-spacing: inherit; }

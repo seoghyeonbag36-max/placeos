@@ -4,6 +4,8 @@
 > 입점 희망서를 PlaceOS 에 입력한 값으로 채워 PDF 로 저장 · 매칭 · 계약 현황) · **Plan**(그전 Proposal = 계산 화면 `PostingConsole` · 키 `posting`).
 > 화면 보존 규칙과 검증은 이 네 트랙, 기존 지도 진입로, 랜딩의 네 질문에 적용한다. 상권 소개 주 버튼은 「이 상권 네 단계로 따져 보기」이며,
 > 위 안내는 「Platform → Page → Proposal → Plan」이다 → docs/decision-proposal-plan-split-2026-11-29.md.
+> **2026-12-24 사용자 승인(「예시 그대로」)** — 좌측 레일을 없애고 트랙을 **왼쪽 패널 위쪽 탭**(`App.tsx` `nav.dock`)으로 옮겼다. 오른쪽은 화면 높이 전체가 무대다(그림 지도 · 3D).
+> 패널을 접어도 · 휴대폰 시트를 내려도 탭은 남는다 → docs/decision-panel-tabs-stage-2026-12-24.md.
 > (이력: 2026-11-25 Program 화면 제거 · 11-29 Program 코드 삭제 — CampaignStudio · components/program · 서버 /program·/marketing.)
 
 루트 [AGENTS.md](../../AGENTS.md) 를 먼저 읽는다. 이 문서는 이 디렉터리에만 더 얹는 규칙이다.
@@ -11,26 +13,29 @@
 ## 구조
 
 ```
-src/pages/       화면 (PPPP 네 구현 화면: PlatformConsole · MapShell(Page) · PostingConsole · CampaignStudio(Program) — #/explore 레일 ·
+src/pages/       화면 (PPPP 네 구현 화면: PlatformConsole · MapShell(Page) · ProposalConsole · PostingConsole(Plan · 화면에서 숨김) — #/explore 메뉴 탭 ·
                  Landing · PageDashboard(#board) · AdminCoverage(#admin))
 src/flow/        질문 흐름(화면설계서 5판 · `#/…`) — 「지도」 진입로는 늘 PPPP 지도 탐색(#/explore)으로 간다
 src/components/  공용 컴포넌트 (MapHost · TrackMapFrame · useMapMarkers · BuildingViewer · DistrictPicker)
+  stage/         오른쪽 무대 — 「지도 | 3D」를 고르고, 못 그리면 지도로 물러난다
+  scene/         3D 엔진(three · 지연 로드) — 무대와 「3D 트윈으로 보기」 창이 그림판 하나를 돌려 쓴다(session.ts)
+  plan/          상권 그림 지도 — 네이버 지도 위(planLayer) · Proposal 무대(PlanStill). scene/ 과 같은 자료(lib/sceneGeo.ts)를 읽는다
 src/lib/         api.ts(백엔드 호출) · naverMap.ts(지도·거리뷰) · hubBoundary.ts
 src/design/      디자인 토큰 + 토큰 기반 컴포넌트
 ```
 
 ## 규칙
 
-- ⛔ **PPPP 화면 보존 규칙(2026-10-21 사용자 확정 — 절대 규칙)** — Platform·Page·Posting·Program 의 구현 화면은 절대 화면에서
-  빼지 않는다. `App.tsx` 의 `NAV`(레일 네 트랙)에서 빼거나 숨기지 않고, 흐름의 「지도」 진입로 셋(`flow/ui.tsx` 허브 탭 ·
+- ⛔ **PPPP 화면 보존 규칙(2026-10-21 사용자 확정 — 절대 규칙)** — Platform·Page·Proposal·Plan(Posting) 의 구현 화면은 절대 화면에서
+  빼지 않는다(Plan 은 `lib/screenFlags` 설정으로만 숨긴다). `App.tsx` 의 `NAV`(왼쪽 패널 위쪽 탭 · 네 트랙)에서 빼거나 숨기지 않고, 흐름의 「지도」 진입로 셋(`flow/ui.tsx` 허브 탭 ·
   `flow/screens/Find.tsx` 상권 소개 「지도에서 자세히」 · `flow/screens/Space.tsx` 빈 자리 목록 「지도」)은 늘 `#/explore` 로 보낸다.
   상권 소개 하단 주 버튼 「이 상권 네 단계로 따져 보기」(버튼 위 「Platform → Page → Posting → Program」)(`Find.tsx` `PPPP_CTA` · 2026-11-01)는 늘 그 상권 · Platform 트랙
   (`explorePath({ track: "platform", district })`)으로 보낸다 — 가드 ⑨ · 실화면 P7.
   흐름 안에 지도를 따로 두어 그 자리를 대신하지 않고, 랜딩의 네 질문(`#how`)을 접지 않는다. 가드 `src/ppppScreens.test.tsx` 를
   지우거나 · `skip` 하거나 · `{ hidden: true }`·기대값 수정으로 통과시키지 않는다 → 루트 CLAUDE.md 같은 이름의 절
 
-- **네 트랙 화면은 전부 지도(MapHost) 위 오버레이다**(2026-09-13). Platform·Posting·Program 은 `TrackMapFrame` 패널 안에 뜨고,
-  지도 표식은 `useMapMarkers`/`useFitMap` 으로만 그린다 — 리스너·오버레이를 같은 수명으로 걷는 규칙이 거기 있다
+- **Platform · Page 는 지도(MapHost) 옆 왼쪽 패널에 선다**(Platform 은 `TrackMapFrame` · Page 는 `MapShell`). 지도(MapHost)는 이 둘에서만 켜고, Proposal 은 왼쪽 양식 +
+  지도 없는 무대(`StageView` · 3D 또는 그림 지도)다(2026-11-30 · 12-24). 지도 표식은 `useMapMarkers`/`useFitMap` 으로만 그린다 — 리스너·오버레이를 같은 수명으로 걷는 규칙이 거기 있다
 
 - 함수형 컴포넌트 + 훅. `@/` 경로 별칭을 쓴다
 - **API 호출은 `src/lib/api.ts` 로 일원화한다.** 컴포넌트에서 `fetch` 를 직접 부르지 않는다
@@ -41,10 +46,9 @@ src/design/      디자인 토큰 + 토큰 기반 컴포넌트
 
 - 지도·거리뷰 파노라마는 `src/lib/naverMap.ts` 한 곳이다
 - 일반 건물 상세는 **2D 층 스택 + 거리뷰**(`components/BuildingViewer.tsx`)다.
-- **3D 디지털 트윈은 계획상가(집합건물) 전용 표면이다**(2026-10-27 사용자 결정 · 구현 전) — ① 공실 건물을 실시간으로
-  (네이버 지도의 최신성으로 표현이 안 되는 부분) ② 건물별 공실 집계로 실제 지역 공실률 조사 ③ 외부→내부 최적 이동 동선 →
-  도시재생. 만들 때 `three` · `@react-three/fiber` 를 **지연 로드 청크**로 들인다(첫 화면 번들에 넣지 않는다).
-  → `docs/feature-posting.md` §0-V · 루트 CLAUDE.md §3D 디지털 트윈
+- **3D 는 `three` 0.170.0 을 직접 쓰고 지연 로드 청크로만 들인다**(첫 화면 번들에 넣지 않는다 · 2026-11-02 창 · 2026-12-24 무대). 새 엔진(`components/scene`) → 종전 `TwinScene`
+  → 2D 층 목록(창) 또는 지도(무대) 순서로 물러난다. 자료에 없는 모습(창 · 외벽 · 간판 · 옥상 · 나무 · 차 · 사람 · 차선 · 횡단보도 · 실내)은 늘 「표현용 · 실측 아님」이라고 적는다.
+- 계획상가(집합건물)의 ① 실시간 공실 ② 건물별 공실 집계 ③ 외부→내부 최적 동선(2026-10-27 사용자 결정)은 **구현 전**이다 → `docs/feature-posting.md` §0-V · 루트 CLAUDE.md §3D 디지털 트윈
 - **`mapbox-gl` 재도입 금지** (2026-08-25 커밋 1979bb4 에서 package.json·lock 모두 정리)
 
 ## 출처 배지를 지우지 않는다
@@ -67,7 +71,7 @@ cd apps/frontend; npm run test     # vitest — 지도 SDK·fetch 는 전역 목
 
 `npm run dev` 는 Vite 프록시로 백엔드를 부른다 — 화면이 비면 백엔드가 떠 있는지부터 본다.
 
-흐름(`src/flow/`) · `App.tsx` · 랜딩 · 레일을 건드렸으면 백엔드+Vite 를 띄운 채 실화면 검사도 돌린다(PPPP 화면 보존 규칙 —
+흐름(`src/flow/`) · `App.tsx` · 랜딩 · 메뉴를 건드렸으면 백엔드+Vite 를 띄운 채 실화면 검사도 돌린다(PPPP 화면 보존 규칙 —
 jsdom 이 못 보는 CSS 숨김·브라우저 이벤트 순서):
 
 ```powershell

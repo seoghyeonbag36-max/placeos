@@ -161,6 +161,10 @@ data/gold/*/*
 !data/gold/*/stores_lite.json.gz
 !data/gold/*/building_floors.json.gz
 !data/gold/*/page_building_master.geojson
+# 예외: 상권 그림 자료(서울 81거점 합 8MB · 거점당 34~252KB) — 지도와 3D 트윈이 그리는 길 · 건물 · 공원이다.
+# `GET /commercial-districts/{id}/scene` 이 그대로 내보낸다. 빠지면 배포에서 지도는 네이버 바탕만, 3D 는 옛 화면으로 물러난다.
+# 재생성: data.collectors.overture_base → data.pipelines.build_scene_geo
+!data/gold/*/scene_geo.json.gz
 !data/gold/*/building_history.json
 # 예외: 커버리지 리포트(거점당 ~600B) — 관리자 API 가 디스크에서 읽으므로 배포에 필요.
 !data/gold/*/coverage.json

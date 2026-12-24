@@ -21,14 +21,14 @@ export type FloorKind = "occupied" | "uncertain" | "vacant" | "noncom";
 /** 층 번호 → 상태. 층 근거가 없으면 null 을 돌려 근사 렌더로 폴백시킨다.
  *  규칙은 파이프라인(build_page_master._aggregate)과 **같아야** 한다 — 갈라지면
  *  스택의 녹색 층 수와 카드의 공실률이 서로 안 맞는다. */
-export function placeFloors(b: ViewerBuilding): FloorKind[] | null {
+export function placeFloors(b: ViewerBuilding, max = MAX_STACK): FloorKind[] | null {
   const com = b.comFloors;
   if (!com || com.length === 0) return null;
 
   const occ = new Set(b.occFloors ?? []);
   const comSet = new Set(com);
   const top = Math.max(b.floors || 0, ...com);
-  const stack = Math.max(1, Math.min(top, MAX_STACK));
+  const stack = Math.max(1, Math.min(top, max));
 
   // 층 미상 점포는 빈 상업층에 낮은 층부터 앉힌다 — 파이프라인과 같은 규칙.
   const uncertain = new Set<number>();

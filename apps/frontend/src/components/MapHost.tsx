@@ -1,4 +1,4 @@
-import { MapHostCtx } from "./mapHostContext";
+import { MapHostCtx, typesText } from "./mapHostContext";
 import type { NaverMap } from "@/lib/naverTypes";
 /**
  * MapHost — 앱 전체가 공유하는 **단 하나의** 네이버 지도.
@@ -39,8 +39,12 @@ export type SheetHeight = "peek" | "half" | "full";
 const SHEETS: SheetHeight[] = ["peek", "half", "full"];
 const SHEET_LABEL: Record<SheetHeight, string> = { peek: "접힘", half: "반", full: "전체" };
 
-/** 시트 손잡이 — 누르면 접힘 → 반 → 전체 순으로 돌고, 위로 끌면 한 칸 높이고 아래로 끌면 한 칸 낮춘다. ↑ ↓ 키로도 바꾼다. 휴대폰(≤768px)에서만 보인다 */
-function SheetGrab({ sheet, onChange }: { sheet: SheetHeight; onChange: (next: SheetHeight) => void }) {
+/** 패널의 지금 모양 — 셸(App)이 받아 도크의 탭 자리를 맞춘다. 접으면 도크만 남고, 휴대폰에서는 탭이 시트 위 끝에 붙어 다닌다(2026-12-24) */
+export interface StageShape { collapsed: boolean; sheet: SheetHeight }
+
+/** 시트 손잡이 — 누르면 접힘 → 반 → 전체 순으로 돌고, 위로 끌면 한 칸 높이고 아래로 끌면 한 칸 낮춘다. ↑ ↓ 키로도 바꾼다. 휴대폰(≤768px)에서만 보인다.
+ *  희망서(Proposal) 패널도 같은 손잡이를 쓴다(App.tsx) */
+export function SheetGrab({ sheet, onChange }: { sheet: SheetHeight; onChange: (next: SheetHeight) => void }) {
   const startY = useRef<number | null>(null);
   const dragged = useRef(false);
   const shift = (dir: 1 | -1) => onChange(SHEETS[Math.max(0, Math.min(SHEETS.length - 1, SHEETS.indexOf(sheet) + dir))]);
@@ -86,7 +90,7 @@ const GAROSU = { lat: 37.5205, lng: 127.023 };
  */
 export const DEFAULT_ZOOM = 16;
 
-export default function MapHost({ active, children }: { active: boolean; children: ReactNode }) {
+export default function MapHost({ active, children, onShape }: { active: boolean; children: ReactNode; onShape?: (shape: StageShape) => void }) {
   const elRef = useRef<HTMLDivElement>(null);
   // ⚠ 지도 인스턴스를 **두 곳**에 둔다. 하나로 줄이지 말 것.
   //   mapRef  — 동기 중복생성 가드. StrictMode 는 이펙트를 두 번 부르는데,
@@ -111,6 +115,8 @@ export default function MapHost({ active, children }: { active: boolean; childre
   const [collapsed, setCollapsed] = useState(false);
   const [sheet, setSheet] = useState<SheetHeight>("half");
   const raiseSheet = useCallback(() => setSheet((s) => (s === "peek" ? "half" : s)), []);
+  // 셸의 탭과 이 패널이 같은 프레임에 움직이게 그리기 전에 알린다
+  useLayoutEffect(() => { onShape?.({ collapsed, sheet }); }, [onShape, collapsed, sheet]);
   // 칸마다 그려진 것이 있는가 — 빈 칸은 그리드에서 걷어 지도가 그 폭을 쓴다(Posting 처럼 왼쪽이 없는 화면 · 화면을 받는 중)
   const [filled, setFilled] = useState<Record<MapSlotName, boolean>>({ head: false, left: false, right: false });
   useLayoutEffect(() => {
@@ -163,6 +169,7 @@ export default function MapHost({ active, children }: { active: boolean; childre
           center: new naver.maps.LatLng(GAROSU.lat, GAROSU.lng),
           zoom: DEFAULT_ZOOM, scaleControl: false, mapDataControl: false,
         });
+        elRef.current.tabIndex = -1;   // SDK 가 만들면서 0 으로 되돌린다 — 탭 순서에서 빼는 뜻(아래 캔버스)을 지킨다
         setMap(mapRef.current);
         setReady(true);
         endTiming("map_ready");
@@ -171,17 +178,26 @@ export default function MapHost({ active, children }: { active: boolean; childre
     return () => { alive = false; };
   }, [everActive]);
 
+  // 글자를 치는 칸에 들어가면 시트를 다 올린다. 칸의 내용은 portal 이라 React 이벤트로는 여기까지 오지 않아 DOM 이벤트를 듣는다
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = panelRef.current;
+    const on = (e: FocusEvent) => { if (e.target && typesText(e.target)) setSheet("full"); };
+    el?.addEventListener("focusin", on);
+    return () => el?.removeEventListener("focusin", on);
+  }, []);
+
   // ref-theme(2026-12-21 사용자 결정): 지도 위 Platform · Page 화면의 칩 · 패널 · 버튼만 참고 시안 토큰을 받는다.
-  // 레일은 이 안에 없어 그대로다. 지도 캔버스 · 공실 색(--source-* · 공실 축)은 그 토큰을 건드리지 않는다.
+  // 도크(로고 · 탭)는 이 안에 없어 그대로다. 지도 캔버스 · 공실 색(--source-* · 공실 축)은 그 토큰을 건드리지 않는다.
   const cls = ["maphost", "ref-theme", active ? "" : "is-hidden", collapsed ? "is-collapsed" : "", `is-sheet-${sheet}`,
     ...SLOT_NAMES.map((k) => (filled[k] ? "" : `mh-no-${k}`))].filter(Boolean).join(" ");
   return (
     <MapHostCtx.Provider value={{ map, ready, error }}>
       <MapLayoutCtx.Provider value={layout}>
       <div className={cls} aria-hidden={!active}>
-        {/* 칸 — 넓은 화면은 그리드(머리 / 왼쪽 · 지도 · 오른쪽), 좁은 화면은 지도 위 패널 하나(MapHost.css).
+        {/* 칸 — 2026-12-24 부터 어느 폭에서나 왼쪽 패널 하나에 차례로 쌓인다(휴대폰은 하단 시트 · MapHost.css). 오른쪽은 전부 무대다.
             트랙 화면이 MapSlot 으로 채운다. React 는 이 세 div 에 자식을 그리지 않는다 — 안은 portal 몫이다. */}
-        <div className="mh-panel">
+        <div className="mh-panel" ref={panelRef}>
           <SheetGrab sheet={sheet} onChange={setSheet} />
           <div ref={headRef} className="mh-head" />
           <div ref={leftRef} className="mh-left" />
@@ -199,7 +215,7 @@ export default function MapHost({ active, children }: { active: boolean; childre
           <div className="map-note" role="status">
             <strong>지도를 불러오지 못했습니다</strong>
             <div>
-              왼쪽 패널의 목록과 수치는 그대로 볼 수 있습니다. 건물을 고르면 그 자리를 카카오맵에서 열 수 있습니다.
+              목록과 수치는 그대로 볼 수 있습니다. 건물을 고르면 그 자리를 카카오맵에서 열 수 있습니다.
             </div>
             <details className="map-note-cause">
               <summary>원인(운영자용)</summary>
@@ -213,12 +229,8 @@ export default function MapHost({ active, children }: { active: boolean; childre
         )}
 
         {/* 오버레이 — 지도 뷰일 때만 그린다. 지도 자체는 그대로 살아 있다.
-            ⚠ 이 래퍼를 벗기지 말 것(2026-09-12). 지도 캔버스는 뷰포트 전체를 쓰는데
-            UI 까지 좌측 0 에서 시작하면 검색·목록이 레일(64px) 밑에 깔려 안 눌린다.
-            래퍼가 그 폭만큼 비켜서 캔버스와 UI 의 좌측 기준선을 갈라 놓는다
-            (MapHost.css `.map-overlays`). */}
-        {/* 2026-11-08: 오버레이 층은 지도 칸(.map-frame) 안이다 — 지도 위 UI(레이어 토글 · 범례 · 펴기 버튼)가
-            가운데 지도 위에 선다. 칸으로 옮길 내용은 각 화면이 MapSlot 으로 꺼내 간다. */}
+            2026-11-08 부터 오버레이 층은 지도 칸(.map-frame) 안이고, 2026-12-24 부터 그 칸이 패널 오른쪽 전부(무대)다 — 지도 위 UI
+            (지도 · 3D 전환 · 레이어 · 범례 · 펴기 버튼)가 무대 위에 선다. 패널로 옮길 내용은 각 화면이 MapSlot 으로 꺼내 간다. */}
         {active && slots && <div className="map-overlays">{children}</div>}
         </div>
       </div>

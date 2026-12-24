@@ -4,10 +4,13 @@ import { hashWithStep, stepOf, trackOfHash } from "@/flow/route";
 import "./StepFlow.css";
 
 /**
- * StepFlow — 지도 없이 **한 페이지에 한 질문**씩 넘기는 트랙 화면 틀(2026-11-30 · 화면설계서 6판 6-1 · 사용자 승인).
- * Proposal · Plan 이 쓴다(그전에는 지도 위 패널 + ConsolePages 쪽 목록이었다 → docs/decision-step-pages-proposal-plan-2026-11-30.md).
+ * StepFlow — **한 페이지에 한 질문**씩 넘기는 트랙 화면 틀(2026-11-30 · 화면설계서 6판 6-1 · 사용자 승인). 네 트랙이 다 쓴다.
  *
- * 틀: 위 ← 뒤로 · 진행 막대(눌러서 앞 단계로) · 「3 / 9」 / 본문(질문 · 한 줄 설명 · 입력) / 아래 고정 「다음」 버튼.
+ * 틀(2026-12-24 「예시 그대로」 — docs/decision-panel-tabs-stage-2026-12-24.md):
+ *   질문 띠 — 트랙의 옅은 색 면. 도크의 지금 탭과 한 면으로 이어진다: (앞 줄 `lead`) · ← 뒤로 · 진행 막대(눌러서 앞 단계로) · 「3 / 9」 · 질문 · 한 줄 설명
+ *   본문 — 여기만 스크롤한다: 입력 · 답 · (옆 요약 `aside`) · (맨 끝 `after`)
+ *   아래 고정 「다음」 버튼
+ * 그전에는 지도 위 패널(sheet)에서 띠와 버튼이 스크롤 안에 붙어 다녀, 접기 단추를 덮거나 본문 가운데 떠 있곤 했다.
  *
  * - **본문은 단계(`id`)가 아니라 `body` 가 하나씩 그린다** — 한 컴포넌트(인테리어 · 메뉴 · 안내서)가 여러 단계에 걸치면 같은 `body` 를 주고,
  *   그 컴포넌트가 지금 단계를 받아 일부만 보인다. 그래야 단계를 오가도 입력 · 3D 배치가 언마운트로 사라지지 않는다(방문한 본문은 숨길 뿐 지우지 않는다).
@@ -34,13 +37,17 @@ export interface StepDef {
   hideCta?: boolean;
   /** 넓게 쓰는 단계(3D 편집 · 미리보기) — 가운데 한 단 폭을 넓힌다 */
   wide?: boolean;
-  /** 하단 버튼 아래 보조 글자 버튼 */
+  /** 하단 버튼 왼쪽의 보조 버튼(앞 화면으로 돌아가기 같은) */
   secondary?: { label: string; onClick: () => void };
 }
 
-export default function StepFlow({ track, label, steps, bodies, activeId, onChange, onDone, aside, variant = "page" }: {
-  /** 「sheet」 = 지도 무대 위 패널(Platform · Page — 2026-11-30 6-2): 화면 높이를 쥐지 않고 패널의 스크롤 안에서 머리 · 하단 버튼이 붙어 다닌다 */
+export default function StepFlow({ track, label, steps, bodies, activeId, onChange, onDone, aside, lead, after, variant = "page" }: {
+  /** 「sheet」 = 무대 옆 좁은 패널(Platform · Page — 2026-11-30 6-2): 글자와 여백이 한 단 작다. 틀은 「page」와 같다 */
   variant?: "page" | "sheet";
+  /** 질문 띠 맨 위 한 줄 — 어느 상권인지 · 몇 동인지(Page) */
+  lead?: ReactNode;
+  /** 본문 맨 끝 — 세 단계가 어떻게 이어지는지 같은 조용한 설명 */
+  after?: ReactNode;
   track: TrackKey;
   /** 화면 이름(영역 이름) — 「입점 희망서」 · 「입점 계산」 */
   label: string;
@@ -124,33 +131,37 @@ export default function StepFlow({ track, label, steps, bodies, activeId, onChan
   const bodyKeys = useMemo(() => [...new Set(steps.map((s) => s.body))], [steps]);
 
   return <section className={"stepflow" + (variant === "sheet" ? " is-sheet" : "") + (current.wide ? " is-wide" : "") + (aside ? " has-aside" : "")} data-track={track} aria-label={label}>
-    <div className="stepflow-bar">
-      <button type="button" className="stepflow-back" aria-label="이전 단계" disabled={index === 0} onClick={() => go(index - 1)}>‹</button>
-      <ol className="stepflow-prog" aria-label={`${label} 진행`}>{steps.map((s, i) => <li key={s.id} className={i <= index ? "is-done" : ""}
-        aria-current={i === index ? "step" : undefined}>
-        {i < index
-          ? <button type="button" aria-label={`${i + 1}단계 ${s.title}로 돌아가기`} onClick={() => go(i)} />
-          : <span aria-hidden />}
-      </li>)}</ol>
-      <span className="stepflow-count" aria-label={`${total}단계 중 ${index + 1}단계`}>{index + 1} / {total}</span>
+    <div className="stepflow-band">
+      {lead && <div className="stepflow-lead">{lead}</div>}
+      <div className="stepflow-bar">
+        <button type="button" className="stepflow-back" aria-label="이전 단계" disabled={index === 0} onClick={() => go(index - 1)}>‹</button>
+        <ol className="stepflow-prog" aria-label={`${label} 진행`}>{steps.map((s, i) => <li key={s.id} className={i <= index ? "is-done" : ""}
+          aria-current={i === index ? "step" : undefined}>
+          {i < index
+            ? <button type="button" aria-label={`${i + 1}단계 ${s.title}로 돌아가기`} onClick={() => go(i)} />
+            : <span aria-hidden />}
+        </li>)}</ol>
+        <span className="stepflow-count" aria-label={`${total}단계 중 ${index + 1}단계`}>{index + 1} / {total}</span>
+      </div>
+      <h2 className="stepflow-title" ref={heading} tabIndex={-1}>{current.title}</h2>
+      {current.hint && <p className="stepflow-hint">{current.hint}</p>}
     </div>
     <div className="stepflow-scroll" ref={scroller}>
       <div className="stepflow-grid">
         <div className="stepflow-col">
-          <h2 className="stepflow-title" ref={heading} tabIndex={-1}>{current.title}</h2>
-          {current.hint && <p className="stepflow-hint">{current.hint}</p>}
           {bodyKeys.map((key) => (visited.has(key) || key === current.body)
             ? <div key={key} className="stepflow-body" hidden={key !== current.body}>{bodies[key]}</div> : null)}
         </div>
         {aside && <aside className="stepflow-aside" aria-label="지금까지 정한 것">{aside}</aside>}
       </div>
+      {after && <div className="stepflow-after">{after}</div>}
     </div>
     {(showCta || current.secondary || current.optional) && <div className="stepflow-cta">
       {!ready && current.reason && <p id={reasonId} className="stepflow-reason" role="status">{current.reason}</p>}
+      {current.secondary && <button type="button" className="stepflow-skip" onClick={current.secondary.onClick}>{current.secondary.label}</button>}
+      {current.optional && !isLast && <button type="button" className="stepflow-skip" onClick={() => go(index + 1)}>건너뛰기</button>}
       {showCta && <button type="button" className="stepflow-next" disabled={!ready} aria-describedby={!ready && current.reason ? reasonId : undefined}
         onClick={next}>{current.cta ?? "다음"}</button>}
-      {current.optional && !isLast && <button type="button" className="stepflow-skip" onClick={() => go(index + 1)}>건너뛰기</button>}
-      {current.secondary && <button type="button" className="stepflow-skip" onClick={current.secondary.onClick}>{current.secondary.label}</button>}
     </div>}
   </section>;
 }

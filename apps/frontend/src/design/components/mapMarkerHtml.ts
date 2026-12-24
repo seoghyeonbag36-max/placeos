@@ -58,6 +58,18 @@ export function mapLabelHTML({ text, sub, color, active = false, hot = false, da
   );
 }
 
+/** 칩이 설 자리가 없을 때 대신 세우는 점(2026-12-24) — 같은 색이고, 마우스를 올리면 칩에 적힐 글이 나온다 */
+export function mapDotHTML({ text, sub, color }: { text: string; sub?: string; color: string }): string {
+  return `<div title="${escapeHTML(sub ? `${text} · ${sub}` : text)}" style="transform:translate(-50%,-50%);padding:5px;cursor:pointer">`
+    + `<div style="width:11px;height:11px;border-radius:50%;background:${color};border:2px solid #fff;box-sizing:border-box;box-shadow:0 1px 3px rgba(23,35,31,.45)"></div></div>`;
+}
+
+/** 칩 상자의 어림 크기(px) — 겹치는지 볼 때만 쓴다. 글자를 그려 재지 않고 한글 12, 그 밖 7.4 로 센다 */
+export function mapLabelSize(text: string, sub = ""): [number, number] {
+  const w = [...text + sub].reduce((a, ch) => a + (ch > "\u1100" ? 12 : 7.4), sub ? 4 : 0);
+  return [w + 17, 32];
+}
+
 /** 만원 단위 금액을 지도 칩 길이로 줄인다 — 12,345 → "1.2억", 740 → "740만". */
 export function shortManwon(v: number): string {
   if (v >= 10000) {

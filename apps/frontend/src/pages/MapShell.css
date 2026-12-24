@@ -77,8 +77,13 @@
    네모 칩을 두고 지도에는 동그란 점을 찍으면 둘이 같은 것인지 읽히지 않는다. */
 .mapshell .legend .sw.dot { border-radius: 50%; }
 /* 지도의 추정 점 · 면은 빗금 없이 옅은 연두 + 점선이다(네이버 지도 면에 빗금을 못 넣는다) — 범례와 목록 점도 지도에 보이는 그대로 칠한다 */
-.mapshell .legend .sw[data-vac="probable"], .mapshell .b-dot[data-vac="probable"] { background: var(--vacant-soft); }
+.mapshell .legend .sw[data-vac="probable"] { background: var(--vacant-soft); }
 .mapshell .legend .note { color: var(--ink); font-weight: 700; }
+/* 색 눈금(유동인구 · 인구밀도) — 가장 적은 값, 다섯 단계, 가장 많은 값 */
+.mapshell .legend .heat-key { display: inline-flex; align-items: center; color: var(--ink); white-space: nowrap; }
+.mapshell .legend .heat-key i { width: 20px; height: 10px; }
+.mapshell .legend .heat-key .num:first-child { margin-right: 6px; }
+.mapshell .legend .heat-key .num:last-child { margin-left: 6px; }
 
 /* 좌측 리스트 패널 (데스크탑) */
 .mapshell .side-panel {
@@ -107,17 +112,7 @@
 .mapshell .side-panel > .explore-step-header, .mapshell .side-panel > .explore-step-footer { flex-shrink: 0; }
 .mapshell .side-panel:has(> .explore-step-header) { width: min(440px, calc(100% - 24px)); }
 
-.mapshell .b-item {
-  display: flex; align-items: center; gap: 10px; width: 100%;
-  padding: var(--sp-3) var(--sp-4); border: 0; border-bottom: 1px solid var(--surface-muted);
-  background: transparent; cursor: pointer; text-align: left; font-family: inherit;
-}
-.mapshell .b-item:hover { background: #f7faff; }
-.mapshell .b-item.active { background: var(--brand-soft); }
-.mapshell .b-dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
 .mapshell .b-name { font-size: 13px; font-weight: 700; color: var(--ink); }
-.mapshell .b-meta { font-size: var(--fs-caption); color: var(--muted); margin-top: 1px; }
-.mapshell .b-vac { margin-left: auto; font-size: 13px; font-weight: 700; }
 
 /* 선택 건물 상세 (패널 하단) */
 .mapshell .b-detail { border-top: 1px solid var(--line); padding: 14px var(--sp-4); }
@@ -163,7 +158,7 @@
   border: 1px solid var(--line); border-radius: 999px;
   box-shadow: var(--shadow-card, 0 1px 3px rgba(11,27,51,.08));
 }
-.mapshell .time-bar input { width: 200px; }
+.mapshell .time-bar input { width: 200px; accent-color: var(--ink); }
 .mapshell .time-bar .t { font-size: 13px; font-weight: 700; color: var(--brand-pressed); min-width: 44px; text-align: center; }
 
 /* 모바일: 좌측 패널 → 하단 바텀시트, 범례/슬라이더 위치 보정 */
@@ -217,18 +212,8 @@
 .mapshell .side-panel .sp-track { color: var(--track-page); font-size: var(--fs-caption); }
 .mapshell .side-panel .sp-title { font-size: var(--fs-heading); }
 .mapshell .side-panel .sp-list { min-height: 100px; }
-.mapshell .building-filters { padding: var(--sp-3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); border-bottom: 1px solid var(--line); background: var(--bg); font-size: var(--fs-caption); }
-.mapshell .building-filters label { display: flex; align-items: center; gap: var(--sp-2); }
-.mapshell .building-filters select, .mapshell .building-filters button { border: 1px solid var(--line); padding: var(--sp-2); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; min-height: 36px; }
-.mapshell .building-filters button[aria-pressed="true"] { border-color: var(--track-page); color: var(--track-page); background: var(--track-page-soft); }
-.mapshell .building-card { border-bottom: 1px solid var(--line); padding-bottom: var(--sp-2); }
-.mapshell .building-card .b-item { border-bottom: 0; }
-.mapshell .b-item.active { background: var(--track-page-soft); box-shadow: inset 3px 0 var(--track-page-mark); }
-.mapshell .b-item .b-name { font-size: var(--fs-body); }
-.mapshell .b-item .b-meta { font-size: var(--fs-caption); line-height: var(--lh-caption); margin-top: var(--sp-1); }
-.mapshell .b-vac { font-variant-numeric: tabular-nums; }
-.mapshell .save-candidate { margin-left: var(--sp-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--track-page); padding: var(--sp-1) var(--sp-3); font: inherit; font-size: var(--fs-caption); min-height: 36px; cursor: pointer; }
-.mapshell .save-candidate[aria-pressed="true"] { background: var(--track-page-soft); border-color: var(--track-page); }
+.mapshell .detail-save { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--track-page); padding: var(--sp-1) var(--sp-3); font: inherit; font-size: var(--fs-caption); min-height: 36px; cursor: pointer; }
+.mapshell .detail-save[aria-pressed="true"] { background: var(--track-page-soft); border-color: var(--track-page); }
 .mapshell button:disabled { opacity: .5; cursor: not-allowed; }
 .mapshell button:focus-visible, .mapshell select:focus-visible, .mapshell input:focus-visible { outline: 2px solid var(--track-page); outline-offset: 2px; }
 .mapshell .building-empty { padding: var(--sp-5); font-size: var(--fs-body); line-height: var(--lh-body); }
@@ -242,7 +227,7 @@
 .mapshell .candidate-tray strong, .mapshell .candidate-tray span { display: block; }
 .mapshell .candidate-tray span { margin-top: var(--sp-1); color: var(--muted); }
 .mapshell .candidate-tray button { padding: var(--sp-2) var(--sp-3); min-height: 44px; border-radius: var(--radius-md); border: 0; background: var(--action); color: var(--surface); font: inherit; font-weight: var(--fw-semibold); cursor: pointer; }
-@media (max-width: 1050px) and (min-width: 769px) { .mapshell .overlay-top .search { flex-basis: 180px; } .mapshell .seg button { padding-inline: var(--sp-2); } .mapshell .side-panel { top: 112px; } }
+@media (max-width: 1100px) and (min-width: 769px) { .mapshell .overlay-top .search { flex-basis: 180px; } .mapshell .seg button { padding-inline: var(--sp-2); } .mapshell .side-panel { top: 112px; } }
 @media (max-width: 768px) {
   .mapshell .side-panel { width: auto; height: 52dvh; }
   .mapshell .side-panel .sp-head { padding: var(--sp-3); }
@@ -305,32 +290,16 @@
 /* ── R2. 결과 건수 (§1-4 네모 · §2-3 Zillow) ─────────────────────────────────
    조건을 바꿨을 때 **먼저 답해야 하는 것은 수**다. 목록을 세로로 훑게 하지 않는다.
    aria-live="polite" 라 스크린리더도 건수 변화만 따로 듣는다. */
-.mapshell .sp-count {
-  flex-shrink: 0; margin: 0;
-  padding: var(--sp-2) var(--sp-4);
-  border-bottom: 1px solid var(--line); background: var(--surface);
-  font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--muted);
-}
-.mapshell .sp-count strong { color: var(--ink); font-size: var(--fs-body); font-weight: var(--fw-bold); }
-.mapshell .sp-count-of { color: var(--muted); }
-
 /* ── R1. 지도 ↔ 목록 호버 동기화 (§2-3 Zillow·Redfin) ────────────────────────
    지도 쪽 강조는 JS 가 setOptions 로 준다(폴리곤은 DOM 이 아니다). 여기는 **목록 쪽
    짝**이다 — 지도에서 도형에 마우스를 올렸을 때 목록의 같은 줄이 떠야 왕복이 닫힌다.
    ⚠ .active(선택됨)와 색을 겹치지 않게 한다. 선택은 상태고 호버는 순간이다 —
      같은 색을 쓰면 "내가 고른 것"과 "지금 가리키는 것"이 구별되지 않는다. */
-.mapshell .building-card.is-hot { background: #f7faff; box-shadow: inset 3px 0 var(--ink); }
-.mapshell .building-card.is-hot .b-name { color: var(--ink); }
+.mapshell .building-card.is-hot { background: var(--surface-sunken); }
 
 /* ── R5. 스켈레톤 (§2-5 Linear·Stripe) ───────────────────────────────────────
-   행 높이를 실제 .b-item 과 맞춘다(패딩 12/16 + 내용 약 44px). 다르면 자료가
+   행 높이를 실제 목록 줄과 맞춘다(--b-row). 다르면 자료가
    도착하는 순간 목록이 튄다. 색 애니메이션은 tokens.css 의 .skeleton 이 준다. */
-.mapshell .b-skeleton {
-  display: flex; align-items: center; gap: 10px;
-  padding: var(--sp-3) var(--sp-4);
-  pointer-events: none;
-}
-.mapshell .b-skeleton .sk-dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
 .mapshell .b-skeleton .sk-lines { flex: 1; display: flex; flex-direction: column; gap: var(--sp-2); }
 .mapshell .b-skeleton .sk-line { height: 10px; border-radius: 4px; width: 78%; }
 .mapshell .b-skeleton .sk-line-name { height: 13px; width: 52%; }
@@ -354,8 +323,6 @@
   /* 손잡이는 MapHost 의 진짜 손잡이(.mh-grab · 2026-11-30 — 누르거나 끌어 접힘 · 반 · 전체)가 대신한다. 예전 ::before 모양만 낸 손잡이는 걷었다. */
   /* 접기 버튼은 손잡이와 같은 줄에 있으면 안 눌린다 — 아래로 내린다. */
   .mapshell .sp-collapse { top: 16px; }
-  /* 건수 줄은 모바일에서 한 줄로 붙인다(세로 공간이 52dvh 뿐이다). */
-  .mapshell .sp-count { padding: var(--sp-1) var(--sp-3); }
 }
 
 /* ═══ 임대시세 = 금액 (2026-09-13) ══════════════════════════════════════════════
@@ -380,9 +347,6 @@
 .mapshell .rent-summary-foot { margin: var(--sp-2) 0 0; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--muted); }
 .mapshell .rent-summary-foot b { color: var(--ink); }
 
-/* 목록 줄 — 그 건물 빈 층의 금액 범위 */
-.mapshell .b-rent { font-size: var(--fs-caption); color: var(--sub); margin-top: var(--sp-1); }
-.mapshell .b-rent b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* 상세 — 층마다 월 얼마 */
 .mapshell .b-rentbox { margin-top: var(--sp-3); padding-top: 10px; border-top: 1px dashed var(--line); }
@@ -390,18 +354,6 @@
   font-size: var(--fs-caption); font-weight: 700; padding: 1px 6px; border-radius: 999px;
   background: var(--surface); color: var(--sub); outline: 1px dashed var(--grey-400); outline-offset: -1px;  /* 추정 — EvidenceBadge 의 .evid-soft 와 같은 꼴 */
 }
-.mapshell .b-rent-table { width: 100%; margin-top: var(--sp-2); border-collapse: collapse; font-size: var(--fs-caption); }
-.mapshell .b-rent-table th { text-align: right; font-weight: 600; color: var(--muted); padding: 2px 4px; border-bottom: 1px solid var(--line); }
-.mapshell .b-rent-table th:first-child, .mapshell .b-rent-table td:first-child { text-align: left; }
-.mapshell .b-rent-table td { text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--surface-muted); font-variant-numeric: tabular-nums; }
-.mapshell .b-rent-table td b { color: var(--ink); }
-/* 표 안 단추 — 브라우저 기본 회색 단추로 나왔다. 크기는 그대로 두고(테두리 2 + 안쪽 1 6 = 1 + 2 7) 색만 입힌다 */
-.mapshell .b-rent-table td button { padding: 2px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; }
-.mapshell .b-rent-table td button:hover:not(:disabled) { border-color: var(--track-page); color: var(--track-page); }
-.mapshell .b-rent-table td button:disabled { color: var(--muted); background: var(--surface-muted); cursor: default; }
-/* 추정 공실(probable)은 흐리게 + 라벨 — 확정과 같은 모양이면 추정이 실측처럼 읽힌다. */
-.mapshell .b-rent-table tr.is-probable td { color: var(--muted); }
-.mapshell .b-rent-table tr.is-probable i { font-style: normal; font-size: var(--fs-caption); color: var(--muted); }
 .mapshell .legend .note b { color: var(--ink); }
 @media (max-width: 768px) {
   .mapshell .rent-summary { padding: var(--sp-2) var(--sp-3); }
@@ -424,9 +376,8 @@
 .mapshell .sp-head { padding: var(--sp-5) var(--sp-4) var(--sp-4); }
 .mapshell .sp-title { font-size: var(--fs-heading); line-height: var(--lh-heading); padding-right: var(--sp-6); }
 .mapshell .sp-sub { font-size: var(--fs-caption); line-height: var(--lh-caption); margin-top: var(--sp-2); }
-.mapshell .b-item { padding: var(--sp-4); gap: var(--sp-3); }
 .mapshell .b-name { font-size: var(--fs-body); line-height: var(--lh-body); }
-.mapshell .b-meta, .mapshell .b-rec-note, .mapshell .rent-summary-foot { font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.mapshell .b-rec-note, .mapshell .rent-summary-foot { font-size: var(--fs-caption); line-height: var(--lh-caption); }
 .mapshell .b-detail { padding: var(--sp-4); }
 .mapshell .b-detail .row { font-size: var(--fs-caption); margin-top: var(--sp-2); }
 .mapshell .legend { gap: var(--sp-2); }
@@ -441,7 +392,6 @@
 
 /* §4 3분류 · 평일/주말 · 3D 입구 */
 .mapshell .b-road { font-size: var(--fs-caption); color: var(--muted); overflow-wrap: anywhere; }
-.mapshell .b-mine { font-size: var(--fs-caption); color: var(--track-page); margin-top: 2px; }
 /* 링크(거리뷰 · 층별 보기)도 버튼처럼 글씨를 가로 · 세로 가운데에 — block 이면 36px 칸 위쪽에 붙는다(2026-11-09) */
 .mapshell a.b-twin { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; box-sizing: border-box; }
 .mapshell .b-twin-3d { background: var(--action); color: var(--on-accent); font-weight: 700; }
@@ -450,73 +400,125 @@
 .mapshell .time-bar .daytype button { border: 0; background: var(--surface); font: inherit; font-size: var(--fs-caption); padding: 4px 10px; cursor: pointer; color: var(--ink); }
 .mapshell .time-bar .daytype button[aria-pressed="true"] { background: var(--track-page-tint); color: var(--action); font-weight: 700; }
 
-/* ── 칸 배치(2026-11-08) — 지도 탐색에서 목록은 왼쪽 칸, 상세는 오른쪽 칸(MapSlot .mapshell-slot) ──
-   겉 상자가 .mapshell 을 다시 달아 위의 `.mapshell …` 규칙이 그대로 걸린다. 지도 위 오버레이용 자리·폭·테두리는 칸이 대신한다. */
-.mapshell.mapshell-slot { position: relative; inset: auto; pointer-events: auto; }
-.mapshell-slot .side-panel {
-  position: relative; top: auto; left: auto; bottom: auto; width: auto;
+/* ── 칸 배치(2026-11-08 · 2026-12-24 왼쪽 패널 하나로) — 목록 · 상세가 패널(MapSlot .mapshell-slot)에 선다 ──
+   겉 상자가 .mapshell 을 다시 달아 위의 `.mapshell …` 규칙이 그대로 걸린다. 지도 위 오버레이용 자리 · 폭 · 테두리는 칸이 대신한다. */
+.mapshell.mapshell-slot { position: static; inset: auto; pointer-events: auto; }
+.mapshell-slot .side-panel:not([hidden]) {
+  position: static; inset: auto; width: auto; height: auto; flex: 1; min-height: 0;
+  display: flex; flex-direction: column; overflow: visible;
   border: 0; border-radius: 0; box-shadow: none; background: transparent;
 }
-.mapshell-slot .page-side-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) 0; }
-.mapshell-slot .page-side-tools .hub-select,
-.mapshell-slot .page-side-tools .search { flex: 1 1 100%; width: 100%; max-width: none; min-width: 0; box-sizing: border-box; }
-.mapshell-slot .page-side-tools > :not(.hub-select):not(.search) { flex: 1 1 100%; }
-.mapshell-slot .b-detail { border-top: 0; }
-.mapshell-slot .candidate-tray { flex-shrink: 0; }
-.page-detail-empty {
-  margin: var(--sp-4); padding: var(--sp-4); border: 1px dashed var(--line); border-radius: 12px;
-  background: var(--bg); color: var(--muted); font-size: 13px; line-height: 1.6;
-}
-.page-detail-empty strong { display: block; margin-bottom: var(--sp-1); color: var(--ink); font-size: 14px; }
-.mh-right > .mapshell-slot {
-  background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--track-page-mark);
-  border-radius: 14px; box-shadow: var(--shadow-card, 0 1px 3px rgba(11,27,51,.08)); overflow: hidden;
-}
-/* 지도 위에는 레이어 토글만 남는다 — 오른쪽 위 「내 사업」 칩(BusinessSetup.css .biz-chip 최대 300px · 휴대폰 45%) 자리는 비우고,
-   좁은 지도 칸에서는 토글이 잘리지 않고 가로로 스크롤한다(2026-11-08 리뷰 — 칩이 「인구밀도」를 덮거나 58% 상한이 잘라 먹었다) */
-.mapshell.is-slotted .overlay-top { right: calc(min(300px, 45%) + 24px); max-width: none; }
+/* 스크롤은 단계 화면의 본문이 갖는다(StepFlow.css .stepflow-scroll) — 그래야 질문 띠와 아래 단추가 늘 보인다 */
+.mapshell-slot .page-panel-scroll { overflow: visible; }
+/* 질문 띠 맨 위 한 줄 — 어느 상권이고 몇 동인지 */
+.mapshell-slot .side-panel .sp-head { position: static; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.mapshell-slot .side-panel .sp-title { padding: 0; font-size: 13px; line-height: 1.4; font-weight: 700; color: #2f3e35; }
+.mapshell-slot .side-panel .sp-sub { margin: 0; font-size: 13px; line-height: 1.4; color: #2f3e35; }
+.mapshell-slot .handoff-miss { margin: 0 -20px; padding-inline: 20px; }
+.mapshell-slot .rent-summary { margin: 0 -20px; padding-inline: 20px; }
+.mapshell-slot .candidate-tray { flex-shrink: 0; margin: 14px 0 0; border: 1px solid var(--line); border-radius: 10px; }
+.mapshell-slot .page-step-tip { margin: 14px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+/* 고른 건물 — 칸이 아니라 본문이다. 안쪽 여백 · 바탕 · 스크롤을 걷는다 */
+.mapshell-slot .b-detail { max-height: none; overflow: visible; padding: 0; border-top: 0; background: transparent; }
+.mapshell-slot .b-detail > .b-name { font-size: 18px; line-height: 1.3; letter-spacing: -.02em; }
+.mapshell-slot .b-detail > .row { padding: 7px 0; margin: 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.mapshell-slot .b-detail > .row:first-of-type { margin-top: 8px; border-top: 1px solid var(--line); }
+
+/* ── 무대 위 ── 지도 위에는 레이어 토글만 남는다. 오른쪽 위 「내 사업」 칩(BusinessSetup.css --biz-chip-max · 휴대폰 45%) 자리는 비우고,
+   좁은 무대에서는 토글이 잘리지 않고 가로로 스크롤한다(2026-11-08 리뷰 — 칩이 「인구밀도」를 덮거나 58% 상한이 잘라 먹었다) */
+.mapshell.is-slotted .overlay-top { right: calc(var(--biz-chip-max) + 24px); max-width: none; }
 .mapshell.is-slotted .seg { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .mapshell.is-slotted .seg button { flex: 0 0 auto; }
-/* 시간 막대 + 범례를 아래 한 묶음에 쌓는다 — 좁은 지도 칸에서 둘이 겹치지 않게(MapShell.tsx .overlay-bottom) */
-.mapshell .overlay-bottom { left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); pointer-events: none; }
+/* 접으면 도크가 왼쪽 위에 카드로 남는다(App.css) — 레이어 토글은 그 옆에서, 펴기 단추는 그 아래에서 시작한다 */
+.appshell.is-folded .mapshell.is-slotted .overlay-top { left: calc(var(--dock-w) + 24px); }
+.appshell.is-folded .mapshell .panel-reopen { top: calc(var(--dock-top) + 24px); }
+/* 시간 막대 + 범례를 아래 한 묶음에 쌓는다 — 좁은 지도 칸에서 둘이 겹치지 않게(MapShell.tsx .overlay-bottom).
+   맨 아래 20px 은 자료 출처와 네이버 로고의 줄이라(stage.css .stage-credit) 그 위에 세운다 */
+.mapshell .overlay-bottom { left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-5); display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); pointer-events: none; }
 .mapshell .overlay-bottom > .overlay { position: static; inset: auto; transform: none; max-width: 100%; pointer-events: auto; }
 @media (min-width: 769px) { .mapshell .overlay-bottom { right: calc(var(--sp-3) + var(--sp-7) + var(--sp-8)); } }
-/* 층별 공실 · 공실 이력 창은 화면 전체에 — 오버레이 층이 지도 칸(휴대폰은 시트 위 띠)으로 줄어 창이 잘렸다 */
+/* 층별 공실 · 공실 이력 창은 화면 전체에 — 오버레이 층이 무대(휴대폰은 시트 위 띠)라 그대로 두면 창이 잘린다 */
 .mapshell.is-slotted .twin-modal { position: fixed; inset: 0; }
-/* 오른쪽 칸 상세는 칸이 스크롤한다 — 예전 38dvh 상한 · 안쪽 스크롤을 걷는다 */
-.mapshell-slot .b-detail { max-height: none; overflow: visible; }
-@media (min-width: 1200px) {
-  .mh-left > .mapshell-slot, .mh-right > .mapshell-slot { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .mh-left > .mh-slot.mapshell-slot { overflow: hidden; }
-  .mapshell-slot .side-panel:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-}
-@media (max-width: 1199px) {
-  /* 칸이 지도 위 패널 하나에 쌓인다(MapHost.css) — 패널이 통째로 스크롤하므로 칸 안 스크롤·카드를 걷는다 */
-  .mapshell-slot .side-panel:not([hidden]) { display: block; height: auto; }
-  .mapshell-slot .page-panel-scroll { display: block; overflow: visible; }
-  .mh-right > .mapshell-slot { border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
-  .mapshell-slot .candidate-tray { position: sticky; bottom: 0; z-index: 1; }
-}
 @media (max-width: 768px) {
-  /* 시트가 지도 아래를 덮는 대신 오버레이 층이 시트 위에서 끝난다(MapHost.css) — 범례·시간 막대는 그 바닥에 붙는다 */
-  .mapshell-slot .side-panel:not([hidden]) { height: auto; }
+  /* 휴대폰은 왼쪽 위에 로고 · 홈 · 계정, 오른쪽 위에 「내 사업」 칩이 선다(App.css · BusinessSetup.css) — 레이어 토글은 그 아랫줄 전체를 쓴다 */
+  .mapshell.is-slotted .overlay-top, .appshell.is-folded .mapshell.is-slotted .overlay-top { top: 60px; left: 8px; right: 8px; }
+  .mapshell.is-slotted .seg { flex: 0 1 auto; }
+  .mapshell.is-slotted .seg button { padding: 0 12px; height: 36px; }
+  .appshell.is-folded .mapshell .panel-reopen { top: auto; }
 }
 
-/* 비용 확인할 빈 층 고르기(2026-11-10) — 「빈 층 임대료」 표의 줄을 고르면 「이 자리 비용 확인」이 그 층으로 간다 */
-.mapshell .b-rent-table.is-pickable tbody tr { cursor: pointer; }
-.mapshell .b-rent-table.is-pickable td:first-child { width: 22px; padding-right: 0; }
-.mapshell .b-rent-table.is-pickable input[type="radio"] { margin: 0; accent-color: var(--track-page); cursor: pointer; }
-.mapshell .b-rent-table tr.is-chosen td { background: var(--track-page-soft); }
 .mapshell .b-floor-pick { margin-top: 6px; font-size: var(--fs-caption); color: var(--ink); line-height: 1.6; }
 .mapshell .b-floor-pick b { color: var(--track-page); }
 .mapshell .b-floor-clear { font: inherit; font-size: var(--fs-caption); border: 0; background: none; padding: 0; color: var(--track-page); text-decoration: underline; cursor: pointer; }
-/* 찾는 자리와 견준 한 줄(2026-12-24) — 폭 0 이라 칸을 넓히지 않고 아랫줄의 빈 곳으로 흐른다(휴대폰에서 금액이 꺾이지 않게). 그래서 칸은 첫 줄에 맞춘다 */
-.mapshell .b-fit { display: block; width: 0; white-space: nowrap; color: var(--muted); font-size: inherit; }
-.mapshell .b-rent-table.is-pickable td { vertical-align: baseline; }
-.mapshell .b-rent-table.is-pickable th:nth-child(2), .mapshell .b-rent-table.is-pickable td:nth-child(2) { text-align: left; }
 
 /* 층별 공실 필터(2026-11-10) */
 .mapshell .floor-filter-note { flex-basis: 100%; margin: 0; font-size: var(--fs-caption); color: var(--muted); line-height: 1.5; }
-.mapshell .b-floors { font-size: var(--fs-caption); color: var(--muted); margin-top: 2px; }
-.mapshell .b-floors b { color: var(--track-page); }
-.mapshell .b-floors i { font-style: normal; color: var(--caution-ink); }
+
+/* ═══ 건물 목록 줄 (2026-12-24 「예시 그대로」) ═══════════════════════════════════
+   줄 하나가 「층 모양 · 이름 · 빈 층 · 가장 싼 월 임대료」다. 종전에는 거르기 칸이 패널 절반을, 한 줄이 190px 를 먹어 첫 화면에 건물이 하나 반만 보였다.
+   줄의 내용 순서(이름 · 주소와 업종 · 상태)는 읽기 순서고, 눈에는 상태가 둘째 줄에 선다. */
+.mapshell { --b-row: 76px; }
+.mapshell-slot .b-find { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mapshell-slot .b-find > :is(.hub-select, .search) { box-sizing: border-box; width: 100%; min-width: 0; max-width: none; height: 40px; margin: 0; padding-inline: 10px; font-size: 14px; box-shadow: none; text-overflow: ellipsis; }
+.mapshell-slot .b-find > .caveat-note { grid-column: 1 / -1; order: 1; margin: 0; }
+.mapshell .building-filters { display: grid; grid-template-columns: 5fr 4fr 7fr; gap: 8px; margin: 8px 0 0; }
+.mapshell .building-filters select { box-sizing: border-box; width: 100%; min-width: 0; height: 34px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; text-overflow: ellipsis; }
+.mapshell .building-filters > p { grid-column: 1 / -1; margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); }
+
+.mapshell .b-listhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 34px; margin: 10px 0 4px; }
+.mapshell .sp-count { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
+.mapshell .sp-count strong { color: var(--ink); font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.mapshell .b-toggles { display: flex; flex-wrap: wrap; gap: 4px; }
+.mapshell .b-toggles button { min-height: 30px; padding: 0 11px; border: 1px solid #c9d1c7; border-radius: 15px; background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.mapshell .b-toggles button:hover { background: var(--surface-sunken); }
+.mapshell .b-toggles button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+
+.mapshell .building-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: center; margin-inline: -10px; border-radius: 10px;
+  content-visibility: auto; contain-intrinsic-size: auto var(--b-row); }
+.mapshell .building-card:hover { background: var(--surface-sunken); }
+.mapshell .b-item { grid-row: 1 / 3; box-sizing: border-box; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: var(--b-row); padding: 8px 6px 8px 10px;
+  border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mapshell .b-item.active { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.mapshell .b-text { display: flex; flex-direction: column; min-width: 0; }
+.mapshell .b-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mapshell .b-item .b-name { font-size: 15.5px; font-weight: 680; letter-spacing: -.025em; line-height: 1.35; }
+.mapshell .b-state { order: 1; font-size: 13.5px; line-height: 1.4; color: var(--text-secondary); }
+.mapshell .b-state > b { font-weight: 500; }
+.mapshell .b-state[data-open] { color: var(--ink); }
+.mapshell .b-state[data-open] > b { font-weight: 660; }
+.mapshell .b-floors b { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.mapshell .b-floors i { font-style: normal; color: var(--text-secondary); }
+.mapshell .b-meta { order: 2; font-size: 12.5px; line-height: 1.4; color: var(--text-secondary); }
+.mapshell .b-mine { order: 3; font-size: 12.5px; color: var(--track-page); }
+.mapshell .b-rent { font-size: 17px; letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mapshell .b-rent small { margin-left: 1px; font-size: 12.5px; color: var(--text-secondary); }
+.mapshell .building-card :is(.save-candidate, .b-open3d) { display: grid; place-items: center; width: 34px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.mapshell .building-card .save-candidate { grid-column: 2; align-self: end; }
+.mapshell .building-card .b-open3d { grid-column: 2; align-self: start; }
+.mapshell .building-card :is(.save-candidate, .b-open3d):hover:not(:disabled) { background: var(--surface); color: var(--ink); }
+.mapshell .save-candidate svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.mapshell .save-candidate[aria-pressed="true"] svg { fill: var(--track-page); stroke: var(--track-page); }
+.mapshell .building-card button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.mapshell .b-listnote { margin: 0 0 2px; font-size: 12.5px; color: var(--text-secondary); text-align: right; }
+
+.mapshell .b-skeleton { display: flex; align-items: center; gap: 12px; min-height: var(--b-row); padding: 0 10px; box-sizing: border-box; pointer-events: none; }
+.mapshell .b-skeleton .sk-floors { width: 24px; height: 40px; border-radius: 3px; flex: 0 0 auto; }
+
+/* 고른 건물 — 이름 옆에 3D 창, 그 아래가 층 표다 */
+.mapshell-slot .b-detail { position: relative; }
+.mapshell .b-head3d { position: absolute; right: 0; top: 0; min-height: 32px; padding: 0 12px; border: 1px solid #c9d1c7; border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.mapshell .b-head3d:hover { border-color: var(--ink); }
+
+/* 휴대폰은 지도가 좁다 — 범례는 꼭 있어야 할 말(확정 · 의심 · 현장 미확인)만 한 줄로 둔다. 나머지는 「읽는 법」에 있다 */
+@media (max-width: 768px) {
+  .mapshell .legend .note-more { display: none; }
+  /* 무대가 낮다 — 시간 막대와 눈금을 얇게 붙여 위 단추 줄을 덮지 않게 한다 */
+  .mapshell .overlay-bottom { gap: 5px; }
+  .mapshell .overlay-bottom .time-bar { padding-block: 4px; }
+  .mapshell .overlay-bottom .legend { padding: 6px 12px; column-gap: 12px; }
+}
+@media (max-width: 359px) {
+  .mapshell-slot .side-panel .sp-head { flex-wrap: nowrap; }
+  .mapshell-slot .side-panel .sp-head > * { flex: none; }
+  .mapshell-slot .side-panel .sp-head > .sp-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

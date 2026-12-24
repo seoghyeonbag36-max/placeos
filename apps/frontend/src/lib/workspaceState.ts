@@ -19,6 +19,9 @@ export const createPageWorkspace = (): PageWorkspace => ({
   savedIds: {}, notes: {},
 });
 
+/** 고른 층 — Page 의 「빈 층 임대료」 표 · 오른쪽 3D · Proposal 이 같은 층을 본다(2026-12-24). 지하는 음수 */
+export interface FloorPick { buildingId: string; lv: number }
+
 /** 건물 식별자만 인계한다. 층 표본·클라이언트 수치를 시뮬레이션 입력으로 바꾸지 않는다. */
 export interface BuildingSelection {
   districtId: string;

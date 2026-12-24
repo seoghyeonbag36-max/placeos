@@ -79,10 +79,9 @@ export function loadNaverMaps(): Promise<void> {
     const s = document.createElement('script');
     // submodules 는 **한 번에** 받는다. SDK 는 첫 로드의 submodule 집합을 그대로 굳히므로,
     // 지도를 먼저 띄운 뒤 파노라마를 따로 부르면 `naver.maps.Panorama` 가 없다.
-    //   visualization: 유동인구 HeatMap(naver.maps.visualization.HeatMap)
     //   panorama:      거리뷰(naver.maps.Panorama) — 별도 상품·키가 아니라 Dynamic Map 에
     //                  포함이고, 인증도 지금 지도와 같은 도메인 화이트리스트를 쓴다.
-    s.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${keyId}&submodules=visualization,panorama`;
+    s.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${keyId}&submodules=panorama`;
     s.async = true;
     s.onload = () => {
       if (_authFailed) return reject(new Error(authFailMessage()));

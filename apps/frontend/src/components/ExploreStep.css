@@ -16,13 +16,17 @@
 .explore-step-connection .explore-step-owner a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tm-accent, var(--track-page)); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .explore-step-header h1 { margin: 0 0 var(--sp-2); font-size: var(--fs-title); line-height: 1.4; letter-spacing: var(--ls-heading); }
 .explore-step-header > .explore-step-description { margin: 0; font-size: 13px; line-height: 1.6; color: var(--sub); }
-/* 고른 상권(2026-12-22) — 맞춤 상권에서 고른 후보 2~3곳. Platform · Page 는 오른쪽 칸 맨 앞(휴대폰은 시트 맨 위), Proposal 은 단계 화면 위에 선다 */
+/* 고른 상권(2026-12-22) — 맞춤 상권에서 고른 후보 2~3곳. 세 화면 모두 질문 띠 바로 위에 선다 */
 .candidate-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); font-size: 13px; color: var(--sub); }
 .candidate-bar button { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .candidate-bar button[aria-pressed="true"] { border-color: var(--tm-accent, var(--track-page)); color: var(--tm-accent, var(--track-page)); box-shadow: inset 0 0 0 1px var(--tm-accent, var(--track-page)); }
 .candidate-bar button:focus-visible { outline: 2px solid var(--tm-accent, var(--track-page)); outline-offset: 2px; }
 .proposal-console > .candidate-bar { --tm-accent: var(--track-proposal); --tm-mark: var(--track-proposal-mark); flex: none; border-bottom: 1px solid var(--line); }
-@media (min-width: 1200px) { .candidate-slot { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; } }
+/* 왼쪽 패널에서는 질문 띠 바로 위라 띠와 같은 색 면에 선다(2026-12-24) */
+.candidate-slot[data-track="platform"] { background: var(--track-platform-tint); }
+.candidate-slot[data-track="page"] { background: var(--track-page-tint); }
+.proposal-console > .candidate-bar { background: var(--track-proposal-tint); border-bottom: 0; color: #2f3e35; }
+.candidate-slot .candidate-bar { padding: 10px 22px 2px; color: #2f3e35; }
 /* 휴대폰 시트는 낮다 — 한 줄로 두고 옆으로 민다 */
 @media (max-width: 768px) { .candidate-slot .candidate-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .candidate-slot .candidate-bar > * { flex: none; } }
 .explore-step-footer { display: flex; gap: var(--sp-2); padding: var(--sp-3); border-top: 1px solid var(--line); background: var(--surface); }
@@ -36,3 +40,12 @@
   .explore-step-header h1 { font-size: var(--fs-heading); }
   .explore-step-header > .explore-step-description { display: none; }
 }
+
+/* 왼쪽 패널 본문 맨 끝(StepFlow after · 2026-12-24) — 세 단계가 어떻게 이어지는지 적은 조용한 글이다. 위 질문과 다투지 않게 한 단 작다 */
+.stepflow-after .explore-step-header { padding: 18px 22px 26px; background: var(--off, #eef1eb); border-bottom: 0; }
+/* 「2 / 3 · PAGE」는 바로 아래 숫자 줄이 같은 말을 한다 — 읽어 주는 글로만 남긴다 */
+.stepflow-after .explore-step-header .explore-step-count { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.stepflow-after .explore-step-header h1 { margin-bottom: 4px; font-size: 16px; }
+.stepflow-after .explore-step-header ol { margin-bottom: 10px; }
+.stepflow-after .explore-step-header li > span, .stepflow-after .explore-step-header li button > span:first-child { background: var(--surface); }
+.stepflow-after .explore-step-header > .explore-step-description { display: block; }

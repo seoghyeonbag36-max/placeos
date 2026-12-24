@@ -56,10 +56,12 @@ export function drawVacSwatch(g: CanvasRenderingContext2D, { fill, line, dashed,
   g.restore();
 }
 
-/** 네이버 지도 다각형 옵션 — 빈 건물(확정 · 추정)만 꽉 채우고 굵은 윤곽을 두른다. 나머지는 지도가 비쳐 보이게 옅다 */
-export function vacPolygonStyle(key: VacKey) {
+/** 네이버 지도 다각형 옵션 — 빈 건물(확정 · 추정)만 꽉 채우고 굵은 윤곽을 두른다. 나머지는 지도가 비쳐 보이게 옅다.
+ *  `onPlan` = 바탕이 그림 지도일 때. 나머지 건물은 그림에 이미 흰 면과 파란 · 빨간 변으로 있어 칠하지 않는다(누를 수는 있게 남긴다) */
+export function vacPolygonStyle(key: VacKey, onPlan = false) {
   const { fill, line, dashed } = VAC_LOOK[key];
   const vacant = key === "confirmed" || key === "probable" || key === "empty";
+  if (onPlan && (key === "full" || key === "unknown")) return { fillColor: fill, fillOpacity: 0.001, strokeColor: line, strokeWeight: 1, strokeOpacity: 0, strokeStyle: "solid" };
   return {
     fillColor: fill, fillOpacity: vacant ? 1 : key === "unknown" ? 0.55 : 0.75,
     strokeColor: line, strokeWeight: vacant ? 2 : 1, strokeOpacity: 1,

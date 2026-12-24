@@ -179,6 +179,28 @@ def test_twin_shape_and_neighbors_are_measured():
     assert body["height_source"] in ("vworld", "estimated")
 
 
+def test_twin_without_live_calls_nothing_outside(monkeypatch):
+    """무대 3D(2026-12-24) — 건물을 고를 때마다 부르는 자리라 도로 타일 · 대장 실시간 · 상가정보를 부르지 않는다."""
+    from app.api.v1 import buildings
+
+    def refuse(*_a, **_k):
+        raise AssertionError("live=false 인데 바깥을 불렀다")
+
+    fid = floor_vacancy.load("garosugil")["units"][0]["building_id"]
+    whole = client.get(f"{API}/buildings/{fid}/twin", params={"district": "garosugil"}).json()
+    monkeypatch.setattr(buildings.twin_roads, "roads_for_twin", refuse)
+    monkeypatch.setattr(buildings.building_ledger_live, "ledger", refuse)
+    monkeypatch.setattr(buildings.store_units, "stores_for", refuse)
+    r = client.get(f"{API}/buildings/{fid}/twin", params={"district": "garosugil", "live": "false"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["roads"] == [] and body["ledger_live"] is None and body["stores_live"] is None
+    # 층 · 외곽선 · 높이는 트윈 창과 같은 값이다
+    keys = ("lv", "status", "area_m2", "purps", "unit_id")
+    assert [[f[k] for k in keys] for f in body["floors"]] == [[f[k] for k in keys] for f in whole["floors"]]
+    assert body["ring"] == whole["ring"] and body["height_m"] == whole["height_m"]
+
+
 def test_twin_polygon_only_is_never_vacant():
     master = json.loads((GOLD / "garosugil" / "page_building_master.geojson").read_text(encoding="utf-8"))
     pid = next(f["properties"]["id"] for f in master["features"] if f["properties"]["source"] == "polygon_only")

@@ -9,7 +9,7 @@
 가드 테스트 `apps/frontend/src/ppppScreens.test.tsx` 는 CI 에서 돌고 빨개지면 배포를 막는다. 그런데 jsdom 이라
 두 가지는 원리상 못 본다:
 
-  1. **CSS 파일로 숨김** — jsdom 은 CSS 파일을 읽지 않는다. 레일 버튼을 `display:none` 으로 감춰도 초록이다.
+  1. **CSS 파일로 숨김** — jsdom 은 CSS 파일을 읽지 않는다. 메뉴 탭을 `display:none` 으로 감춰도 초록이다.
   2. **브라우저가 낸 이벤트의 순서** — 탭의 `<a href>` · 주소창 · 뒤로가기가 낸 hashchange 는 리스너 사이마다
      렌더가 낀다. 10-21 에 바로 이것 때문에, 흐름을 주소로 바로 열면 허브 탭 「지도」가 #/explore → #/home 으로
      튕겼다 — 그때 테스트 339건은 전부 초록이었다.
@@ -19,26 +19,31 @@
 
 ## 무엇을 재는가
 
+  ⚠ 2026-12-24 사용자 승인(「예시 그대로」)으로 메뉴가 좌측 레일에서 **왼쪽 패널 위쪽 탭**(`nav.dock`)으로 옮겨 왔다. 재는 것은 그대로이고
+    (같은 `nav button[data-track]`), 접은 패널 · 내린 휴대폰 시트에서도 탭이 눌리는지(P9 · P10)를 더했다.
   ⚠ 2026-12-01 사용자 지시로 Plan(키 posting)은 **화면 설정으로만** 숨긴다 — 기대값은 앱과 같은 설정
     (apps/frontend/src/lib/screenFlags.ts 의 PLAN_ON_SCREEN)을 읽어 정한다. 끈 동안 아래의 「넷」은 셋(Platform·Page·Proposal) ·
     「네 단계」는 「세 단계」 · 「→ Plan」 없음이고, P1b 가 옛 주소 track=posting 이 Page 를 여는지 잰다.
 
-  P1  #/explore 를 바로 열면(로그인 없이) 레일에 Platform·Page·Proposal·Plan 넷이 레일 순서로 **보인다**(2026-11-29 넷 —
+  P1  #/explore 를 바로 열면(로그인 없이) 메뉴에 Platform·Page·Proposal·Plan 넷이 이 순서로 **보인다**(2026-11-29 넷 —
       Proposal(입점 희망서)을 새로 두고 그전 Proposal(입점 계산 · 키 posting)은 이름만 Plan)
   P2  네 버튼이 각자 자기 화면을 연다 — 「상권 정체성」 · 「지도 데이터 레이어」 · 「입점 희망서」 · 「입점 계산」이 **보인다**
   P3  흐름의 「지도」 진입로 — 허브 탭(데스크톱 상단 · 휴대폰 하단) · 상권 소개 「지도에서 자세히」 · 빈 자리 목록 「지도」
-      — 을 누르고 2.5초 뒤에도 #/explore 에 머물며 레일 네 트랙이 보인다
+      — 을 누르고 2.5초 뒤에도 #/explore 에 머물며 메뉴 네 트랙이 보인다
   P4  지도 탐색이 흐름에서 고른 상권으로 열린다(설계서 5판 §10 C2) — Platform · Page 의 상권 선택 값
   P5  랜딩의 PPPP 질문(#how · 넷)이 접히지 않고 보인다
   P6  (2026-10-24) 홈의 새 입구 — 계약 전 세 단계를 다 마친 홈(11-22 부터 ④ 는 「개업 후」라 세지 않는다)의 주 버튼 「지도에서 내 자리 보기」 · 지도 미리보기 「지도에서 이어
-      보기」 · 칩 「상권 Platform」 — 를 누르고 2.5초 뒤에도 #/explore?track=… 에 머물며 레일 네 트랙이 보이고, 그 트랙 화면이
-      서며(Page 면 고른 건물이 골라져 「← 건물 목록」이 보인다) 레일의 현재 트랙이 맞다. 새 입구는 같은 네 화면으로 간다
+      보기」 · 칩 「상권 Platform」 — 를 누르고 2.5초 뒤에도 #/explore?track=… 에 머물며 메뉴 네 트랙이 보이고, 그 트랙 화면이
+      서며(Page 면 고른 건물이 골라져 「← 건물 목록」이 보인다) 메뉴의 현재 트랙이 맞다. 새 입구는 같은 네 화면으로 간다
   P7  (2026-11-01) 상권 소개(R2) 하단 주 버튼 「이 상권 네 단계로 따져 보기」(그전 「빈 자리 보기」 · 11-29 까지 「세 단계」 · 버튼 위 한 줄
       「Platform → Page → Proposal → Plan」이 보이는지도 잰다) — 데스크톱 ·
-      휴대폰에서 #/district/{상권} 을 바로 열고 누르면 2.5초 뒤에도 #/explore?track=platform&district={상권} 에 머물며 레일 네 트랙이
+      휴대폰에서 #/district/{상권} 을 바로 열고 누르면 2.5초 뒤에도 #/explore?track=platform&district={상권} 에 머물며 메뉴 네 트랙이
       보이고, Platform 이 현재 트랙이며 Platform 의 상권 선택 값이 그 상권이다. 버튼 글자가 한 줄인지 데스크톱 · 390px · 360px 에서 잰다
+  P9  (2026-12-24) 데스크톱에서 패널을 접어도(Platform · Page) 메뉴 트랙이 다 화면 안에 있고 **눌린다** — 다른 것에 덮였는지까지 본다.
+      접은 채로 다른 트랙을 누르면 그 화면이 선다
+  P10 (2026-12-24) 휴대폰(390px · 320px)에서 시트를 끝까지 내려도(Platform · Page · Proposal) 메뉴 트랙이 다 화면 안에 있고 눌린다
   (기록만) 콘솔 에러 · API 5xx — 지도 키(.env)가 없는 로컬에서는 지도 칸이 「지도를 불러오지 못했습니다」로 선다.
-  그건 이 규칙과 무관하다(지도 SDK 는 레일·패널을 가리지 않는다).
+  그건 이 규칙과 무관하다(지도 SDK 는 메뉴·패널을 가리지 않는다).
 
 ## 실행 — 백엔드·프론트를 먼저 띄운다(/verify 「띄우기」)
 
@@ -53,7 +58,7 @@
   깨져 SDK 가 스스로 무너지고 화면이 하얗게 될 수 있다(규칙과 무관한 헛실패).
 
 종료코드 0 = 전부 통과, 1 = 하나라도 실패. 결과는 `reports/pppp_screens/result.json`(+ `--screens` 면 PNG) — git 밖이다.
-흐름 · App.tsx · 랜딩 · 레일을 건드린 변경은 /verify 에서 이 검사를 돌린다.
+흐름 · App.tsx · 랜딩 · 메뉴를 건드린 변경은 /verify 에서 이 검사를 돌린다.
 """
 from __future__ import annotations
 
@@ -81,20 +86,20 @@ def plan_on_screen() -> bool:
 
 
 PLAN_ON = plan_on_screen()
-# 레일 트랙 — 네 트랙(2026-11-29)에서 **설정으로 숨긴 Plan 만** 뺀다(2026-12-01). 셋 중 하나라도 빠지면 실패한다
+# 메뉴 트랙 — 네 트랙(2026-11-29)에서 **설정으로 숨긴 Plan 만** 뺀다(2026-12-01). 셋 중 하나라도 빠지면 실패한다
 ALL_TRACKS = ["Platform", "Page", "Proposal", "Plan"]
 TRACKS = [t for t in ALL_TRACKS if PLAN_ON or t != "Plan"]
-# 레일 버튼 → 그 화면이 섰다는 표지(역할 · 접근성 이름). Page(MapShell)만 TrackMapFrame 패널이 아니라 레이어 묶음이다.
+# 메뉴 탭 → 그 화면이 섰다는 표지(역할 · 접근성 이름). Page(MapShell)만 TrackMapFrame 패널이 아니라 레이어 묶음이다.
 # 2026-11-30 사용자 승인(화면설계서 6판 6-1): Proposal · Plan 은 지도 위 패널(complementary)이 아니라 **지도 없는 한 페이지씩 화면**(region · components/step/StepFlow)이다
 ALL_PANELS = [("Platform", "complementary", "상권 정체성"), ("Page", "group", "지도 데이터 레이어"),
               ("Proposal", "region", "입점 희망서"), ("Plan", "region", "입점 계산")]
 PANELS = [p for p in ALL_PANELS if p[0] in TRACKS]
-# 랜딩 #how 의 트랙(data-track) — 레일과 같은 규칙
+# 랜딩 #how 의 트랙(data-track) — 메뉴와 같은 규칙
 LANDING_TRACKS = ["platform", "page", "proposal", "posting"] if PLAN_ON else ["platform", "page", "proposal"]
 SETTLE_MS = 2500
 # 상권 소개(R2) 하단 주 버튼(2026-11-01 사용자 결정) — flow/screens/Find.tsx 의 PPPP_CTA 와 같은 글자
 R2_CTA = "이 상권 네 단계로 따져 보기" if PLAN_ON else "이 상권 세 단계로 따져 보기"
-# 그 버튼 위 한 줄 — 「네 단계」의 이름(Find.tsx 의 PPPP_STEPS). 레일 순서와 같아야 한다
+# 그 버튼 위 한 줄 — 「네 단계」의 이름(Find.tsx 의 PPPP_STEPS). 메뉴 순서와 같아야 한다
 R2_STEPS = "Platform → Page → Proposal → Plan" if PLAN_ON else "Platform → Page → Proposal"
 # 버튼 글자가 버튼 안에 한 줄로 드는가 — 넘침(scrollWidth > clientWidth)과 줄 수(글자 범위의 줄 사각형 top 개수)
 FIT_JS = ("b => { const r = document.createRange(); r.selectNodeContents(b); "
@@ -157,20 +162,27 @@ class Report:
         return [c for c in self.checks if not c["ok"]]
 
 
-def rail(page) -> list[list]:
-    """레일 트랙 버튼 — [라벨, 보이는가]"""
+def menu(page) -> list[list]:
+    """메뉴 트랙 버튼 — [라벨, 보이는가]"""
     btns = page.locator("nav button[data-track]")
     return [[b.inner_text().strip(), b.is_visible()] for b in btns.all()]
 
 
-def rail_ok(state: list[list]) -> bool:
+def menu_ok(state: list[list]) -> bool:
     return [name for name, _ in state] == TRACKS and all(vis for _, vis in state)
 
 
+# 탭이 정말 눌리는가 — 버튼 가운데가 화면 안에 있고, 그 자리를 누르면 그 탭이 받는가(다른 것이 덮으면 is_visible 은 여전히 참이다)
+PRESS_JS = ("() => [...document.querySelectorAll('nav button[data-track]')].map((b) => { const r = b.getBoundingClientRect(); "
+            "const x = r.left + r.width / 2, y = r.top + r.height / 2; const inside = x >= 0 && y >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; "
+            "const hit = inside ? document.elementFromPoint(x, y) : null; const at = hit && hit.closest('nav [data-track]'); "
+            "return [b.innerText.trim(), !!at && at.dataset.track === b.dataset.track]; })")
+
+
 def settled(page) -> dict:
-    """누른 뒤 SETTLE_MS 기다려도 #/explore 에 머물며 레일 네 트랙이 보이는가 — 10-21 #/explore → #/home 되감기를 잡은 자리"""
+    """누른 뒤 SETTLE_MS 기다려도 #/explore 에 머물며 메뉴 네 트랙이 보이는가 — 10-21 #/explore → #/home 되감기를 잡은 자리"""
     page.wait_for_timeout(SETTLE_MS)
-    return {"hash": page.evaluate("() => location.hash"), "rail": rail(page)}
+    return {"hash": page.evaluate("() => location.hash"), "menu": menu(page)}
 
 
 def main() -> int:
@@ -255,8 +267,8 @@ def main() -> int:
         pg = watch(clean.new_page(), "explore")
         pg.goto(base + "/#/explore")
         pg.locator("nav button[data-track]").first.wait_for(timeout=60000)
-        state = rail(pg)
-        rep.add(f"P1 레일 {len(TRACKS)}트랙 · 레일 순서 · 보임" + ("" if PLAN_ON else "(Plan 은 설정으로 숨김)"), rail_ok(state), state)
+        state = menu(pg)
+        rep.add(f"P1 메뉴 {len(TRACKS)}트랙 · 순서 · 보임" + ("" if PLAN_ON else "(Plan 은 설정으로 숨김)"), menu_ok(state), state)
         for name, role, label in PANELS:
             pg.get_by_role("button", name=name, exact=True).click()
             try:
@@ -282,7 +294,7 @@ def main() -> int:
             st = settled(pg)
             current = pg.get_by_role("button", name="Page", exact=True).get_attribute("aria-current")
             plan_btn = pg.locator("nav button[data-track=posting]").count()
-            rep.add("P1b 옛 주소 track=posting 은 Page 를 연다(Plan 숨김)", page_shown and current == "page" and plan_btn == 0 and rail_ok(st["rail"]),
+            rep.add("P1b 옛 주소 track=posting 은 Page 를 연다(Plan 숨김)", page_shown and current == "page" and plan_btn == 0 and menu_ok(st["menu"]),
                     {**st, "page_panel": page_shown, "aria-current": current, "plan_buttons": plan_btn})
             shot(pg, "p1b-plan-url")
             pg.close()
@@ -294,7 +306,7 @@ def main() -> int:
             try:
                 press(page)
                 st = settled(page)
-                rep.add(cid, st["hash"] == "#/explore" and rail_ok(st["rail"]), st)
+                rep.add(cid, st["hash"] == "#/explore" and menu_ok(st["menu"]), st)
             except Exception as e:  # 버튼을 못 찾는 것도 실패다
                 rep.add(cid, False, {"error": str(e).splitlines()[0][:200]})
             shot(page, cid.split()[0].lower())
@@ -383,7 +395,7 @@ def main() -> int:
                         except Exception:
                             chosen = False
                     detail = {**st, "panel": shown, "aria-current": current, **({"building_selected": chosen} if building else {})}
-                    rep.add(cid, st["hash"].startswith(want) and rail_ok(st["rail"]) and shown and current == "page"
+                    rep.add(cid, st["hash"].startswith(want) and menu_ok(st["menu"]) and shown and current == "page"
                             and (chosen is not False), detail)
 
                 def click_or_tap(page, loc) -> None:
@@ -431,7 +443,7 @@ def main() -> int:
                 sel = page.locator("aside[aria-label='상권 정체성'] select").first
                 value = sel.input_value() if sel.count() else None
                 current = page.get_by_role("button", name="Platform", exact=True).get_attribute("aria-current")
-                rep.add(cid, st["hash"] == want and rail_ok(st["rail"]) and current == "page" and value == target["id"]
+                rep.add(cid, st["hash"] == want and menu_ok(st["menu"]) and current == "page" and value == target["id"]
                         and fit["sw"] <= fit["cw"] and fit["lines"] == 1 and steps,
                         {**st, "aria-current": current, "platform_district": value, "button": fit, "steps_line": steps})
             except Exception as e:
@@ -480,6 +492,54 @@ def main() -> int:
             shot(page, f"p7-r2-font{scale.rstrip('%')}-{width}")
             page.close()
             big.close()
+        # P9 · P10(2026-12-24) — 메뉴가 패널 위쪽 탭이라, 패널을 걷으면 메뉴까지 걷힐 수 있다. 접은 상태 · 내린 상태에서 눌러 본다
+        next_panel = {"platform": PANELS[1], "page": PANELS[0], "proposal": PANELS[0]}
+
+        def tucked(page, cid: str, track: str, tuck, tap: bool) -> None:
+            page.goto(base + f"/#/explore?track={track}&district={target['id']}")
+            try:
+                page.locator("nav button[data-track]").first.wait_for(timeout=60000)
+                how = tuck(page)
+                page.wait_for_timeout(700)
+                state, press = menu(page), page.evaluate(PRESS_JS)
+                shot(page, cid.split()[0].lower() + f"-{track}-{page.viewport_size['width']}")
+                name, role, label = next_panel[track]
+                btn = page.get_by_role("button", name=name, exact=True)
+                btn.tap() if tap else btn.click()
+                page.get_by_role(role, name=label).first.wait_for(state="attached", timeout=60000)
+                current = page.get_by_role("button", name=name, exact=True).get_attribute("aria-current")
+                rep.add(cid, menu_ok(state) and menu_ok(press) and current == "page", {"tucked": how, "menu": state, "pressable": press, f"{name} aria-current": current})
+            except Exception as e:
+                rep.add(cid, False, {"error": str(e).splitlines()[0][:200]})
+            page.close()
+
+        def fold(label: str):
+            def run(page) -> str:
+                page.get_by_role("button", name=f"{label} 접기", exact=True).click(timeout=60000)
+                page.get_by_role("button", name=f"☰ {label}", exact=True).wait_for(state="visible", timeout=10000)
+                return "접힘"
+            return run
+
+        def lower(page) -> str:
+            grab = page.get_by_role("button", name=re.compile("^시트 높이 바꾸기"))
+            grab.wait_for(state="visible", timeout=60000)
+            for _ in range(3):
+                if (grab.get_attribute("aria-label") or "").endswith("접힘"):
+                    return "접힘"
+                grab.tap()
+                page.wait_for_timeout(300)
+            raise RuntimeError("시트가 접히지 않는다: " + (grab.get_attribute("aria-label") or ""))
+
+        for track, label in (("platform", "상권 정체성"), ("page", "건물 목록")):
+            cid = f"P9 패널을 접어도 메뉴가 눌린다({track} · 데스크톱)"
+            tucked(watch(clean.new_page(), cid), cid, track, fold(label), False)
+        for width, height in ((390, 844), (320, 640)):
+            small = browser.new_context(viewport={"width": width, "height": height}, locale="ko-KR", is_mobile=True, has_touch=True)
+            for track in ("platform", "page", "proposal"):
+                cid = f"P10 시트를 내려도 메뉴가 눌린다({track} · {width}px 휴대폰)"
+                tucked(watch(small.new_page(), cid), cid, track, lower, True)
+            small.close()
+
         if args.require_map_tiles:
             page = watch(browser.new_page(viewport={"width": 1280, "height": 900}), "P8")
             painted = False

@@ -26,7 +26,8 @@ import type { BuildingSelection } from "@/lib/workspaceState";
  *   계정 — 이메일(「계정 이메일 넣기」를 켤 때만)
  * PlaceOS 가 계산 · 추정한 값은 넣지 않는다(L16) — BriefForm 머리말.
  *
- * 2026-11-30 사용자 승인(화면설계서 6판 6-1): 지도 위 패널이 아니라 **지도 없이 한 페이지에 한 질문**씩 넘어간다(components/step/StepFlow).
+ * 2026-11-30 사용자 승인(화면설계서 6판 6-1): 지도 위 패널이 아니라 **한 페이지에 한 질문**씩 넘어간다(components/step/StepFlow).
+ * 2026-12-24 사용자 승인 「예시 그대로」: 왼쪽 패널에 서고 오른쪽 무대에는 고른 자리의 3D 가 선다(App.tsx) → docs/decision-panel-tabs-stage-2026-12-24.md
  * 양식 칸 · PDF · 직거래 규칙은 그대로이고, 한 장짜리 양식을 질문 단위로 나눠 보일 뿐이다(BriefForm `part`) → docs/decision-step-pages-proposal-plan-2026-11-30.md
  */
 export interface ProposalConsoleProps {
@@ -41,6 +42,8 @@ export interface ProposalConsoleProps {
   onOpenPlan?: () => void;
   /** 단계 화면 위 한 줄 — 고른 상권 후보(2026-12-22) */
   header?: ReactNode;
+  /** 아직 비어 있는 필수 칸 수를 셸에 알린다 — 「Proposal」 탭 아래 작은 글(2026-12-24) */
+  onBlanks?: (left: number) => void;
 }
 
 /** 단계(= 질문) — 순서가 곧 화면 순서다. `part` 가 있는 단계는 BriefForm 의 그 부분을, 없는 단계(match)는 자기 본문을 보인다 */
@@ -49,10 +52,12 @@ type StepId = "place" | "shop" | "price" | "term" | "run" | "work" | "party" | "
 const listingFloorText = (floor: number) => (floor < 0 ? `지하 ${-floor}` : String(floor));
 const manwon = (n: number | null | undefined) => (n != null && Number.isFinite(n) && n > 0 ? String(Math.round(n)) : "");
 
-export default function ProposalConsole({ districtId, selection, industryLabel, industryKey, onOpenPlan, header }: ProposalConsoleProps) {
+export default function ProposalConsole({ districtId, selection, industryLabel, industryKey, onOpenPlan, header, onBlanks }: ProposalConsoleProps) {
   const [page, setPage] = useState<StepId>("place");
   const [values, setValues] = useState<BriefValues>(emptyBrief);
   const onValues = useCallback((v: BriefValues) => setValues(v), []);
+  const left = briefMissing(values).length;
+  useEffect(() => { onBlanks?.(left); }, [onBlanks, left]);
   const [savedName, setSavedName] = useState<string | null>(null);
   // 이 화면이 열릴 때의 답 — 흐름 · Plan 요약은 이 브라우저에 있다(서버로 보내지 않는다)
   const [flow] = useState(loadFlow);
@@ -137,7 +142,7 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
   const have = (k: keyof BriefValues) => !!String(values[k] ?? "").trim();
   const steps: StepDef[] = [
     { id: "place", body: "brief", title: "이 자리로 희망서를 쓸까요?",
-      hint: <>Page 에서 고른 자리예요. 위 버튼을 누르면 PlaceOS 에 입력한 정보로 빈칸을 채워요.
+      hint: <>Page 에서 고른 자리예요. 아래 버튼을 누르면 PlaceOS 에 입력한 정보로 빈칸을 채워요.
         {" "}<a href="#/brief">PlaceOS 에 입점 희망서 올리기 →</a> <small>(희망 상권에 확인 매물을 올린 건물주만 봐요)</small></>,
       ready: have("building") && have("floor"), reason: "건물과 층을 적어야 다음으로 갈 수 있어요" },
     { id: "shop", body: "brief", title: "어떤 가게를 열어요?", hint: "업종과 주로 파는 것을 알려 주세요. 건물 용도와 이웃 입점사에 맞는지 보는 정보예요.",
@@ -168,7 +173,7 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
         <dt>자리</dt><dd>{[values.building, values.floor && `${values.floor}층`].filter(Boolean).join(" · ") || "—"}</dd>
         <dt>업종</dt><dd>{values.industry || "—"}</dd>
         <dt>보증금 · 월세</dt><dd>{values.deposit || values.rent ? `${values.deposit || "—"} / ${values.rent || "—"} 만원` : "—"}</dd>
-        <dt>필수 칸</dt><dd>{briefMissing(values).length ? `${briefMissing(values).length}칸 남음` : "다 채웠어요"}</dd>
+        <dt>필수 칸</dt><dd>{left ? `${left}칸 남음` : "다 채웠어요"}</dd>
       </dl>
     </div>
   );

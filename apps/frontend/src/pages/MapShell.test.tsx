@@ -72,7 +72,7 @@ function mountClassified() {
 function openAtList() { window.history.replaceState(null, "", "#/explore?track=page"); }
 
 /** `withBuildings: false` 면 /heatmap/buildings 가 404 → 화면이 로컬 샘플로 폴백한다. */
-function mount(opts: { withBuildings?: boolean; rent?: RentHeatmap; floorVac?: unknown; startupFit?: unknown; workspace?: ReturnType<typeof createPageWorkspace>; onReview?: (selection: { districtId: string; buildingId: string; buildingName: string }) => void } = {}) {
+function mount(opts: { withBuildings?: boolean; onShowMap?: () => void; rent?: RentHeatmap; floorVac?: unknown; startupFit?: unknown; footCells?: unknown[]; workspace?: ReturnType<typeof createPageWorkspace>; onReview?: (selection: { districtId: string; buildingId: string; buildingName: string }) => void } = {}) {
   const routes: Route[] = [
     ...(opts.floorVac ? [{ match: /\/api\/v1\/commercial-districts\/garosugil\/floor-vacancies\?/, body: opts.floorVac }] : []),
     ...(opts.startupFit ? [{ match: /\/api\/v1\/commercial-districts\/garosugil\/startup-fit\?detail=false$/, body: opts.startupFit }] : []),
@@ -84,7 +84,7 @@ function mount(opts: { withBuildings?: boolean; rent?: RentHeatmap; floorVac?: u
         district: "garosugil", footfall_source: "flpop_jipgyegu", resolution: "jipgyegu",
         oa_count: 26, trdar_count: 0, hour: 18, band: "x", band_label: "18시",
         time_source: "jipgyegu_hourly", daytype: "weekday", share_basis: "hour24",
-        hour_share: 0.05, unit: "명", min: 0, max: 100, note: "", cells: [],
+        hour_share: 0.05, unit: "명", min: 94.2, max: 10820.5, note: "", cells: opts.footCells ?? [],
       },
     },
   ];
@@ -96,7 +96,7 @@ function mount(opts: { withBuildings?: boolean; rent?: RentHeatmap; floorVac?: u
   }
   api = installFetchStub(routes);
   openAtList();
-  return renderOnMap(<MapShell onReview={opts.onReview} {...(opts.workspace && { workspace: opts.workspace, onWorkspaceChange: () => {} })} />);
+  return renderOnMap(<MapShell onReview={opts.onReview} onShowMap={opts.onShowMap} {...(opts.workspace && { workspace: opts.workspace, onWorkspaceChange: () => {} })} />);
 }
 
 beforeEach(() => { naver = installNaverStub(); });
@@ -318,6 +318,15 @@ describe("MapShell — API 경로", () => {
     await waitFor(() => expect(api.count(/rent-history/)).toBe(1));
   });
 
+  it("3D 를 보는 동안 레이어 단추를 누르면 지도로 돌아가 그 자료를 보인다", async () => {
+    const onShowMap = vi.fn();
+    mount({ onShowMap });
+    const layers = await screen.findByRole("group", { name: "지도 데이터 레이어" });
+    fireEvent.click(within(layers).getByRole("button", { name: "유동인구" }));
+    expect(onShowMap).toHaveBeenCalledTimes(1);
+    expect(within(layers).getByRole("button", { name: "유동인구" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("3분류가 오면 필터·범례·점이 3분류를 따르고, 자료 없음은 공실 점으로 찍지 않는다", async () => {
     mountClassified();
     await screen.findByRole("option", { name: "공실확정" });
@@ -349,6 +358,19 @@ describe("MapShell — API 경로", () => {
     // 슬라이더 기본값 18시가 **실제 질의에 들어간다**(2026-08-23 이전엔 장식이었다).
     expect(api.matching(/\/heatmap\/footfall/)[0].url)
       .toBe("/api/v1/heatmap/footfall?district=garosugil&hour=18&daytype=weekday");
+  });
+
+  it("유동인구는 구획마다 한 색의 단계로 칠하고, 눈금 양 끝에 사람 수를 적는다 — 유난히 큰 구획 하나가 나머지를 한 색으로 뭉개지 않는다(2026-12-24)", async () => {
+    const cell = (j: number, v: number) => ({ i: 0, j, lat: 37.51, lng: 127.01 + j * 0.001, c_lat: 37.5105, c_lng: 127.0105 + j * 0.001, dlat: 0.0009, dlng: 0.001, v });
+    mount({ footCells: [cell(0, 94.2), cell(1, 416), cell(2, 416), cell(3, 900), cell(4, 2100), cell(5, 10820.5)] });
+    fireEvent.click(await screen.findByRole("button", { name: "유동인구" }));
+    await waitFor(() => expect(naver.live().filter((o) => o.kind === "Polygon")).toHaveLength(6));
+    const colors = naver.live().filter((o) => o.kind === "Polygon").map((o) => o.options.fillColor);
+    expect(colors[1]).toBe(colors[2]);                 // 값이 같으면 색도 같다
+    expect(new Set(colors).size).toBe(5);              // 서로 다른 값 다섯은 서로 다른 색 다섯이다
+    const key = document.querySelector(".legend .heat-key")!;
+    expect(key.textContent).toBe("94명10,821명");
+    expect(key.querySelectorAll("i")).toHaveLength(5);
   });
 
   it("실측(gold) 거점만 고를 수 있다 — 합성 거점은 건물 폴리곤이 없어 빈 지도가 된다", async () => {
@@ -579,8 +601,8 @@ describe("MapShell — 찾는 자리", () => {
     answer({ floor: "first", area: "10_20" }, { districtId: "seongsu", costs: { deposit: 3000 } });
     mount({ rent: RENT });
     fireEvent.click(await screen.findByRole("button", { name: /^가로수 C 카페/ }));
-    const rows = await screen.findAllByRole("row");
-    expect(rows.slice(1).map((r) => r.querySelector(".b-fit")!.textContent)).toEqual(["모두 맞음", "2개 중 1개 맞음"]);
+    await waitFor(() => expect(document.querySelectorAll(".floor-table .ft-fit")).toHaveLength(2));
+    expect([...document.querySelectorAll(".floor-table .ft-fit")].map((el) => el.textContent)).toEqual(["2개 중 1개 맞음", "모두 맞음"]);   // 표는 높은 층부터 선다
     expect(screen.queryByRole("button", { name: /자리 상세 보기/ })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "2F 고르기" }));
     expect(screen.getByText(/찾는 자리와 견주면/).textContent).toContain("찾는 자리와 견주면: 2개 중 1개 맞음(20평만 쓸 때) · 1층 아님.");

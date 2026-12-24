@@ -24,6 +24,12 @@ export interface NaverOverlay {
   setMap(map: NaverMap | null): void;
   setOptions(options: Record<string, unknown>): void;
 }
+/** 직접 그리는 오버레이의 바탕 클래스 — `onAdd` · `draw` · `onRemove` 를 채워 상속한다(components/plan/planLayer.ts). */
+export interface NaverOverlayView {
+  setMap(map: NaverMap | null): void;
+  getPanes(): { overlayLayer: HTMLElement };
+  getProjection(): { fromCoordToOffset(point: NaverLatLng): NaverPoint };
+}
 /** SDK가 반환하고 removeListener에 그대로 전달하는 불투명 핸들. */
 export type NaverListener = object;
 export interface NaverInfoWindow {
@@ -55,8 +61,8 @@ export interface NaverMaps {
   Polyline: OverlayConstructor;
   Rectangle: OverlayConstructor;
   InfoWindow: new (options: Record<string, unknown>) => NaverInfoWindow;
+  OverlayView?: new () => NaverOverlayView;
   Panorama?: new (element: HTMLElement, options: Record<string, unknown>) => NaverPanorama;
-  visualization?: { HeatMap?: OverlayConstructor };
   Event: {
     addListener<T extends unknown[]>(target: object, event: string, handler: (...args: T) => void): NaverListener;
     removeListener(listener: NaverListener): void;

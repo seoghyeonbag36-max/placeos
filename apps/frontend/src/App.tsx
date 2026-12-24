@@ -12,13 +12,15 @@ import Qna from "@/pages/Qna";
 import { NOTICE_HASH } from "@/lib/notices";
 import { isQnaHash } from "@/lib/qna";
 import { IconDoc, IconFeedback, IconKey, IconPin, IconSpark, IconUser } from "@/components/TrackIcons";
+import { LogoMark } from "@/pages/landing/ui";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CandidateBar, ExploreStepHeader } from "@/components/ExploreStep";
 import type { PostingDraft } from "@/pages/PostingConsole";
 import type { TrackKey } from "@/design/tokens/colors";
 import PageDashboard from "@/pages/PageDashboard";
 import AdminCoverage from "@/pages/AdminCoverage";
-import MapHost from "@/components/MapHost";
+import MapHost, { SheetGrab, type SheetHeight, type StageShape } from "@/components/MapHost";
+import { typesText } from "@/components/mapHostContext";
 import MapSlot from "@/components/MapSlot";
 import TrackMapFrame from "@/components/TrackMapFrame";
 import BusinessSetup from "@/components/BusinessSetup";
@@ -26,10 +28,12 @@ import AccountDialog, { type AccountScreen } from "@/components/AccountDialog";
 import { Button } from "@/design/components/Button";
 import { getBusinessWorkspace, saveBusinessWorkspace, listDistricts, listIndustries, SESSION_EXPIRED_EVENT, type DistrictSummary, type IndustryOption } from "@/lib/api";
 import { businessChipText, customWorkIndustry, findIndustry, workIndustryKey, type BusinessProfile, type BusinessState } from "@/lib/businessProfile";
-import { createPageWorkspace, type PageWorkspace, type BuildingSelection } from "@/lib/workspaceState";
+import { floorFromUnitId, floorNumberOf } from "@/lib/proposalPlace";
+import { createPageWorkspace, type FloorPick, type PageWorkspace, type BuildingSelection } from "@/lib/workspaceState";
 import FlowApp from "@/flow/FlowApp";
 import { explorePath, hashWithStep, isExploreHash, isFlowHash, parseExplore, stepOf, type ExploreTrack } from "@/flow/route";
 import { clearFlow, flowToBusiness, loadFlow } from "@/flow/state";
+import { saveStageView, type StageView as StageShows } from "@/lib/sceneSupport";
 import { PLAN_ON_SCREEN, visibleTracks } from "@/lib/screenFlags";
 import { showsDistrictTypes } from "@/lib/siteScope";
 import "./App.css";
@@ -40,12 +44,17 @@ const clearLegacyPlan = () => {
   try { window.sessionStorage.removeItem("placeos.flow.plan.v1"); } catch { /* 지울 것이 없다 */ }
 };
 
+/** 무대를 지도로 돌린다 — Page 의 레이어 단추를 3D 에서 눌렀을 때 */
+const showMap = () => saveStageView("map");
+
 // 트랙 화면(2026-11-29 넷)은 전부 지도 위 오버레이다. 지도 SDK 는 MapHost 가 받지만, 화면마다
 // 거리뷰·층 스택·차트 같은 무거운 자식이 있어 청크를 나눈다.
 const loadMapShell = () => import("@/pages/MapShell");
 const loadPlatform = () => import("@/pages/PlatformConsole");
 const loadPosting = () => import("@/pages/PostingConsole");
 const loadProposal = () => import("@/pages/ProposalConsole");
+/** 오른쪽 무대(지도 | 3D) — 3D 엔진(three)은 이 안에서 3D 를 켤 때 따로 받는다 */
+const StageView = lazy(() => import("@/components/stage/StageView"));
 const MapShell = lazy(loadMapShell);
 const PlatformConsole = lazy(loadPlatform);
 const PostingConsole = lazy(loadPosting);
@@ -108,13 +117,18 @@ const PRELOAD_DELAY_MS = 1500;
  *   2026-09-28(P1): 로그인해 있으면 분석 요청에도 토큰이 실린다(lib/api.ts analysisFetch). 그 토큰이
  *   만료되면 분석은 익명으로 계속 돌고, 여기서 「로그인이 만료됐습니다」 한 줄을 띄운다.
  *
+ * 2026-12-24(사용자 승인 「예시 그대로」): **왼쪽 세로 메뉴(레일)를 없앴다.** 로고 · 홈 · 의견 보내기 · 계정은 패널 머리에, Platform · Page ·
+ *   Proposal 은 그 아래 **탭**에 있다(`nav.dock`). 오른쪽은 화면 높이 전체가 무대(지도 · 3D)다. 메뉴가 선 자리만 바뀌었고 PPPP 화면 보존
+ *   규칙은 그대로다 — 셋 다 · 이 순서로 · 로그인 없이 · 늘 보인다(접어도, 휴대폰 시트를 내려도).
+ *   → docs/decision-panel-tabs-stage-2026-12-24.md
+ *
  * #admin 해시는 관리자 커버리지 패널로 간다. 네비게이션에 버튼을 두지 않는다 —
  * 지도에서 제외된 건물 수는 공개 대상이 아니다(2026-07-26). 데이터 자체도
  * X-Admin-Token 이 있어야 오므로 해시를 안다고 값이 보이지는 않는다.
  */
 type View = "platform" | "map" | "proposal" | "posting";
 
-/* 레일이 **어느 트랙인지 색으로** 말한다(2026-09-06). 값은 CSS 가 --track-* 토큰에서
+/* 탭이 **어느 트랙인지 색으로** 말한다(2026-09-06 레일 · 2026-12-24 부터 패널 위쪽 탭). 값은 CSS 가 --track-* 토큰에서
    가져오고(App.css), 여기서는 **이름만** 넘긴다(색 하드코딩 금지 — design skill 규칙).
    ⚠ view key 와 track 이름은 하나만 어긋난다 — Page 트랙의 화면 key 는 "map" 이다. */
 const NAV: { key: View; label: string; icon: JSX.Element; track: TrackKey }[] = [
@@ -188,6 +202,20 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     const name = at && at.buildingId === target.building && at.name ? at.name : "고른 건물";
     return { districtId, buildingId: target.building, buildingName: name, requestId: 1 };
   });
+  // 패널 모양(접힘 · 휴대폰 시트 높이) — MapHost 가 알려 준다. 도크의 탭이 시트를 따라 움직이고, 접으면 도크만 남는다(App.css)
+  const [mapShape, setMapShape] = useState<StageShape>({ collapsed: false, sheet: "half" });
+  const [formSheet, setFormSheet] = useState<SheetHeight>("half");
+  const shape: StageShape = view === "proposal" ? { collapsed: false, sheet: formSheet } : mapShape;
+  // 탭의 작은 글 — 지금 고른 상권 · 건물의 이름. 목록을 이미 받은 트랙 화면이 알려 준다(이름 때문에 목록을 또 부르지 않는다)
+  const [named, setNamed] = useState<Partial<Record<"district" | "building", { id: string; name: string }>>>({});
+  const onNamed = useCallback((kind: "district" | "building", id: string, name: string) => setNamed((prev) =>
+    prev[kind]?.id === id && prev[kind]?.name === name ? prev : { ...prev, [kind]: { id, name } }), []);
+  const [blanks, setBlanks] = useState<number | null>(null);
+  // 무대(2026-12-24) — 고른 층은 Page 의 「빈 층 임대료」 표와 오른쪽 3D 가 같이 쓰고, 자리 비교 단계는 지도 위 칩으로 골라 지도로 연다
+  const [floorPick, setFloorPick] = useState<FloorPick | null>(null);
+  const [platformStep, setPlatformStep] = useState("pick");
+  // 무대가 지금 보이는 것 — Page 의 레이어 단추를 3D 에서 누르면 지도로 돌아가 그 자료를 보인다
+  const [stageShows, setStageShows] = useState<StageShows>("map");
   const pageWorkspaceRef = useRef(pageWorkspace);
   useLayoutEffect(() => { pageWorkspaceRef.current = pageWorkspace; }, [pageWorkspace]);
   const setView = useCallback((asked: View, selection?: Partial<BuildingSelection>) => {
@@ -269,15 +297,21 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     })}`, stepOf(window.location.hash)));
   }, [districtId, setDistrictId]);
 
+  /** 3D 에서 건물을 눌렀다 — Platform 이면 Page 로 이어 열고, Page 면 그 건물로 바꾼다(목록 조건에 걸려 안 보이면 안 되니 조건을 비운다) */
+  const pickOnStage = useCallback((buildingId: string) => {
+    if (view === "platform") openInPage({ districtId, buildingId, buildingName: "고른 건물" });
+    else changePageWorkspace((w) => ({ ...w, selectedId: buildingId, query: "", status: "all" }));
+  }, [view, districtId, openInPage, changePageWorkspace]);
+
   // ── 「내 사업」(화면설계서 3판 공통 프레임) ───────────────────────────────────
   const [business, setBusiness] = useState<BusinessState>(initialBusiness);
   const [bizOpen, setBizOpen] = useState(() => business.status === "unset");
   const [industries, setIndustries] = useState<IndustryOption[] | null | "error">(null);
-  // 상권 목록은 카드(지금 가게 상권)와 칩 문구(지금 상권 이름)에만 쓴다 — 필요할 때 한 번만 받는다.
+  // 상권 목록은 카드(지금 가게 상권)와 칩 문구(지금 상권 이름), 링크로 바로 연 희망서의 상권 이름(탭 · 3D 받침)에만 쓴다 — 필요할 때 한 번만 받는다.
   // 요약 응답은 상권마다 격자를 다시 계산해 무겁다(services/business_fit._served 독스트링).
   const [bizDistricts, setBizDistricts] = useState<DistrictSummary[]>([]);
   const profile = business.status === "set" ? business.profile : null;
-  const needDistricts = bizOpen || !!profile?.homeDistrictId;
+  const needDistricts = bizOpen || !!profile?.homeDistrictId || (view === "proposal" && named.district?.id !== districtId);
   useEffect(() => {
     let alive = true;
     listIndustries().then((r) => alive && setIndustries(r.industries)).catch(() => alive && setIndustries("error"));
@@ -350,6 +384,20 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     }, PRELOAD_DELAY_MS);
     return () => window.clearTimeout(t);
   }, []);
+  // 희망서의 자리 — Page 「이 자리 비용 확인」 · 「입점 검토」로 넘긴 자리(층까지). Page 에서 그 뒤 다른 건물을 골랐으면 그 건물(층은 모른다)
+  const handed = postingSelection?.districtId === districtId ? postingSelection : undefined;
+  const proposalPlace = pageWorkspace.selectedId && pageWorkspace.selectedId !== handed?.buildingId
+    ? { districtId, buildingId: pageWorkspace.selectedId, buildingName: "고른 건물", requestId: 0 } : handed;
+  const stageName = (named.district?.id === districtId ? named.district.name : null)
+    ?? picks?.find((p) => p.id === districtId)?.name ?? bizDistricts.find((d) => d.id === districtId)?.name;
+  const buildingNameOf = (id: string | null | undefined) => (id && named.building?.id === id ? named.building.name : undefined);
+  const floorOf = (buildingId: string | null | undefined) => (floorPick && floorPick.buildingId === buildingId ? floorPick.lv : null);
+  const tabNote: Record<View, string> = {
+    platform: stageName ?? "상권 고르기",
+    map: !pageWorkspace.selectedId ? "건물 고르기" : buildingNameOf(pageWorkspace.selectedId) ?? "고른 건물",
+    proposal: blanks == null ? "희망서 쓰기" : blanks ? `${blanks}칸 남음` : "다 채웠어요",
+    posting: "입점 계산",
+  };
   const [hash, setHash] = useState(() => window.location.hash);
   const isAdmin = hash === "#admin";
   const isBoard = hash === "#board";
@@ -413,82 +461,96 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   if (isBoard) return <PageDashboard />;
 
   return (
-    // 세 트랙 모두 지도 뷰라 셸은 늘 문서 스크롤을 잠근다(패널이 스스로 스크롤한다).
-    <div className="appshell is-map">
-      <nav className="rail" aria-label="주요 화면">
-        {/* 2026-09-13: 로고 자리를 "S" 한 글자에서 **PlaceOS** 워드마크로 바꿨다.
-            "S"는 SpaceOS 시절의 머리글자라 개명(09-12) 뒤로는 틀린 글자였다. */}
-        <div className="rail-logo" title="PlaceOS" aria-label="PlaceOS">
-          <span className="rail-logo-mark" aria-hidden>P</span>
-          <span className="rail-logo-word">PlaceOS</span>
-        </div>
-        {/* 5판(2026-10-13): 지도 탐색에서 질문 흐름으로 돌아가는 길 — 흐름이 이 앱의 첫 화면이다 */}
-        <a className="rail-btn rail-home" href="#/home">
-          <IconHome />
-          <span>홈</span>
-        </a>
-        {visibleTracks(NAV).map((n) => (
-          <button
-            key={n.key}
-            className={"rail-btn" + (view === n.key ? " active" : "")}
-            data-track={n.track}
-            aria-current={view === n.key ? "page" : undefined}
-            onClick={() => setView(n.key)}
-          >
-            {n.icon}
-            <span>{n.label}</span>
+    // 세 트랙 모두 왼쪽 패널 + 오른쪽 무대라 셸은 늘 문서 스크롤을 잠근다(패널이 스스로 스크롤한다).
+    <div className={["appshell is-map", view === "proposal" ? "is-form" : view === "posting" ? "is-wide" : "",
+      shape.collapsed ? "is-folded" : "", `is-sheet-${shape.sheet}`].filter(Boolean).join(" ")}>
+      {/* 도크(2026-12-24) — 세로 메뉴(레일)가 있던 것들이 전부 여기 있다: 로고 · 홈 · 의견 보내기 · 계정은 머리 줄, 세 트랙은 그 아래 탭.
+          ⛔ PPPP 화면 보존 규칙: 탭은 visibleTracks(NAV) 를 그대로 그린다. 패널을 접어도 · 휴대폰 시트를 내려도 도크는 걷지 않는다. */}
+      <nav className="dock" aria-label="주요 화면">
+        <div className="dock-head">
+          {/* 2026-09-13: 로고 자리를 "S" 한 글자에서 **PlaceOS** 워드마크로 바꿨다("S"는 SpaceOS 시절 머리글자 — 개명 09-12).
+              2026-12-24: 글자 "P" 대신 랜딩과 같은 심볼(층을 쌓은 건물)을 쓴다. */}
+          <div className="dock-logo" title="PlaceOS" aria-label="PlaceOS">
+            <LogoMark size={27} />
+            <span className="dock-logo-word">PlaceOS</span>
+          </div>
+          {/* 5판(2026-10-13): 지도 탐색에서 질문 흐름으로 돌아가는 길 — 흐름이 이 앱의 첫 화면이다 */}
+          <a className="dock-link" href="#/home"><IconHome /><span>홈</span></a>
+          {/* 2026-11-08: 의견 보내기는 떠 있는 버튼이 아니라 메뉴에 둔다 — 떠 있을 때는 지도 · 패널 글을 가렸다. 의견창(VisitorFeedback)은
+              OPEN_VISITOR_FEEDBACK 로 같은 창을 연다. 누른 버튼을 실어 보내 닫을 때 초점이 이 버튼으로 돌아온다. */}
+          <button type="button" className="dock-link dock-feedback" aria-haspopup="dialog"
+            onClick={(event) => window.dispatchEvent(new CustomEvent(OPEN_VISITOR_FEEDBACK, { detail: { opener: event.currentTarget } }))}>
+            <IconFeedback />
+            <span>의견 보내기</span>
           </button>
-        ))}
-        {/* 2026-11-08: 의견 보내기를 오른쪽 아래 떠 있는 버튼에서 레일로 옮겼다 — 지도·패널 글을 가리던 자리다.
-            「계정」 바로 위(= 도움·의견은 내비게이션 맨 아래, 의견이 그 위)에 두고, 의견창(VisitorFeedback)은
-            OPEN_VISITOR_FEEDBACK 로 같은 창을 연다. 누른 버튼을 실어 보내 닫을 때 초점이 이 버튼으로 돌아온다. */}
-        <button type="button" className="rail-btn rail-feedback" aria-haspopup="dialog"
-          onClick={(event) => window.dispatchEvent(new CustomEvent(OPEN_VISITOR_FEEDBACK, { detail: { opener: event.currentTarget } }))}>
-          <IconFeedback />
-          <span>의견 보내기</span>
-        </button>
-        {/* 트랙이 아니다 — data-track 을 주지 않아 레일의 남색 폴백을 쓴다(App.css) */}
-        <button type="button" className={"rail-btn rail-account" + (accountScreen ? " active" : "")}
-          aria-haspopup="dialog" onClick={openAccount}>
-          <IconUser />
-          <span>계정</span>
-        </button>
+          <button type="button" className={"dock-link dock-account" + (accountScreen ? " active" : "")}
+            aria-haspopup="dialog" onClick={openAccount}>
+            <IconUser />
+            <span>계정</span>
+          </button>
+        </div>
+        {/* 탭 아래 작은 글은 그 화면에서 지금 고른 것이다(상권 · 건물 · 남은 칸). 버튼 이름(Platform · Page · Proposal)에 섞지 않는다 —
+            이름은 트랙 이름 그대로여야 하고(가드 · 낭독기), 작은 글은 설명으로 이어 준다. */}
+        <div className="dock-tabs">
+          {visibleTracks(NAV).map((n) => (
+            <div key={n.key} className={"dock-tab" + (view === n.key ? " active" : "")} data-track={n.track}>
+              {n.icon}
+              <button type="button" data-track={n.track} aria-current={view === n.key ? "page" : undefined}
+                aria-describedby={`dock-note-${n.track}`} onClick={() => setView(n.key)}>{n.label}</button>
+              <small id={`dock-note-${n.track}`}>{tabNote[n.key]}</small>
+            </div>
+          ))}
+        </div>
       </nav>
 
       {/* 지도는 앱 수명 동안 **하나**다. 탭이 바뀌어도 언마운트하지 않고 오버레이만
           갈아끼운다 — 그래야 사용자가 맞춰 둔 중심·줌이 탭 왕복에도 남는다. */}
-      {/* 2026-11-30 사용자 승인(화면설계서 6판 6-1): Proposal · Plan 은 **지도 없이 한 페이지씩** 넘어가는 화면이다 — 지도는 Platform · Page 에서만 켠다.
+      {/* 2026-11-30 사용자 승인(화면설계서 6판 6-1): Proposal · Plan 은 **한 페이지에 한 질문씩** 넘어가는 화면이다.
+          2026-12-24 사용자 승인 「예시 그대로」: Proposal 도 왼쪽 패널 + 오른쪽 무대다 — 무대에는 고른 자리의 3D 가 선다(StepStage). Plan 은 무대가 없다.
           지도 인스턴스는 MapHost 가 그대로 쥐고(숨길 뿐 지우지 않는다) Page 로 돌아오면 카메라 · 후보 · 레이어가 그대로다.
           기록(WorkspaceRecordsProvider)과 「내 사업」 창은 두 모드가 같이 쓰므로 지도 밖에 둔다. */}
       <WorkspaceRecordsProvider key={`${districtId}:${token ?? "anonymous"}`} districtId={districtId}>
-      <MapHost active={view === "platform" || view === "map"}>
-        {/* 단계 머리에 넣지 않는다 — 휴대폰에서는 머리가 시트 맨 아래로 내려가(MapHost.css) 후보를 못 본다 */}
+      <MapHost active={view === "platform" || view === "map"} onShape={setMapShape}>
+        {/* 무대 — 지도 위에 3D 를 얹는다. 패널 · 레이어 단추보다 먼저 그려 그 아래에 깔린다 */}
+        <Suspense fallback={null}>
+          <StageView track={view === "map" ? "page" : "platform"} districtId={districtId} districtName={stageName}
+            buildingId={view === "map" ? pageWorkspace.selectedId : null} buildingName={buildingNameOf(pageWorkspace.selectedId)} floor={floorOf(pageWorkspace.selectedId)}
+            prefer={view === "map" ? (pageWorkspace.selectedId ? "3d" : "map") : platformStep === "sites" ? "map" : "3d"}
+            onPick={pickOnStage} onFloor={(lv) => { if (pageWorkspace.selectedId) setFloorPick({ buildingId: pageWorkspace.selectedId, lv }); }} onView={setStageShows} />
+        </Suspense>
+        {/* 후보 줄은 질문 띠 바로 위다 — 단계 설명(패널 맨 아래)에 넣으면 스크롤해야 보인다 */}
         {picks && <MapSlot name="right" className="candidate-slot" track={view === "map" ? "page" : "platform"}>
           <CandidateBar picks={picks} current={districtId} onPick={switchCandidate} focusCurrent={pressedCandidate === districtId} />
         </MapSlot>}
         <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
           {view === "platform" && (
-            <TrackMapFrame track="platform" label="상권 정체성" header={<ExploreStepHeader track="platform" onNavigate={navigateStep} />}>
-              <PlatformConsole guided districtId={districtId} onNext={() => setView("map")} onDistrictChange={setDistrictId} onOpenInPage={openInPage}
+            <TrackMapFrame track="platform" label="상권 정체성">
+              <PlatformConsole guided districtId={districtId} onNamed={onNamed} onStep={setPlatformStep} after={<ExploreStepHeader track="platform" onNavigate={navigateStep} />} onNext={() => setView("map")} onDistrictChange={setDistrictId} onOpenInPage={openInPage}
                 business={profile} industries={Array.isArray(industries) ? industries : null}
                 onOpenBusiness={() => setBizOpen(true)} onTryIndustry={PLAN_ON_SCREEN ? tryIndustry : undefined} onOpenPage={() => { setPageWorkspace((w) => ({ ...w, query: "", status: "all", openTwin: true })); setView("map"); }} />
             </TrackMapFrame>
           )}
           {view === "map" && <MapShell workspace={pageWorkspace} onWorkspaceChange={changePageWorkspace} onReview={reviewBuilding}
-            myIndustry={myIndustry} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
+            floorPick={floorPick} onFloorPick={setFloorPick} onShowMap={stageShows === "3d" ? showMap : undefined} myIndustry={myIndustry} onNamed={onNamed} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
         </Suspense>
       </MapHost>
+      {view === "proposal" && (
+        <div className="formstage">
+          <Suspense fallback={null}>
+            <StageView track="proposal" districtId={districtId} districtName={stageName} buildingId={proposalPlace?.buildingId ?? null} buildingName={buildingNameOf(proposalPlace?.buildingId)}
+              floor={floorNumberOf(floorFromUnitId(proposalPlace?.unitId)) ?? floorOf(proposalPlace?.buildingId)} prefer="3d" onNamed={onNamed} />
+          </Suspense>
+        </div>
+      )}
       {(view === "proposal" || view === "posting") && (
-        <div className="steppage">
+        <div className="steppage" onFocusCapture={(e) => { if (typesText(e.target)) setFormSheet("full"); }}>
+          {view === "proposal" && <SheetGrab sheet={formSheet} onChange={setFormSheet} />}
           <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
             {view === "proposal" && (
-              /* 채울 자리 — Page 「이 자리 비용 확인」 · 「입점 검토」로 넘긴 자리(층까지). Page 에서 그 뒤 다른 건물을 골랐으면 그 건물(층은 모른다) */
-              <ProposalConsole districtId={districtId}
+              <ProposalConsole districtId={districtId} onBlanks={setBlanks}
                 header={picks && <CandidateBar picks={picks} current={districtId} onPick={openCandidate} note="다른 상권을 누르면 그 상권의 빈 자리(Page)부터 열려요. 여기 적은 내용은 남지 않아요." />}
                 onOpenPlan={PLAN_ON_SCREEN ? () => setView("posting") : undefined}
-                selection={pageWorkspace.selectedId && pageWorkspace.selectedId !== (postingSelection?.districtId === districtId ? postingSelection.buildingId : null)
-                  ? { districtId, buildingId: pageWorkspace.selectedId, buildingName: "고른 건물", requestId: 0 }
-                  : postingSelection?.districtId === districtId ? postingSelection : undefined}
+                selection={proposalPlace}
                 industryKey={workIndustryKey(profile)} industryLabel={workIndustry?.label ?? customIndustry ?? null} />
             )}
             {view === "posting" && PLAN_ON_SCREEN && (customIndustry ? <div className="fitcard"><h2>{customIndustry} · 입점 비용 검토</h2>
