@@ -21,10 +21,10 @@
  *
  * ## 2026-11-08 칸 배치 — 지도를 가운데로
  *
- * 지도 셸(MapHost) 안이면 패널을 지도 위에 띄우지 않고 **칸에 꽂는다**: 머리(단계 · 질문)는 머리 칸, 이 패널은
- * 오른쪽 칸. 콘솔은 「고르기」 덩어리(상권 목록 · 비용 입력 · 기능 메뉴)를 스스로 왼쪽 칸에 꽂는다(MapSlot).
- * 접기는 좌우 칸을 함께 걷고 지도를 넓힌다(MapHost `is-collapsed`). 펴기 버튼은 지도 위에 남는다.
- * 지도 셸 밖(단독 렌더 · 테스트)에서는 예전 그대로 한 패널이다.
+ * 지도 셸(MapHost) 안이면 패널을 지도 위에 띄우지 않고 **칸에 꽂는다**(MapSlot). 접기는 칸을 걷고 지도를 넓힌다
+ * (MapHost `is-collapsed`). 펴기 버튼은 지도 위에 남는다. 지도 셸 밖(단독 렌더 · 테스트)에서는 예전 그대로 한 패널이다.
+ * 2026-12-24 부터 칸은 어느 폭에서나 **왼쪽 패널 하나**이고 오른쪽은 화면 높이 전체가 무대다(지도 · 3D) —
+ * 접기 단추는 그 패널의 오른쪽 가장자리에 붙는다 → docs/decision-panel-tabs-stage-2026-12-24.md
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { TrackKey } from "@/design/tokens/colors";
@@ -44,7 +44,7 @@ export default function TrackMapFrame({ track, label, children, header, footer }
   const [open, setOpen] = useState(true);
   const layout = useMapLayout();
   const panelId = `track-panel-${track}`;
-  // 칸 배치에서는 접기가 좌우 칸을 함께 걷는다. 화면을 떠나면(다른 트랙) 펴진 배치로 돌려놓는다.
+  // 칸 배치에서는 접기가 패널을 통째로 걷는다. 화면을 떠나면(다른 트랙) 펴진 배치로 돌려놓는다.
   const setCollapsed = layout?.setCollapsed;
   useEffect(() => { setCollapsed?.(!open); }, [setCollapsed, open]);
   useEffect(() => () => setCollapsed?.(false), [setCollapsed]);
@@ -55,7 +55,7 @@ export default function TrackMapFrame({ track, label, children, header, footer }
   const reopenRef = useRef<HTMLButtonElement>(null);
   // 접기·펴기 뒤 포커스를 **짝 버튼으로** 옮긴다(화면설계서 2판 C-03). 누른 버튼이 사라지면
   // 포커스가 body 로 떨어져 키보드 사용자는 어디서 다시 시작할지 모른다. 첫 렌더는 건너뛴다 —
-  // 탭을 열자마자 포커스를 뺏으면 레일에서 Tab 하던 흐름이 끊긴다.
+  // 탭을 열자마자 포커스를 뺏으면 도크에서 Tab 하던 흐름이 끊긴다.
   const firstRender = useRef(true);
   useEffect(() => {
     if (firstRender.current) { firstRender.current = false; return; }
@@ -79,7 +79,7 @@ export default function TrackMapFrame({ track, label, children, header, footer }
     <aside id={panelId} className="trackmap-panel" hidden={!open} aria-label={label}>
       <button ref={collapseRef} type="button" className="trackmap-collapse" onClick={() => toggle(false)}
         aria-expanded aria-controls={panelId} aria-label={`${label} 접기`}
-        title={layout ? "양옆 칸을 접고 지도를 넓게 본다" : "패널을 접고 지도를 넓게 본다"}>‹</button>
+        title="패널을 접고 지도를 넓게 본다">‹</button>
       {!layout && header}
       <div className="trackmap-scroll">{children}</div>
       {footer}

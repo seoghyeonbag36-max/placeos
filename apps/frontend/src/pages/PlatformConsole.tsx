@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import DistrictPicker, { CaveatNote, MeasuredValue } from "@/components/DistrictPicker";
 import PlatformComparison from "@/components/PlatformComparison";
 import DistrictCompareDialog from "@/components/DistrictCompareDialog";
@@ -16,13 +16,17 @@ import type {
 } from "@/lib/api";
 import { Button } from "@/design/components/Button";
 import { Card } from "@/design/components/Card";
-import { mapLabelHTML } from "@/design/components/mapMarkerHtml";
+import { mapDotHTML, mapLabelHTML, mapLabelSize } from "@/design/components/mapMarkerHtml";
 import IndustryFitCard from "@/components/IndustryFitCard";
+import DistrictRankList, { RankFacts, RankSourceNote, rankItem, type RankFact } from "@/components/DistrictRankList";
 import { findIndustry, workIndustryKey, type BusinessProfile } from "@/lib/businessProfile";
 import { lstmPromoted } from "@/lib/forecastSkill";
 import { colors } from "@/design/tokens/colors";
 import { useMapHost } from "@/components/mapHostContext";
-import { fitInView, useMapMarkers, type MapMarkerItem } from "@/components/useMapMarkers";
+import { usePlanShown } from "@/components/plan/usePlanMap";
+import { PLAN_MIN_ZOOM } from "@/components/plan/planLayer";
+import type { NaverOverlay } from "@/lib/naverTypes";
+import { fitInView, useFitMap, useMapMarkers, type MapMarkerItem } from "@/components/useMapMarkers";
 import { boundaryBadge, computeHubBoundary, EMPTY_BOUNDARY, type HubBoundary } from "@/lib/hubBoundary";
 import type { BuildingSelection } from "@/lib/workspaceState";
 import { VACANCY_LABEL } from "@/lib/vacancyLabels";
@@ -78,11 +82,25 @@ function approxVacancyPct(fc: VacancyForecast | null, hub?: DistrictSummary): nu
   return Math.max(0, Math.min(100, base + fc.delta));
 }
 
+/** 하루 가운데 매출이 가장 큰 때 — 서울 상권분석 시간대별 매출 비중(하루 합 100%). 원천이 없으면 적지 않는다 */
+function busiestFact(prof: PlatformProfile | null): RankFact | null {
+  const bands = (prof?.identity?.demand.bands ?? []).filter((b) => b.selng != null);
+  if (!bands.length) return null;
+  const top = bands.reduce((a, b) => (b.selng! > a.selng! ? b : a));
+  return { label: "매출이 가장 큰 때", value: top.label, note: `하루 매출의 ${Math.round(top.selng!)}%` };
+}
+
 const dirMark = (d: string) => (d === "up" ? "▲" : d === "down" ? "▼" : "—");
 
 export default function PlatformConsole({ districtId: sharedDistrict, onDistrictChange, onOpenInPage,
-  business = null, industries = null, onOpenBusiness, onTryIndustry, onOpenPage, onNext, guided = false }: {
+  business = null, industries = null, onOpenBusiness, onTryIndustry, onOpenPage, onNext, onNamed, onStep, after, guided = false }: {
   guided?: boolean;
+  /** 지금 단계를 셸에 알린다 — 자리 비교(sites)는 지도 위 칩으로 고르므로 무대가 지도로 열린다(2026-12-24) */
+  onStep?: (step: string) => void;
+  /** 지금 상권의 이름을 셸에 알린다 — 「Platform」 탭 아래 작은 글(2026-12-24) */
+  onNamed?: (kind: "district" | "building", id: string, name: string) => void;
+  /** 한 페이지씩(guided) 본문 맨 끝에 설 설명 — 세 단계가 어떻게 이어지는지(ExploreStepHeader) */
+  after?: ReactNode;
   /** 네 트랙이 공유하는 상권(App). 주면 제어 모드, 안 주면 화면이 스스로 든다(단독 렌더·테스트). */
   districtId?: string;
   onDistrictChange?: (id: string) => void;
@@ -101,6 +119,7 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
   onNext?: () => void;
 } = {}) {
   const [sheetStep, setSheetStep] = useState("pick");
+  useEffect(() => { onStep?.(sheetStep); }, [onStep, sheetStep]);
   const [districts, setDistricts] = useState<DistrictSummary[]>([]);
   const [districtsLoaded, setDistrictsLoaded] = useState(false);
   const [ownDistrict, setOwnDistrict] = useState(sharedDistrict ?? DEFAULT_DISTRICT);
@@ -146,6 +165,7 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
     () => districts.find((d) => d.id === districtId),
     [districts, districtId],
   );
+  useEffect(() => { if (hub) onNamed?.("district", hub.id, hub.name); }, [hub, onNamed]);
 
   useEffect(() => {
     let live = true;
@@ -274,7 +294,7 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
     recommendationSource: rec?.district_id === districtId ? rec.model : null,
     candidates: selectedSiteIds.flatMap(id => { const site = sitesHere?.find(s => s.unit_id === id); return site ? [{ id, name: site.name }] : []; }),
   } : null);
-  const boundary = usePlatformMap({ districtId, sites: sitesHere, selectedIds: selectedSiteIds, onToggle: toggleSite, mySite });
+  const boundary = usePlatformMap({ districtId, sites: sitesHere, selectedIds: selectedSiteIds, onToggle: toggleSite, mySite, center: hub?.center });
   // 상권 비교의 업종 — 해 볼 업종(바꾸기면 바꿀 업종). 추천 모델 밖이면 입지 점수 줄을 빼고 그렇다고 적는다
   const workInd = findIndustry(industries, workIndustryKey(business));
   const compareIndustry = workInd?.model_label && !workInd.fit_unavailable_reason ? { key: workInd.key, label: workInd.label } : null;
@@ -286,9 +306,23 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
   const selectedType = outlines?.hubs.find((o) => o.id === districtId);
 
   // ── 화면 조각 — 종전(한 화면에 쪽 목록 · 단독 렌더)과 한 페이지씩(지도 무대 위 패널 · 2026-11-30 화면설계서 6판 6-2)이 같이 쓴다 ──
+  const busiest = busiestFact(prof?.district_id === districtId ? prof : null);
+  // 업종을 아직 정하지 않았거나 순위를 낼 수 없는 업종(직접 입력)이면 순위 대신 빈 호실 · 월세로 견주는 목록을 세운다(2026-12-24)
+  const unranked = guided && districts.length > 0 && (!business || business.industryKey === "other");
+  const topGroup = prof?.district_id === districtId ? prof.identity?.categories.groups[0] : undefined;
   const pickBody = <>
-      <IndustryFitCard business={business} industries={industries} districtId={districtId} districts={districts}
+      <IndustryFitCard business={business} industries={industries} districtId={districtId} districts={districts} extraFact={busiest}
         onDistrictChange={setDistrictId} onOpenBusiness={onOpenBusiness} onTryIndustry={onTryIndustry} />
+      {unranked && <section className="fitcard is-list" aria-label="상권 목록">
+        <DistrictRankList ranked={false} caption="상권 목록 · 빈 호실이 많은 곳부터" currentId={districtId} onPick={setDistrictId}
+          items={districts.map((d) => rankItem(d.id, d, fit?.districts.find((r) => r.district_id === d.id)))}
+          more={hub && <RankFacts facts={[
+            { label: "조사한 건물", value: hub.building_count != null ? `${hub.building_count.toLocaleString()}동` : "미제공" },
+            ...(topGroup ? [{ label: "가장 많은 업종", value: topGroup.group, note: pct(topGroup.share) }] : []),
+            ...(busiest ? [busiest] : []),
+          ]} />} />
+        <RankSourceNote shared={!!fit?.districts.some((r) => r.rent_shared)} />
+      </section>}
 
       {listErr && (
         <div className="err">
@@ -429,7 +463,9 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
       {onOpenBusiness && <button type="button" className="platstep-btn" onClick={onOpenBusiness}>{bizLabel ? "업종 바꾸기" : "내 사업 정하기"}</button>}</div>;
     const sheetSteps: StepDef[] = [
       // 업종(내 사업)은 이 단계 맨 위 한 줄로 둔다 — 순위 카드가 이미 그 업종 기준이라 따로 한 단계로 물을 것이 없고, 첫 답(업종 기준 상권 순위)이 한 번 덜 눌러서 나온다(5판 §2)
-      { id: "pick", body: "pick", title: "어느 상권이 맞을까요?", hint: "내 업종 기준 상권 순위예요. 지도에서 고르거나 아래에서 바꿔 보세요. 2~3곳을 담아 나란히 볼 수도 있어요." },
+      { id: "pick", body: "pick", title: "어느 상권이 맞을까요?", hint: business
+        ? "내 업종 기준으로 세웠어요. 2~3곳을 담아 나란히 볼 수도 있어요."
+        : "빈 호실과 월세로 견줘 보세요. 2~3곳을 담아 나란히 볼 수도 있어요." },
       { id: "identity", body: "identity", title: "이 상권은 어떤 곳이에요?", hint: "상권의 성격과 실측 현황이에요." },
       { id: "audience", body: "audience", title: "누가, 언제 오나요?", hint: "업종 구성과 방문 고객 · 시간대예요." },
       { id: "voice", body: "voice", title: "밖에서는 뭐라고 불리나요?", hint: "블로그 · 카페글 · 뉴스 언급과 검색 트렌드예요. 긍정 · 부정 평가는 아니에요." },
@@ -437,7 +473,7 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
       { id: "done", body: "done", title: "이 상권에서 빈 자리를 찾아볼까요?", hint: head.verdict, cta: "빈 자리 찾기", hideCta: !onNext },
     ];
     const sheetBodies = {
-      pick: <>{bizLine}{pickBody}</>,
+      pick: <>{bizLabel && bizLine}{pickBody}</>,
       identity: identityBody,
       audience: <>{profStatus}{prof?.identity && <IdentitySection ident={prof.identity} hub={hub} part="audience" />}</>,
       voice: <>{profStatus}{prof?.identity && <IdentitySection ident={prof.identity} hub={hub} part="voice" />}
@@ -445,8 +481,8 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
       sites: <>{openingsNode}{foldNode}{sentimentNode}</>,
       done: <p className="platstep-done">{head.verdict}</p>,
     };
-    return <div className="platconsole"><div className="wrap">
-      <StepFlow track="platform" label="상권 살펴보기" variant="sheet" steps={sheetSteps} bodies={sheetBodies} activeId={sheetStep} onChange={setSheetStep} onDone={onNext} />
+    return <div className="platconsole is-guided"><div className="wrap">
+      <StepFlow track="platform" label="상권 살펴보기" variant="sheet" steps={sheetSteps} bodies={sheetBodies} activeId={sheetStep} onChange={setSheetStep} onDone={onNext} after={after} />
     </div></div>;
   }
 
@@ -469,6 +505,8 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
 
 /* ───────────────── 지도 (2026-09-13) ───────────────── */
 
+const NO_POINTS: Array<{ lat: number; lng: number }> = [];
+
 /**
  * Platform 이 지도에 그리는 두 가지 — "이 상권은 어디까지인가" 와 "그 안 어느 자리에 무엇이".
  *
@@ -482,10 +520,12 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
  * 지도가 없으면(단독 렌더·테스트) 경계 요청도 보내지 않는다 — 그릴 곳이 없는 값을 받지 않는다.
  * 경계를 돌려준다(패널 칩이 배지를 쓴다). 지도가 없으면 null.
  */
-function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite }: {
+function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite, center }: {
   districtId: string; sites: OpeningSite[] | null;
   selectedIds: string[]; onToggle: (id: string) => void;
   mySite: { label: string; input: string } | null;
+  /** 상권 중심 — 실측 범위를 받기 전과 못 받았을 때의 카메라 */
+  center?: [number, number];
 }): HubBoundary | null {
   const { map, ready } = useMapHost();
   const [boundary, setBoundary] = useState<{ id: string; b: HubBoundary } | null>(null);
@@ -501,6 +541,11 @@ function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite }: {
 
   const current = boundary?.id === districtId ? boundary.b : null;
 
+  // 실측 범위가 늦거나 오지 않아도 고른 상권을 보인다 — 종전에는 지도가 처음 자리(가로수길)에 남았다(2026-12-24)
+  useFitMap(current?.bbox ? null : districtId, NO_POINTS, center ? { lat: center[0], lng: center[1] } : null);
+
+  const planShown = usePlanShown();
+  const lines = useRef<NaverOverlay[]>([]);
   // 선 그리기 + 카메라. 카메라는 거점 center 가 아니라 경계 bbox 에 맞춘다 — center 는
   // 수집 원점이라 실측 범위와 어긋날 수 있다(HubExplorer 에서 옮겨 온 규칙).
   useEffect(() => {
@@ -517,13 +562,21 @@ function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite }: {
         clickable: false,
       });
     });
+    lines.current = polys;
     if (current.bbox) {
       const { south, west, north, east } = current.bbox;
       fitInView(map, naver,
-        new naver.maps.LatLngBounds(new naver.maps.LatLng(south, west), new naver.maps.LatLng(north, east)));
+        new naver.maps.LatLngBounds(new naver.maps.LatLng(south, west), new naver.maps.LatLng(north, east)), undefined, PLAN_MIN_ZOOM);
     }
-    return () => { polys.forEach((p) => p.setMap?.(null)); };
+    return () => { lines.current = []; polys.forEach((p) => p.setMap?.(null)); };
   }, [ready, map, current]);
+  // 그림 지도 위에서는 선만 남긴다 — 옅은 파란 면이 덮이면 길 쪽 파란 변과 섞인다. 카메라는 건드리지 않는다
+  useEffect(() => {
+    if (!planShown) return;
+    const drawn = lines.current;
+    drawn.forEach((p) => p.setOptions?.({ fillOpacity: 0 }));
+    return () => { if (lines.current === drawn) drawn.forEach((p, i) => p.setOptions?.({ fillOpacity: (current?.pieces[i]?.cells ?? 0) <= 1 ? 0 : 0.07 })); };
+  }, [planShown, current, ready, map]);
 
   const siteLabel = mySite?.label;
   const siteInput = mySite?.input;
@@ -535,21 +588,18 @@ function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite }: {
       if (siteLabel) {
         // 3판 — 내 업종 점수. 그 자리 상위 3에 없으면 점선 "3위 밖"(0% 로 그리지 않는다).
         const mine = s.recommendations.find((r) => r.industry === siteLabel);
+        const text = mine ? `${siteInput} ${Math.round(mine.score * 100)}%` : `${siteInput} 3위 밖`;
         return {
           id: s.unit_id, lat: s.lat as number, lng: s.lng as number, zIndex: on ? 200 : mine ? 90 : 70,
-          html: mapLabelHTML({
-            text: mine ? `${siteInput} ${Math.round(mine.score * 100)}%` : `${siteInput} 3위 밖`,
-            sub, color: colors.track.platform.base, active: on, dashed: !mine,
-          }),
+          html: mapLabelHTML({ text, sub, color: colors.track.platform.base, active: on, dashed: !mine }),
+          dot: mapDotHTML({ text, sub, color: colors.track.platform.base }), size: mapLabelSize(text, sub),
         };
       }
-      const top = s.distinct?.industry ?? s.recommendations[0]?.industry ?? null;
+      const top = s.distinct?.industry ?? s.recommendations[0]?.industry ?? null, text = top ?? "추천 없음";
       return {
         id: s.unit_id, lat: s.lat as number, lng: s.lng as number, zIndex: on ? 200 : 70,
-        html: mapLabelHTML({
-          text: top ?? "추천 없음",
-          sub, color: colors.track.platform.base, active: on, dashed: top == null,
-        }),
+        html: mapLabelHTML({ text, sub, color: colors.track.platform.base, active: on, dashed: top == null }),
+        dot: mapDotHTML({ text, sub, color: colors.track.platform.base }), size: mapLabelSize(text, sub),
       };
     }), [sites, selectedIds, siteLabel, siteInput]);
   useMapMarkers(markers, onToggle);

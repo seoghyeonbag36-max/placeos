@@ -1,26 +1,29 @@
 /* 「내 사업」 카드 + 칩 — 화면설계서 3판 공통 프레임.
-   오버레이 층(.map-overlays, 레일 오른쪽) 기준으로 선다. 색은 토큰에서만 가져온다. */
+   무대(패널 오른쪽) 기준으로 선다 — 패널을 접었거나 휴대폰이면 화면 전체다. 색은 토큰에서만 가져온다. */
 
 /* 우측 상단 버튼들이 같은 기준선과 8px 간격을 공유한다. */
 :root {
   --workspace-control-inset: var(--sp-3);
   --workspace-control-height: 40px;
   --workspace-control-gap: var(--sp-2);
+  /* 칩의 최대 폭 — 무대가 좁으면 「지도 | 3D」 + 레이어 단추 넷(362px)이 설 자리를 먼저 남긴다. MapShell.css 가 같은 값만큼 비운다 */
+  --biz-chip-max: clamp(110px, calc(100% - 398px), 300px);
 }
 
 .biz {
-  position: absolute; inset: 0;
+  position: fixed; inset: 0 0 0 var(--dock-w);
   pointer-events: none;           /* 빈 자리는 지도 드래그가 통과한다 */
   font-family: var(--font-sans, system-ui, sans-serif);
   color: var(--ink);
   z-index: 6;
 }
 .biz > * { pointer-events: auto; }
+.appshell.is-folded .biz { left: 0; }
 
 .biz-chip {
   position: absolute; top: var(--workspace-control-inset); right: var(--workspace-control-inset);
   display: flex; align-items: center; gap: 6px;
-  max-width: 300px; height: var(--workspace-control-height); padding: 0 14px;
+  max-width: var(--biz-chip-max); height: var(--workspace-control-height); padding: 0 14px;
   border: 1px solid var(--line); border-radius: 10px;
   background: var(--surface); color: var(--ink);
   box-shadow: var(--shadow-card, 0 1px 3px rgba(11,27,51,.08));
@@ -84,6 +87,8 @@
 .biz-browse { border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
 
 @media (max-width: 768px) {
+  .biz { left: 0; }
+  .biz:has(.biz-card) { z-index: 1250; }   /* 열린 카드는 도크의 탭(1200) 위에 선다 */
   :root { --workspace-control-inset: var(--sp-2); --workspace-control-height: 36px; }
   .biz-chip { top: var(--workspace-control-inset); right: var(--workspace-control-inset); max-width: 45%; height: var(--workspace-control-height); padding: 0 10px; font-size: 12px; }
   .biz-card { top: 8px; left: 8px; right: 8px; transform: none; width: auto; max-height: 70dvh; }

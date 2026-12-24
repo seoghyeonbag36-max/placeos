@@ -18,7 +18,7 @@
 type Handler = (...args: unknown[]) => void;
 
 export interface StubOverlay {
-  /** Polygon · Marker · Circle · Rectangle · HeatMap … */
+  /** Polygon · Marker · Circle · Rectangle … */
   readonly kind: string;
   /** 생성 옵션 + 이후 `setOptions` 로 덮인 값이 합쳐진 현재 상태. */
   readonly options: Record<string, unknown>;
@@ -217,7 +217,6 @@ export function installNaverStub(): NaverStub {
       Panorama: StubPanorama,
       Rectangle: overlayCtor("Rectangle"),
       InfoWindow: overlayCtor("InfoWindow"),
-      visualization: { HeatMap: overlayCtor("HeatMap") },
     },
   };
 

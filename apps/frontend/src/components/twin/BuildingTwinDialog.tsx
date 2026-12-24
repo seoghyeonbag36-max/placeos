@@ -1,6 +1,9 @@
 /**
- * 건물 3D 트윈 대화상자(Case 2). 이 파일은 three 를 import 하지 않는다 — 장면은 `TwinScene` 을 동적으로 불러온다.
+ * 건물 3D 트윈 대화상자(Case 2). 이 파일은 three 를 import 하지 않는다 — 장면은 `openTwinScene` 이 동적으로 불러온다.
  * WebGL 이 안 되면 2D 층 스택으로 내려가고 목록·층 버튼·선택 층 패널은 그대로 산다.
+ *
+ * 2026-12-24 화질(사용자 「이 퀄리티로 다시 적용」) — 장면만 무대와 같은 엔진(`SceneTwin`)으로 바꿨다. 도구 · 단축키 · 패널은 그대로다.
+ * 상권 그림 자료에 없는 건물이거나 엔진을 못 만드는 기기는 종전 장면(`TwinScene`)이 맡는다. 출처와 「표현용」 글은 그린 장면을 따라간다(`NOTES`).
  *
  * 2026-12-04 화면 고도화(사용자 「B 로 진행해서 배포」 — 검증한 시안을 운영에 반영) — **더하기만 했다**(기존 칸 · 버튼 · 문구 그대로):
  * 머리 핵심 요약(빈 층 · 공실 전용 합계 · 월 임대 합계 · 판정 기준일) · ㎡/평 전환 · 왼쪽 「층별 현황」 · 3D 화면 도구(전체 화면 ·
@@ -33,6 +36,7 @@ import { useRecordCapture } from "@/lib/workspaceRecords";
 import HistoryTimeline from "./HistoryTimeline";
 import RoadCheckSection from "./RoadCheckSection";
 import EnergySection from "./EnergySection";
+import { openTwinScene } from "./openTwinScene";
 import type { TwinAreaUnit, TwinMode, TwinQualityInfo, TwinQualityMode, TwinSceneHandle } from "./TwinScene";
 import type { RoadLayerStats } from "./twinRoads";
 import "./BuildingTwinDialog.css";
@@ -49,10 +53,29 @@ const PY = 3.305785;
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex="0"]';
 const UNIT_KEY = "placeos.twin.unit";
 const QUALITY_KEY = "placeos.twin.quality";
-const OSM_NOTE = "도로: © OpenStreetMap 기여자 (ODbL) · 폭은 추정";
-const SHAPE_NOTE = "형상: V-World 외곽선 · 층수: 대장 · 창호·외장·옥상 설비는 표현용";
-const DECOR_NOTE = "창호·외장·옥상 설비·가로수·내부 배치·출입구는 표현용이고 실측이 아닙니다.";
-const SPLIT_NOTE = "층 분리: 외벽 반투명 · 층 바닥과 개략 내부 · 출입구·자리는 개략, 실측 도면 아님";
+/** 그린 장면마다 다른 글 — 종전 장면(classic)은 건물 둘레의 도로만, 새 장면(city)은 상권 전체를 그린다 */
+const NOTES = {
+  classic: {
+    osm: "도로: © OpenStreetMap 기여자 (ODbL) · 폭은 추정",
+    shape: "형상: V-World 외곽선 · 층수: 대장 · 창호·외장·옥상 설비는 표현용",
+    decor: "창호·외장·옥상 설비·가로수·내부 배치·출입구는 표현용이고 실측이 아닙니다.",
+    split: "층 분리: 외벽 반투명 · 층 바닥과 개략 내부 · 출입구·자리는 개략, 실측 도면 아님",
+    inside: "내부 · 위층은 감추고 아래층은 흐리게",
+    trees: "가로수", neighbors: "공실 층을 가리면 그 건물만 투명",
+    quality: "고품질: 접촉 그늘(AO) · MSAA 4× · 4096 그림자. 자동은 휴대폰 · 느린 기기에서 표준으로 낮춥니다.",
+    zoom: " 확대는 고른 층이 화면에 다 보이는 곳까지만 됩니다.",
+  },
+  city: {
+    osm: "도로·공원·주변 건물: © OpenStreetMap 기여자(ODbL) · East Asian Buildings(CC BY 4.0) · Overture Maps · 길 폭은 추정",
+    shape: "형상: V-World 외곽선 · 층수: 대장 · 창호·외장·간판·옥상 설비는 표현용",
+    decor: "창호·외장·간판·옥상 설비·차선·횡단보도·나무·차·사람·내부 배치·출입구는 표현용이고 실측이 아닙니다.",
+    split: "층 분리: 벽을 잘라 층 바닥과 개략 내부를 보임 · 출입구·자리는 개략, 실측 도면 아님",
+    inside: "내부 · 위층은 감춤",
+    trees: "나무·차·사람", neighbors: "고른 건물을 가리는 건물은 낮게 잘라 보임",
+    quality: "고품질은 그늘과 가장자리를 더 곱게 그립니다. 자동은 휴대폰 · 느린 기기에서 표준으로 낮춥니다.",
+    zoom: "",
+  },
+};
 const PLAN_NOTE = "임대 공간·공용 넓이는 대장 기준 · 출입구·자리는 개략 · 실측 도면 아님";
 /** 범례 색 — 3D(twinDetail DETAIL · 내부 재질)와 같은 색 */
 const KEY = { common: "#E3E6EA", stair: "#CDD2D8", ev: "#8F99A4", front: "#2F6FED", window: "#9CC3E4", entry: "#0B7A87", tree: "#7A9780", unit: colors.track.page.soft };
@@ -405,6 +428,8 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
   const [roadsOn, setRoadsOn] = useState(true);
   const [treesOn, setTreesOn] = useState(true);
   const [treeCount, setTreeCount] = useState(0);
+  /** 새 장면(SceneTwin)으로 그렸는가 — 출처와 「표현용」 글이 따라간다 */
+  const [city, setCity] = useState(false);
   // 개략 배치는 처음엔 끈다 — 첫 화면은 외관(시안 「후」). 켜면 고른 층 「내부 3D」, 또는 「평면 2D」
   const [planOn, setPlanOn] = useState(false);
   const [planView, setPlanView] = useState<PlanView>("3d");
@@ -547,6 +572,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
   const planOnRef = useRef(planOn);
   const unitRef = useRef(unit);
   const qualityModeRef = useRef(qualityMode);
+  const districtNameRef = useRef(districtName);
   useEffect(() => {
     selectRef.current = select;
     selectedLvRef.current = selectedLv;
@@ -558,76 +584,77 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
     planOnRef.current = planOn;
     unitRef.current = unit;
     qualityModeRef.current = qualityMode;
+    districtNameRef.current = districtName;
   });
 
   // 장면 — 응답이 오면 한 번 만들고, 언마운트 때 전부 해제한다. 3D 코드는 여기서만 받는다.
   useEffect(() => {
     if (!twin || flat || !hostRef.current || twin.ring.length < 3) return;
-    let alive = true;
+    const gone = new AbortController(), alive = () => !gone.signal.aborted;
     const host = hostRef.current;
-    import("./TwinScene").then(({ createTwinScene }) => {
-      if (!alive) return;
-      try {
-        const handle = createTwinScene(host, twin, {
-          onSelect: (lv) => selectRef.current(lv, false),
-          onEdge: (dir) => setLive(dir > 0 ? "맨 위층입니다" : "맨 아래층입니다"),
-          // 층 위 마우스 — 세 줄 요약(층 · 상태 / 전용 · 월 임대 / 클릭 · 더블클릭 안내). 3D 화면 밖으로 나가지 않게 붙인다
-          onHover: (hit) => {
-            const tip = tipRef.current;
-            if (!tip) return;
-            if (!hit) { tip.hidden = true; return; }
-            const f = hit.floor;
-            if (tipA.current) tipA.current.textContent = `${f.label} · ${TWIN_STATUS[f.status].label}`;
-            if (tipB.current) tipB.current.textContent = floorSummary(f, unitRef.current);
-            if (tipC.current) tipC.current.textContent = f.lv === selectedLvRef.current ? "더블클릭: 이 층으로 가까이" : "클릭: 선택 · 더블클릭: 가까이";
-            tip.hidden = false;
-            const vw = viewRef.current?.clientWidth ?? 0, vh = viewRef.current?.clientHeight ?? 0;
-            let x = hit.x + 14, y = hit.y + 16;
-            if (vw && x + tip.offsetWidth > vw - 8) x = Math.max(8, hit.x - tip.offsetWidth - 12);
-            if (vh && y + tip.offsetHeight > vh - 8) y = Math.max(8, hit.y - tip.offsetHeight - 12);
-            tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-          },
-          onAzimuth: (deg) => { if (needleRef.current) needleRef.current.style.transform = `rotate(${deg}deg)`; },
-          onContextLost: () => { if (alive) setFlat(true); },
-          onQuality: (q) => {
-            if (!alive) return;
-            setQuality(q);
-            if (q.reason === "slow") showToast("화면이 느려 표준 품질로 바꿨어요. 「표시」에서 고품질로 되돌릴 수 있어요.", 5200);
-          },
-          onZoom: (z) => { if (alive) setZoom(z); },
-          onZoomLimit: () => {
-            const now = Date.now();
-            if (now - lastLimitAt.current < 3000) return;
-            lastLimitAt.current = now;
-            showToast("고른 층이 화면에 다 보이는 곳까지만 확대됩니다.");
-          },
-        }, { quality: qualityModeRef.current, unit: unitRef.current });
-        handleRef.current = handle;
-        host.dataset.ready = "1";
-        handle.selectFloor(selectedLvRef.current);
-        handle.setMode(modeRef.current);
-        handle.setNeighbors(neighborsRef.current);
-        handle.setLabels(labelsRef.current);
-        handle.setRoads(roadsOnRef.current);
-        handle.setTrees(treesOnRef.current);
-        handle.setPlan(planOnRef.current);
-        setRoadStats(handle.roadStats);
-        setTreeCount(handle.trees);
-        setQuality(handle.quality());
-        setShadowNote(handle.shadowNote);
-      } catch {
-        setFlat(true);
-      }
-    }).catch(() => { if (alive) setFlat(true); });
+    openTwinScene(host, twin, { id: districtId, name: districtNameRef.current ?? "" }, {
+      onSelect: (lv) => selectRef.current(lv, false),
+      onEdge: (dir) => setLive(dir > 0 ? "맨 위층입니다" : "맨 아래층입니다"),
+      // 층 위 마우스 — 세 줄 요약(층 · 상태 / 전용 · 월 임대 / 클릭 · 더블클릭 안내). 3D 화면 밖으로 나가지 않게 붙인다
+      onHover: (hit) => {
+        const tip = tipRef.current;
+        if (!tip) return;
+        if (!hit) { tip.hidden = true; return; }
+        const f = hit.floor;
+        if (tipA.current) tipA.current.textContent = `${f.label} · ${TWIN_STATUS[f.status].label}`;
+        if (tipB.current) tipB.current.textContent = floorSummary(f, unitRef.current);
+        if (tipC.current) tipC.current.textContent = f.lv === selectedLvRef.current ? "더블클릭: 이 층으로 가까이" : "클릭: 선택 · 더블클릭: 가까이";
+        tip.hidden = false;
+        const vw = viewRef.current?.clientWidth ?? 0, vh = viewRef.current?.clientHeight ?? 0;
+        let x = hit.x + 14, y = hit.y + 16;
+        if (vw && x + tip.offsetWidth > vw - 8) x = Math.max(8, hit.x - tip.offsetWidth - 12);
+        if (vh && y + tip.offsetHeight > vh - 8) y = Math.max(8, hit.y - tip.offsetHeight - 12);
+        tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      },
+      onAzimuth: (deg) => { if (needleRef.current) needleRef.current.style.transform = `rotate(${deg}deg)`; },
+      onContextLost: () => { if (alive()) setFlat(true); },
+      onQuality: (q) => {
+        if (!alive()) return;
+        setQuality(q);
+        if (q.reason === "slow") showToast("화면이 느려 표준 품질로 바꿨어요. 「표시」에서 고품질로 되돌릴 수 있어요.", 5200);
+      },
+      onShadow: (note) => { if (alive()) setShadowNote(note); },
+      onZoom: (z) => { if (alive()) setZoom(z); },
+      onZoomLimit: () => {
+        const now = Date.now();
+        if (now - lastLimitAt.current < 3000) return;
+        lastLimitAt.current = now;
+        showToast("고른 층이 화면에 다 보이는 곳까지만 확대됩니다.");
+      },
+    }, {
+      quality: qualityModeRef.current, unit: unitRef.current,
+      cover: () => [(toolsRef.current?.offsetTop ?? 0) + (toolsRef.current?.offsetHeight ?? 0), legendRef.current?.offsetHeight ?? 0],
+    }, gone.signal).then((handle) => {
+      if (!handle) return;
+      handleRef.current = handle;
+      host.dataset.ready = "1";
+      handle.selectFloor(selectedLvRef.current);
+      handle.setMode(modeRef.current);
+      handle.setNeighbors(neighborsRef.current);
+      handle.setLabels(labelsRef.current);
+      handle.setRoads(roadsOnRef.current);
+      handle.setTrees(treesOnRef.current);
+      handle.setPlan(planOnRef.current);
+      setCity(!!handle.city);
+      setRoadStats(handle.roadStats);
+      setTreeCount(handle.trees);
+      setQuality(handle.quality());
+      setShadowNote(handle.shadowNote);
+    }).catch(() => { if (alive()) setFlat(true); });
     return () => {
-      alive = false;
+      gone.abort();
       handleRef.current?.dispose();
       handleRef.current = null;
       setRoadStats(null);
       setShadowNote(null);
       delete host.dataset.ready;
     };
-  }, [twin, flat, showToast]);
+  }, [twin, flat, districtId, showToast]);
   useEffect(() => { handleRef.current?.setMode(mode); }, [mode]);
   useEffect(() => { handleRef.current?.setNeighbors(neighbors); }, [neighbors]);
   useEffect(() => { handleRef.current?.setLabels(labels); }, [labels]);
@@ -689,6 +716,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
   const hasFloorBasis = !!twin?.floors.some((f) => f.status !== "unknown");
   const energyJibun = jibunOfBuilding(twin?.id ?? buildingId);
   const qualityNow = quality ? (quality.level === "high" ? "고품질" : "표준") : null;
+  const notes = NOTES[city ? "city" : "classic"];
   const viewFile = planOn ? (planView === "2d" ? "평면2D" : "내부3D") : MODES.find((m) => m.key === mode)!.file;
 
   // ── 범례 — 외관 · 공실만 강조 = 상태 색, 층 분리 = 상태 + 개략 칸, 개략 배치(내부 3D · 평면 2D) = 칸 기호 ─────────
@@ -707,12 +735,15 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
       ...(!f || f.lv !== 1 || front ? [{ text: "출입구(개략)", color: KEY.entry, cls: "k-entry" }] : []),
     ];
   };
-  const treeItems: LegendItem[] = !flat && treeCount > 0 && treesOn && roadsOn && !planOn ? [{ text: "가로수(표현용)", color: KEY.tree, cls: "k-tree" }] : [];
+  const treeItems: LegendItem[] = !flat && treeCount > 0 && treesOn && (roadsOn || city) && !planOn && !(city && mode === "vacant") ? [{ text: `${notes.trees}(표현용)`, color: KEY.tree, cls: "k-tree" }] : [];
   const legendKind = flat ? "status" : planOn && selected ? "plan" : mode === "exploded" ? "split" : "status";
   const legendItems: LegendItem[] = legendKind === "plan" ? planItems(selected)
     : legendKind === "split" ? [...statusItems, ...planItems(null).filter((i) => i.cls !== "k-window"), ...treeItems]
       : [...statusItems, ...treeItems];
-  const legendNote = legendKind === "plan" ? PLAN_NOTE : legendKind === "split" ? SPLIT_NOTE : SHAPE_NOTE;
+  const legendNote = legendKind === "plan" ? PLAN_NOTE : legendKind === "split" ? notes.split : notes.shape;
+
+  /** 새 장면은 도로를 꺼도 주변 건물 · 공원이 OSM 이다 */
+  const drawsOsm = city || (roadsOn && (twin?.roads?.length ?? 0) > 0);
 
   // ── 이미지 저장 — 지금 화면 + 라벨 + 아래 줄(건물 · 형상 근거 · 표현용 · 그림자 근거 · 도로 출처 · 날짜) + 범례 ─────────
   const saveImage = () => {
@@ -722,10 +753,10 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
     const day = today();
     const footer = [
       [title, twin.road_addr].filter(Boolean).join(" · "),
-      `${SHAPE_NOTE}${asOf(twin) ? ` · 공실 판정 기준일 ${asOf(twin)}` : ""} · 현장 미확인`,
-      DECOR_NOTE,
+      `${notes.shape}${asOf(twin) ? ` · 공실 판정 기준일 ${asOf(twin)}` : ""} · 현장 미확인`,
+      notes.decor,
       ...(shadowNote ? [shadowNote] : []),
-      ...(roadsOn && (twin.roads?.length ?? 0) > 0 ? [OSM_NOTE] : []),
+      ...(drawsOsm ? [notes.osm] : []),
       `PlaceOS 3D 트윈 · ${selected ? `${selected.label} · ` : ""}${viewFile} · ${day} 저장`,
     ];
     const url = h.snapshot({ footer, legend: legendItems.map((i) => ({ color: i.color, text: i.text, vac: i.vac })) });
@@ -772,7 +803,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
       case "F": return run(toggleFull);
       case "S": return run(saveImage);
       case "N": return run(() => { setNeighbors((v) => !v); say("주변 건물", !neighbors); });
-      case "T": if (treeCount > 0) run(() => { setTreesOn((v) => !v); say("가로수", !treesOn); }); return;
+      case "T": if (treeCount > 0) run(() => { setTreesOn((v) => !v); say(notes.trees, !treesOn); }); return;
       case "L": return run(() => { setLabels((v) => !v); say("층 라벨", !labels); });
       case "?": return run(() => setPop((p) => (p === "help" ? null : "help")));
       default: break;
@@ -883,7 +914,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
               </section>
               <details className="twin3d-notes">
                 <summary>이 화면의 한계</summary>
-                <ul>{[...twin.notes, DECOR_NOTE].map((n) => <li key={n}>{n}</li>)}</ul>
+                <ul>{[...twin.notes, notes.decor].map((n) => <li key={n}>{n}</li>)}</ul>
               </details>
               <section className="twin3d-sec" aria-label="월별 가스 사용량">
                 <h3>월별 가스 사용량</h3>
@@ -956,10 +987,10 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
                     <div className="twin3d-pop is-show" id={showPopId} ref={showPopRef} role="group" aria-label="표시 옵션" hidden={pop !== "show"}>
                       <h3>표시</h3>
                       <ul className="twin3d-switches">
-                        <SwitchRow on={neighbors} onToggle={() => setNeighbors((v) => !v)} label="주변 건물" sub="공실 층을 가리면 그 건물만 투명" kbd="N" />
+                        <SwitchRow on={neighbors} onToggle={() => setNeighbors((v) => !v)} label="주변 건물" sub={notes.neighbors} kbd="N" />
                         {treeCount > 0 && (
-                          <SwitchRow on={treesOn} onToggle={() => setTreesOn((v) => !v)} label="가로수(표현용)" kbd="T"
-                            sub={roadsOn ? `${roadName ?? "주소 도로"} 보도 · 건물 앞은 비움` : "3D 도로를 끄면 가로수도 숨습니다"} />
+                          <SwitchRow on={treesOn} onToggle={() => setTreesOn((v) => !v)} label={`${notes.trees}(표현용)`} kbd="T"
+                            sub={city ? "자리와 모양은 그린 것" : roadsOn ? `${roadName ?? "주소 도로"} 보도 · 건물 앞은 비움` : "3D 도로를 끄면 가로수도 숨습니다"} />
                         )}
                         <SwitchRow on={labels} onToggle={() => setLabels((v) => !v)} label="층 라벨" sub="층 이름 · 상태(좁은 화면은 층 이름만)" kbd="L" />
                       </ul>
@@ -971,7 +1002,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
                       </div>
                       <p className="twin3d-note">지금: {qualityNow ?? "—"} · {qualityMode === "auto" ? `자동${quality?.reason === "slow" ? "(느려서 낮춤)" : ""}` : "직접 고름"}
                         {quality && !quality.supportsHigh ? " · 이 기기는 고품질을 그릴 수 없어 표준으로 그립니다" : ""}</p>
-                      <p className="twin3d-note">고품질: 접촉 그늘(AO) · MSAA 4× · 4096 그림자. 자동은 휴대폰 · 느린 기기에서 표준으로 낮춥니다.</p>
+                      <p className="twin3d-note">{notes.quality}</p>
                     </div>
                   </div>
                   {planOn && selected && (
@@ -980,7 +1011,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
                         <button type="button" aria-pressed={planView === "3d"} onClick={() => openPlan("3d")}>내부 3D</button>
                         <button type="button" aria-pressed={planView === "2d"} onClick={() => openPlan("2d")}>평면 2D</button>
                       </div>
-                      <p className="twin3d-intcap">{selected.label} {planView === "3d" ? "내부 · 위층은 감추고 아래층은 흐리게" : `평면 · ${front ? "도로 쪽이 아래" : "위쪽이 북"}`} · 출입구·자리는 개략</p>
+                      <p className="twin3d-intcap">{selected.label} {planView === "3d" ? notes.inside : `평면 · ${front ? "도로 쪽이 아래" : "위쪽이 북"}`} · 출입구·자리는 개략</p>
                     </div>
                   )}
                 </div>
@@ -1017,12 +1048,12 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
                         <dt><kbd>Home</kbd> <kbd>R</kbd></dt><dd>처음 시점(평면 2D 에서는 맞춤)</dd>
                         <dt><kbd>F</kbd> <kbd>S</kbd></dt><dd>전체 화면 · 이미지 저장</dd>
                         <dt><kbd>U</kbd></dt><dd>㎡ · 평 바꾸기</dd>
-                        <dt><kbd>N</kbd> <kbd>T</kbd> <kbd>L</kbd></dt><dd>주변 건물 · 가로수 · 층 라벨</dd>
+                        <dt><kbd>N</kbd> <kbd>T</kbd> <kbd>L</kbd></dt><dd>주변 건물 · {notes.trees} · 층 라벨</dd>
                         <dt><kbd>?</kbd></dt><dd>이 안내</dd>
                         <dt><kbd>Esc</kbd></dt><dd>안내 · 전체 화면 닫기 → 창 닫기</dd>
                       </dl>
                       <p className="twin3d-note">층을 더블클릭하면 그 층으로 가까이 갑니다. 층 위에 마우스를 올리면 요약이 보입니다.</p>
-                      <p className="twin3d-note">화살표 키는 3D 화면을 한 번 누른 뒤 씁니다. 글자 키는 입력칸 밖이면 어디서나 됩니다. 확대는 고른 층이 화면에 다 보이는 곳까지만 됩니다.</p>
+                      <p className="twin3d-note">화살표 키는 3D 화면을 한 번 누른 뒤 씁니다. 글자 키는 입력칸 밖이면 어디서나 됩니다.{notes.zoom}</p>
                     </div>
                   </div>
                 </div>
@@ -1055,7 +1086,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
                     <span key={it.text} title={it.title}><i className={it.cls} data-vac={it.vac} style={{ "--k": it.color } as React.CSSProperties} />{it.text}</span>
                   ))}
                   <em>{legendNote}</em>
-                  {!flat && legendKind !== "plan" && (twin.roads?.length ?? 0) > 0 && <em className="twin3d-osm">{OSM_NOTE}</em>}
+                  {!flat && legendKind !== "plan" && (city || (twin.roads?.length ?? 0) > 0) && <em className="twin3d-osm">{notes.osm}</em>}
                   {!flat && legendKind !== "plan" && shadowNote && <em className="twin3d-sun">{shadowNote}</em>}
                 </div>
               </div>

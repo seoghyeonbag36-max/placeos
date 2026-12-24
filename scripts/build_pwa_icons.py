@@ -1,4 +1,4 @@
-"""PWA 홈 화면 아이콘 생성 — 레일 로고(App.css .rail-logo-mark)와 같은 숲색·같은 글자 "P".
+"""PWA 홈 화면 아이콘 생성 — 숲색 바탕에 흰 글자 "P"(2026-12-24 까지 왼쪽 메뉴에 있던 로고의 모양).
 
 앱스토어 출시 대신 웹앱(PWA)으로 먼저 간다(docs/decision-lightweight-first-2026-10-05.md §4).
 홈 화면에 추가하려면 PNG 아이콘이 필요한데(안드로이드 192·512, iOS 180), 손으로 그리면 브랜드가
@@ -18,11 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 FONT = ROOT / "apps" / "frontend" / "public" / "fonts" / "Pretendard-Bold.subset.woff2"
 OUT = ROOT / "apps" / "frontend" / "public" / "icons"
 
-FOREST = "#1D3B31"  # tokens.css --action (레일 로고 바탕)
-WHITE = "#FFFFFF"  # tokens.css --surface (레일 로고 글자)
+FOREST = "#1D3B31"  # tokens.css --action (로고 바탕)
+WHITE = "#FFFFFF"  # tokens.css --surface (로고 글자)
 
 # (파일, 한 변 px, 모서리 반경 비율, 글자 크기 비율)
-#  any      — 레일 로고처럼 둥근 사각형, 바깥은 투명(안드로이드가 그대로 쓴다)
+#  any      — 로고처럼 둥근 사각형, 바깥은 투명(안드로이드가 그대로 쓴다)
 #  maskable — 바탕을 꽉 채운다. OS 가 원·물방울로 잘라도 글자가 안전 영역(지름 80%) 안에 남게 작게
 #  apple    — iOS 는 투명을 검게 칠하고 모서리를 스스로 깎으므로 꽉 채운다
 ICONS = [

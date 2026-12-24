@@ -12,7 +12,12 @@
   border-radius: var(--radius-md, 12px);
   color: var(--ink);
 }
+/* 상권 순위(2026-12-24) — 목록이 곧 본문이라 겉 상자를 두지 않는다 */
+.fitcard.is-list { padding: 0; background: none; border: 0; gap: 10px; }
+.is-list .fit-note { font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
+.is-list .fit-note + .fit-note { margin-top: -4px; }
 .fitcard-empty { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; font-size: 13px; }
+.is-sheet .fitcard-empty:has(> span) { flex-wrap: nowrap; padding: 10px 12px; border-color: transparent; line-height: 1.45; }
 .fitcard-empty button, .fit-table button, .fit-link {
   border: 1px solid var(--track-platform); background: var(--surface); color: var(--track-platform);
   border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: var(--fw-semibold, 600);

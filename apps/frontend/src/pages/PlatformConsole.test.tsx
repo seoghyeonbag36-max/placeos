@@ -6,6 +6,7 @@ import type { BusinessProfile } from "@/lib/businessProfile";
 import { district } from "@/test/fixtures";
 import { installFetchStub } from "@/test/fetchStub";
 import { goToStep } from "@/test/planSteps";
+import { MapHostCtx, type MapHostValue } from "@/components/mapHostContext";
 
 // 테스트 전용 합성 응답이다. TODO: 실제 연동은 getPlatformProfile의 /platform 응답을 사용한다.
 const SOURCE = "테스트 fixture · Gold 공실 + GNN 노드 · 출처 원문";
@@ -100,6 +101,23 @@ describe("PlatformConsole — 선택한 상권 집중", () => {
     const region = screen.getByRole("region", { name: "선택한 상권 유형" });
     expect(within(region).getByText("이 상권의 유형 라벨이 없습니다.")).toBeTruthy();
     expect(within(region).queryByText(/T3/)).toBeNull();
+  });
+});
+
+describe("PlatformConsole — 지도 카메라", () => {
+  afterEach(() => { delete (window as unknown as { naver?: unknown }).naver; });
+  it("실측 범위를 받지 못해도 지도는 고른 상권으로 간다 — 종전에는 처음 자리에 남았다(2026-12-24)", async () => {
+    class LatLng { constructor(readonly at: number, readonly to: number) {} }
+    (window as unknown as { naver: unknown }).naver = { maps: { LatLng, Event: { addListener: () => ({}), removeListener: () => {} } } };
+    const setCenter = vi.fn();
+    const host = { map: { setCenter }, ready: true, error: null } as unknown as MapHostValue;
+    installFetchStub([
+      { match: /\/commercial-districts$/, body: [district("garosugil"), district("yeonnam", { center: [37.56, 126.92] })] },
+      { match: /\/platform$/, body: profile("yeonnam", []) },
+    ]);
+    render(<MapHostCtx.Provider value={host}><PlatformConsole districtId="yeonnam" /></MapHostCtx.Provider>);
+    await waitFor(() => expect(setCenter).toHaveBeenCalledTimes(1));
+    expect(setCenter.mock.calls[0][0]).toMatchObject({ at: 37.56, to: 126.92 });
   });
 });
 

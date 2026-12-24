@@ -65,6 +65,9 @@ _SHIPPED = [
     # 섹션을 통째로 안 그린다(= "이 거점엔 층 매물이 없다"처럼 멀쩡해 보인다).
     "garosugil/vacant_floor_units.json",
     "garosugil/page_building_master.geojson",
+    # 2026-12-24 추가 — services/scene_geo 가 그대로 내보내는 상권 그림 자료(지도 · 3D 트윈).
+    # 빠지면 지도는 네이버 바탕만, 3D 는 옛 화면으로 조용히 물러난다.
+    "garosugil/scene_geo.json.gz",
     "garosugil/calibration.json",
     "garosugil/program_content_context.csv",
 ]

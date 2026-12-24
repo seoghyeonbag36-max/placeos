@@ -39,6 +39,7 @@
 붙여 두면 1200px 폭 · 높이 920~965px 에서 붙어 있는 동안 그림 아래 끝이 화면 밖으로 잘린다. 예시 희망서(03 입점 희망서)는 그대로 붙는다(754px · 왼쪽 글 896px).
 
 ### 다시 뽑는 법
+⚠ 2026-12-24 부터는 5절로 뽑는다(3D 엔진이 바뀌었다). 아래는 종전 장면(`TwinScene`)으로 뽑던 기록이다.
 그림을 만든 장치는 저장소에 넣지 않았다(빌드 · 린트 밖의 임시 파일). 3D 트윈 그리기(층 색 · 라벨 · 외벽)가 바뀌어도 이 그림은 **저절로 바뀌지 않는다** — 바뀌면 아래로 다시 뽑는다.
 1. 아래 두 파일을 `apps/frontend/twin-capture/` 에 두고 Vite 개발 서버로 연다(`@/` 별칭 때문에 Vite 안에서 열어야 한다).
 2. 넓은 그림: `/twin-capture/index.html?mode=exterior&sel=4` → 2.5초쯤 뒤 `window.__twin.zoomOut()` → `await window.__capture(0.82)`
@@ -197,6 +198,155 @@ document.fonts.ready.then(() => setTimeout(() => { w.__ready = true; }, 1500));
 - ⚠ **브라우저 창을 1280×900 으로 연다.** 창이 좁으면(700px) 3D 화면의 휴대폰 CSS 가 걸려 휴대폰 그림이 800×600 이 아니라 800×840 으로 나온다.
 - 같은 날 색을 다듬으며 한 번 더 뽑았다 — 공실의심 견본의 점선이 먹색에서 올리브(`#66763A`)로, 고른 층 윤곽이 숲색으로 바뀌었다. 층 색 셋은 그대로다.
   3D 창이 웜 그레이를 받게 되어 `main.ts` 의 `tokens.css` 다음 줄에 `import "@/styles/refTheme.css";` 를 더해야 라벨 글자색이 앱과 같다.
+
+## 5. 새 3D 엔진으로 다시 뽑았다 (2026-12-24)
+「3D 트윈으로 보기」 창이 새 엔진(`components/twin/SceneTwin.ts` · `components/scene/*`)으로 바뀌어(→ docs/decision-panel-tabs-stage-2026-12-24.md) 그림 두 장을 새로 뽑았다. **1절의 만드는 법은 종전 장면(`TwinScene`)용이다 — 이제 아래로 뽑는다.**
+
+- 새 엔진은 건물 하나가 아니라 상권 그림 자료 한 장(`scene_geo.json.gz` 와 같은 모양)이 있어야 그린다. 그래서 **지어낸 거리 한 칸**(길 다섯 · 건물 130채쯤)을 만들어 앱과 같은 파이프라인(`data/pipelines/build_scene_geo.build`)에 넣었다. 실제 건물 · 길은 하나도 없다. 이름은 「예시로 · 시범길 · 보기길 · 본보기길 · 견본길」이다.
+- 예시 건물은 그대로 「예시빌딩」 5층 · 5F 영업 확인 · **4F 공실확정** · **3F 공실의심** · 2F · 1F 영업 확인 · 4층을 골라 둠. 자리만 네거리 모퉁이로 옮겨 두 앞면이 다 보이게 했다(바닥 14×18m · 모퉁이를 3m 깎음).
+- 넓은 그림은 틀 600×450(1200×900), 휴대폰 그림은 틀 512×384 에서 「+」로 한 번 다가선 것(800×600 으로 줄임)이다. 400×300 틀에서는 층 이름표가 서로 밀어내 3F 가 빠졌다.
+- 파일 이름은 그대로다(내용이 달라 새 주소로 나간다). 크기는 118KB · 57KB — 그림이 촘촘해져 72KB · 48KB 에서 늘었다. 화면 가까이 와야 한 장만 받는 것은 같다.
+- 그림 아래 글의 표현용 목록을 새 장면에 맞췄다: 창 · 외벽 · 간판 · 옥상 설비 · 나무 · 차 · 사람.
+
+### 다시 뽑는 법 (새 엔진)
+1. 아래 세 파일을 저장소 밖 빈 폴더에 두고 저장소 루트에서 `python <폴더>/make.py` — `scene.json` · `hero.json` 이 생긴다(`data/requirements.txt` 만 있으면 된다).
+2. 그 폴더를 `root` 로, `@` → `apps/frontend/src` · `three` → `apps/frontend/node_modules/three` 별칭과 `publicDir: apps/frontend/public`(글꼴)을 준 Vite 개발 서버로 연다.
+3. 창 1280×900 · 화소 배율 2 로 열고 `window.ok` 를 기다린다. 넓은 그림 `?w=600&h=450&sel=4` · 휴대폰 그림 `?w=512&h=384&sel=4` 뒤 `window.h.handleKey("+")`.
+4. 3초쯤 뒤 `window.save()` 가 주는 PNG 에서 아래 범례 띠를 잘라내고(위 900 · 768px 만) WebP 품질 76 으로 저장한다.
+
+<details>
+<summary>make.py · main.ts · index.html (2026-12-24 에 쓴 그대로)</summary>
+
+```python
+"""랜딩 예시 그림용 상권 그림 자료 — 전부 지어낸 거리다(실제 건물 · 길 아님). 앱과 같은 파이프라인으로 면을 만든다."""
+import json, math, random, sys
+from pathlib import Path
+sys.path.insert(0, ".")          # 저장소 루트에서 돌린다
+import shapely
+from shapely.geometry import LineString, Point, Polygon, box
+from data.pipelines import build_scene_geo as sg
+
+HERE = Path(__file__).parent
+LAT, LNG, M = 37.5446, 127.0557, 111_320.0
+K = math.cos(math.radians(LAT))
+# 동서를 뒤집어 쓴다 — 예시 건물의 두 앞면(남 · 서)이 모두 길을 보게
+ll = lambda x, y: (round(LNG - x / (M * K), 7), round(LAT + y / M, 7))
+geo = lambda g: shapely.transform(g, lambda a: __import__("numpy").array([ll(*p) for p in a]))
+rnd = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 7)
+
+HERO = [(-7, -9), (4.2, -9), (7, -6.2), (7, 9), (-7, 9)]
+OPEN = box(16.6, -47, 37, -27.6)              # 네거리 건너 모퉁이 — 작은 쉼터로 비워 앞이 트이게
+shops = [("example", HERO, 5)]
+around = []
+
+def fill(x0, y0, x1, y1, side):
+    """네모 블록을 길 쪽(side = s/n/e/w)으로 앞면이 선 건물들로 채운다"""
+    along = side in "sn"
+    a, end = (x0, x1) if along else (y0, y1)
+    while a < end - 7:
+        w = rnd.uniform(9, 15.5)
+        if end - a - w < 7: w = end - a
+        d = min(rnd.uniform(11, 17), (y1 - y0) if along else (x1 - x0))
+        gap = rnd.choice([0, .7, .9, 1.4])
+        p, q = a, a + w - gap
+        if side == "s": r = (p, y0, q, y0 + d)
+        elif side == "n": r = (p, y1 - d, q, y1)
+        elif side == "w": r = (x0, p, x0 + d, q)
+        else: r = (x1 - d, p, x1, q)
+        r = [round(v, 1) for v in r]
+        hero = Polygon(HERO).buffer(1.2)
+        if not box(*r).intersects(hero) and not box(*r).intersects(OPEN):
+            ring = list(box(*r).exterior.coords)[:4]
+            f = rnd.choices([2, 3, 4, 5, 6, 8], [2, 4, 5, 4, 2, 1])[0]
+            if rnd.random() < .82: shops.append((f"e{len(shops)}", ring, f))
+            else: around.append((ring, f))
+        a += w
+
+Y0, X1 = -9, 7                               # 건물 앞선: 남쪽 큰길 쪽 · 동쪽 샛길 쪽
+# 가운데 블록(예시 건물은 남동 모퉁이)
+fill(-62, Y0, -21, 14, "s"); shops.append((f"e{len(shops)}", [(-20.6, -9), (-8, -9), (-8, 6), (-20.6, 6)], 4)); fill(-62, 16, 7, 32, "n")
+# 서쪽 · 동쪽 · 남쪽 · 북쪽 블록
+fill(-150, Y0, -71, 14, "s"); fill(-150, 16, -71, 32, "n")
+fill(16.5, Y0, 78, 9, "s"); fill(16.5, 12, 78, 32, "n")
+fill(88, Y0, 150, 14, "s"); fill(88, 16, 150, 32, "n")
+fill(-150, -48, -71, -27.5, "n"); fill(-62, -48, 7, -27.5, "n"); fill(16.5, -48, 78, -27.5, "n"); fill(88, -48, 150, -27.5, "n")
+fill(-150, -70, 7, -50, "s"); fill(16.5, -70, 150, -50, "s")
+fill(-150, 41, -71, 62, "s"); fill(-62, 41, 7, 62, "s"); fill(16.5, 41, 50, 62, "s"); fill(88, 41, 150, 62, "s")
+fill(-150, 64, 150, 84, "n")
+
+road = lambda n, c, *p: {"class": c, "road_flags": [], "subtype": "road", "subclass": None, "access_restrictions": [],
+                         "names": {"common": [], "primary": n}, "geometry": shapely.to_wkb(geo(LineString(p)))}
+roads = [road("예시로", "tertiary", (-150, -18.2), (11.8, -18.2)), road("예시로", "tertiary", (11.8, -18.2), (150, -18.2)),
+         road("시범길", "residential", (11.8, -75), (11.8, -18.2)), road("시범길", "residential", (11.8, -18.2), (11.8, 36.5)), road("시범길", "residential", (11.8, 36.5), (11.8, 90)),
+         road("보기길", "residential", (-66.5, -75), (-66.5, -18.2)), road("보기길", "residential", (-66.5, -18.2), (-66.5, 36.5)), road("보기길", "residential", (-66.5, 36.5), (-66.5, 90)),
+         road("본보기길", "residential", (83, -75), (83, -18.2)), road("본보기길", "residential", (83, -18.2), (83, 36.5)), road("본보기길", "residential", (83, 36.5), (83, 90)),
+         road("견본길", "residential", (-150, 36.5), (-66.5, 36.5)), road("견본길", "residential", (-66.5, 36.5), (11.8, 36.5)), road("견본길", "residential", (11.8, 36.5), (83, 36.5)), road("견본길", "residential", (83, 36.5), (150, 36.5))]
+park = {"class": "park", "geometry": shapely.to_wkb(geo(shapely.union(box(53, 42, 78, 62), OPEN)))}
+trees = [{"class": "tree", "geometry": shapely.to_wkb(geo(Point(55 + rnd.random() * 21, 44 + rnd.random() * 16)))} for _ in range(14)] + [{"class": "tree", "geometry": shapely.to_wkb(geo(Point(x, y)))} for x, y in [(33, -31), (34, -39), (28, -44)]]
+
+class Fake:
+    def rows(self, name, _):
+        return {"roads": roads, "land_use": [park], "land": trees, "water": [],
+                "buildings": [{"class": None, "is_underground": False, "height": None, "num_floors": f, "geometry": shapely.to_wkb(geo(Polygon(r)))} for r, f in around]}[name]
+
+gold = HERE / "gold"; (gold / "example").mkdir(parents=True, exist_ok=True)
+feat = lambda i, r, f: {"type": "Feature", "properties": {"id": i, "floors": f}, "geometry": {"type": "Polygon", "coordinates": [[list(ll(*p)) for p in [*r, r[0]]]]}}
+(gold / "example" / "page_building_master.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [feat(*s) for s in shops]}))
+outer = [[ll(x, y)[1], ll(x, y)[0]] for x, y in [(-120, -60), (120, -60), (120, 70), (-120, 70)]]
+(gold / "platform_hub_outlines.json").write_text(json.dumps({"hubs": {"example": {"pieces": [{"outer": outer}]}}}))
+doc = sg.build("example", Fake(), gold, "2026-12-24")
+(HERE / "scene.json").write_text(json.dumps(doc, ensure_ascii=False))
+hero = [list(ll(x, y))[::-1] for x, y in [*HERO, HERO[0]]]
+(HERE / "hero.json").write_text(json.dumps({"ring": hero, "lat": LAT, "lng": LNG, "main": [list(ll(-140, -18.2))[::-1], list(ll(140, -18.2))[::-1]]}))
+print("상가", len(doc["B"]), "주변", len(doc["X"]), "길", len(doc["rd"]), "횡단보도", len(doc["cx"]), "나무", len(doc["tree"]))
+```
+
+```ts
+// 임시 캡처 장치(커밋 안 함) — 랜딩 「빈 자리 확인」 그림을 앱의 3D 트윈(SceneTwin · 새 엔진)으로 그린다. 건물 · 거리 · 층 상태는 모두 지어낸 예시다.
+import "@/styles/tokens.css";
+import "@/styles/refTheme.css";
+import "@/components/twin/BuildingTwinDialog.css";
+import { createSceneTwin } from "@/components/twin/SceneTwin";
+import { sceneBuilding, sceneDistrict, type SceneFile } from "@/lib/sceneGeo";
+import type { BuildingTwin, TwinFloor, TwinFloorStatus } from "@/lib/api";
+import scene from "./scene.json";
+import hero from "./hero.json";
+
+const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
+const floor = (lv: number, status: TwinFloorStatus, rule: TwinFloor["rule_kind"], purps: string): TwinFloor => ({
+  lv, label: `${lv}F`, status, rule_kind: rule, area_m2: 230, area_source: "예시", purps, rent_est_manwon: null, rent_per_pyeong: null, unit_id: null, units: null });
+const road = (n: string, line: number[][]) => ({ n, c: "tertiary", w: 12, sw: 2.5, ow: 0, line });
+const twin = {
+  id: "example", name: "예시빌딩", road_addr: "성동구 예시로 00", lat: hero.lat, lng: hero.lng, ring: hero.ring,
+  floors_above: 5, floors_below: 0, floors_conflict: false, height_m: 16.5, height_source: "estimated",
+  approval_date: num("year", 0) ? `${num("year", 0)}-01-01` : null, built_at: null, vac_class: "confirmed", representative_industry: null, lot_buildings: 1, sources: [],
+  floors: [floor(5, "occupied", "occupied", "사무소"), floor(4, "vacant_confirmed", "vacant", "제2종 근린생활시설"), floor(3, "vacant_probable", "vacant", "제2종 근린생활시설"),
+    floor(2, "occupied", "occupied", "체육도장"), floor(1, "occupied", "occupied", "휴게음식점")],
+  neighbors: [], vacancy_stats: [], range: { min: null, max: null }, history: { source: "예시", lot_buildings: 1, items_total: 0, items: [], summary: null }, notes: [],
+  roads: [road("예시로", hero.main)], roads_source: { by: "예시", license: "", license_url: "", via: "", radius_m: 100 }, road_check: { name: "예시로", gap_m: 1, ok: true, found: true },
+} as unknown as BuildingTwin;
+const file = scene as unknown as SceneFile, building = sceneBuilding(file, twin)!, w = window as any;
+const W = num("w", 600), H = num("h", 450), frame = document.getElementById("frame")!;
+frame.style.width = `${W}px`; frame.style.height = `${H}px`;
+(async () => {
+  await document.fonts.ready;
+  const h = await createSceneTwin(document.getElementById("stage")!, { twin, building, district: sceneDistrict(file, [], "예시 상권") }, { onSelect: () => {} },
+    { quality: "high", cover: () => [num("top", 0), num("bottom", 0)] }, new AbortController().signal);
+  w.h = h;
+  h.setQuality("high");
+  h.selectFloor(num("sel", 4));
+  w.save = () => h.snapshot({ footer: [], legend: [] });
+  w.ok = true;
+})().catch((e) => { w.err = String(e?.stack ?? e); });
+```
+
+```html
+<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>예시 그림 뽑기</title>
+<style>html,body{margin:0;background:#fff}#frame{position:relative;overflow:hidden}#stage{position:absolute;inset:0}</style></head>
+<body><div id="frame" class="twin3d-box ref-theme"><div class="twin3d-view" style="position:absolute;inset:0"><div id="stage" class="twin3d-canvas"></div></div></div><script type="module" src="./main.ts"></script></body></html>
+```
+
+</details>
 
 ## 가드
 - `pages/Landing.test.tsx` 「빈 자리 확인의 건물 그림은 앱의 3D 트윈 그림이다 …」 — 그림의 대체 글에 「3D 디지털 트윈」 · 「예시」 · 범례의 이름 · 색 = `TWIN_STATUS` 의 셋(랜딩은 옮겨 적었으므로 여기서 맞춰 본다) · 「현장에서 확인한 것이 아닙니다」 · 2D 층 막대 없음.

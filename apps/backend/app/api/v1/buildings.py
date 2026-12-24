@@ -48,12 +48,18 @@ async def get_building_history(building_id: str) -> BuildingHistory:
 async def get_building_twin(
     building_id: str,
     district: str = Query(..., min_length=1, max_length=40),
+    live: bool = Query(True, description="false 면 Gold 만 읽는다 — 도로 타일 · 대장 실시간 · 상가정보를 부르지 않는다"),
 ) -> dict:
     """3D 트윈 입력 — 실측 외곽선 · 층별 상태(`/floor-vacancies` 와 같은 근거) · 주변 건물 · 기준별 공실률
-    · 주변 실제 도로(OSM · 폭은 추정). 도로를 못 받아도 트윈은 그대로 나간다(`roads_error`)."""
+    · 주변 실제 도로(OSM · 폭은 추정). 도로를 못 받아도 트윈은 그대로 나간다(`roads_error`).
+
+    `live=false`(2026-12-24)는 화면 오른쪽 무대가 쓴다 — 건물을 고를 때마다 부르는 자리라 바깥 API 를 부르지 않는다
+    (건축HUB · 도로 타일의 하루 한도와 1~8초 기다림). 트윈 창은 지금처럼 전부 받는다."""
     out = building_twin.twin(district, building_id)
     if out is None:
         raise HTTPException(status_code=404, detail=f"unknown building: {building_id}")
+    if not live:
+        return out
     # 도로 타일 · 대장 실시간 조회는 블로킹 네트워크 호출 — 스레드풀에서 동시에 부른다(느린 쪽만큼만 기다린다).
     pnu = building_floors.pnu_of(out.get("id") or building_id)
     roads, ledger, stores = await asyncio.gather(

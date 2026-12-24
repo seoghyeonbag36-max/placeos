@@ -127,7 +127,7 @@ describe("트랙 · 공실 색", () => {
   });
 
   it("연두 · mark · tint 는 면에만 쓴다 — 글자색으로 쓰면 흰 바탕에서 읽히지 않는다", () => {
-    const asText = /(?<![\w-])color:\s*var\(--(?:vacant(?!-line)|track-\w+-(?:mark|tint)|rail-(?:mark|tint))/;
+    const asText = /(?<![\w-])color:\s*var\(--(?:vacant(?!-line)|track-\w+-(?:mark|tint)|(?:dock|rail)-(?:mark|tint))/;
     expect(sheets.length).toBeGreaterThan(30);
     expect(sheets.filter(({ text }) => asText.test(text)).map(({ name }) => name)).toEqual([]);
   });
