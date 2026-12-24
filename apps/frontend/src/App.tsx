@@ -390,10 +390,11 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     ? { districtId, buildingId: pageWorkspace.selectedId, buildingName: "고른 건물", requestId: 0 } : handed;
   const stageName = (named.district?.id === districtId ? named.district.name : null)
     ?? picks?.find((p) => p.id === districtId)?.name ?? bizDistricts.find((d) => d.id === districtId)?.name;
+  const buildingNameOf = (id: string | null | undefined) => (id && named.building?.id === id ? named.building.name : undefined);
   const floorOf = (buildingId: string | null | undefined) => (floorPick && floorPick.buildingId === buildingId ? floorPick.lv : null);
   const tabNote: Record<View, string> = {
     platform: stageName ?? "상권 고르기",
-    map: !pageWorkspace.selectedId ? "건물 고르기" : named.building?.id === pageWorkspace.selectedId ? named.building.name : "고른 건물",
+    map: !pageWorkspace.selectedId ? "건물 고르기" : buildingNameOf(pageWorkspace.selectedId) ?? "고른 건물",
     proposal: blanks == null ? "희망서 쓰기" : blanks ? `${blanks}칸 남음` : "다 채웠어요",
     posting: "입점 계산",
   };
@@ -513,7 +514,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
         {/* 무대 — 지도 위에 3D 를 얹는다. 패널 · 레이어 단추보다 먼저 그려 그 아래에 깔린다 */}
         <Suspense fallback={null}>
           <StageView track={view === "map" ? "page" : "platform"} districtId={districtId} districtName={stageName}
-            buildingId={view === "map" ? pageWorkspace.selectedId : null} floor={floorOf(pageWorkspace.selectedId)}
+            buildingId={view === "map" ? pageWorkspace.selectedId : null} buildingName={buildingNameOf(pageWorkspace.selectedId)} floor={floorOf(pageWorkspace.selectedId)}
             prefer={view === "map" ? (pageWorkspace.selectedId ? "3d" : "map") : platformStep === "sites" ? "map" : "3d"}
             onPick={pickOnStage} onFloor={(lv) => { if (pageWorkspace.selectedId) setFloorPick({ buildingId: pageWorkspace.selectedId, lv }); }} onView={setStageShows} />
         </Suspense>
@@ -536,7 +537,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
       {view === "proposal" && (
         <div className="formstage">
           <Suspense fallback={null}>
-            <StageView track="proposal" districtId={districtId} districtName={stageName} buildingId={proposalPlace?.buildingId ?? null}
+            <StageView track="proposal" districtId={districtId} districtName={stageName} buildingId={proposalPlace?.buildingId ?? null} buildingName={buildingNameOf(proposalPlace?.buildingId)}
               floor={floorNumberOf(floorFromUnitId(proposalPlace?.unitId)) ?? floorOf(proposalPlace?.buildingId)} prefer="3d" onNamed={onNamed} />
           </Suspense>
         </div>

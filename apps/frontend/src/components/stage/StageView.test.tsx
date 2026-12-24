@@ -11,11 +11,11 @@ const m = vi.hoisted(() => ({ support: vi.fn(), scene: vi.fn(), vacant: vi.fn(),
 vi.mock("@/lib/sceneSupport", async (load) => ({ ...(await load<typeof import("@/lib/sceneSupport")>()), sceneSupport: m.support }));
 vi.mock("@/lib/sceneGeo", async (load) => ({ ...(await load<typeof import("@/lib/sceneGeo")>()), loadScene: m.scene, loadVacant: m.vacant, loadStageTwin: m.twin }));
 vi.mock("@/components/plan/usePlanMap", () => ({ usePlanMap: m.plan }));
-vi.mock("./StageScene", () => ({ default: ({ twin, floor, onFail }: { twin: BuildingTwin | null; floor: number | null; onFail: (why: "create" | "lost") => void }) => {
+vi.mock("./StageScene", () => ({ default: ({ twin, name, floor, onFail }: { twin: BuildingTwin | null; name?: string; floor: number | null; onFail: (why: "create" | "lost") => void }) => {
   m.fail = onFail;
-  return <p>3D 장면 {twin?.name ?? "상권"} {floor ?? "-"}</p>;
+  return <p>3D 장면 {name ?? twin?.name ?? "상권"} {floor ?? "-"}</p>;
 } }));
-vi.mock("@/components/plan/PlanStill", () => ({ PlanStill: ({ twin }: { twin: BuildingTwin | null }) => <p>희망서 지도 {twin?.name ?? "상권"}</p> }));
+vi.mock("@/components/plan/PlanStill", () => ({ PlanStill: ({ twin, name }: { twin: BuildingTwin | null; name?: string }) => <p>희망서 지도 {name ?? twin?.name ?? "상권"}</p> }));
 
 const twin = (id: string, name: string) => ({ id, name, floors: [], floors_above: 3, floors_below: 0, ring: [], lat: 37.52, lng: 127.02 }) as unknown as BuildingTwin;
 function open(props: Partial<StageViewProps> = {}, host: MapHostValue = { map: null, ready: true, error: null }) {
@@ -147,6 +147,19 @@ describe("그림 지도와 네이버 지도", () => {
     expect(localStorage.getItem("placeos.map.base")).toBe("naver");
     fireEvent.click(screen.getByRole("button", { name: "그림 지도" }));
     expect(laid()).toMatchObject({ id: "demo" });
+  });
+
+  it("이름표는 패널이 부르는 이름을 쓴다 — 목록은 지번, 3D 는 대장 이름이라 같은 건물이 둘로 보였다", async () => {
+    const onNamed = vi.fn(), r = open({ track: "proposal", buildingId: "b1", buildingName: "신사동 1-1", onNamed });
+    await screen.findByText("3D 장면 신사동 1-1 -");
+    expect(onNamed).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "지도" }));
+    expect(screen.getByText("희망서 지도 신사동 1-1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "3D" }));
+    // 다음 건물을 받는 동안에는 앞 건물이 서 있다 — 새 이름을 앞 건물에 붙이지 않는다
+    m.twin.mockReturnValue(new Promise(() => {}));
+    r.again({ track: "proposal", buildingId: "b2", buildingName: "신사동 2-2", onNamed });
+    expect(screen.getByText("3D 장면 신사동 1-1 -")).toBeTruthy();
   });
 
   it("희망서에서는 네이버 지도를 켜지 않고 그림 지도에 고른 건물을 짚는다. 이름을 알면 탭에 알린다", async () => {

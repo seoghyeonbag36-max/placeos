@@ -13,7 +13,7 @@ import { paintPlan, planModel } from "./planPaint";
 const CLOSE_UP = 2.1, MAX_K = 6;
 interface Camera { x: number; y: number; k: number }
 
-export function PlanStill({ file, twin, floor }: { file: SceneFile; twin: BuildingTwin | null; floor: number | null }) {
+export function PlanStill({ file, twin, name, floor }: { file: SceneFile; twin: BuildingTwin | null; name?: string; floor: number | null }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), tag = useRef<HTMLDivElement>(null);
   const cam = useRef<Camera | null>(null), raf = useRef(0);
   const at = useRef(new Map<number, { x: number; y: number }>());
@@ -118,11 +118,11 @@ export function PlanStill({ file, twin, floor }: { file: SceneFile; twin: Buildi
   };
   return (
     <div ref={box} className="plan-still" tabIndex={0} role="application"
-      aria-label={`${twin?.name ?? "고른 자리"} 둘레 지도. 끌거나 방향키로 옮기고 +, − 로 확대해요.`}
+      aria-label={`${name ?? twin?.name ?? "고른 자리"} 둘레 지도. 끌거나 방향키로 옮기고 +, − 로 확대해요.`}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onKeyDown={onKey}>
       <canvas ref={canvas} aria-hidden="true" />
       {place && twin && <div ref={tag} className={`sl-building${vacant ? " is-vacant" : ""}`}>
-        <b>{twin.name ?? "고른 건물"}</b>{level && <span>{floorText(level.lv, level.status)}</span>}
+        <b>{name ?? twin.name ?? "고른 건물"}</b>{level && <span>{floorText(level.lv, level.status)}</span>}
       </div>}
       <div className="stage-nav" role="group" aria-label="지도 확대">
         <button type="button" aria-label="확대" onClick={() => zoom(1.4)}>+</button>

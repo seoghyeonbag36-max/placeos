@@ -26,13 +26,15 @@ const phone = () => window.innerWidth <= 768;
 /** 휴대폰에서 위쪽 단추 두 줄 · 아래 막대가 가리는 폭(px) — stage.css 의 자리와 같다. 상권 모형은 기울어 있어 모서리가 단추 사이 빈 곳으로 들어간다 */
 const COVER = { top: 104, bottom: 68, city: { top: 84, bottom: 14 } };
 
-export default function StageScene({ track, file, units, districtName, twin, floor, onPick, onFloor, onFail }: {
+export default function StageScene({ track, file, units, districtName, twin, name, floor, onPick, onFloor, onFail }: {
   track: "platform" | "page" | "proposal";
   file: SceneFile;
   units: readonly FloorVacancyUnit[];
   districtName: string;
   /** 고른 건물. null 이면 상권 전체를 본다 */
   twin: BuildingTwin | null;
+  /** 이름표에 적을 이름. 없으면 건물 자료의 이름 */
+  name?: string;
   /** 고른 층. null 이면 처음 보여 줄 층(빈 층 먼저) */
   floor: number | null;
   onPick?: (buildingId: string) => void;
@@ -113,7 +115,7 @@ export default function StageScene({ track, file, units, districtName, twin, flo
     const engine = engineRef.current, layer = labelsRef.current;
     if (!engine || !layer) return;
     labels.current = !building ? roadLabels(engine, phone() ? 3 : 5) : [
-      { kind: "building", title: twin?.name ?? "고른 건물", sub: status ? floorText(level, status) : "", vacant },
+      { kind: "building", title: name ?? twin?.name ?? "고른 건물", sub: status ? floorText(level, status) : "", vacant },
       ...(twin?.floors ?? []).map((f): SceneLabel => ({
         kind: "floor", lv: f.lv, text: f.lv < 0 ? `B${-f.lv}` : `${f.lv}F`, vacant: f.status === "vacant_confirmed" || f.status === "vacant_probable", chosen: f.lv === level,
       })),
@@ -149,8 +151,8 @@ export default function StageScene({ track, file, units, districtName, twin, flo
   };
 
   // 엔진은 처음 한 번만 빌리고, 부를 때마다 지금 화면의 함수를 부른다
-  const now = useRef({ sync, follow, tip, onPick, onFloor, onFail, k: building?.k ?? -1 });
-  useLayoutEffect(() => { now.current = { sync, follow, tip, onPick, onFloor, onFail, k: building?.k ?? -1 }; });
+  const now = useRef({ sync, relabel, follow, tip, onPick, onFloor, onFail, k: building?.k ?? -1 });
+  useLayoutEffect(() => { now.current = { sync, relabel, follow, tip, onPick, onFloor, onFail, k: building?.k ?? -1 }; });
   useEffect(() => {
     const host = hostRef.current!;
     let seen = false;
@@ -172,6 +174,7 @@ export default function StageScene({ track, file, units, districtName, twin, flo
     return () => { window.clearTimeout(later.current); engineRef.current = null; release(); };
   }, [file]);
   useEffect(() => { now.current.sync(true); }, [district, building, level, mode, season, hour, plain, floor, vacant]);
+  useEffect(() => { now.current.relabel(); }, [name]);
   // 상권 이름은 목록이 온 뒤에야 안다 — 모형을 다시 짓지 않고 받침에 새긴 이름만 고친다
   const engraved = useRef<string | null>(null);
   useEffect(() => {

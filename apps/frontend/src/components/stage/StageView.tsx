@@ -22,6 +22,8 @@ export interface StageViewProps {
   districtName?: string;
   /** 고른 건물. null 이면 상권 전체 */
   buildingId: string | null;
+  /** 패널이 부르는 이름 — 목록과 3D 는 이름의 출처가 달라(지번 · 대장) 같은 건물이 두 이름으로 보인다. 아는 대로 패널에 맞춘다 */
+  buildingName?: string;
   /** 고른 층. null 이면 빈 층부터 보여 준다 */
   floor: number | null;
   /** 「지도 | 3D」를 누른 적이 없을 때의 보기 */
@@ -63,7 +65,7 @@ function useMapSettled(skip: boolean, ready: boolean, error: string | null): boo
 /** 지도를 캔버스에 그릴 수 있는가 — jsdom 과 아주 옛 브라우저에는 Path2D 가 없다 */
 const paints = () => typeof Path2D !== "undefined";
 
-export default function StageView({ track, districtId, districtName, buildingId, floor, prefer, onPick, onFloor, onNamed, onView }: StageViewProps) {
+export default function StageView({ track, districtId, districtName, buildingId, buildingName, floor, prefer, onPick, onFloor, onNamed, onView }: StageViewProps) {
   const [support] = useState(sceneSupport);
   const choice = useSyncExternalStore(watchStageView, savedStageView);
   const [base, setBase] = useState(savedMapBase);
@@ -85,13 +87,17 @@ export default function StageView({ track, districtId, districtName, buildingId,
   const plan = view === "map" && canPaint && file ? file : null;
   usePlanMap(!form && base === "plan" ? plan : null);
 
-  const nameFound = form ? twin?.name : null;
+  const nameFound = form && !buildingName ? twin?.name : null;
   useEffect(() => { if (nameFound && buildingId) onNamed?.("building", buildingId, nameFound); }, [nameFound, buildingId, onNamed]);
 
   // 건물 자료를 받는 동안에는 앞 장면(상권 · 앞 건물)을 그대로 둔다 — 빈 화면을 끼우지 않는다
   const [shown, setShown] = useState<BuildingTwin | null>(null);
   const next = twin === undefined ? shown : twin;
   if (next !== shown) setShown(next);
+  const here = next?.id === buildingId, lv = here ? floor : null;
+  const [lastName, setLastName] = useState<string>();
+  const called = here ? buildingName : lastName;
+  if (called !== lastName) setLastName(called);
 
   const note = failed === "lost" ? "3D 화면이 멈춰 지도로 바꿨어요. 「3D」를 누르면 다시 켜요."
     : wants && missing ? "이 건물은 3D 자료가 없어 지도로 보여 드려요."
@@ -105,10 +111,10 @@ export default function StageView({ track, districtId, districtName, buildingId,
         </div>
       )}
       {view === "3d" && (file && units !== undefined && settled
-        ? <StageScene key={districtId} track={track} file={file} units={units ?? NO_UNITS} districtName={districtName ?? ""} twin={next} floor={next?.id === buildingId ? floor : null}
+        ? <StageScene key={districtId} track={track} file={file} units={units ?? NO_UNITS} districtName={districtName ?? ""} twin={next} name={called} floor={lv}
           onPick={onPick} onFloor={onFloor} onFail={setFailed} />
         : <p className="stage-wait" role="status">3D 모형을 받고 있어요</p>)}
-      {plan && form && <PlanStill file={plan} twin={next} floor={next?.id === buildingId ? floor : null} />}
+      {plan && form && <PlanStill file={plan} twin={next} name={called} floor={lv} />}
       {/* 네이버 지도를 못 띄웠으면 풀이할 그림도 없다 — 안내(MapHost)만 남긴다 */}
       {!form && view === "map" && canPaint && file !== null && !error && <PlanTools base={base} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
       {note && <p className="stage-note" role="status">{note}</p>}
