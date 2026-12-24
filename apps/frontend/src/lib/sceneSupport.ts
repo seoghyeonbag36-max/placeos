@@ -34,7 +34,7 @@ export function sceneSupport(): SceneSupport {
 }
 
 function probe(): SceneSupport {
-  let gl: WebGL2RenderingContext | null = null;
+  let gl: WebGL2RenderingContext | null;
   try { gl = document.createElement("canvas").getContext("webgl2"); } catch { gl = null; }
   if (!gl) return "none";
   try {
