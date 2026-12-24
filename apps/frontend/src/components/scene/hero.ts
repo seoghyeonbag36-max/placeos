@@ -2,7 +2,7 @@
 import { THREE, mat, Geo, VD, VD_F, VV, rng, sarea } from "./core";
 import { WALLS, styleOf } from "./city";
 import { offsetRing, planLayout, pointInRing, type Point } from "@/lib/twinGeometry";
-import { UNKNOWN_FLOOR, type SceneBuilding, type SceneFloor } from "@/lib/sceneGeo";
+import { UNKNOWN_FLOOR, WALL_CUT, type SceneBuilding, type SceneFloor } from "@/lib/sceneGeo";
 const HU: Record<string, { value: any }> = {
   uEd: { value: Array.from({ length: 40 }, () => new THREE.Vector4()) },
   uEw: { value: new Float32Array(40) },
@@ -10,7 +10,7 @@ const HU: Record<string, { value: any }> = {
   uCut: { value: 1e6 },
   uTint: { value: 1 },
 };
-export const CUT = 1.4;
+export const CUT = WALL_CUT;
 const PC = CUT + 0.003;
 /** 멀리서는 빈 층 안쪽을 라임으로 밝히고, 가까이 서면 보통 불빛으로 돌린다 */
 export const setTint = (v: number) => {
@@ -115,6 +115,8 @@ export interface Hero {
   shop: number[];
   edges: any[];
   radius: number;
+  /** 건물 바닥 넓이(㎡) */
+  area: number;
   dispose(): void;
   apart(k: number, step: number): void;
   tris: number;
@@ -1003,6 +1005,7 @@ export function buildHero(city: any, t: SceneBuilding, mats: { body: any; glass:
     shop: [fr.mid[0] + fr.dir[0] * 1.5, fr.mid[1] + fr.dir[1] * 1.5],
     edges: ed,
     radius: Math.hypot(bb[2] - bb[0], bb[3] - bb[1]) / 2,
+    area,
     tris,
     /** 층 벌리기: k = 0 이면 원래 높이, 1 이면 맨 아래층(지하 포함)부터 q m 간격 */
     apart(k, q) {

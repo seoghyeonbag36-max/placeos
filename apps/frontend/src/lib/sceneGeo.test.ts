@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
 import { sceneFixture } from "@/test/sceneFixture";
-import { dec, firstFloor, ringM2, roadOfAddress, sceneBuilding, sceneDistrict, sceneIndex, toLatLng, toLocal, vacantBuildings } from "./sceneGeo";
+import { dec, firstFloor, ringM2, roadOfAddress, sceneBuilding, sceneDistrict, sceneIndex, splitStep, toLatLng, toLocal, vacantBuildings, WALL_CUT } from "./sceneGeo";
 
 const unit = (building_id: string, floor: number, certainty: "confirmed" | "probable", bld_floors = 3) =>
   ({ building_id, floor, certainty, bld_floors, area_m2: 80, purps: "소매점" }) as unknown as FloorVacancyUnit;
@@ -52,6 +52,20 @@ describe("서버 트윈 → 3D 건물", () => {
     expect(roadOfAddress("서울특별시 중구 퇴계로 지하 12")).toBe("퇴계로");
     expect(roadOfAddress("서울 강남구 신사동 535-14")).toBeNull();
     expect(roadOfAddress(null)).toBeNull();
+  });
+});
+
+describe("층을 띄우는 높이", () => {
+  it("넓은 건물일수록 더 띄운다 — 자른 벽 위로 아래층 바닥이 보이게", () => {
+    const [small, wide, mall] = [splitStep(105, 6), splitStep(404, 6), splitStep(5000, 6)];
+    expect(small).toBeGreaterThan(3.2);
+    expect(wide).toBeGreaterThan(small + 1);
+    expect(mall).toBe(9);
+  });
+  it("층이 많으면 한 화면에 들게 줄이되, 벽보다 낮아지지 않는다", () => {
+    expect(splitStep(370, 15) * 15).toBeLessThanOrEqual(70);
+    expect(splitStep(370, 15)).toBeGreaterThan(4);
+    for (const n of [20, 40, 80]) expect(splitStep(370, n)).toBeGreaterThanOrEqual(WALL_CUT + 1.2);
   });
 });
 

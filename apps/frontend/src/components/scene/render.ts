@@ -389,7 +389,7 @@ void main(){vec4 r=texture2D(tR,vUv),a=texture2D(tA,vUv),c=mix(r,a,mixA);vec4 w=
     }
     dif.intensity = 0;
     U.uAmb.value = st.dk;
-    cam.updateProjectionMatrix();   // 무대가 옮겨 둔 중심(engine.inset)은 그대로 둔다 — 지우면 이름표만 어긋난다
+    cam.updateProjectionMatrix();   // 무대가 옮겨 둔 중심(engine.inset)은 그대로 둔다 — 지우면 모형이 남은 자리 가운데에서 벗어난다
     cam.updateMatrixWorld();
     draw(rt);
     R.shadowMap.needsUpdate = false;

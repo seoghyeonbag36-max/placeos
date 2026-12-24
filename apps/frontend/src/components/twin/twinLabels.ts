@@ -5,6 +5,7 @@
  * 넓이는 대장, 전용은 전유부 합(실측) 또는 추정(「약」), 칸의 자리는 개략이다(`planLayout`).
  */
 import type { TwinFloor } from "@/lib/api";
+import { settleRows } from "@/lib/labelRows";
 import { areaSummary, isVacantStatus, nudgeTags, planLayout, ringArea, TWIN_STATUS, unitKey, type PlanPiece, type Point, type ScreenRect } from "@/lib/twinGeometry";
 import { vacBackground, VAC_LOOK, type VacKey } from "@/lib/vacancyLook";
 
@@ -66,15 +67,18 @@ export interface FloorTagAt { tag: FloorTag; lv: number; right: number; left: nu
 
 /**
  * 층 라벨을 건물 오른쪽에 놓는다 — 건물을 덮지 않고, 중요한 라벨부터 자리를 잡는다. 자리가 없으면 숨긴다.
+ * 위에서 내려다보면 한 층이 라벨보다 낮다 — 위아래로 조금씩 벌려 다 보이고, 그래도 좁으면 고른 층 · 빈 층부터 남긴다.
  * 화면 도구에 걸리면 그 도구 왼쪽으로, 고른 층은 건물 왼쪽으로라도 단다. 잡은 자리(도구 포함)를 돌려준다.
  */
 export function settleFloorTags(list: readonly FloorTagAt[], tools: readonly ScreenBox[], W: number, H: number): ScreenBox[] {
   const placed = [...tools];
   const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-  for (const c of [...list].sort((p, q) => q.rank - p.rank || q.lv - p.lv)) {
+  for (const { tag } of list) if (!tag.w) { tag.el.hidden = false; tag.w = tag.el.offsetWidth; tag.h = tag.el.offsetHeight; }
+  const rows = settleRows(list, Math.max(0, ...list.map((c) => c.tag.h)) + 3);
+  for (const { c, row } of list.map((c, i) => ({ c, row: rows[i] })).sort((p, q) => q.c.rank - p.c.rank || q.c.lv - p.c.lv)) {
     const { tag } = c, t = tag.el;
-    if (!tag.w) { t.hidden = false; tag.w = t.offsetWidth; tag.h = t.offsetHeight; }
-    const { w, h } = tag, y = clamp(c.y - h / 2, 4, Math.max(4, H - h - 4));
+    if (row === null) { t.hidden = true; continue; }
+    const { w, h } = tag, y = clamp(row - h / 2, 4, Math.max(4, H - h - 4));
     const fit = (x: number) => clamp(x, 4, Math.max(4, W - w - 4));
     const hitAt = (x: number) => placed.find((p) => x < p.r + 3 && x + w + 3 > p.l && y < p.b + 2 && y + h + 2 > p.t);
     let x = fit(c.right), hit = hitAt(x);

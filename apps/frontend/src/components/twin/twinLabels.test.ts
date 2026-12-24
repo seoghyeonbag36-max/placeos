@@ -32,10 +32,31 @@ describe("층 라벨의 자리", () => {
     const el = document.createElement("div");
     return { tag: { el, w: 60, h: 20 }, lv, right: 300, left: 100, y, rank };
   };
-  it("겹치면 고른 층 · 빈 층부터 남긴다", () => {
-    const list = [tag(5, 1, 100), tag(4, 3, 108), tag(3, 2, 200)];
+  const top = (c: FloorTagAt) => Number(/, (-?[\d.]+)px/.exec(c.tag.el.style.transform)?.[1]);
+  /** 위층부터 `step` px 씩 내려가는 층들 — 고른 층은 3, 빈 층은 2 */
+  const stack = (n: number, step: number, rank: Record<number, number>) =>
+    Array.from({ length: n }, (_, i) => tag(n - i, rank[n - i] ?? 1, 100 + i * step));
+  it("위에서 내려다봐 한 층이 라벨보다 낮으면 위아래로 벌려 모든 층을 보인다", () => {
+    const list = stack(5, 18, { 5: 3, 2: 2, 1: 2 });
     settleFloorTags(list, [], 500, 400);
-    expect(list.map((t) => t.tag.el.hidden)).toEqual([true, false, false]);
+    expect(list.map((t) => t.tag.el.hidden)).toEqual([false, false, false, false, false]);
+    const ys = list.map(top);
+    ys.slice(1).forEach((y, i) => expect(y - ys[i]).toBeGreaterThanOrEqual(22));          // 겹치지 않고 층 순서도 그대로
+    list.forEach((t, i) => expect(Math.abs(ys[i] + 10 - t.y)).toBeLessThanOrEqual(23));   // 제 층에서 한 줄 넘게 벗어나지 않는다
+  });
+  it("벌려도 좁으면 고른 층 · 빈 층부터 남긴다", () => {
+    const list = stack(12, 6, { 9: 3, 8: 2, 1: 2 });
+    settleFloorTags(list, [], 500, 400);
+    const seen = list.filter((t) => !t.tag.el.hidden).map((t) => t.lv);
+    expect(seen).toEqual(expect.arrayContaining([9, 8, 1]));
+    expect(seen.length).toBeLessThan(12);
+    const ys = list.filter((t) => !t.tag.el.hidden).map(top);
+    ys.slice(1).forEach((y, i) => expect(y - ys[i]).toBeGreaterThanOrEqual(22));
+  });
+  it("층 사이가 넉넉하면 제 층 높이에 그대로 둔다", () => {
+    const list = stack(4, 40, { 2: 3 });
+    settleFloorTags(list, [], 500, 400);
+    expect(list.map(top)).toEqual([90, 130, 170, 210]);
   });
   it("고른 층은 오른쪽이 막히면 건물 왼쪽에라도 단다", () => {
     const [chosen, other] = [tag(4, 3, 100), tag(3, 1, 100)], wall = { l: 0, t: 90, r: 500, b: 110, ctl: false };

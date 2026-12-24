@@ -5,7 +5,7 @@ import { buildHero, floorFrame, heroMat, glassMat, heroDepth, setCutY, setTint, 
 import { buildProps, type Props, LEAF, Glow, glowMat } from "./props";
 import { THREE, U } from "./core";
 import { pointInRing } from "@/lib/twinGeometry";
-import { SCENE_FONT, UNKNOWN_FLOOR, type SceneBuilding, type SceneDistrict } from "@/lib/sceneGeo";
+import { SCENE_FONT, splitStep, UNKNOWN_FLOOR, type SceneBuilding, type SceneDistrict } from "@/lib/sceneGeo";
 const V3 = THREE.Vector3,
   RAD = Math.PI / 180,
   cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)),
@@ -456,7 +456,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       B = city.box;
     return Math.min(dx > 0 ? (B[2] - c[0]) / dx : dx < 0 ? (B[0] - c[0]) / dx : 1e9, dy > 0 ? (B[3] - c[1]) / dy : dy < 0 ? (B[1] - c[1]) / dy : 1e9);
   };
-  const step = () => cl(3.2 - (hero ? hero.floors.length : 5) * 0.06, 2.1, 2.9);
+  const step = () => splitStep(hero?.area ?? 150, hero?.floors.length ?? 5);
   let apK = 0;
   const bodyIn = heroMat(false),
     glassIn = glassMat(false);

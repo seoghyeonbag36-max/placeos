@@ -58,4 +58,19 @@ describe("고른 건물", () => {
     expect(layer(engine({ mode: "apart", apart: 1 }), [floor])[0].style.visibility).toBe("");
     expect(layer(engine({ mode: "in" }), sizes)[0].style.width).toBe("20px");
   });
+  it("층이 글보다 촘촘하게 보이면 층 이름이 겹치지 않는다 — 고른 층과 빈 층은 남는다", () => {
+    const lvs = Array.from({ length: 14 }, (_, i) => 14 - i), base = engine().hero!;
+    const tall = { ...base, floors: lvs.map((lv) => ({ lv, h: 4, y0: 0, grp: { position: { y: lv * 6 } } })) };
+    const items = lvs.map((lv): SceneLabel => ({ kind: "floor", lv, text: `${lv}F`, vacant: lv === 6 || lv === 5, chosen: lv === 8 }));
+    const seen = layer(engine({ mode: "apart", apart: 1, hero: tall }), items).filter((n) => n.style.visibility !== "hidden");
+    expect(seen.map((n) => n.textContent)).toEqual(expect.arrayContaining(["8F", "6F", "5F"]));
+    const ys = seen.map((n) => Number(/,(-?[\d.]+)px/.exec(n.style.transform)![1]));
+    ys.slice(1).forEach((y, i) => expect(y - ys[i]).toBeGreaterThanOrEqual(20));
+  });
+  it("층을 벌렸는데 위가 좁으면 건물 이름표를 걷는다 — 위층을 덮는다", () => {
+    const apart = { mode: "apart", apart: 1 };
+    expect(layer(engine(apart), [place])[0].style.visibility).toBe("");
+    expect(layer(engine(apart), [place], 90)[0].style.visibility).toBe("");
+    expect(layer(engine(apart), [place], 120)[0].style.visibility).toBe("hidden");
+  });
 });

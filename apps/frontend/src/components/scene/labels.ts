@@ -4,6 +4,7 @@
  * 카메라가 움직이는 동안 매 프레임 자리만 옮긴다(`placeLabels`). React 상태로 두면 돌릴 때마다 화면을 다시 그리게 된다.
  * 무대(StageScene)와 「3D 트윈으로 보기」 창이 같이 쓴다. 글자는 textContent 로만 넣는다 — 건물 이름은 대장에서 온 남의 글이다.
  */
+import { settleRows } from "@/lib/labelRows";
 import type { Engine } from "./engine";
 
 type Point = readonly number[];
@@ -73,10 +74,13 @@ export function drawLabels(layer: HTMLElement, items: readonly SceneLabel[]): vo
   }));
 }
 
+/** 층 이름 한 줄(px) — 글 20px(stage.css `.sl-floor`)에 사이 2px */
+const FLOOR_ROW = 22;
+
 /** `top` 은 위쪽 단추가 가리는 폭 — 건물 이름표가 그 아래에 머문다 */
 export function placeLabels(engine: Engine, layer: HTMLElement, items: readonly SceneLabel[], top = 0): void {
   const nodes = layer.children as HTMLCollectionOf<HTMLElement>, { hero, mode, view } = engine;
-  const roads: { x: number; y: number }[] = [];
+  const roads: { x: number; y: number }[] = [], floors = floorSpots();
   items.forEach((it, i) => {
     const node = nodes[i];
     if (!node) return;
@@ -84,6 +88,22 @@ export function placeLabels(engine: Engine, layer: HTMLElement, items: readonly 
     node.style.visibility = move ? "" : "hidden";
     if (move) Object.assign(node.style, move);
   });
+
+  /** 층을 벌렸을 때 층 이름의 자리 — 화면에서 왼쪽 모서리 옆. 층이 글보다 낮게 보이면 위아래로 벌리고, 모자라면 고른 층 · 빈 층부터 적는다 */
+  function floorSpots(): Map<SceneLabel, { x: number; y: number }> {
+    if (!hero || view !== "bld" || mode !== "apart" || engine.apart <= 0.6) return new Map();
+    const seen = items.flatMap((it) => {
+      const floor = it.kind === "floor" ? hero.floors.find((f) => f.lv === it.lv) : null;
+      if (it.kind !== "floor" || !floor) return [];
+      // 뒤로 물러난 모서리보다 앞에 보이는 모서리를 먼저 친다(아래로 1px 이면 왼쪽으로 0.6px)
+      const y = floor.grp.position.y + Math.min(1.3, floor.h / 2);
+      let best = { x: Infinity, y: 0, ok: false };
+      for (const p of hero.ring) { const q = engine.project(p[0], p[1], y); if (q.x - q.y * 0.6 < best.x - best.y * 0.6) best = q; }
+      return best.ok ? [{ it, x: best.x, y: best.y, rank: it.chosen ? 3 : it.vacant ? 2 : 1 }] : [];
+    });
+    const rows = settleRows(seen, FLOOR_ROW);
+    return new Map(seen.flatMap(({ it, x }, i) => { const y = rows[i]; return y === null ? [] : [[it, { x, y }] as const]; }));
+  }
 
   function transformOf(it: SceneLabel): Partial<CSSStyleDeclaration> | null {
     if (it.kind === "road") {
@@ -103,16 +123,13 @@ export function placeLabels(engine: Engine, layer: HTMLElement, items: readonly 
     if (it.kind === "building") {
       if (mode === "eye" || mode === "in") return null;
       const p = engine.project(hero.mid[0], hero.mid[1], mode === "apart" ? hero.floors.length * engine.step() + 2.5 : hero.H + 2.6);
+      // 층을 벌리면 위가 좁은 화면(휴대폰)에서는 이름표가 위층을 덮는다 — 이름은 패널에 있으니 걷는다
+      if (mode === "apart" && top - p.y > 24) return null;
       return p.ok || p.y < 0 ? { transform: `translate(${p.x}px,${Math.max(p.y, top)}px) translate(-50%,-100%)` } : null;
     }
     if (it.kind === "floor") {
-      const floor = mode === "apart" && engine.apart > 0.6 ? hero.floors.find((f) => f.lv === it.lv) : null;
-      if (!floor) return null;
-      // 화면에서 왼쪽 모서리 옆에 적는다. 뒤로 물러난 모서리보다 앞에 보이는 모서리를 먼저 친다(아래로 1px 이면 왼쪽으로 0.6px)
-      const y = floor.grp.position.y + Math.min(1.3, floor.h / 2);
-      let best = { x: Infinity, y: 0, ok: false };
-      for (const p of hero.ring) { const q = engine.project(p[0], p[1], y); if (q.x - q.y * 0.6 < best.x - best.y * 0.6) best = q; }
-      return best.ok ? { transform: `translate(${best.x - 10}px,${best.y}px) translate(-100%,-50%)` } : null;
+      const p = floors.get(it);
+      return p ? { transform: `translate(${p.x - 10}px,${p.y}px) translate(-100%,-50%)` } : null;
     }
     const y = mode === "in" ? hero.floors.find((f) => f.lv === engine.lv)?.y0 : undefined;
     if (y === undefined) return null;

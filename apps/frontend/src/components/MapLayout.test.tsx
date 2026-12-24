@@ -3,7 +3,7 @@
  * 트랙 화면이 MapSlot 으로 꽂히는가. 화면 배치(그리드 폭)는 CSS 라 jsdom 이 못 본다 — 그건 실화면 검사 몫이다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import MapHost from "@/components/MapHost";
 import MapSlot from "@/components/MapSlot";
 import TrackMapFrame from "@/components/TrackMapFrame";
@@ -25,6 +25,17 @@ describe("MapSlot — 지도 셸 밖에서는 제자리", () => {
     const here = view.getByTestId("here");
     expect(here.firstElementChild?.tagName).toBe("P");
     expect(document.querySelector(".mh-slot")).toBeNull();
+  });
+});
+
+describe("지도 캔버스", () => {
+  it("SDK 가 탭 순서에 넣어도 다시 뺀다 — 3D 뒤에 깔린 지도로 초점이 가지 않는다", async () => {
+    const maps = window.naver!.maps as unknown as { Map: new (el: HTMLElement, opts: unknown) => object }, Stub = maps.Map;
+    let made = false;
+    maps.Map = class extends Stub { constructor(el: HTMLElement, opts: unknown) { super(el, opts); el.tabIndex = 0; made = true; } };
+    render(<MapHost active><p>화면</p></MapHost>);
+    await waitFor(() => expect(made).toBe(true));
+    expect(document.querySelector<HTMLElement>(".map-canvas")!.tabIndex).toBe(-1);
   });
 });
 

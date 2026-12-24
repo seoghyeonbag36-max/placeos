@@ -120,6 +120,15 @@ export const firstFloor = <T extends { lv: number; status: TwinFloorStatus }>(fl
   floors.find((f) => f.status === "vacant_confirmed") ?? floors.find((f) => f.status === "vacant_probable")
     ?? floors.find((f) => f.lv === 1) ?? floors[0] ?? null;
 
+/** 「층별」 · 「실내」에서 벽을 자르는 높이(m) */
+export const WALL_CUT = 1.4;
+/**
+ * 「층별」에서 한 층을 띄우는 높이(m) — 자른 벽 위로 아래층 바닥이 보일 만큼. 바닥(`area`, ㎡)이 넓을수록 더 띄우고,
+ * 층이 많으면 한 화면에 들게 줄인다(모두 합쳐 70m 안팎). 아무리 많아도 벽 위로 1.2m 는 남긴다.
+ */
+export const splitStep = (area: number, floors: number): number =>
+  Math.max(WALL_CUT + 1.2, Math.min(9, WALL_CUT + Math.sqrt(area) * 0.2, 70 / Math.max(1, floors)));
+
 /** 빈 층 매물 목록 → 도시 모형에 칠할 건물. 확정이 추정보다 앞이라 같은 층이 두 번 오면 확정을 남긴다 */
 export function vacantBuildings(file: SceneFile, units: readonly FloorVacancyUnit[]): SceneBuilding[] {
   const by = new Map<number, SceneBuilding>();

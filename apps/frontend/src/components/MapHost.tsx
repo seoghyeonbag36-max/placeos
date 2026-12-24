@@ -169,6 +169,7 @@ export default function MapHost({ active, children, onShape }: { active: boolean
           center: new naver.maps.LatLng(GAROSU.lat, GAROSU.lng),
           zoom: DEFAULT_ZOOM, scaleControl: false, mapDataControl: false,
         });
+        elRef.current.tabIndex = -1;   // SDK 가 만들면서 0 으로 되돌린다 — 탭 순서에서 빼는 뜻(아래 캔버스)을 지킨다
         setMap(mapRef.current);
         setReady(true);
         endTiming("map_ready");
