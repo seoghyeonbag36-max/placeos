@@ -343,7 +343,11 @@ describe("MapShell — API 경로", () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: /^가로수 A 카페/, pressed: false }));
     await goToStep(STEP.look);
-    expect(await screen.findByRole("button", { name: "3D 트윈으로 보기" })).toBeTruthy();
+    // 2026-12-24 사용자 요청으로 바꾼 단추 이름 둘 — 여는 곳은 그대로다(3D 대화상자 · 카카오맵 거리뷰 새 창)
+    expect(await screen.findByRole("button", { name: "공실에 관한 정보 보기" })).toBeTruthy();
+    const street = screen.getByRole("link", { name: /^거리뷰 · 주변 교통 보기/ });
+    expect(street.getAttribute("href")).toContain("map.kakao.com");
+    expect(street.getAttribute("target")).toBe("_blank");
     expect(api.count(/\/twin/)).toBe(0);
   });
 

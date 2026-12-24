@@ -1175,10 +1175,11 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
 
   </> : null;
   const detailLook = selected ? <>
-            {src === "api" && <button className="b-twin b-twin-3d" onClick={() => setTwin3dOpen(true)}>3D 트윈으로 보기</button>}
+            {src === "api" && <button className="b-twin b-twin-3d" onClick={() => setTwin3dOpen(true)}>공실에 관한 정보 보기</button>}
             {/* 「층·호실 상세 · 개략 배치도 · 점포 이력 열기」는 지웠다(2026-11-09 사용자 요청) — 같은 층·호실 · 개략 배치도 · 점포 이력은
-                위 「3D 트윈으로 보기」 대화상자(BuildingTwinDialog)에 그대로 있다 */}
-            {src === "api" && <a className="b-twin" href={kakaoRoadviewUrl(selected.center)} target="_blank" rel="noopener noreferrer">거리뷰 · 층별 보기<span className="sr-only">(새 창)</span></a>}
+                위 「공실에 관한 정보 보기」가 여는 3D 대화상자(BuildingTwinDialog)에 그대로 있다.
+                단추 이름 둘은 2026-12-24 사용자 요청으로 바꿨다(종전 「3D 트윈으로 보기」 · 「거리뷰 · 층별 보기」) — 여는 곳은 그대로다 */}
+            {src === "api" && <a className="b-twin" href={kakaoRoadviewUrl(selected.center)} target="_blank" rel="noopener noreferrer">거리뷰 · 주변 교통 보기<span className="sr-only">(새 창)</span></a>}
             <button className="b-twin" onClick={() => setTwinOpen(true)}>층별 공실 · 공실 이력 보기</button>
             <button className="save-candidate detail-save" type="button" aria-pressed={savedIds.includes(selected.id)}
               disabled={src !== "api" || (!savedIds.includes(selected.id) && candidates.length >= 3)}
@@ -1303,7 +1304,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     { id: "floors", body: "floors", title: "이 건물의 어느 층이 비었어요?", hint: "빈 층 임대료는 호가가 아닌 추정이에요. 층을 고르면 그 층으로 이어져요." },
     { id: "fit", body: "fit", title: "이 층에 내 업종이 들어갈 수 있어요?", hint: "허가 판정이 아니에요. 건축물 용도와 행위제한으로 본 거예요." },
     { id: "access", body: "access", title: "어떻게 오고, 주변엔 뭐가 있어요?", hint: "지하철 · 버스 도보 시간과 주변 같은 업종이에요. 「조회」를 눌러야 점포를 찾아요." },
-    { id: "look", body: "look", title: "눈으로 확인해 볼까요?", hint: "3D 트윈 · 거리뷰 · 층별 공실 이력을 열어 볼 수 있어요.", optional: true },
+    { id: "look", body: "look", title: "눈으로 확인해 볼까요?", hint: "공실 정보 · 거리뷰 · 층별 공실 이력을 열어 볼 수 있어요.", optional: true },
     { id: "compare", body: "compare", title: "후보를 나란히 볼까요?", hint: "저장한 후보를 최대 3곳까지 나란히 비교해요.", optional: true },
     { id: "done", body: "done", title: "이 자리로 정할까요?", cta: "이 자리로 입점 희망서 쓰기", ready: reviewReady,
       reason: src !== "api" ? "샘플 자료는 입점 희망서로 이어갈 수 없어요" : "건물을 먼저 골라 주세요",
