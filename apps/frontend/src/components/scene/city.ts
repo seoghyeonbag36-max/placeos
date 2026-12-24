@@ -1,5 +1,5 @@
 /** 거점 하나를 도시 모형으로 — 상가 건물, 주변 건물, 땅, 길, 노면 표시 */
-import type { SceneDistrict } from "@/lib/sceneGeo";
+import type { SceneBuilding, SceneDistrict } from "@/lib/sceneGeo";
 import { THREE, mat, Geo, VD, VD_F, VV, dec, rng, U, sarea } from "./core";
 import { offsetRing, ringArea, pointInRing } from "@/lib/twinGeometry";
 export const WALLS = /* glsl */ `
@@ -130,7 +130,7 @@ export const facadeMat = (ghost = false) => {
   return m;
 };
 const GND = /* glsl */ `
- vec2 p=vWP.xz;float k=vB.y,n=fbm(p*.11),f=max(fwidth(p.x),fwidth(p.y)),nr=1.-smoothstep(.03,.12,f),mid=1.-smoothstep(.25,.9,f);vec3 c;vec3 cl=uClay;
+ vec2 p=vWP.xz;float k=vB.y;if(uRoad<.5){if(k>9.5&&k<11.5)discard;if(k>.5&&k<3.5)k=0.;}float n=fbm(p*.11),f=max(fwidth(p.x),fwidth(p.y)),nr=1.-smoothstep(.03,.12,f),mid=1.-smoothstep(.25,.9,f);vec3 c;vec3 cl=uClay;
  if(k<.5){c=mix(vec3(.515,.50,.475),vec3(.47,.46,.44),n);vec2 q=p/1.5,g=abs(fract(q)-.5);float j=1.-smoothstep(.0,.012+f*.6,.5-max(g.x,g.y));c*=1.-.12*j*mid;c*=.96+.08*vn(p*2.3);c*=.97+.06*h12(floor(q))*mid;c=mix(c,c*.88,smoothstep(.55,.8,fbm(p*.23+9.))*.4);ro=.95;cl*=.955;}
  else if(k<1.5){vec2 q=p/vec2(.3,.3);vec2 id=floor(q),g=fract(q),e=min(g,1.-g);float j=(1.-smoothstep(.03,.07,min(e.x,e.y)))*nr;c=mix(vec3(.61,.57,.52),vec3(.55,.54,.52),n);c*=mix(1.,.9+.2*h12(id),nr);c*=1.-.35*j;c*=.95+.1*vn(p*1.1);ro=.92;cl*=.985;}
  else if(k<2.5){c=vec3(.235,.238,.24)*(.88+.3*n);c*=mix(1.,.86+.28*h12(floor(p*46.)),nr*.8);c=mix(c,c*.78,smoothstep(.56,.62,fbm(p*.42+3.))*.55);c=mix(c,c*1.28,smoothstep(.6,.66,vn(p*.21+40.))*.35);ro=.93;cl=uClay*vec3(.70,.715,.71);}
@@ -178,7 +178,8 @@ export interface City {
   rename(name: string): void;
   dispose(): void;
   vac: THREE.Mesh;
-  setVac(f: (k: number) => boolean): void;
+  /** `own` 을 주면 그 건물은 목록 대신 그 자료로 칠한다 */
+  setVac(f: (k: number) => boolean, own?: SceneBuilding | null): void;
   ctx: { r: number[][]; h: number }[];
   g: any;
   green: { wood: number[][][]; park: number[][][] };
@@ -451,7 +452,7 @@ export function buildCity(h: SceneDistrict): City {
     full = meshes.map((m) => m.geometry.index!.array as Uint32Array | Uint16Array);
   const shM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
     pm = groundMat(),
-    lm = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.5, color: 0x9aa29c, depthWrite: false });
+    lm = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.28, color: 0x9aa29c, depthWrite: false });
   let hid = -1,
     gh: number[] = [],
     was = new Set<number>();
@@ -783,9 +784,9 @@ export function buildCity(h: SceneDistrict): City {
     vac = new THREE.Mesh(new THREE.BufferGeometry(), vm);
   vac.frustumCulled = false;
   vac.receiveShadow = true;
-  const setVac = (f: (k: number) => boolean) => {
+  const setVac = (f: (k: number) => boolean, own?: SceneBuilding | null) => {
     const v = new Geo();
-    h.vac.forEach((t) => {
+    (own ? [...h.vac.filter((t) => t.k !== own.k), own] : h.vac).forEach((t) => {
       const b = B[t.k];
       if (!b || !f(t.k)) return;
       const H = b.h || t.h || t.above * 3.3,

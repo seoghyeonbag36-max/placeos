@@ -222,15 +222,15 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     return { x, y: 0, z, d, az, el: e2, fov: f };
   };
   /** 카메라와 건물 사이를 막는 건물 번호 */
-  function blockers(P: number[], targets: number[][], only?: number[]) {
+  function blockers(P: number[], targets: number[][], only?: number[], self = false) {
     const out = new Set<number>();
     const full = city.full,
       hs = city.fullH;
     for (let j = 0, J = only ? only.length : full.length; j < J; j++) {
       const k = only ? only[j] : j;
-      if (k === heroK) continue;
+      if (k === heroK && !self) continue;
       const q = full[k],
-        h = hs[k],
+        h = k === heroK && mode === "apart" ? hero!.floors.length * step() : hs[k],
         c = BC[k];
       for (const T of targets) {
         const dx = T[0] - P[0],
@@ -380,8 +380,8 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
   }
   /** 빈 층 띠: 고른 건물은 제 띠를 따로 갖고, 앞을 가려 치운 건물은 띠도 함께 치운다 */
   function vacs() {
-    const b = plain && (mode === "out" || mode === "eye");
-    city.setVac((q) => (b || q !== heroK) && !cutKs.includes(q) && (nearOn || view === "city"));
+    const b = plain && nearOn && (mode === "out" || mode === "eye");
+    city.setVac((q) => (b || q !== heroK) && !cutKs.includes(q) && (nearOn || view === "city"), b ? heroB : null);
   }
   /** 정면이 잘 보이고 가리는 건물이 적은 자리를 고른다 */
   function bldView(m: Mode): View {
@@ -482,13 +482,18 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
   /** 고른 층 테두리 — 겉모습과 층별 보기에서만. 실내와 눈높이에서는 그 층이 곧 화면이다 */
   let frame: ReturnType<typeof floorFrame> | null = null,
     marked = "";
+  /** 자료만 볼 때는 고른 건물의 층이 숨는다 — 테두리는 여기에 단다 */
+  const holder = new THREE.Group();
+  scene.add(holder);
   function mark() {
     const f = hero && markOn && (mode === "out" || mode === "apart") ? hero.floors.find((q) => q.lv === lv && (lv > 0 || mode === "apart")) : null,
-      key = f ? `${heroK}/${lv}` : "";
+      away = !!hero && !hero.group.visible,
+      key = f ? `${heroK}/${lv}/${away}` : "";
     if (key !== marked) {
       frame?.dispose();
       frame = f ? floorFrame(hero!.ring, f.h) : null;
-      if (frame) f!.grp.add(frame.low, frame.high);
+      if (frame) (away ? holder : f!.grp).add(frame.low, frame.high);
+      if (f) holder.position.y = f.y0;
       marked = key;
     }
     if (frame) frame.high.visible = mode === "out";
@@ -719,6 +724,13 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
   function setMode(m: Mode, level = lv, anim = true) {
     if (!hero) return;
     const was = mode;
+    // 층별 보기에서 층만 바꾸면 테두리만 옮긴다 — 돌려 둔 시점을 처음 자리로 되돌리지 않는다
+    if (m === was && m !== "in") {
+      lv = floorOf(level);
+      mark();
+      touch();
+      return;
+    }
     mode = m;
     lv = floorOf(level);
     const a0 = apK,
@@ -748,6 +760,30 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
         r.dirtyShadow();
       },
     });
+  }
+  /** 고른 층 쪽으로 — 보는 방향은 그대로 두고 그 층 높이로 옮긴다. `close` 면 그 층이 화면에 찰 만큼 다가간다 */
+  function near(level: number, close = false) {
+    if (!hero || view !== "bld" || mode === "in" || mode === "eye") return;
+    if (fly) {
+      // 층을 벌리는 중이면 끝난 뒤에 간다 — 여기서 갈아 끼우면 벌리다 만다
+      const end = fly.end;
+      fly.end = () => {
+        end?.();
+        near(level, close);
+      };
+      return;
+    }
+    const f = hero.floors.find((q) => q.lv === level);
+    if (!f || (level < 0 && mode !== "apart")) return;
+    const y = f.grp.position.y + f.h / 2,
+      w = hero.radius * 2,
+      home = bldView(mode),
+      d = (w * 1.25) / (2 * Math.tan((cur.fov * RAD) / 2) * Math.min(1, aspect)) + w * 0.5;
+    start(
+      { ...cur, x: hero.mid[0], z: -hero.mid[1], y: close ? y : mix(home.y, y, 0.5), d: close ? d : Math.min(cur.d, Math.max(d * 1.25, home.d * 0.85)) },
+      700,
+      { end: recut },
+    );
   }
   const season = () => {
     const w = day < 75 || day > 335;
@@ -783,6 +819,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     hero.group.visible = !b;
     city.hide(b ? -1 : heroK);
     vacs();
+    mark();
   }
   function setPlain(v: boolean) {
     plain = v;
@@ -1297,12 +1334,13 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
   const hover = (e: PointerEvent) => {
     if (e.pointerType === "touch" || fly || !city) return;
     const h = pick(e);
+    // 커서를 먼저 정한다 — 빌린 자리가 고른 건물에만 손가락을 띄우고 싶으면 hover 에서 고친다
+    C.style.cursor = h.k >= 0 ? "pointer" : "grab";
     if (h.k !== hk || h.k >= 0) {
       hk = h.k;
       const b = C.getBoundingClientRect();
       on.hover?.(h.k >= 0 ? h : null, e.clientX - b.left, e.clientY - b.top);
     }
-    C.style.cursor = h.k >= 0 ? "pointer" : "grab";
   };
   /** 고도 m 자리(동, 북)를 화면 좌표로 */
   const v3 = new V3();
@@ -1312,6 +1350,8 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       x: ((v3.x + 1) / 2) * el.clientWidth,
       y: ((1 - v3.y) / 2) * el.clientHeight,
       ok: v3.z < 1 && v3.z > -1 && Math.abs(v3.x) < 1.02 && Math.abs(v3.y) < 1.02,
+      /** 화면 밖이어도 카메라 앞에는 있다 */
+      ahead: v3.z < 1 && v3.z > -1,
     };
   };
   R.domElement.addEventListener("webglcontextlost", (e) => {
@@ -1329,7 +1369,9 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
         to.appendChild(C);
         ro.observe(to);
       }
-      C.tabIndex = useKeys ? 0 : -1;
+      // 키를 받지 않는 자리에서는 초점도 받지 않는다 — 눌렀을 때 초점이 감싼 자리로 간다
+      if (useKeys) C.tabIndex = 0;
+      else C.removeAttribute("tabindex");
       const a = aspect;
       size();
       if (Math.abs(a - aspect) >= 0.02) reframe();
@@ -1353,6 +1395,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     },
     toCity,
     open,
+    near,
     setMode,
     setTime,
     bestHour,
@@ -1391,6 +1434,15 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       recut();
       touch();
     },
+    /** 확대 · 축소 한계에 닿았는가 */
+    get reach() {
+      const l = lim();
+      return { near: cur.d <= l.d0 * 1.01, far: cur.d >= l.d1 * 0.99 };
+    },
+    /** 카메라에서 그 점이 건물에 가리지 않고 보이는가 */
+    sees: (x: number, y: number, h: number) => blockers(camP(cur), [[x, y, h]], undefined, mode === "out" || mode === "apart").every((k) => cutKs.includes(k)),
+    /** 실내와 층별 보기에서 벽을 자르는 높이(m) */
+    cutAt: CUT,
     /** 화질 — auto 면 느릴 때 스스로 해상도를 낮춘다 */
     quality(ratio: number, samples: number, selfTune: boolean) {
       auto = selfTune;
@@ -1413,6 +1465,11 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       treesOn = trees;
       massing();
       r.dirtyShadow();
+      touch();
+    },
+    /** 길을 켜고 끈다 — 끄면 차도 · 보도 · 노면 표시가 땅과 같아진다 */
+    roads(v: boolean) {
+      U.uRoad.value = v ? 1 : 0;
       touch();
     },
     get mode() {
@@ -1462,11 +1519,11 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
           wake();
         }
       }),
-    shot(type = "image/jpeg", q = 0.9) {
+    /** 지금 화면을 그림판에 다시 올린다 — 바로 이어서 `canvas` 를 베껴 갈 때 */
+    present() {
       put();
       look();
       r.present();
-      return C.toDataURL(type, q);
     },
     north: () => -cur.az + 180,
     /** 북쪽을 위로 */

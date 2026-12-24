@@ -234,6 +234,7 @@
 .twin3d-pop kbd { display: inline-block; min-width: 18px; padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--surface-subtle); font: inherit; font-size: 11px; font-weight: 600; text-align: center; color: var(--ink); }
 .twin3d-toast { position: absolute; left: 50%; bottom: calc(var(--legend-h) + 22px); z-index: 7; max-width: calc(100% - 24px); padding: 8px 14px; border-radius: var(--radius-md); background: rgba(23, 35, 31, .92); color: #FFFFFF; text-align: center; opacity: 0; transform: translate(-50%, 8px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .twin3d-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.twin3d-toast:empty { transition: none; }
 .twin3d-legend em.twin3d-sun { color: var(--muted); }
 /* 층별 현황(2026-12-04) — 건물 단면처럼 위층부터 · 막대 = 층 바닥면적(대장) · 칠은 tokens.css [data-vac] */
 .twin3d-sec-head small { font-weight: 400; color: var(--muted); }

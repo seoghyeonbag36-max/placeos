@@ -9,6 +9,8 @@ export const U: Record<string, { value: any }> = {
   uFogD: { value: 0 },
   uFogC: { value: C3("#dfe6ea") },
   uDet: { value: 1 },
+  /** 0 이면 차도 · 보도 · 노면 표시를 땅과 같게 칠한다 */
+  uRoad: { value: 1 },
   uSun: { value: V3(0.4, 0.7, 0.5) },
   uSunC: { value: C3("#ffffff") },
   uSkyC: { value: C3("#ffffff") },
@@ -28,7 +30,7 @@ export const U: Record<string, { value: any }> = {
   uEdge: { value: 0 },
 };
 export const LIB = /* glsl */ `
-uniform float uReal,uAmb,uNight,uFogD,uDet,uVacI; uniform vec3 uFogC,uSun,uSunC,uSkyC,uGndC,uZen,uHor,uGlow,uClay,uVac; uniform sampler2D uVol; uniform vec4 uVolA,uVolB,uVolC,uFoc,uBox;uniform float uEdge;
+uniform float uReal,uAmb,uNight,uFogD,uDet,uRoad,uVacI; uniform vec3 uFogC,uSun,uSunC,uSkyC,uGndC,uZen,uHor,uGlow,uClay,uVac; uniform sampler2D uVol; uniform vec4 uVolA,uVolB,uVolC,uFoc,uBox;uniform float uEdge;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 h32(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}

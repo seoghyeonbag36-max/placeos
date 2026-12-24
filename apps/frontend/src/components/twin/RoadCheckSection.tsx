@@ -27,18 +27,22 @@ export interface RoadCheckSectionProps {
 
 export default function RoadCheckSection({ name, lat, lng, check, source, roadCount, stats, sceneOff = false, roadsOn, onToggle, error }: RoadCheckSectionProps) {
   const radius = source?.radius_m ?? 300;
+  const toggle = <label className="twin3d-check"><input type="checkbox" checked={roadsOn} onChange={(e) => onToggle(e.target.checked)} /> 3D에 도로 표시</label>;
   return (
     <section className="twin3d-sec" aria-label="도로 · 위치 확인">
       <h3>도로 · 위치 확인</h3>
       {error || roadCount === 0 ? (
-        <p className="twin3d-note">
-          <span className="value-absent">도로 자료 없음</span> — {error ? "도로 형상을 불러오지 못했습니다" : `반경 ${radius}m 안에 그릴 도로가 없습니다`}.
-          건물 · 층 정보는 그대로 볼 수 있습니다.
-        </p>
+        <>
+          {stats?.whole && toggle}
+          <p className="twin3d-note">
+            <span className="value-absent">도로 자료 없음</span> — {error ? "도로 형상을 불러오지 못했습니다" : `반경 ${radius}m 안에 그릴 도로가 없습니다`}.
+            건물 · 층 정보는 그대로 볼 수 있습니다.
+          </p>
+        </>
       ) : (
         <>
           {stats
-            ? <label className="twin3d-check"><input type="checkbox" checked={roadsOn} onChange={(e) => onToggle(e.target.checked)} /> 3D에 도로 표시</label>
+            ? toggle
             : sceneOff && <p className="twin3d-note">3D 장면이 없어 도로를 그리지 않았습니다. 아래 판정은 서버 계산입니다.</p>}
           <ul className="twin3d-road-facts">
             {check?.name
@@ -47,7 +51,7 @@ export default function RoadCheckSection({ name, lat, lng, check, source, roadCo
                     {check.ok ? <b className="twin3d-ok">✓ 건물 바로 앞</b> : <b className="twin3d-warn">✗ 멀리 떨어짐 — 좌표 · 주소 확인</b>}</li>
                 : <li><b className="twin3d-warn">주소 도로 {check.name}이(가) 반경 {radius}m 안에 없음 — 좌표 · 주소 확인</b></li>
               : <li>도로명주소에서 도로 이름을 읽지 못했습니다.</li>}
-            {stats && <li>3D에 그린 도로 {stats.segments}구간 · 교차로 {stats.junctions}곳 · 횡단보도 {stats.crosswalks}곳</li>}
+            {stats && <li>3D에 그린 도로{stats.whole ? "(상권 전체)" : ""} {stats.segments}구간{stats.junctions === null ? "" : ` · 교차로 ${stats.junctions}곳`} · 횡단보도 {stats.crosswalks}곳</li>}
           </ul>
         </>
       )}
