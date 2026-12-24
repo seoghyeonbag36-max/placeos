@@ -54,6 +54,9 @@ _SHIPPED = [
     "platform_founder_items.json",
     # 2026-12-23 추가 — 같은 서비스가 읽는 업종별 건당 결제액(「손님이 한 번에 얼마쯤 낼까요?」).
     "platform_founder_pay.json",
+    # 2026-12-24 추가 — services/spot_facts 가 읽는 빈 층 지번의 자리 정보(대로변 · 승강기 · 폐업 이력 · 법적 제한).
+    # 빠지면 자리 조건과 이력이 전부 「모름」으로 물러나 멀쩡해 보인다.
+    "page_spot_facts.json",
     "platform_page_footfall.json",
     "page_footfall_hourly.json",
     # 2026-08-25 추가 — posting_inputs._unit_jipgyegu_flpop 이 읽는다.

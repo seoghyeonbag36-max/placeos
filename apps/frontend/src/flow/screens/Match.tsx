@@ -1,7 +1,7 @@
 /**
- * 창업자 경로(2026-12-22 사용자 지시) — 분야(`#/start`) 다음 여섯 화면:
+ * 창업자 경로(2026-12-22 사용자 지시) — 분야(`#/start`) 다음 일곱 화면:
  *   손님(`#/customer`) → 시간(`#/hours`) → 파는 것(`#/product`) → 가격대(`#/price` · 2026-12-23) → 상권 종류 T1~T10(`#/district-types`)
- *   → 맞춤 상권(`#/matched`) → 고른 상권(3곳까지)으로 지도 탐색(Platform → Page → Proposal).
+ *   → 찾는 자리(`#/spot` · 2026-12-24) → 맞춤 상권(`#/matched`) → 고른 상권(3곳까지)으로 지도 탐색(Platform → Page → Proposal).
  *
  * - 가격대는 상권마다 견줄 자료가 있는 품목에만 묻는다(`FounderItem.pay`). 견주는 값은 카드 한 건의 금액이라 1인 객단가라고 적지 않는다.
  * - 빈 답은 조건에서 뺀다. 기본값을 지어내지 않는다 — 답한 조건만 견준다(서버 services/district_match).
@@ -9,10 +9,12 @@
  *   서울 평균 · 등수와 나란히 둔다(KPI 규칙 — 임계값 단독 금지).
  * - 같은 가게의 **비중**이 높은 곳 / 낮은 곳 가운데 어느 쪽을 먼저 볼지는 창업자가 고른다. 어느 쪽이 나은지 자료로 정할 수 없어서, 두 뜻을
  *   늘 같이 적는다. 가게 수의 순서가 아니다 — 무엇의 비중인지 적고, 가게 수는 줄마다 따로 보인다.
+ * - 찾는 자리(층 · 대로변 · 필요 면적 · 월세 상한 · 승강기)는 상권의 순서에 넣지 않는다. 조건에 맞는 빈 층이 몇 곳인지만 줄마다 적는다 —
+ *   빈 층 수는 상권의 크기를 다시 재는 값이라, 순서에 넣으면 큰 상권이 앞에 선다. 그 답은 서버로 보내지 않는다.
  * - ⛔ 마지막 버튼은 PPPP 지도 탐색으로 간다 — 이 화면들이 그 세 화면을 대신하지 않는다(PPPP 화면 보존 규칙).
- * → docs/decision-founder-path-2026-12-22.md
+ * → docs/decision-founder-path-2026-12-22.md · docs/decision-founder-spot-conditions-2026-12-24.md
  */
-import { useId, useState, type ReactNode } from "react";
+import { Fragment, useId, useState, type ReactNode } from "react";
 import type { DistrictMatch, MatchCondition } from "@/lib/api";
 import { COMPARE_MAX } from "@/lib/districtCompare";
 import { showsDistrictTypes } from "@/lib/siteScope";
@@ -20,12 +22,14 @@ import { useFlow } from "../context";
 import { useFlowData, useLoad } from "../data";
 import { eun } from "../format";
 import { comparePath, explorePath, go, type ExploreTrack } from "../route";
+import { countSpots, countText, hasSpot, rentLine, spotText } from "../spot";
+import { SpotFields } from "../SpotFields";
 import { losesAnswers, saveFlow, setDistrict, setFieldFirst, setTarget, type TargetAnswers } from "../state";
 import { AGE_OPTIONS, answerTexts, BANDS, closeOptions, fitText, hourText, isNear, isOpenIn, matchBody, payText, rankText, typeCondition, VISIT_TITLE } from "../target";
 import { BottomCTA, CheckTiles, ChoiceList, CloseButton, Details, FlowScreen, IconChevron, LoadError, RowList, SkeletonRows, TextButton } from "../ui";
 import { hasRanking, industryOf, PPPP_STEPS, useIndustries, useNeed } from "./common";
 
-/** 여섯 화면이 서는 조건 — 분야를 골랐고, 상권 종류가 있는 범위(서울)다. 아니면 그 질문(다른 범위는 종전 상권 순위)으로 보낸다 */
+/** 이 화면들이 서는 조건 — 분야를 골랐고, 상권 종류가 있는 범위(서울)다. 아니면 그 질문(다른 범위는 종전 상권 순위)으로 보낸다 */
 function useFounderPath() {
   const { state, update } = useFlow();
   const list = useIndustries();
@@ -246,7 +250,7 @@ function FitCells({ id, conditions, values, ranks, n }: {
 
 /** 여러 개 고르는 목록 한 줄 — 이름과 근거(조건 값)를 한 버튼에. 읽기 프로그램은 이름을 먼저, 근거를 설명으로 듣는다 */
 function MatchRow({ on, disabled, title, meta, cells, more, action, onToggle }: {
-  on: boolean; disabled?: boolean; title: string; meta: string; cells: Omit<Parameters<typeof FitCells>[0], "id">; more?: string;
+  on: boolean; disabled?: boolean; title: string; meta: string; cells: Omit<Parameters<typeof FitCells>[0], "id">; more?: (string | null)[];
   action?: ReactNode; onToggle: () => void;
 }) {
   const id = useId();
@@ -257,7 +261,7 @@ function MatchRow({ on, disabled, title, meta, cells, more, action, onToggle }: 
         <span className={"fl-pick" + (on ? " is-on" : "")} aria-hidden="true">{on ? "✓" : ""}</span>
         <span className="fl-row-main">
           <span id={`${id}t`} className="fl-row-title">{title}</span>
-          <span id={`${id}m`} className="fl-row-meta">{meta}{more && <><br />{more}</>}</span>
+          <span id={`${id}m`} className="fl-row-meta">{meta}{more?.map((line) => line && <Fragment key={line}><br />{line}</Fragment>)}</span>
           <FitCells id={`${id}f`} {...cells} />
         </span>
       </button>
@@ -331,7 +335,7 @@ export function DistrictTypes() {
       title={unordered ? "어떤 종류의 상권을 볼까요?" : "고른 조건과 닮은 상권 종류예요"}
       sub={unordered ? `서울 상권 ${m.n}곳을 열 가지 종류로 나눴어요. 볼 종류를 골라 주세요.`
         : "장사가 잘되는 순서가 아니라 조건과 닮은 순서예요. 볼 종류를 골라 주세요."}
-      cta={<BottomCTA primary={{ label: selected.length ? `고른 종류 ${selected.length}가지에서 상권 보기` : "종류를 골라 주세요", disabled: !selected.length, onClick: () => { setTypes(selected); go("/matched"); } }} />}>
+      cta={<BottomCTA primary={{ label: selected.length ? `고른 종류 ${selected.length}가지로 계속` : "종류를 골라 주세요", disabled: !selected.length, onClick: () => { setTypes(selected); go("/spot"); } }} />}>
       <div className="fl-answers" role="group" aria-label="고른 답 바꾸기">
         {chips.map(([path, what, text]) => (
           <button key={path} type="button" className="fl-chip" aria-label={`${what} 바꾸기: ${text}`} onClick={() => go(path)}>{text}<IconChevron /></button>
@@ -372,13 +376,30 @@ export function DistrictTypes() {
   );
 }
 
+/* ── 찾는 자리(2026-12-24) ────────────────────────────────────────────────── */
+
+export function Spot() {
+  const { ok, caption } = useFounderPath();
+  if (!ok) return null;
+  return (
+    <FlowScreen back="/district-types" right={<CloseButton />} caption={caption} title="어떤 자리를 찾으세요?"
+      sub="아직 안 정했으면 그대로 두세요. 답한 것만 빈 층과 견줘요."
+      cta={<BottomCTA primary={{ label: "맞춤 상권 보기", onClick: () => go("/matched") }} />}>
+      <SpotFields />
+    </FlowScreen>
+  );
+}
+
 /* ── 맞춤 상권 ────────────────────────────────────────────────────────────── */
 
 const FIRST = 5;
 
 export function Matched() {
   const { ok, state, update, industry, t } = useFounderPath();
+  const data = useFlowData();
   const { m, ...res } = useMatch(ok, t);
+  const asks = hasSpot(state.spot);
+  const spots = useLoad(ok && asks ? "founder-spots" : null, data.founderSpots);
   const [expanded, setExpanded] = useState(false);
   const types = m ? typesOf(t, m) : null;
   const chosen = useNeed(!ok || !types || types.length > 0, "/district-types");
@@ -396,13 +417,36 @@ export function Matched() {
     go(explorePath({ track, district: id }));
   };
   const ordered = !!m?.conditions.length;
+  const table = spots.status === "ready" ? spots.data.districts : null;
+  const counts = new Map(table && list.map((d) => [d.id, table[d.id] ? countSpots(state.spot, table[d.id]) : null] as const));
+  const spotLines = (id: string): (string | null)[] => {
+    if (!asks || spots.status === "error") return [];
+    if (!table) return ["찾는 자리와 맞는 빈 층을 세는 중"];
+    return [table[id] ? rentLine(state.spot, table[id]) : null, countText(counts.get(id) ?? null)];
+  };
+  const fits = [...counts.values()].filter((n) => n != null);
+  const some = fits.filter((n) => n.all).length;
+  const divided = fits.filter((n) => n.all || n.part).length;
   const label = t.itemLabel && t.item !== "other" ? t.itemLabel : null;
   return (
-    <FlowScreen wide back="/district-types" right={<CloseButton />} caption={`맞춤 상권 · ${industry?.label ?? "…"}`}
+    <FlowScreen wide back="/spot" right={<CloseButton />} caption={`맞춤 상권 · ${industry?.label ?? "…"}`}
       title="어느 상권부터 살펴볼까요?"
       sub={!m ? undefined : `고른 종류의 상권 ${list.length}곳을 ${ordered ? "조건과 닮은 순서로 놓았어요. 장사가 잘되는 순서는 아니에요" : "이름순으로 놓았어요"}. ${COMPARE_MAX}곳까지 골라 주세요.`}
       cta={<BottomCTA note={PPPP_STEPS}
         primary={{ label: picks.length ? `고른 ${picks.length}곳 살펴보기` : "상권을 골라 주세요", disabled: !picks.length, onClick: () => open("platform") }} />}>
+      <div className="fl-answers">
+        <button type="button" className="fl-chip" aria-label={`찾는 자리 바꾸기: ${spotText(state.spot) || "안 정했어요"}`} onClick={() => go("/spot")}>
+          {spotText(state.spot) || "찾는 자리는 안 정했어요"}<IconChevron />
+        </button>
+      </div>
+      {m && asks && spots.status === "error" && <p className="fl-note">찾는 자리와 맞는 빈 층을 세지 못했어요. <TextButton onClick={spots.retry}>다시 시도</TextButton></p>}
+      {m && table && (
+        <p className="fl-note" role="status">
+          {divided ? `찾는 자리와 맞는 빈 층이 있는 상권은 ${list.length}곳 중 ${some}곳이에요.${divided > some ? ` 필요한 만큼만 나눠 쓰는 자리까지 세면 ${divided}곳이에요.` : ""}`
+            : `고른 종류의 상권 ${list.length}곳에는 찾는 자리와 맞는 빈 층이 없어요. 조건을 하나 풀어 보세요.`}
+          {" "}빈 층은 건축물대장 · 상가정보로 센 것이라 매물이 아닐 수 있어요. 상권의 순서에는 쓰지 않아요.
+        </p>
+      )}
       {res.status === "loading" && !m && <SkeletonRows n={5} label="상권을 견주는 중" />}
       {res.status === "error" && <LoadError what="맞춤 상권" error={res.error} onRetry={res.retry}
         other={{ label: "다른 상권 직접 고르기", onClick: () => go("/district-search") }} />}
@@ -414,8 +458,8 @@ export function Matched() {
               const on = picks.some((p) => p.id === d.id);
               return (
                 <MatchRow key={d.id} title={d.name} on={on} disabled={full && !on} meta={`${d.gu} · ${d.type_name}`}
-                  more={[d.item_stores != null && label ? `${label} ${d.item_stores.toLocaleString("ko-KR")}곳` : null,
-                    d.rent_1f_per_pyeong != null ? `1층 평당 월세 ${d.rent_1f_per_pyeong}만원${d.rent_shared ? "*" : ""}` : "월세 통계 없음"].filter(Boolean).join(" · ")}
+                  more={[[d.item_stores != null && label ? `${label} ${d.item_stores.toLocaleString("ko-KR")}곳` : null,
+                    d.rent_1f_per_pyeong != null ? `1층 평당 월세 ${d.rent_1f_per_pyeong}만원${d.rent_shared ? "*" : ""}` : "월세 통계 없음"].filter(Boolean).join(" · "), ...spotLines(d.id)]}
                   cells={{ conditions: m.conditions, values: d.values, ranks: d.ranks, n: m.n }}
                   action={<button type="button" className="fl-textbtn" aria-label={`${d.name} 상권 소개`} onClick={() => go(`/district/${encodeURIComponent(d.id)}`)}>소개</button>}
                   onToggle={() => {

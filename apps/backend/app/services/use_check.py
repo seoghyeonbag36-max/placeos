@@ -11,6 +11,10 @@
      같은 호 안의 다른 세부용도 — 하나라도 있으면 `needs_check`.
   5. 나머지가 `ledger_ok`(대장상 가능). **허가됨·입점 가능이 아니다.**
 
+품목(`item` · data/config/founder_items)을 주면 업종이 아니라 그 품목으로 본다(2026-12-24). 업종과 분류가 다른데 행위제한을 받지 않은 품목은
+받지 않았다고 답한다 — PC방을 헬스장 기준으로, 유흥주점을 일반음식점 기준으로 답하고 있었다. 건축법 밖에서 계약 뒤에 알면 늦는 법적 제한 넷도
+여기서 본다(`_limits`): 학교 보호구역 · 소방 완비증명 · 담배소매인 거리 · 학원과 유해업소. 걸리면 「대장상 가능」으로 끝내지 않고 물어볼 곳을 적는다.
+
 ⚠ 별표1 호는 대장 용도**코드** 앞 두 자리에서 읽는다. 「휴게음식점」「학원」「체력단련장」은 이름이 같아도
   1종·2종 근생(또는 교육연구·운동시설)으로 갈린다(서울 원본 37종 · 2026-11-15 실측 → docs/finding-eum-landuse-2026-11-15.md).
 ⚠ 면적 기준은 토지이음 응답의 별표1 정의에서 온다. 그 기준은 「같은 건축물에서 그 용도로 쓰는 바닥면적의 합계」라
@@ -52,6 +56,33 @@ INDUSTRY_ACTS: dict[str, dict] = {
                 "note": "전시(미술관·전시장) 기준입니다 — 공연장은 토지이음 행위 조회가 비어 이 점검 밖입니다."},
 }
 
+# 업종 기준과 다른 품목만 적는다 — 나머지는 업종 기준 그대로다. `act: None` 은 그 품목의 토지이음 행위를 받지 않은 것이라 답하지 않는다.
+# 토지이음은 별표1의 목(目)마다 답하므로, 같은 목에 든 것은 받아 둔 행위로 본다(세탁소 ↔ 미용원 · 당구장 ↔ 체력단련장).
+ITEM_ACTS: dict[str, dict] = {
+    "bar-nightlife": {"act": None, "note": "유흥주점은 별표1 제16호 위락시설이라 일반음식점과 분류가 다릅니다."},
+    "beauty-body": {"act": None, "note": "마사지·체형 관리는 안마원(별표1 제3호라목)·안마시술소(제4호러목)·미용업 가운데 무엇으로 신고하느냐에 따라 분류가 달라집니다."},
+    "pharmacy-health": {"note": None},
+    "pharmacy-device": {"note": None},
+    "convenience-repair": {"act": None, "note": "옷 수선은 별표1 제3호다목, 가전·컴퓨터 수리점은 제4호너목이라 하나로 답할 수 없습니다."},
+    "convenience-laundry": {"act": "미용원", "same": ("세탁소",),
+                            "note": "세탁소는 미용원과 같은 별표1 제3호다목이라 그 행위제한으로 봅니다 — 배출시설 허가·신고 대상이면 분류가 다릅니다."},
+    "education-consulting": {"act": None, "note": "교육 컨설팅은 학원이 아니라 사무소로 분류될 수 있습니다."},
+    "education-study": {"act": None, "note": "독서실은 별표1 제4호타목이라 학원과 분류가 다르고, 스터디카페는 무엇으로 신고하느냐에 따라 달라집니다."},
+    "education-martial": {"act": None, "note": "체육도장은 별표1 제3호마목(500㎡ 미만)이라 학원과 분류가 다릅니다."},
+    "education-arts": {"note": "학원 기준입니다 — 볼룸댄스 같은 무도학원은 별표1 제16호 위락시설이라 분류가 다르고 학교 보호구역에서도 막힙니다."},
+    "fitness-karaoke": {"act": "노래연습장", "same": ("노래연습장",), "note": None},
+    "fitness-pc": {"act": None, "note": "PC방은 별표1 제4호사목(500㎡ 미만)이라 체력단련장과 분류가 다릅니다."},
+    "fitness-arcade": {"act": None, "note": "게임장은 별표1 제4호사목(500㎡ 미만)이라 체력단련장과 분류가 다릅니다."},
+    "fitness-billiards": {"same": ("당구장",), "note": "당구장은 체력단련장과 같은 별표1 제4호파목이라 그 행위제한으로 봅니다."},
+    "fitness-golf": {"same": ("골프연습장",), "note": "골프연습장은 체력단련장과 같은 별표1 제4호파목이라 그 행위제한으로 봅니다."},
+    "fitness-ball": {"same": ("테니스장", "볼링장"),
+                     "note": "테니스장·볼링장 기준입니다(체력단련장과 같은 별표1 제4호파목) — 탁구장은 제3호마목이라 분류가 다릅니다."},
+    "lodging-guesthouse": {"act": None, "note": "게스트하우스·민박은 무엇으로 신고하느냐(숙박업·관광숙박업·도시민박업)에 따라 분류가 달라집니다."},
+    "lodging-monthly": {"act": None, "note": "고시원은 별표1 제4호거목 다중생활시설(500㎡ 미만)이라 일반숙박시설과 분류가 다릅니다."},
+    "culture-event": {"act": None, "note": "전시·행사 대행은 전시장이 아니라 사무소로 분류될 수 있습니다."},
+    **dict.fromkeys(("culture-souvenir", "culture-book", "culture-music"), {"act": "일용품을 판매하는 소매점", "same": ("소매점",), "note": None}),
+}
+
 # 건축법 시행령 별표1 호 이름(대장 용도코드 앞 두 자리와 같은 번호).
 HO_NAMES = {1: "단독주택", 2: "공동주택", 3: "제1종 근린생활시설", 4: "제2종 근린생활시설", 5: "문화 및 집회시설",
             6: "종교시설", 7: "판매시설", 8: "운수시설", 9: "의료시설", 10: "교육연구시설", 11: "노유자시설",
@@ -61,12 +92,36 @@ SRC_EUM = "토지이음 토지이용규제 행위제한정보(국토교통부 ·
 SRC_VWORLD = "V-World 토지이용계획속성(국토교통부)"
 SRC_LEDGER = "건축물대장 층별개요(건축HUB)"
 NOTE = ("허가 판정이 아닙니다. 건축물대장·토지이음 기재 기준이며, 영업신고·용도변경이 되는지는 관할 구청(건축과·위생과 등)에서 "
-        "정해집니다. 지구단위계획 결정도서·개별 법령(식품위생법 등)·건물 상태(정화조·주차·피난)는 이 점검에 들어 있지 않습니다.")
+        "정해집니다. 개별 법령은 학교 보호구역·소방 완비증명·담배소매인 거리·학원과 유해업소 넷만, 그것도 걸릴 수 있는 품목에만 봅니다. "
+        "지구단위계획 결정도서·그 밖의 법령(식품위생법 등)·건물 상태(정화조·주차·피난)는 이 점검에 들어 있지 않습니다.")
 SOURCES = [
     {"name": "토지이음 토지이용계획 열람", "url": "https://www.eum.go.kr/web/ar/lu/luLandDet.jsp"},
     {"name": "국토교통부 토지이용규제정보서비스(행위제한)", "url": "https://www.data.go.kr/data/15058410/openapi.do"},
     {"name": "건축법 시행령 별표1(용도별 건축물의 종류)", "url": "https://www.law.go.kr/법령/건축법시행령"},
 ]
+
+# ── 법적 제한 넷 — 근거와 빈 층에서 걸리는 비율은 docs/finding-founder-spot-extra-items-2026-12-24.md §3 ──────────────
+ASK_DEFAULT = "관할 구청"
+SCHOOL_ZONES = {"UOA110": "절대보호구역", "UOA120": "상대보호구역", "UOA100": "교육환경보호구역(절대·상대 구분이 없는 자료)"}
+# 교육환경 보호에 관한 법률 제9조가 막는 품목 → (법이 부르는 이름, 유치원·대학 때문에 정한 구역이면 빠지나). 숙박은 품목을 몰라도 본다
+SCHOOL_BANNED = {
+    "bar-nightlife": ("유흥주점을", False), "fitness-karaoke": ("노래연습장을", True), "fitness-pc": ("PC방을", True), "fitness-arcade": ("게임장을", True),
+    **dict.fromkeys(("lodging", "lodging-motel", "lodging-hotel"), ("숙박업·관광숙박업(일부 제외)을", False)),
+    "lodging-guesthouse": ("숙박업·관광숙박업으로 신고하는 게스트하우스를", False),
+}
+# 다중이용업소법 시행령 제2조 — 음식점류는 1층 밖에서 넓을 때만, PC방·게임장은 1층 밖이면, 나머지는 어디서나
+FIRE_ALWAYS = {"bar-nightlife": "유흥주점은", "fitness-karaoke": "노래연습장은", "lodging-monthly": "고시원은", "fitness-golf": "방으로 나눈 스크린골프장은"}
+FIRE_OFF_GROUND = {"fitness-pc": "PC방은 1층이 아니면", "fitness-arcade": "게임장은 1층이 아니면"}
+FIRE_FOOD = ("cafe", "restaurant", "bar")
+TOBACCO_M = 100             # 법은 50m 이상, 구체적인 거리는 구청장이 정한다. 100m 로 정한 구가 있어(서초구) 넉넉한 쪽으로 묻는다
+HAGWON_M2 = 1650            # 학원법 제5조 — 이 연면적부터는 같은 층과 바로 위아래 층만 막는다
+HAGWON = ("education-academic", "education-music", "education-art", "education-arts")      # 학교 교과(예능 포함)를 가르치는 학원
+LIMIT_SOURCES = {
+    "학교 보호구역": {"name": "교육환경 보호에 관한 법률(제8조·제9조)", "url": "https://www.law.go.kr/법령/교육환경보호에관한법률"},
+    "소방 완비증명": {"name": "다중이용업소의 안전관리에 관한 특별법 시행령(제2조)", "url": "https://www.law.go.kr/법령/다중이용업소의안전관리에관한특별법시행령"},
+    "담배소매인 거리": {"name": "담배사업법 시행규칙(제7조의3)", "url": "https://www.law.go.kr/법령/담배사업법시행규칙"},
+    "학원과 유해업소": {"name": "학원의 설립ㆍ운영 및 과외교습에 관한 법률(제5조)", "url": "https://www.law.go.kr/법령/학원의설립ㆍ운영및과외교습에관한법률"},
+}
 
 
 def clear_cache() -> None:
@@ -169,28 +224,107 @@ def floor_parts(live: dict, district: str, pnu: str, floor: int, purps: str | No
     return parts, basis
 
 
-def check(pnu: str, industry: str, *, parts: list[dict] | None = None, area_m2: float | None = None,
-          ledger_date: str | None = None) -> dict | None:
-    """한 층의 입점 점검. 모르는 업종이면 None(호출자가 400). 재료가 없으면 missing_inputs 로 답한다."""
-    spec = INDUSTRY_ACTS.get(industry)
-    if spec is None:
+def catalog_item(industry: str, item: str | None) -> dict | None:
+    """품목 표의 그 품목. 모르는 품목이거나 다른 업종의 품목이면 None."""
+    from app.services import district_match  # 품목 표의 단일 출처
+
+    found = district_match._catalog().get(item)
+    return found if found and found["industry"] == industry else None
+
+
+def _next_to(a: int, b: int) -> bool:
+    """같은 층이거나 바로 위아래 층인가. 0층이 없으므로 지하 1층(−1) 바로 위는 1층이다."""
+    return abs((a if a < 0 else a - 1) - (b if b < 0 else b - 1)) <= 1
+
+
+def _limits(key: str, industry: str, pnu: str, floor: int | None, area_m2: float | None, zones: list | None,
+            vw_date: str | None) -> list[dict]:
+    """법적 제한 넷 가운데 이 품목에 걸리는 줄. 자료가 없으면 「걸리지 않는다」가 아니라 확인 필요로 둔다."""
+    from app.services import district_match, spot_facts
+
+    out: list[dict] = []
+
+    def add(item: str, status: str, reason: str, source: str, date: str | None, contact: str, estimated: bool = False) -> None:
+        out.append({"item": item, "status": status, "reason": reason, "source": source, "source_date": date, "estimated": estimated,
+                    "contact": contact if status == "check" else None})
+
+    if key in SCHOOL_BANNED:
+        name, spared = SCHOOL_BANNED[key]
+        inside = [SCHOOL_ZONES[c] + ("(일부 걸침)" if rel == "저촉" else "") for c, rel in zones or [] if c in SCHOOL_ZONES]
+        if not zones:
+            state, why = "missing", "이 필지의 지역지구를 아직 받지 않아 학교 보호구역인지 모릅니다."
+        elif not inside:
+            state, why = "ok", "학교 보호구역 밖입니다."
+        else:
+            state = "check"
+            why = (f"{' · '.join(inside)}에 듭니다. 여기서는 {name} 할 수 없고, 상대보호구역만 교육청 심의를 거쳐 풀릴 수 있습니다."
+                   + (" 유치원·대학 때문에 정한 구역이면 해당하지 않는데, 어느 학교 때문인지는 자료에 없습니다." if spared else ""))
+        add("학교 보호구역", state, why, f"{SRC_VWORLD} · 교육환경 보호에 관한 법률 제9조", vw_date, "교육지원청")
+
+    fire = FIRE_ALWAYS.get(key) or (FIRE_OFF_GROUND.get(key) if floor not in (None, 1) else None)
+    if fire:
+        fire += " 면적과 상관없이 다중이용업입니다."
+    elif industry in FIRE_FOOD and floor not in (None, 1):
+        limit = 66 if floor < 0 else 100
+        big = area_m2 is None or area_m2 >= limit
+        fire = (f"음식점·카페·주점은 1층이 아니면 영업장 {limit}㎡부터 다중이용업입니다. "
+                + (f"쓸 면적을 {area_m2:,.0f}㎡로 보았습니다." if area_m2 else "이 층의 면적을 몰라 해당하는지는 정하지 못했습니다."))
+    if fire:
+        need = key in FIRE_ALWAYS or key in FIRE_OFF_GROUND or big
+        add("소방 완비증명", "check" if need else "ok",
+            fire + (" 안전시설을 갖추고 소방서의 현장 확인을 거쳐 완비증명을 받아야 합니다." if need else " 면적으로는 해당하지 않습니다."),
+            f"{SRC_LEDGER} · 다중이용업소의 안전관리에 관한 특별법 시행령 제2조", None, "소방서")
+
+    if key == "convenience-store" or key in HAGWON:
+        lot, as_of = spot_facts.lot(pnu), spot_facts.load().get("as_of") or {}
+        if key == "convenience-store":
+            metres = lot["tobacco_m"] if lot else None
+            add("담배소매인 거리", "check" if metres is None or metres < TOBACCO_M else "ok",
+                ("가장 가까운 담배소매인까지의 거리를 재지 못했습니다. " if metres is None else f"가장 가까운 담배소매인이 직선 {metres}m 거리에 있습니다. ")
+                + "소매인 사이는 50m 이상이어야 하고 구체적인 거리는 구청장이 정합니다(서초구는 100m).",
+                "지방행정 인허가정보(담배소매업) · 담배사업법 시행규칙 제7조의3", as_of.get("licences"), ASK_DEFAULT, estimated=metres is not None)
+        else:
+            near, total = (lot["harmful"], lot["area_m2"]) if lot else ([], None)
+            blocked = [n for n in near if not total or total < HAGWON_M2 or None in (n[1], floor) or _next_to(n[1], floor)]
+            catalog = district_match._catalog()
+            names = " · ".join(f"{catalog[k]['label']}({'층 모름' if f is None else f'지하 {-f}층' if f < 0 else f'{f}층'})" for k, f in near)
+            add("학원과 유해업소", "check" if blocked or not lot else "ok",
+                (f"같은 건물에 유해업소가 있습니다: {names}. " if near else "이 지번의 유해업소 자료가 없습니다. " if not lot
+                 else "같은 건물에 유흥주점·노래방·게임장·숙박업소가 없습니다. ")
+                + f"학교 교과를 가르치는 학원은 유해업소와 같은 건물에 둘 수 없고, 연면적 {HAGWON_M2:,}㎡ 이상이면 같은 층 20m, 바로 위아래 층 6m 안만 막습니다."
+                + (f" 이 건물의 연면적은 {total:,}㎡입니다." if near and total else "")
+                + (" 바로 위아래 층이 아니라 해당하지 않습니다." if near and not blocked else ""),
+                "소상공인 상가정보 · 학원의 설립ㆍ운영 및 과외교습에 관한 법률 제5조", (as_of.get("stores") or [None])[-1], "교육지원청")
+    return out
+
+
+def check(pnu: str, industry: str, *, item: str | None = None, floor: int | None = None, use_m2: float | None = None,
+          parts: list[dict] | None = None, area_m2: float | None = None, ledger_date: str | None = None) -> dict | None:
+    """한 층의 입점 점검. 모르는 업종 · 품목이면 None(호출자가 400). 재료가 없으면 missing_inputs 로 답한다.
+
+    `item` 을 주면 업종이 아니라 품목의 기준으로 본다. `area_m2` 는 층(자리)의 면적, `use_m2` 는 창업자가 쓰려는 면적의 위쪽 끝이다 —
+    층을 나눠 쓰면 소방 기준은 쓰는 만큼에만 걸린다."""
+    chosen = catalog_item(industry, item) if item else None
+    if industry not in INDUSTRY_ACTS or (item and chosen is None):
         return None
     from app.services.business_fit import _BY_KEY  # 업종 이름의 단일 출처
 
+    spec = {**INDUSTRY_ACTS[industry], **ITEM_ACTS.get(item or "", {})}
     label = (_BY_KEY.get(industry) or {}).get("label", industry)
+    asked = chosen["label"] if chosen else label
     act = spec["act"]
     data = _load()
     checks: list[dict] = []
     basis = (data or {}).get("basis") or {}
     vw_date, eum_date = basis.get("vworld_updated_max"), basis.get("eum_fetched")
 
-    def add(item: str, status: str, reason: str, source: str, date: str | None, estimated: bool = False) -> None:
-        checks.append({"item": item, "status": status, "reason": reason, "source": source,
-                       "source_date": date, "estimated": estimated})
+    def add(name: str, status: str, reason: str, source: str, date: str | None, estimated: bool = False) -> None:
+        checks.append({"item": name, "status": status, "reason": reason, "source": source,
+                       "source_date": date, "estimated": estimated, "contact": None})
 
     zones = (data or {}).get("parcels", {}).get(pnu)
     names = (data or {}).get("zone_names", {})
-    rules = (((data or {}).get("acts") or {}).get(pnu[:5]) or {}).get(act)
+    rules = (((data or {}).get("acts") or {}).get(pnu[:5]) or {}).get(act) if act else None
 
     # ① 필지 용도지역
     use_zones = [(c, rel) for c, rel in (zones or []) if c.startswith("UQA") and not c.startswith("UQA0")]
@@ -257,7 +391,10 @@ def check(pnu: str, industry: str, *, parts: list[dict] | None = None, area_m2: 
     # ③ 용도지역 행위제한
     zone_states = []
     zoning_state = "missing"
-    if use_zones:
+    if not act:
+        add("용도지역 행위제한", "missing", f"「{asked}」의 토지이음 행위제한을 아직 받지 않았습니다. 분류가 다른 업종의 기준으로 대신 답하지 않습니다.",
+            SRC_EUM, None)
+    elif use_zones:
         texts = []
         for c, _ in use_zones:
             rows = (rules or {}).get(c)
@@ -284,16 +421,23 @@ def check(pnu: str, industry: str, *, parts: list[dict] | None = None, area_m2: 
 
     # ④ 다른 지역지구(용도지구·보호구역·지구단위계획 등)
     if zones:
-        flagged, unfetched = [], []
+        flagged, unfetched, seen, school = [], [], 0, False
         for c, _ in zones:
             if c in dict(use_zones) or c.startswith("UQA0"):
                 continue
             nm = names.get(c, c)
+            # 토지이음은 학교 보호구역에 늘 빈 목록을 준다 — 건축법 · 조례가 아니라 다른 법이 막아서다. 「규정 없음」으로 세지 않고 `_limits` 가 본다
+            if c in SCHOOL_ZONES and not (rules or {}).get(c):
+                school = True
+                continue
+            seen += 1
             if "지구단위계획" in nm:
                 flagged.append(f"{nm} — 결정도서의 허용·불허 용도는 토지이음 행위제한 응답에 없습니다. 토지이음 열람이나 구청에서 확인하세요")
                 continue
             # 받지 않은 지역지구를 「규정 없음」으로 세지 않는다 — 키가 없으면 미조회다(빈 목록 [] 만이 「규정 없음」).
             # 2026-11-15 리뷰: 한도로 못 받은 강남·송파·강동과 서초 일부 콜이 「맞음」·「대장상 가능」으로 새고 있었다.
+            if not act:
+                continue        # 행위를 모르는 품목 — 위에서 이미 「받지 않았다」고 적었다
             if rules is None or c not in rules:
                 unfetched.append(nm)
                 continue
@@ -304,9 +448,10 @@ def check(pnu: str, industry: str, *, parts: list[dict] | None = None, area_m2: 
             add("다른 지역지구", "missing",
                 f"토지이음 행위제한을 아직 받지 않은 지역지구가 있습니다: {', '.join(dict.fromkeys(unfetched))}"
                 + (f" | {' | '.join(flagged)}" if flagged else ""), SRC_EUM, eum_date)
-        else:
+        elif flagged or act:
             add("다른 지역지구", "check" if flagged else "ok",
-                " | ".join(flagged) if flagged else f"용도지역 밖 지역지구 {len(zones) - len(use_zones)}개에서 이 행위를 막거나 조건을 다는 행이 없습니다.",
+                " | ".join(flagged) if flagged else f"용도지역 밖 지역지구 {seen}개에서 이 행위를 막거나 조건을 다는 행이 없습니다."
+                + (" 학교 보호구역은 토지이음이 답하지 않아 이 수에서 뺐습니다." if school else ""),
                 SRC_EUM, eum_date)
 
     # ⑤ 면적 기준 — 같은 건물의 같은 용도 합계에 따라 별표1 분류가 갈리는가
@@ -319,26 +464,32 @@ def check(pnu: str, industry: str, *, parts: list[dict] | None = None, area_m2: 
             + (f"로 갈립니다. 이 층 대장 면적은 {_area_txt(area_m2)}입니다." if area_m2 else "로 갈립니다."),
             SRC_EUM, eum_date)
 
+    # ⑥ 법적 제한 넷 — 쓰려는 면적이 층보다 작으면 그만큼만 쓴다고 본다
+    limits = _limits(item or industry, industry, pnu, floor, min((v for v in (area_m2, use_m2) if v), default=None), zones, vw_date)
+    checks += limits
+    alarms = [f"{c['item']}({c['contact']})" for c in limits if c["status"] == "check"]
+    also = f" 따로 확인할 것: {' · '.join(alarms)}." if alarms else ""
+
     # 종합
     # 자료 없음 항목이 하나라도 있으면 판정하지 않는다 — 받지 않은 것을 「맞음」으로 세지 않는다
     if zoning_state == "missing" or ledger_state == "missing" or any(c["status"] == "missing" for c in checks):
         status = "missing_inputs"
         lacking = [c["item"] for c in checks if c["status"] == "missing"]
         # 「다른 지역지구이(가) 없어」는 「지역지구가 없다」로 읽힌다(11-15 프로덕션 확인) — 없는 것은 항목이 아니라 그 자료다
-        headline = f"자료 부족 — {', '.join(lacking)} 자료를 아직 받지 못해 점검하지 않았습니다."
+        headline = f"자료 부족 — {', '.join(lacking)} 자료를 아직 받지 못해 점검하지 않았습니다.{also}"
     elif zoning_state == "blocked":
         status = "zoning_prohibited"
-        headline = f"용도지역상 금지 — 토지이음 행위제한에 이 필지의 용도지역에서 {act}이(가) 금지로 나옵니다."
+        headline = f"용도지역상 금지 — 토지이음 행위제한에 이 필지의 용도지역에서 {act}이(가) 금지로 나옵니다.{also}"
     elif ledger_state == "blocked":
         status = "use_change_needed"
-        headline = "대장상 용도 변경 필요 — 지금 대장 용도로는 이 업종의 건축법 분류와 다릅니다."
+        headline = f"대장상 용도 변경 필요 — 지금 대장 용도로는 이 업종의 건축법 분류와 다릅니다.{also}"
     elif any(c["status"] == "check" for c in checks):
         status = "needs_check"
-        n = sum(c["status"] == "check" for c in checks)
-        headline = f"확인 필요 — {n}가지를 관할 구청에 확인해야 합니다."
+        asks = [c["contact"] or ASK_DEFAULT for c in checks if c["status"] == "check"]
+        headline = f"확인 필요 — {len(asks)}가지를 {' · '.join(dict.fromkeys(asks))}에 확인해야 합니다."
     else:
         status = "ledger_ok"
         headline = "대장상 가능 — 대장 용도와 용도지역 행위제한이 이 업종과 맞습니다(허가 판정 아님)."
-    note = NOTE + (f" {spec['note']}" if spec.get("note") else "")
-    return {"pnu": pnu, "industry": industry, "industry_label": label, "act": act, "regulation_status": status,
-            "headline": headline, "checks": checks, "note": note, "sources": SOURCES, "permission": None}
+    return {"pnu": pnu, "industry": industry, "industry_label": label, "item": item, "item_label": chosen["label"] if chosen else None,
+            "act": act, "regulation_status": status, "headline": headline, "scope": spec.get("note"), "checks": checks, "note": NOTE,
+            "sources": SOURCES + [LIMIT_SOURCES[c["item"]] for c in limits], "permission": None}

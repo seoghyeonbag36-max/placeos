@@ -33,7 +33,7 @@ import { Compare } from "./screens/Compare";
 import { Corridor, CorridorClosed } from "./screens/Corridor";
 import { showsCrossRegion } from "@/lib/siteScope";
 import { District, Districts, DistrictSearch, HomeDistrict, Industries, Industry, IndustryOther, PivotNext, Start, StartupRegion, StartupDistrict } from "./screens/Find";
-import { Customer, DistrictTypes, Hours, Matched, Price, Product } from "./screens/Match";
+import { Customer, DistrictTypes, Hours, Matched, Price, Product, Spot } from "./screens/Match";
 import { Home, LoginPanel, Me } from "./screens/Hub";
 import { RentCap, SpaceDetail, Spaces } from "./screens/Space";
 import { ListingDetail, Listings } from "./screens/Direct";
@@ -55,12 +55,13 @@ function Screen({ route }: { route: Route }) {
     case "startup-region": return <StartupRegion />;
     case "startup-district": return <StartupDistrict />;
     case "start": return <Start />;
-    // 창업자 경로(2026-12-22) — 분야(Start) 다음 여섯 화면. 끝은 PPPP 지도 탐색이다
+    // 창업자 경로(2026-12-22) — 분야(Start) 다음 일곱 화면(찾는 자리는 12-24). 끝은 PPPP 지도 탐색이다
     case "customer": return <Customer />;
     case "hours": return <Hours />;
     case "product": return <Product />;
     case "price": return <Price />;
     case "district-types": return <DistrictTypes />;
+    case "spot": return <Spot />;
     case "matched": return <Matched />;
     case "industry": return <Industry />;
     case "industry-other": return <IndustryOther />;

@@ -38,7 +38,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from app.services import industry_fit, vacant_inventory
+from app.services import industry_fit, spot_facts, vacant_inventory
 
 _GOLD_DIR = Path(__file__).resolve().parents[4] / "data" / "gold"
 
@@ -137,6 +137,9 @@ def listing(district_id: str | None, *, certainty: str | None = None,
     # 주면 "이 자리에 들어갈 업종이 없다"로 읽힌다.
     page = [u | {"fit": f} if (f := industry_fit.fit_for(u.get("floor"), u.get("purps")))
             else u for u in page]
+    # 대로변 · 승강기(2026-12-24) — 지번의 성질이고, 모르면 None 이다(서울 밖은 전부 None)
+    spots = spot_facts.load()
+    page = [u | {k: (spot_facts.lot(u.get("pnu"), spots) or {}).get(k) for k in ("big_road", "elevator")} for u in page]
     return {
         "district_id": district_id,
         "total": len(units),

@@ -62,6 +62,7 @@ class FounderItem(BaseModel):
     stores: int                 # 서울 상권 81곳의 같은 품목 가게 수(구역이 겹친 상권의 같은 가게는 한 번만)
     floor_known: int            # 그중 층이 적힌 가게 수
     first_floor_share: float | None
+    big_road_share: float | None    # 도로 접면을 아는 같은 품목 가게 가운데 대로변 필지에 있는 몫(2026-12-24)
     visit: Visit                # 「손님이 어떻게 오나요」의 미리 고른 답 — 1층에 몰린 품목이면 passing
     ranked: bool                # False = 가게가 적어 상권 순서에는 쓰지 않는다(개수만 보인다)
     pay: FounderPay | None      # 없으면 견줄 자료가 없는 품목이다 — 가격대를 묻지 않는다
@@ -97,6 +98,17 @@ class DistrictMatchIn(BaseModel):
         if self.pay_min is not None and self.pay_max is not None and self.pay_min >= self.pay_max:
             raise ValueError("pay_min 은 pay_max 보다 작아야 합니다")
         return self
+
+
+class SpotDistrict(BaseModel):
+    rent: list[float] | None    # 층 묶음(지하 · 1층 · 2층 · 3층 · 4층 이상)마다 ㎡당 추정 월세(천원). 임대료 통계가 없는 상권은 None
+    # (층 묶음 0~4, 대로변, 승강기, 확정, 그 층들의 면적(㎡)) — 대로변 · 승강기의 None 은 모름이다
+    floors: list[tuple[int, bool | None, bool | None, bool, list[float]]]
+
+
+class FounderSpots(BaseModel):
+    """자리 조건에 맞는 빈 층을 화면이 직접 세는 표(2026-12-24) — 층 · 면적 · 월세 상한 같은 답은 서버로 오지 않는다."""
+    districts: dict[str, SpotDistrict]
 
 
 class MatchCondition(BaseModel):

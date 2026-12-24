@@ -25,6 +25,7 @@ const STEP = { list: "어느 건물을 볼까요?", floors: "이 건물의 어�
 import { buildings, district, rentHeatmap, rentListing } from "@/test/fixtures";
 import type { RentHeatmap } from "@/lib/api";
 import { createPageWorkspace } from "@/lib/workspaceState";
+import { FLOW_KEY, loadFlow } from "@/flow/state";
 
 vi.mock("@/lib/naverMap", () => ({
   loadNaverMaps: () => Promise.resolve(),
@@ -71,7 +72,7 @@ function mountClassified() {
 function openAtList() { window.history.replaceState(null, "", "#/explore?track=page"); }
 
 /** `withBuildings: false` 면 /heatmap/buildings 가 404 → 화면이 로컬 샘플로 폴백한다. */
-function mount(opts: { withBuildings?: boolean; onShowMap?: () => void; rent?: RentHeatmap; floorVac?: unknown; startupFit?: unknown; footCells?: unknown[]; onReview?: (selection: { districtId: string; buildingId: string; buildingName: string }) => void } = {}) {
+function mount(opts: { withBuildings?: boolean; onShowMap?: () => void; rent?: RentHeatmap; floorVac?: unknown; startupFit?: unknown; footCells?: unknown[]; workspace?: ReturnType<typeof createPageWorkspace>; onReview?: (selection: { districtId: string; buildingId: string; buildingName: string }) => void } = {}) {
   const routes: Route[] = [
     ...(opts.floorVac ? [{ match: /\/api\/v1\/commercial-districts\/garosugil\/floor-vacancies\?/, body: opts.floorVac }] : []),
     ...(opts.startupFit ? [{ match: /\/api\/v1\/commercial-districts\/garosugil\/startup-fit\?detail=false$/, body: opts.startupFit }] : []),
@@ -95,7 +96,7 @@ function mount(opts: { withBuildings?: boolean; onShowMap?: () => void; rent?: R
   }
   api = installFetchStub(routes);
   openAtList();
-  return renderOnMap(<MapShell onReview={opts.onReview} onShowMap={opts.onShowMap} />);
+  return renderOnMap(<MapShell onReview={opts.onReview} onShowMap={opts.onShowMap} {...(opts.workspace && { workspace: opts.workspace, onWorkspaceChange: () => {} })} />);
 }
 
 beforeEach(() => { naver = installNaverStub(); });
@@ -559,6 +560,102 @@ describe("MapShell — 임대시세는 금액으로 말한다", () => {
  * 화면설계서 2판 §Page 통과 조건 — PG-02(범례 기준) · PG-05(입력칸 Esc) · PG-07(선택 → 카메라·강조) ·
  * 인계받은 건물이 목록에 없을 때.
  */
+/** 창업자가 흐름(`#/spot`)에서 답한 층 · 대로변 · 필요 면적 · 월세 상한 · 승강기(2026-12-24) — 거르지 않고 맞는 층이 있는 건물부터 세운다 */
+describe("MapShell — 찾는 자리", () => {
+  const PY = 3.3058;
+  const row = (id: string, n: number, floor: number, py: number, over: Partial<RentHeatmap["listings"][number]> = {}) => rentListing(id, n, {
+    id: `vfu-${id}-${floor}`, floor, floor_label: `${floor}F`, area_py: py, area_m2: py * PY, rent_per_pyeong: 20, monthly_rent: py * 20, ...over });
+  // 가로수 A(완전 공실)는 2층뿐, 가로수 C 는 1층 15평 · 2층 60평, 가로수 B(만실)는 빈 층이 없다
+  const RENT = rentHeatmap("garosugil", [row("g1", 0, 2, 15), row("g3", 2, 1, 15), row("g3", 2, 2, 60)]);
+  const unit = (id: string, floor: number, big_road: boolean | null, elevator: boolean | null) => ({
+    id: `vfu-${id}-${floor}`, building_id: id, pnu: id, bldgs_on_pnu: 1, n: id, lat: 37.52, lng: 127.02, floor, floor_label: `${floor}F`,
+    certainty: "confirmed", area: 15, area_m2: 49.6, purps: "소매점", bld_floors: 5, com_floors: [], occ_floors: [], unknown_n: 0, was: "", big_road, elevator });
+  const FLOORS = { district_id: "garosugil", total: 3, counts: { confirmed: 3, probable: 0 }, counts_all: {}, by_floor: { 1: 1, 2: 2 },
+    units: [unit("g1", 2, true, null), unit("g3", 1, true, true), unit("g3", 2, false, true)] };
+  const answer = (spot: object, over: object = {}) => window.localStorage.setItem(FLOW_KEY,
+    JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "garosugil", spot, ...over }));
+  const names = () => [...document.querySelectorAll(".building-card .b-name")].map((el) => el.textContent);
+  const building = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name} 카페`) });
+
+  it("맞는 빈 층이 있는 건물부터 세우고, 줄마다 가장 잘 맞는 층과 어긋나는 것을 적는다 — 맞지 않는 건물도 남는다", async () => {
+    answer({ floor: "first", area: "10_20", rentCap: 400 });
+    mount({ rent: RENT, floorVac: FLOORS });
+    await screen.findByText(/찾는 자리\(1층 · 10~20평 · 월 400만원까지\)와 맞는 건물부터/);
+    expect(document.querySelector(".sp-count")!.textContent).toContain("3동 · 찾는 자리(");      // 거르지 않았다 — 건수 줄에서 말한다
+    expect(names()).toEqual(["가로수 C", "가로수 A", "가로수 B"]);
+    expect(building("가로수 C").textContent).toContain("1F · 내 조건 3개 모두 맞음");
+    expect(building("가로수 A").textContent).toContain("2F · 3개 중 2개 맞음 · 1층 아님");
+    expect(building("가로수 B").textContent).not.toMatch(/맞음/);
+    expect(api.count(/floor-vacancies/)).toBe(0);      // 대로변 · 승강기를 묻지 않았으면 층 매물을 더 받지 않는다
+  });
+
+  it("대로변 · 승강기를 답했을 때만 층 매물을 받아 견준다 — 모르는 것은 모른다고 적는다", async () => {
+    answer({ floor: "upper", road: "big", elevator: true });
+    mount({ rent: RENT, floorVac: FLOORS });
+    await waitFor(() => expect(building("가로수 A").textContent).toContain("2F · 3개 중 2개 맞음 · 승강기 모름"));
+    expect(building("가로수 C").textContent).toContain("3개 중 2개 맞음");
+    expect(api.count(/floor-vacancies/)).toBe(1);
+  });
+
+  it("층을 고르면 견준 결과를 말하고, 자리 상세로 이어진다 — 흐름이 보던 상권이 달라도 이 자리가 열리게 맞춘다", async () => {
+    answer({ floor: "first", area: "10_20" }, { districtId: "seongsu", costs: { deposit: 3000 } });
+    mount({ rent: RENT });
+    fireEvent.click(await screen.findByRole("button", { name: /^가로수 C 카페/ }));
+    await waitFor(() => expect(document.querySelectorAll(".floor-table .ft-fit")).toHaveLength(2));
+    expect([...document.querySelectorAll(".floor-table .ft-fit")].map((el) => el.textContent)).toEqual(["2개 중 1개 맞음", "모두 맞음"]);   // 표는 높은 층부터 선다
+    expect(screen.queryByRole("button", { name: /자리 상세 보기/ })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "2F 고르기" }));
+    expect(screen.getByText(/찾는 자리와 견주면/).textContent).toContain("찾는 자리와 견주면: 2개 중 1개 맞음(20평만 쓸 때) · 1층 아님.");
+    expect(screen.getByText(/다른 상권에서 고른 자리와 적어 둔 금액은 비워집니다/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "2F 자리 상세 보기" }));
+    expect(window.location.hash).toBe("#/space/vfu-g3-2");
+    expect(loadFlow()).toMatchObject({ districtId: "garosugil", costs: { deposit: null }, spot: { floor: "first", area: "10_20" } });
+  });
+
+  it("자리 상세를 보고 돌아오면 그 층이 골라져 있다 — 다른 건물에서 고른 층은 쓰지 않는다", async () => {
+    answer({}, { spaceId: "vfu-g3-2" });
+    const view = mount({ rent: RENT, workspace: { ...createPageWorkspace(), selectedId: "g3" } });
+    expect((await screen.findByRole("radio", { name: "2F 고르기" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByText(/비워집니다/)).toBeNull();       // 같은 상권이면 지울 것이 없다
+    view.unmount();
+    mount({ rent: RENT, workspace: { ...createPageWorkspace(), selectedId: "g1" } });
+    expect((await screen.findByRole("radio", { name: "2F 고르기" }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("답하지 않은 사람에게는 종전 순서다 — 견주는 말도, 더 받는 자료도 없다", async () => {
+    answer({});
+    mount({ rent: RENT, floorVac: FLOORS });
+    await screen.findByRole("button", { name: /^가로수 A 카페/ });
+    await waitFor(() => expect(building("가로수 C").textContent).toContain("빈 층 2개"));
+    expect(names()).toEqual(["가로수 A", "가로수 C", "가로수 B"]);
+    expect(document.body.textContent).not.toMatch(/찾는 자리|개 맞음/);
+    expect(api.count(/floor-vacancies/)).toBe(0);
+  });
+
+  it("임대료 자료가 없는 상권은 견주지 못했다고 말하고 종전 순서로 세운다", async () => {
+    answer({ floor: "first" });
+    installFetchStub([
+      { match: /\/api\/v1\/commercial-districts$/, body: HUBS }, { match: /\/api\/v1\/heatmap\/buildings\?district=garosugil/, body: GAROSU_BUILDINGS },
+    ]);
+    openAtList();
+    renderOnMap(<MapShell />);
+    expect(await screen.findByText(/이 상권은 층별 임대료가 없어 찾는 자리와 견주지 못했습니다/)).toBeTruthy();
+    expect(names()).toEqual(["가로수 A", "가로수 C", "가로수 B"]);
+  });
+
+  it("「찾는 자리 바꾸기」는 새 가게를 준비하는 사람에게만 질문 화면을 연다", async () => {
+    answer({ floor: "first" }, { goal: "move" });
+    const view = mount({ rent: RENT });
+    await screen.findByText(/와 맞는 건물부터/);
+    expect(screen.queryByRole("button", { name: "찾는 자리 바꾸기" })).toBeNull();
+    view.unmount();
+    answer({ floor: "first" });
+    mount({ rent: RENT });
+    fireEvent.click(await screen.findByRole("button", { name: "찾는 자리 바꾸기" }));
+    expect(window.location.hash).toBe("#/spot");
+  });
+});
+
 describe("MapShell — 화면설계서 2판", () => {
   it("PG-02 범례 칩이 공실 상태의 점유율 기준을 말한다", async () => {
     mount();
