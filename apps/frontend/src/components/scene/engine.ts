@@ -1,11 +1,11 @@
 /** 도시 모형 하나로 세 화면을 보여 주는 장면 */
 import { createRenderer, tableMat } from "./render";
 import { buildCity, type City } from "./city";
-import { buildHero, floorFrame, heroMat, glassMat, heroDepth, setCutY, setTint, CUT, frontOf, type Hero } from "./hero";
+import { buildHero, floorFrame, heroMat, glassMat, heroDepth, setCutY, setPop, setTint, CUT, frontOf, type Hero } from "./hero";
 import { buildProps, type Props, LEAF, Glow, glowMat } from "./props";
 import { THREE, U } from "./core";
 import { pointInRing } from "@/lib/twinGeometry";
-import { SCENE_FONT, splitStep, UNKNOWN_FLOOR, type SceneBuilding, type SceneDistrict } from "@/lib/sceneGeo";
+import { SCENE_FONT, splitStep, splitTilt, UNKNOWN_FLOOR, type SceneBuilding, type SceneDistrict } from "@/lib/sceneGeo";
 const V3 = THREE.Vector3,
   RAD = Math.PI / 180,
   cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)),
@@ -422,7 +422,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     const Ht = m === "apart" ? h.floors.length * step() + 1 : m === "in" ? 3 : h.H,
       cy = m === "in" ? fl!.y0 + 0.4 : Ht * 0.46,
       w = h.radius * 2,
-      el0 = m === "in" ? 56 : m === "apart" ? 33 : cl(24 - h.H * 0.12, 13, 22),
+      el0 = m === "in" ? 56 : m === "apart" ? splitTilt(h.area, step()) : cl(24 - h.H * 0.12, 13, 22),
       hh = Ht * Math.cos(el0 * RAD) + w * Math.sin(el0 * RAD),
       pad = m === "in" ? 1.0 : m === "apart" ? 1.3 : aspect < 1.1 ? 1.45 : 1.62,
       d =
@@ -467,10 +467,13 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       inn = mode === "in",
       cutOn = ap || inn;
     setCutY(cutOn ? CUT : 1e6);
+    setPop(ap ? 1 : 0);
     hero.roof.visible = !cutOn;
     props?.wires(!cutOn);
-    hero.floors.forEach((f) => {
+    hero.floors.forEach((f, i) => {
       const on = ap || (inn && f.lv === lv);
+      // 벌려 놓은 층은 서로 그림자를 드리우지 않는다 — 아래층이 어두워 읽히지 않는다. 땅에는 맨 아래층만
+      f.body.castShadow = !ap || i === 0;
       // 지하층은 층별 보기나 그 층의 실내에서만 — 겉모습에서는 땅속이라 보이지 않는다
       f.grp.visible = ap || (inn ? (lv < 0 ? f.lv === lv : f.lv > 0 && f.lv <= lv) : f.lv > 0);
       if (f.ceil) f.ceil.visible = !on;
@@ -490,15 +493,16 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
   function mark() {
     const f = hero && markOn && (mode === "out" || mode === "apart") ? hero.floors.find((q) => q.lv === lv && (lv > 0 || mode === "apart")) : null,
       away = !!hero && !hero.group.visible,
-      key = f ? `${heroK}/${lv}/${away}` : "";
+      ap = mode === "apart",
+      key = f ? `${heroK}/${lv}/${away}/${ap}` : "";
     if (key !== marked) {
       frame?.dispose();
-      frame = f ? floorFrame(hero!.ring, f.h) : null;
+      // 층별 보기는 자른 벽 높이까지, 멀리서 보는 만큼 굵게 두른다
+      frame = f ? floorFrame(hero!.ring, ap ? CUT : f.h, ap ? Math.max(0.16, hero!.floors.length * step() * 0.005) : undefined) : null;
       if (frame) (away ? holder : f!.grp).add(frame.low, frame.high);
       if (f) holder.position.y = f.y0;
       marked = key;
     }
-    if (frame) frame.high.visible = mode === "out";
   }
   /** 건물에 없는 층을 달라고 하면 1층을 보여 준다 */
   const floorOf = (n: number) => (hero?.floors.some((f) => f.lv === n) ? n : 1);

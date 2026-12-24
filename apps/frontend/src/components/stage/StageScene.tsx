@@ -127,7 +127,8 @@ export default function StageScene({ track, file, units, districtName, twin, nam
   const follow = () => {
     const engine = engineRef.current;
     if (!engine?.city) return;
-    if (labelsRef.current) placeLabels(engine, labelsRef.current, labels.current, (phone() ? COVER.top : 66) + 68);
+    const box = labelsRef.current;
+    if (box) placeLabels(engine, box, labels.current, (phone() ? COVER.top : 66) + 68, box.clientHeight - COVER.bottom);
     if (needleRef.current) needleRef.current.style.transform = `rotate(${engine.north()}deg)`;
   };
   const vacantNames = useMemo(() => {

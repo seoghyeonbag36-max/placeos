@@ -12,10 +12,10 @@ const engine = (over: object = {}) => ({
   city: { roads: [{ n: "큰길", w: 20, p: [[0, 0], [10, 0], [110, 0]] }, { n: "큰길", w: 20, p: [[0, 5], [20, 5]] }, { n: "", w: 30, p: [[0, 0], [500, 0]] }, { n: "샛길", w: 5, p: [[0, 9], [50, 9]] }] },
   ...over,
 }) as unknown as Engine;
-const layer = (e: Engine, items: SceneLabel[], top?: number) => {
+const layer = (e: Engine, items: SceneLabel[], top?: number, bottom?: number) => {
   const box = document.createElement("div");
   drawLabels(box, items);
-  placeLabels(e, box, items, top);
+  placeLabels(e, box, items, top, bottom);
   return [...box.children] as HTMLElement[];
 };
 const place: SceneLabel = { kind: "building", title: "<b>보배</b>빌딩", sub: "2층, 빈 층", vacant: true };
@@ -66,6 +66,15 @@ describe("고른 건물", () => {
     expect(seen.map((n) => n.textContent)).toEqual(expect.arrayContaining(["8F", "6F", "5F"]));
     const ys = seen.map((n) => Number(/,(-?[\d.]+)px/.exec(n.style.transform)![1]));
     ys.slice(1).forEach((y, i) => expect(y - ys[i]).toBeGreaterThanOrEqual(20));
+  });
+  it("아래 단추에 걸리는 층 이름은 적지 않는다 — 고른 층과 빈 층은 적는다", () => {
+    const base = engine().hero!, at = (lv: number) => ({ lv, h: 4, y0: 0, grp: { position: { y: lv * 30 } } });
+    const low = engine({ mode: "apart", apart: 1, hero: { ...base, floors: [at(2), at(1)] } });
+    const items = (vacant: boolean): SceneLabel[] => [2, 1].map((lv) => ({ kind: "floor", lv, text: `${lv}F`, vacant: vacant && lv === 1, chosen: lv === 2 }));
+    const y1 = 70 - 30 - 1.3, shown = (v: boolean, bottom?: number) => layer(low, items(v), 0, bottom).map((n) => n.style.visibility);
+    expect(shown(false)).toEqual(["", ""]);
+    expect(shown(false, y1 + 5)).toEqual(["", "hidden"]);
+    expect(shown(true, y1 + 5)).toEqual(["", ""]);
   });
   it("층을 벌렸는데 위가 좁으면 건물 이름표를 걷는다 — 위층을 덮는다", () => {
     const apart = { mode: "apart", apart: 1 };

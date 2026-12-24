@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
 import { sceneFixture } from "@/test/sceneFixture";
-import { dec, firstFloor, ringM2, roadOfAddress, sceneBuilding, sceneDistrict, sceneIndex, splitStep, toLatLng, toLocal, vacantBuildings, WALL_CUT } from "./sceneGeo";
+import { dec, firstFloor, ringM2, roadOfAddress, sceneBuilding, sceneDistrict, sceneIndex, splitStep, splitTilt, toLatLng, toLocal, vacantBuildings, WALL_CUT } from "./sceneGeo";
 
 const unit = (building_id: string, floor: number, certainty: "confirmed" | "probable", bld_floors = 3) =>
   ({ building_id, floor, certainty, bld_floors, area_m2: 80, purps: "소매점" }) as unknown as FloorVacancyUnit;
@@ -66,6 +66,14 @@ describe("층을 띄우는 높이", () => {
     expect(splitStep(370, 15) * 15).toBeLessThanOrEqual(70);
     expect(splitStep(370, 15)).toBeGreaterThan(4);
     for (const n of [20, 40, 80]) expect(splitStep(370, n)).toBeGreaterThanOrEqual(WALL_CUT + 1.2);
+  });
+  it("넓은 바닥은 낮게 내려다본다 — 위층이 아래층을 가리지 않게, 20~33도 안에서", () => {
+    const tilt = (area: number, floors: number) => splitTilt(area, splitStep(area, floors));
+    expect(tilt(105, 6)).toBeGreaterThan(tilt(404, 6));
+    for (const a of [20, 105, 370, 5000]) for (const n of [2, 6, 15, 40]) {
+      expect(tilt(a, n)).toBeGreaterThanOrEqual(20);
+      expect(tilt(a, n)).toBeLessThanOrEqual(33);
+    }
   });
 });
 

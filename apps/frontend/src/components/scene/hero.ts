@@ -9,6 +9,7 @@ const HU: Record<string, { value: any }> = {
   uEn: { value: 0 },
   uCut: { value: 1e6 },
   uTint: { value: 1 },
+  uPop: { value: 0 },
 };
 export const CUT = WALL_CUT;
 const PC = CUT + 0.003;
@@ -16,17 +17,21 @@ const PC = CUT + 0.003;
 export const setTint = (v: number) => {
   HU.uTint.value = v;
 };
+/** 층별 보기에서 빈 층 바닥을 연두로 칠하는 세기 */
+export const setPop = (v: number) => {
+  HU.uPop.value = v;
+};
 export const setCutY = (v: number) => {
   HU.uCut.value = v + 0.0035;
 };
 const HLIB =
   WALLS +
   /* glsl */ `
-uniform vec4 uEd[40];uniform float uEw[40];uniform int uEn;uniform float uTint;
+uniform vec4 uEd[40];uniform float uEw[40];uniform int uEn;uniform float uTint;uniform float uPop;
 float dayl(vec3 p){float s=0.;for(int i=0;i<40;i++){if(i>=uEn)break;vec4 e=uEd[i];vec2 a=e.xy-p.xz,b=e.zw-p.xz,d=e.zw-e.xy;float an=acos(clamp(dot(a,b)/max(length(a)*length(b),1e-4),-1.,1.));s+=an*.3183*exp(-abs(a.x*d.y-a.y*d.x)/max(length(d),.01)*.24)*uEw[i];}return min(s,1.);}
 vec3 lampOf(float k){return k<.5?vec3(0.):k<1.5?vec3(1.,.80,.57):k<2.5?vec3(.90,.96,1.):vec3(.74,1.,.16);}
 `;
-/* vB: x 씨앗, y 종류, z 전등(0 끔 1 전구색 2 주광색 3 라임), w 외벽 양식 또는 천장 높이 */
+/* vB: x 씨앗, y 종류, z 전등(0 끔 1 전구색 2 주광색 3 라임 = 빈 층, 3.5 = 빈 층 추정), w 외벽 양식 또는 천장 높이 */
 const HSURF = /* glsl */ `
  if(vLY>uCut)discard;float ty=vB.y,sd=vB.x;vec2 fw=max(fwidth(vA.xy),vec2(1e-4));float cl=.96;
  if(ty<.5){vec2 bm=vec2(0.);vec3 T=normalize(cross(vec3(0,1,0),wN)+vec3(1e-5,0,0));int st=int(vB.w+.5);alb=wallTex(st,vA.xy,fw,sd,wallCol(st,sd),ro,bm);
@@ -43,7 +48,7 @@ const HSURF = /* glsl */ `
    else if(ty<5.5){alb=vec3(.80,.78,.74)*(.96+.06*vn(vA.xy*3.));if(vA.w<.5)alb=vec3(.60,.585,.565)*(.88+.22*fbm(vA.xy*1.3+sd*9.));alb*=1.-.5*step(vA.y,.1);ro=.95;}
    else if(ty<6.5){vec2 g=abs(fract(vA.xy/vec2(2.4,1.8))-.5);float s=lk>2.5?step(g.x,.31)*step(g.y,.055):lk>1.5?step(g.x,.25)*step(g.y,.17):step(length(g*vec2(2.4,1.8)),.10);alb=vec3(.80);em=lc*lm*s*(lk>1.5?3.2:7.);ro=.95;if(vA.w<.5&&lk>2.5)alb=vec3(.52,.51,.49);}
    else{alb=vA.xyz;ro=vA.w;}
-   float op=step(uCut,1e5),dl=mix(dayl(vWP),.92,op),up=ty>5.5&&ty<6.5?.45:1.;lm*=mix(1.,lk>2.5?mix(.42,.8,uNight):.8,op);if(lk>2.5&&ty<4.5){alb=mix(alb,vec3(.545,.54,.505)*(.93+.14*fbm(vA.xy*.8+sd*5.)),op*.85);vec2 gq=vA.xy,g1=abs(fract(gq)-.5),g5=abs(fract(gq/5.)-.5);float l1=1.-smoothstep(.006,.006+fw.x*1.3,.5-max(g1.x,g1.y)),l5=1.-smoothstep(.0035,.0035+fw.x*.3,.5-max(g5.x,g5.y));alb*=1.-op*(.26*l1*(1.-smoothstep(.12,.4,fw.x))+.30*l5);}vec3 amb=uSkyC*dl*(uAmb*.40+.06)*up+uSunC*uSun.y*dl*.045+lc*lm*(.46+.30*hy*max(wN.y,0.)+.12*(1.-hy))*(.85+.15*sin(vWP.x*2.6)*sin(vWP.z*3.4));
+   float op=step(uCut,1e5),dl=mix(dayl(vWP),.92,op),up=ty>5.5&&ty<6.5?.45:1.;lm*=mix(1.,lk>2.5?mix(.42,.8,uNight):.8,op);if(lk>2.5&&ty<4.5){alb=mix(alb,vec3(.545,.54,.505)*(.93+.14*fbm(vA.xy*.8+sd*5.)),op*.85);vec2 gq=vA.xy,g1=abs(fract(gq)-.5),g5=abs(fract(gq/5.)-.5);float l1=1.-smoothstep(.006,.006+fw.x*1.3,.5-max(g1.x,g1.y)),l5=1.-smoothstep(.0035,.0035+fw.x*.3,.5-max(g5.x,g5.y));alb*=1.-op*(.26*l1*(1.-smoothstep(.12,.4,fw.x))+.30*l5);float ht=lk>3.25?smoothstep(.46,.54+fw.x,abs(fract((gq.x+gq.y)*.4)-.5)*2.):1.;alb=mix(alb,uVac*(.80+.20*(1.-l5)),uPop*.72*ht);}vec3 amb=uSkyC*dl*(uAmb*.40+.06)*up+uSunC*uSun.y*dl*.045+lc*lm*(.46+.30*hy*max(wN.y,0.)+.12*(1.-hy))*(.85+.15*sin(vWP.x*2.6)*sin(vWP.z*3.4));
    em+=alb*amb;aoS=0.;cl=.93;}
  else if(ty<9.5){float fr=fract((vA.x+vA.y)*1.05),hat=vA.w>.5?smoothstep(.48,.52+fw.x*2.,abs(fr-.5)*2.):1.;alb=mix(vec3(.62,.61,.58),uVac,hat)*.85;em=uVac*.40*hat*uVacI;ro=.5;cl=1.;}
  else if(ty<10.5){alb=vA.xyz;ro=.5;em=alb*(uNight*1.7+.02);}
@@ -124,7 +129,8 @@ export interface Hero {
 const inkM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.012, 0.03, 0.018), side: THREE.DoubleSide }),
   chalkM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.15, 1.15, 1.1), side: THREE.DoubleSide });
 /** 고른 층의 테두리 — 먹색 띠 가운데 흰 줄이라 어떤 벽 위에서도 보인다. `low` 는 바닥 쪽, `high` 는 천장 쪽과 모서리 */
-export function floorFrame(ring: number[][], h: number) {
+/** `w` = 줄 굵기(m) */
+export function floorFrame(ring: number[][], h: number, w = 0.13) {
   const n = ring.length,
     E = ring.map((a, i) => {
       const b = ring[(i + 1) % n],
@@ -154,8 +160,8 @@ export function floorFrame(ring: number[][], h: number) {
   };
   const low = new THREE.Group(),
     high = new THREE.Group();
-  low.add(strip(inkM, 0.17, [[0, 0.13]], 0), strip(chalkM, 0.178, [[0.045, 0.085]], 0));
-  high.add(strip(inkM, 0.17, [[h - 0.13, h]], 0.13), strip(chalkM, 0.178, [[h - 0.085, h - 0.045]], 0));
+  low.add(strip(inkM, 0.17, [[0, w]], 0), strip(chalkM, 0.178, [[w * 0.35, w * 0.65]], 0));
+  high.add(strip(inkM, 0.17, [[h - w, h]], w), strip(chalkM, 0.178, [[h - w * 0.65, h - w * 0.35]], 0));
   return {
     low,
     high,
@@ -306,7 +312,7 @@ export function buildHero(city: any, t: SceneBuilding, mats: { body: any; glass:
       lm = new Geo(),
       po = new Geo(),
       cy = fh - 0.3,
-      lamp = vacant ? 3 : f.st === 2 || lv < 0 ? (us === 2 ? 2 : 1) : R() < 0.45 ? (R() < 0.5 ? 1 : 2) : 0;
+      lamp = vacant ? 3 + f.st * 0.5 : f.st === 2 || lv < 0 ? (us === 2 ? 2 : 1) : R() < 0.45 ? (R() < 0.5 ? 1 : 2) : 0;
     const inn = (ty: number, A: number[]) => {
       g.A = A;
       g.B = [seed, ty, lamp, Y + cy];

@@ -77,8 +77,8 @@ export function drawLabels(layer: HTMLElement, items: readonly SceneLabel[]): vo
 /** 층 이름 한 줄(px) — 글 20px(stage.css `.sl-floor`)에 사이 2px */
 const FLOOR_ROW = 22;
 
-/** `top` 은 위쪽 단추가 가리는 폭 — 건물 이름표가 그 아래에 머문다 */
-export function placeLabels(engine: Engine, layer: HTMLElement, items: readonly SceneLabel[], top = 0): void {
+/** `top` · `bottom` 은 위아래 단추 사이(px) — 건물 이름표는 `top` 아래에 머물고, `bottom` 에 걸리는 층 이름은 적지 않는다(고른 층 · 빈 층은 적는다) */
+export function placeLabels(engine: Engine, layer: HTMLElement, items: readonly SceneLabel[], top = 0, bottom = Infinity): void {
   const nodes = layer.children as HTMLCollectionOf<HTMLElement>, { hero, mode, view } = engine;
   const roads: { x: number; y: number }[] = [], floors = floorSpots();
   items.forEach((it, i) => {
@@ -99,7 +99,8 @@ export function placeLabels(engine: Engine, layer: HTMLElement, items: readonly 
       const y = floor.grp.position.y + Math.min(1.3, floor.h / 2);
       let best = { x: Infinity, y: 0, ok: false };
       for (const p of hero.ring) { const q = engine.project(p[0], p[1], y); if (q.x - q.y * 0.6 < best.x - best.y * 0.6) best = q; }
-      return best.ok ? [{ it, x: best.x, y: best.y, rank: it.chosen ? 3 : it.vacant ? 2 : 1 }] : [];
+      const rank = it.chosen ? 3 : it.vacant ? 2 : 1;
+      return best.ok && (rank > 1 || best.y + FLOOR_ROW / 2 <= bottom) ? [{ it, x: best.x, y: best.y, rank }] : [];
     });
     const rows = settleRows(seen, FLOOR_ROW);
     return new Map(seen.flatMap(({ it, x }, i) => { const y = rows[i]; return y === null ? [] : [[it, { x, y }] as const]; }));

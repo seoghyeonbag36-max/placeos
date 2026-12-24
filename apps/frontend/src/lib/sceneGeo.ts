@@ -129,6 +129,10 @@ export const WALL_CUT = 1.4;
 export const splitStep = (area: number, floors: number): number =>
   Math.max(WALL_CUT + 1.2, Math.min(9, WALL_CUT + Math.sqrt(area) * 0.2, 70 / Math.max(1, floors)));
 
+/** 층별 보기를 내려다보는 각도(도) — 넓은 바닥일수록 위층이 아래층을 더 가리므로 낮게 본다 */
+export const splitTilt = (area: number, step: number): number =>
+  Math.max(20, Math.min(33, (Math.atan((step * 1.5) / Math.sqrt(Math.max(1, area))) * 180) / Math.PI));
+
 /** 빈 층 매물 목록 → 도시 모형에 칠할 건물. 확정이 추정보다 앞이라 같은 층이 두 번 오면 확정을 남긴다 */
 export function vacantBuildings(file: SceneFile, units: readonly FloorVacancyUnit[]): SceneBuilding[] {
   const by = new Map<number, SceneBuilding>();
