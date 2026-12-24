@@ -26,7 +26,7 @@ import { useMapHost } from "@/components/mapHostContext";
 import { usePlanShown } from "@/components/plan/usePlanMap";
 import { PLAN_MIN_ZOOM } from "@/components/plan/planLayer";
 import type { NaverOverlay } from "@/lib/naverTypes";
-import { fitInView, useMapMarkers, type MapMarkerItem } from "@/components/useMapMarkers";
+import { fitInView, useFitMap, useMapMarkers, type MapMarkerItem } from "@/components/useMapMarkers";
 import { boundaryBadge, computeHubBoundary, EMPTY_BOUNDARY, type HubBoundary } from "@/lib/hubBoundary";
 import type { BuildingSelection } from "@/lib/workspaceState";
 import { VACANCY_LABEL } from "@/lib/vacancyLabels";
@@ -294,7 +294,7 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
     recommendationSource: rec?.district_id === districtId ? rec.model : null,
     candidates: selectedSiteIds.flatMap(id => { const site = sitesHere?.find(s => s.unit_id === id); return site ? [{ id, name: site.name }] : []; }),
   } : null);
-  const boundary = usePlatformMap({ districtId, sites: sitesHere, selectedIds: selectedSiteIds, onToggle: toggleSite, mySite });
+  const boundary = usePlatformMap({ districtId, sites: sitesHere, selectedIds: selectedSiteIds, onToggle: toggleSite, mySite, center: hub?.center });
   // 상권 비교의 업종 — 해 볼 업종(바꾸기면 바꿀 업종). 추천 모델 밖이면 입지 점수 줄을 빼고 그렇다고 적는다
   const workInd = findIndustry(industries, workIndustryKey(business));
   const compareIndustry = workInd?.model_label && !workInd.fit_unavailable_reason ? { key: workInd.key, label: workInd.label } : null;
@@ -505,6 +505,8 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
 
 /* ───────────────── 지도 (2026-09-13) ───────────────── */
 
+const NO_POINTS: Array<{ lat: number; lng: number }> = [];
+
 /**
  * Platform 이 지도에 그리는 두 가지 — "이 상권은 어디까지인가" 와 "그 안 어느 자리에 무엇이".
  *
@@ -518,10 +520,12 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
  * 지도가 없으면(단독 렌더·테스트) 경계 요청도 보내지 않는다 — 그릴 곳이 없는 값을 받지 않는다.
  * 경계를 돌려준다(패널 칩이 배지를 쓴다). 지도가 없으면 null.
  */
-function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite }: {
+function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite, center }: {
   districtId: string; sites: OpeningSite[] | null;
   selectedIds: string[]; onToggle: (id: string) => void;
   mySite: { label: string; input: string } | null;
+  /** 상권 중심 — 실측 범위를 받기 전과 못 받았을 때의 카메라 */
+  center?: [number, number];
 }): HubBoundary | null {
   const { map, ready } = useMapHost();
   const [boundary, setBoundary] = useState<{ id: string; b: HubBoundary } | null>(null);
@@ -536,6 +540,9 @@ function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite }: {
   }, [ready, map, districtId]);
 
   const current = boundary?.id === districtId ? boundary.b : null;
+
+  // 실측 범위가 늦거나 오지 않아도 고른 상권을 보인다 — 종전에는 지도가 처음 자리(가로수길)에 남았다(2026-12-24)
+  useFitMap(current?.bbox ? null : districtId, NO_POINTS, center ? { lat: center[0], lng: center[1] } : null);
 
   const planShown = usePlanShown();
   const lines = useRef<NaverOverlay[]>([]);
