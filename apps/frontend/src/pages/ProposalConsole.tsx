@@ -142,7 +142,7 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
   const have = (k: keyof BriefValues) => !!String(values[k] ?? "").trim();
   const steps: StepDef[] = [
     { id: "place", body: "brief", title: "이 자리로 희망서를 쓸까요?",
-      hint: <>Page 에서 고른 자리예요. 위 버튼을 누르면 PlaceOS 에 입력한 정보로 빈칸을 채워요.
+      hint: <>Page 에서 고른 자리예요. 아래 버튼을 누르면 PlaceOS 에 입력한 정보로 빈칸을 채워요.
         {" "}<a href="#/brief">PlaceOS 에 입점 희망서 올리기 →</a> <small>(희망 상권에 확인 매물을 올린 건물주만 봐요)</small></>,
       ready: have("building") && have("floor"), reason: "건물과 층을 적어야 다음으로 갈 수 있어요" },
     { id: "shop", body: "brief", title: "어떤 가게를 열어요?", hint: "업종과 주로 파는 것을 알려 주세요. 건물 용도와 이웃 입점사에 맞는지 보는 정보예요.",
