@@ -55,7 +55,8 @@ describe("F-20 지도 탐색 칸 배치 — 머리 · 왼쪽 · 지도 · 오른
     expect(slot("left").querySelector(".mh-slot")!.getAttribute("data-track")).toBe("posting");
     // 지도는 가운데 칸 하나 — 패널은 지도 칸(.map-frame) 밖이다
     expect(document.querySelector(".map-frame")!.contains(aside)).toBe(false);
-    expect(host().className).not.toMatch(/mh-no-(left|right|head)/);
+    // 칸이 찼는지는 MutationObserver 가 알려 다음 렌더에서 붙는다 — 바로 보면 느린 기계에서 한 박자 이르다(2026-12-24 CI)
+    await waitFor(() => expect(host().className).not.toMatch(/mh-no-(left|right|head)/));
   });
 
   it("접기는 좌우 칸을 함께 걷고(is-collapsed) 지도 위 펴기 버튼으로 돌아온다", async () => {
@@ -77,8 +78,8 @@ describe("F-20 지도 탐색 칸 배치 — 머리 · 왼쪽 · 지도 · 오른
       <TrackMapFrame track="posting" label="입점 계산"><p>계산 결과</p></TrackMapFrame>
     </MapHost>);
     await screen.findByRole("complementary", { name: "입점 계산" });
+    await waitFor(() => expect(host().classList.contains("mh-no-right")).toBe(false));
     expect(host().classList.contains("mh-no-left")).toBe(true);
-    expect(host().classList.contains("mh-no-right")).toBe(false);
   });
 
   it("ConsolePages 의 navSlot 은 쪽 목록을 왼쪽 칸의 세로 메뉴(이름 + 한 줄 설명)로 세운다 — 버튼 이름은 쪽 이름 그대로다", async () => {
