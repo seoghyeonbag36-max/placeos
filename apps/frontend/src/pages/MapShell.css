@@ -432,8 +432,9 @@
 /* 접으면 도크가 왼쪽 위에 카드로 남는다(App.css) — 레이어 토글은 그 옆에서, 펴기 단추는 그 아래에서 시작한다 */
 .appshell.is-folded .mapshell.is-slotted .overlay-top { left: calc(var(--dock-w) + 24px); }
 .appshell.is-folded .mapshell .panel-reopen { top: calc(var(--dock-top) + 24px); }
-/* 시간 막대 + 범례를 아래 한 묶음에 쌓는다 — 좁은 지도 칸에서 둘이 겹치지 않게(MapShell.tsx .overlay-bottom) */
-.mapshell .overlay-bottom { left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); pointer-events: none; }
+/* 시간 막대 + 범례를 아래 한 묶음에 쌓는다 — 좁은 지도 칸에서 둘이 겹치지 않게(MapShell.tsx .overlay-bottom).
+   맨 아래 20px 은 자료 출처와 네이버 로고의 줄이라(stage.css .stage-credit) 그 위에 세운다 */
+.mapshell .overlay-bottom { left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-5); display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); pointer-events: none; }
 .mapshell .overlay-bottom > .overlay { position: static; inset: auto; transform: none; max-width: 100%; pointer-events: auto; }
 @media (min-width: 769px) { .mapshell .overlay-bottom { right: calc(var(--sp-3) + var(--sp-7) + var(--sp-8)); } }
 /* 층별 공실 · 공실 이력 창은 화면 전체에 — 오버레이 층이 무대(휴대폰은 시트 위 띠)라 그대로 두면 창이 잘린다 */

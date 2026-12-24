@@ -3,6 +3,9 @@ import type { FloorVacancyUnit, TwinFloorStatus } from "@/lib/api";
 
 export const SEASONS = [{ label: "봄가을", day: 80 }, { label: "여름", day: 172 }, { label: "겨울", day: 355 }] as const;
 
+/** 지도와 3D 의 자료 출처 — 이용 조건(ODbL)이라 그림을 보이는 동안 늘 적는다 */
+export const CREDIT = "© OpenStreetMap 기여자 · Overture Maps";
+
 export const floorName = (lv: number) => (lv < 0 ? `지하 ${-lv}층` : `${lv}층`);
 
 const STATUS_TEXT: Record<TwinFloorStatus, string> = {

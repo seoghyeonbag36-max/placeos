@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type P
 import type { BuildingTwin } from "@/lib/api";
 import { dec, firstFloor, sceneBuilding, type SceneFile } from "@/lib/sceneGeo";
 import { VAC_LOOK } from "@/lib/vacancyLook";
-import { floorText } from "@/components/stage/stageText";
+import { CREDIT, floorText } from "@/components/stage/stageText";
 import { paintPlan, planModel } from "./planPaint";
 
 /** 고른 건물이 있으면 그 둘레 약 400m 를 보인다(1m = 2.1px — 네이버 지도 18) */
@@ -129,7 +129,7 @@ export function PlanStill({ file, twin, name, floor }: { file: SceneFile; twin: 
         <button type="button" aria-label="축소" onClick={() => zoom(1 / 1.4)}>−</button>
         <button type="button" className="is-home" onClick={() => { cam.current = null; paint(); }}>처음</button>
       </div>
-      <p className="stage-credit">© OpenStreetMap 기여자 · Overture Maps</p>
+      <p className="stage-credit">{CREDIT}</p>
     </div>
   );
 }

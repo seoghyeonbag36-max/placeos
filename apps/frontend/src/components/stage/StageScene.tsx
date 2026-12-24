@@ -14,7 +14,7 @@ import type { Mode } from "@/components/scene/engine";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
 import { isEditableTarget } from "@/lib/keyboard";
 import { firstFloor, sceneBuilding, sceneDistrict, sceneIndex, type SceneFile } from "@/lib/sceneGeo";
-import { clockText, floorText, SEASONS, vacantText } from "./stageText";
+import { clockText, CREDIT, floorText, SEASONS, vacantText } from "./stageText";
 
 const MODES: { mode: Mode; label: string }[] = [
   { mode: "out", label: "겉모습" }, { mode: "apart", label: "층별" }, { mode: "in", label: "실내" }, { mode: "eye", label: "눈높이" },
@@ -244,7 +244,7 @@ export default function StageScene({ track, file, units, districtName, twin, nam
         </button>
       </div>
 
-      <p className="stage-credit">© OpenStreetMap 기여자 · Overture Maps</p>
+      <p className="stage-credit">{CREDIT}</p>
       <div className={`stage-bar${sunOpen ? " is-sun-open" : ""}${building ? "" : " is-city"}`}>
         {building && <div className="stage-seg stage-modes" role="group" aria-label="보는 방식">
           {MODES.map((m) => <button key={m.mode} type="button" aria-pressed={mode === m.mode} onClick={() => chooseMode(m.mode)}>{m.label}</button>)}

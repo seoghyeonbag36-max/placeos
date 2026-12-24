@@ -102,6 +102,8 @@
   /* 무대는 시트 위에 보이는 만큼 — 시트의 둥근 모서리 뒤로 조금 겹친다 */
   .maphost .map-frame { left: 0; bottom: calc(var(--sheet-h, 60dvh) - 16px); }
   .maphost .map-overlays { bottom: 16px; }
+  /* 네이버 로고는 이용 조건이라 늘 보여야 한다 — 겹친 만큼 올려 시트 뒤에서 꺼낸다 */
+  .maphost:not(.is-collapsed) .map-canvas a:has(> img[alt="NAVER"]) { position: relative; bottom: 16px; }
   .maphost.is-collapsed .map-frame { bottom: var(--dock-tabs-h); }
   .maphost.is-collapsed .map-overlays { bottom: 0; }
 }

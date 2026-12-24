@@ -6,6 +6,7 @@ import type { BuildingTwin } from "@/lib/api";
 import { saveStageView } from "@/lib/sceneSupport";
 import { sceneFixture } from "@/test/sceneFixture";
 import StageView, { type StageViewProps } from "./StageView";
+import { CREDIT } from "./stageText";
 
 const m = vi.hoisted(() => ({ support: vi.fn(), scene: vi.fn(), vacant: vi.fn(), twin: vi.fn(), plan: vi.fn(), fail: null as null | ((why: "create" | "lost") => void) }));
 vi.mock("@/lib/sceneSupport", async (load) => ({ ...(await load<typeof import("@/lib/sceneSupport")>()), sceneSupport: m.support }));
@@ -131,19 +132,22 @@ describe("그림 지도와 네이버 지도", () => {
     await waitFor(() => expect(m.scene).toHaveBeenCalled());
     expect(screen.queryByRole("button", { name: "그림 지도" })).toBeNull();
     expect(screen.queryByRole("list", { name: "지도 색" })).toBeNull();
+    expect(screen.queryByText(CREDIT)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "3D" }));
     expect(await screen.findByText("3D 장면 상권 -")).toBeTruthy();
   });
 
-  it("바탕을 바꾸면 그림을 걷고, 고른 것을 기억한다. 색 풀이는 그림 지도에서만 보인다", async () => {
+  it("바탕을 바꾸면 그림을 걷고, 고른 것을 기억한다. 색 풀이와 자료 출처는 그림 지도에서만 보인다", async () => {
     open({ prefer: "map" });
     await waitFor(() => expect(laid()).toMatchObject({ id: "demo" }));
     expect(screen.getByRole("list", { name: "지도 색" }).textContent).toBe("조사한 상가길 쪽 벽옆 건물과 붙은 벽그 밖의 건물횡단보도 추정");
+    expect(screen.getByText(CREDIT)).toBeTruthy();   // 「읽는 법」을 열지 않아도 — 자료 이용 조건이다
     fireEvent.click(screen.getByRole("button", { name: "읽는 법" }));
     expect(screen.getByRole("region", { name: "지도 읽는 법" }).textContent).toContain("길 폭, 길 쪽 벽, 횡단보도 자리는 추정이에요");
     fireEvent.click(screen.getByRole("button", { name: "네이버 지도" }));
     expect(laid()).toBeNull();
     expect(screen.queryByRole("list", { name: "지도 색" })).toBeNull();
+    expect(screen.queryByText(CREDIT)).toBeNull();
     expect(localStorage.getItem("placeos.map.base")).toBe("naver");
     fireEvent.click(screen.getByRole("button", { name: "그림 지도" }));
     expect(laid()).toMatchObject({ id: "demo" });
