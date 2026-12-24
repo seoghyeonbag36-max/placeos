@@ -45,6 +45,8 @@
 .twin3d-hint { position: absolute; top: calc(var(--tools-b) + 8px); left: 50%; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 140px); padding: 4px 10px; background: rgba(255, 255, 255, .95); border: 1px solid var(--line); color: var(--sub); border-radius: var(--radius-md); }
 .twin3d-tools { position: absolute; top: var(--sp-3); left: var(--sp-3); right: var(--sp-3); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: var(--sp-2); pointer-events: none; }
 .twin3d-tools > * { pointer-events: auto; }
+/* 「표시」 창이 열려 있는 동안은 오른쪽 도구 줄 위에 선다 — 아래에 두면 켜고 끄는 스위치가 가린다 */
+.twin3d-tools:has(.twin3d-pop.is-show:not([hidden])) { z-index: 5; }
 .twin3d-seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
 .twin3d-seg button { border: 0; background: transparent; font: inherit; color: var(--ink); padding: 6px 10px; cursor: pointer; min-height: 32px; }
 .twin3d-seg button + button { border-left: 1px solid var(--line); }

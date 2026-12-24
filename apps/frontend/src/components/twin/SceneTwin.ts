@@ -50,6 +50,11 @@ export function createSceneTwin(host: HTMLElement, { twin, building, district }:
   // ── 이름표 ────────────────────────────────────────────────────────────
   const layer = document.createElement("div");
   layer.className = "twin3d-labels";
+  // 층 이름표는 누를 수 있어 휠을 가로챈다 — 그 위에서 굴려도 그림판으로 넘겨 확대한다
+  layer.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    engine?.canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: e.deltaY, cancelable: true }));
+  }, { passive: false });
   const pin = (el: HTMLElement) => { Object.assign(el.style, { position: "absolute", left: "0", top: "0" }); layer.append(el); return el; };
   const floors = twin.floors.map((floor) => {
     const el = document.createElement("button"), text = document.createTextNode("");
