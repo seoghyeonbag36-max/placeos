@@ -1,7 +1,12 @@
 /** 3D 위 이름표 — 무엇을 적고 어디에 두는가. 엔진은 좌표만 돌려주는 모의다 */
 import { describe, expect, it } from "vitest";
 import type { Engine } from "./engine";
-import { drawLabels, placeLabels, roadLabels, sizeLabels, type SceneLabel } from "./labels";
+import type { FloorVacancyUnit } from "@/lib/api";
+import { sceneDistrict } from "@/lib/sceneGeo";
+import type { VacancyMark } from "@/lib/vacancyMarks";
+import { sceneFixture } from "@/test/sceneFixture";
+import { POLES } from "./flags";
+import { cityLabels, drawLabels, flagAt, placeLabels, roadLabels, sizeLabels, type SceneLabel } from "./labels";
 
 /** 화면 좌표 = (x, -y - 높이) — 위에서 내려다본 셈이다 */
 const engine = (over: object = {}) => ({
@@ -35,6 +40,51 @@ describe("길 이름", () => {
     const items = roadLabels(engine(), 5);
     expect(layer(engine({ view: "city" }), items).map((n) => n.style.visibility)).toEqual(["", "hidden"]);
     expect(layer(engine(), items).every((n) => n.style.visibility === "hidden")).toBe(true);
+  });
+});
+
+describe("빈 층 딱지", () => {
+  const mark = (k: number): VacancyMark => ({ k, x: 0, y: 0, ring: [], levels: [1], sure: true });
+  const flag = (x: number, y: number, over: object = {}): SceneLabel => ({ kind: "flag", near: false, text: "12", sure: true, marks: [mark(1)], foot: [x, -y, 0], ...over });
+  /** 발치에서 딱지 아래 끝까지 — 깃대 길이와 같다 */
+  const poleOf = (n: HTMLElement) => n.style.getPropertyValue("--pole");
+
+  it("길 이름 다음에, 상권 자료의 빈 층을 그 건물 지붕 높이에 — 멀리서는 묶어 세고 다가가면 층을 적는다", () => {
+    const unit = (building: string, floor: number) => ({ id: `vu-${building}-${floor}`, building_id: building, n: building, floor, floor_label: `${floor}층`, certainty: "confirmed" }) as FloorVacancyUnit;
+    const district = sceneDistrict(sceneFixture(), [unit("b1", 1), unit("b1", 2), unit("b2", 3)], "시험");
+    const at = (scale: number) => cityLabels(engine({ city: { roads: [], hs: [13.2, 6.6] }, district, scale, cur: { az: 180, el: 45 } }), false);
+    expect(at(0.7)).toMatchObject([{ kind: "flag", text: "3", near: false, foot: [6, 15, 13.2] }]);
+    expect(at(4)).toMatchObject([{ text: "1·2층", near: true, foot: [6, 15, 13.2] }, { text: "3층", near: true, foot: [17, 15, 6.6] }]);
+    const roads = cityLabels(engine({ city: { ...(engine().city as object), hs: [13.2, 6.6] }, district, scale: 0.7, cur: { az: 180, el: 45 } }), false);
+    expect(roads.map((l) => l.kind)).toEqual(["road", "road", "flag"]);
+  });
+  it("숫자와 층, 확인과 추정이 다른 모양이다. 상권을 볼 때만 선다", () => {
+    const items = [flag(100, 100), flag(300, 100, { near: true, text: "1·2층", sure: false })];
+    const nodes = layer(engine({ view: "city" }), items);
+    expect(nodes.map((n) => [n.className, n.textContent, n.style.visibility])).toEqual([["sl-flag", "12", ""], ["sl-flag is-near is-guess", "1·2층", ""]]);
+    expect(layer(engine(), items).every((n) => n.style.visibility === "hidden")).toBe(true);
+  });
+  it("지붕 위에 깃대를 세워 올린다. 겹치면 뒤에 온 것이 높이 서고, 긴 깃대는 남의 숫자 뒤로 지나간다", () => {
+    const [a, b] = layer(engine({ view: "city" }), [flag(100, 100), flag(104, 92)]);
+    expect([poleOf(a), poleOf(b)]).toEqual([`${POLES[0]}px`, `${POLES[1]}px`]);
+    expect(a.style.transform.replace(/\s/g, "")).toBe(`translate(100px,${100 - POLES[0]}px)translate(-50%,-100%)`);
+    expect(Number(a.style.zIndex)).toBeGreaterThan(Number(b.style.zIndex));
+  });
+  it("건물마다 층을 적을 때는 앞에 선 건물부터 자리를 준다", () => {
+    const [back, front] = layer(engine({ view: "city" }), [flag(100, 100, { near: true }), flag(100, 108, { near: true })]);
+    expect(poleOf(front)).toBe(`${POLES[0]}px`);
+    expect(poleOf(back)).not.toBe(poleOf(front));
+  });
+  it("누른 자리의 딱지를 찾는다 — 걷은 딱지와 다른 이름표는 건너뛴다", () => {
+    const items: SceneLabel[] = [{ kind: "road", text: "큰길", a: [0, 0], b: [1, 0] }, flag(100, 100), flag(100, 100)];
+    const box = document.createElement("div");
+    drawLabels(box, items);
+    const at = (n: Element, x: number, y: number) => { n.getBoundingClientRect = () => ({ left: x, right: x + 24, top: y, bottom: y + 20 }) as DOMRect; };
+    [...box.children].forEach((n) => at(n, 50, 40));
+    (box.children[2] as HTMLElement).style.visibility = "hidden";
+    expect(flagAt(box, items, 60, 50)).toBe(items[1]);
+    expect(flagAt(box, items, 80, 50)).toBeNull();
+    expect(flagAt(box, items, 80, 50, 8)).toBe(items[1]);
   });
 });
 

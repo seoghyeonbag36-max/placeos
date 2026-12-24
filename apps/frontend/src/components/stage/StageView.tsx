@@ -16,7 +16,7 @@ import { loadScene, loadStageTwin, loadVacant, sceneBuilding, sceneDistrict, toL
 import { savedMapBase, savedStageView, saveMapBase, saveStageView, sceneSupport, watchStageView, type StageView as View } from "@/lib/sceneSupport";
 import { vacancyMarks, type VacancyMark } from "@/lib/vacancyMarks";
 import StageScene from "./StageScene";
-import { CREDIT, placeTip, vacantText } from "./stageText";
+import { CREDIT, placeTip, vacancyTip, writeTip } from "./stageText";
 import "./stage.css";
 
 export interface StageViewProps {
@@ -104,10 +104,7 @@ export default function StageView({ track, districtId, districtName, buildingId,
       return;
     }
     if (!hit.length) return;
-    const list = names?.get(hit[0].k) ?? [], title = document.createElement("b"), text = document.createElement("span");
-    title.textContent = hit.length > 1 ? `빈 층 ${hit.reduce((n, m) => n + m.levels.length, 0)}곳` : list[0]?.n ?? "";
-    text.textContent = hit.length > 1 ? `건물 ${hit.length}동, 누르면 가까이 봐요` : vacantText(list);
-    tip.replaceChildren(title, text);
+    writeTip(tip, vacancyTip(hit, names?.get(hit[0].k)));
     placeTip(tip, host, x, y);
   };
   const over = view === "map" ? marks : null;

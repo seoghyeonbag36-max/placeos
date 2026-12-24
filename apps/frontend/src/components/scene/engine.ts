@@ -50,7 +50,10 @@ export interface Hit {
 /** 장면이 부르는 것들. 화면이 바뀌면(도시 → 건물) 통째로 갈아 끼운다 */
 export interface EngineEvents {
   pick?: (h: Hit, twice: boolean) => void;
+  /** 가리키는 건물이 없으면 null. 마우스가 그림판을 떠나면 (null, 0, 0) */
   hover?: (h: Hit | null, x: number, y: number) => void;
+  /** 눌렀다 뗀 자리(px). true 를 돌려주면 그 위에 얹은 것(빈 층 수)이 받은 것이다 — 건물은 고르지 않는다 */
+  tap?: (x: number, y: number) => boolean;
   frame?: () => void;
   lost?: () => void;
   slow?: () => void;
@@ -136,6 +139,9 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     );
     cam.lookAt(cur.x, cur.y, cur.z);
     st.fdist = cur.d;
+    // 먹선(scene/marks)의 굵기와, 숨은 선의 토막 — 확대해도 미끄러지지 않게 두 배씩 바뀐다
+    U.uPx.value = (2 * Math.tan((cur.fov * RAD) / 2)) / Math.max(1, el.clientHeight);
+    U.uDash.value = 2 ** Math.round(Math.log2(15 * U.uPx.value * cur.d));
     st.lens = view === "city" ? cur.d * 0.0022 : mode === "eye" ? 0.012 : cur.d * 0.0009;
     cam.updateMatrixWorld();
   };
@@ -149,6 +155,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     st.sky = sky;
     U.uFogD.value = mix(0, mode === "eye" ? 0.0022 : 0.0015, sky);
     U.uEdge.value = sky;
+    if (city) city.marks.visible = Math.max(real, sky) < 0.999;
   };
   let exK = 1;
   const sunNow = () => {
@@ -513,6 +520,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
   /** 가게 앞에서 본 거리를 유리 반사로 쓴다 */
   function mirror() {
     if (!hero || mode === "in" || mode === "apart") return;
+    look();   // 막 내려온 때라 앞 장면(상권의 흰 모형 · 연두)이 유리에 찍히지 않게 먼저 거리의 모습으로 맞춘다
     const g = hero,
       vis = g.group.visible;
     g.group.visible = false;
@@ -603,6 +611,8 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     season();
     tBox.value.set(city.plate[0], -city.plate[3], city.plate[2], -city.plate[1]);
     U.uBox.value.set(city.box[0], -city.box[3], city.box[2], -city.box[1]);
+    U.uSpan.value = city.mask;
+    U.uSpanB.value.set(city.box[0], -city.box[3], 1 / (city.box[2] - city.box[0]), 1 / (city.box[3] - city.box[1]));
     const c = cityC();
     view = "city";
     real = sky = 0;
@@ -1189,7 +1199,8 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       "pointerup",
       (e: PointerEvent) => {
         pts.delete(e.pointerId);
-        if (drag && !drag.moved && !pts.size) {
+        const b = C.getBoundingClientRect();
+        if (drag && !drag.moved && !pts.size && !on.tap?.(e.clientX - b.left, e.clientY - b.top)) {
           const h = pick(e),
             t = performance.now(),
             twice = t - tap.t < 380 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8;
@@ -1336,17 +1347,13 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     }
     return lvl;
   }
-  let hk = -2;
   const hover = (e: PointerEvent) => {
     if (e.pointerType === "touch" || fly || !city) return;
     const h = pick(e);
     // 커서를 먼저 정한다 — 빌린 자리가 고른 건물에만 손가락을 띄우고 싶으면 hover 에서 고친다
     C.style.cursor = h.k >= 0 ? "pointer" : "grab";
-    if (h.k !== hk || h.k >= 0) {
-      hk = h.k;
-      const b = C.getBoundingClientRect();
-      on.hover?.(h.k >= 0 ? h : null, e.clientX - b.left, e.clientY - b.top);
-    }
+    const b = C.getBoundingClientRect();
+    on.hover?.(h.k >= 0 ? h : null, e.clientX - b.left, e.clientY - b.top);
   };
   /** 고도 m 자리(동, 북)를 화면 좌표로 */
   const v3 = new V3();
@@ -1420,6 +1427,16 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       recut();
     },
     home: () => start(view === "city" ? homeView() : bldView(mode), 700, { end: recut }),
+    /** 상권의 한 자리(동, 북)로 다가간다 — 보는 방향은 그대로 두고 1m 가 `px` 만큼 보이게 */
+    closeIn: (x: number, y: number, px: number, anim = true) => {
+      if (view !== "city") return;
+      const l = lim();
+      start({ ...cur, x, y: 0, z: -y, d: cl(1 / (px * U.uPx.value), l.d0, l.d1) }, anim ? 800 : 0);
+    },
+    /** 보는 자리에서 1m 가 몇 px 인가 */
+    get scale() {
+      return 1 / (U.uPx.value * cur.d);
+    },
     get view() {
       return view;
     },

@@ -1,0 +1,102 @@
+/** 상권 3D 위에서 빈 층을 짚고 누르기 — 장면은 모의고 좌표만 돌려준다(그림은 실제 화면 확인이 본다) */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import type { EngineEvents } from "@/components/scene/engine";
+import type { FloorVacancyUnit } from "@/lib/api";
+import { sceneFixture } from "@/test/sceneFixture";
+import StageScene from "./StageScene";
+
+const m = vi.hoisted(() => ({ borrow: vi.fn() }));
+vi.mock("@/components/scene/session", () => ({ borrowScene: m.borrow }));
+
+const unit = (building: string, floor: number, n: string) => ({ id: `vu-${building}-${floor}`, building_id: building, n, floor, floor_label: `${floor}층`, certainty: "confirmed" }) as FloorVacancyUnit;
+const units = [unit("b1", 1, "보배빌딩"), unit("b1", 2, "보배빌딩"), unit("b2", 3, "나래빌딩")];
+/** 화면 좌표 = (동 × 10, 500 − 북 × 10) */
+const fake = () => ({
+  view: "city", mode: "out", lv: 1, apart: 0, day: 0, hour: 0, scale: 0.7, cur: { az: 200, el: 44 }, hero: null, building: null,
+  district: null as unknown, city: { roads: [], hs: [13.2, 6.6] }, canvas: document.createElement("canvas"),
+  project: (x: number, y: number) => ({ x: x * 10, y: 500 - y * 10, ok: true }), north: () => 0, step: () => 4,
+  setHub(d: unknown) { this.district = d; }, setTime(d: number, h: number) { this.day = d; this.hour = h; },
+  inset: vi.fn(), setPlain: vi.fn(), marks: vi.fn(), toCity: vi.fn(), rename: vi.fn(), closeIn: vi.fn(),
+});
+type Fake = ReturnType<typeof fake>;
+
+function open(over: Partial<Fake> = {}) {
+  const engine = Object.assign(fake(), over), onPick = vi.fn();
+  let events: EngineEvents = {};
+  m.borrow.mockImplementation((o: { events: EngineEvents; onGain: (e: Fake) => void }) => { events = o.events; o.onGain(engine); return () => {}; });
+  const r = render(<StageScene track="platform" file={sceneFixture()} units={units} districtName="시험" twin={null} floor={null} onPick={onPick} onFail={() => {}} />);
+  act(() => events.frame!());
+  /** 딱지가 화면에서 차지하는 자리를 정해 준다(jsdom 은 재지 못한다) */
+  const flags = () => [...r.container.querySelectorAll<HTMLElement>(".sl-flag")];
+  const lay = () => flags().forEach((n, i) => { n.getBoundingClientRect = () => ({ left: 100 + i * 100, right: 130 + i * 100, top: 200, bottom: 220 }) as DOMRect; });
+  const tip = r.container.querySelector<HTMLElement>(".stage-tip")!;
+  return { engine, onPick, flags, lay, tip, events: () => events, container: r.container };
+}
+
+beforeEach(() => { vi.clearAllMocks(); });
+
+describe("상권 3D 의 빈 층 딱지", () => {
+  it("멀리서는 묶음 숫자다. 가리키면 빈 층과 건물 수를 알리고, 누르면 그 둘레로 다가간다", () => {
+    const { engine, events, flags, lay, tip, onPick } = open();
+    expect(flags().map((n) => n.textContent)).toEqual(["3"]);
+    lay();
+    act(() => events().hover!(null, 110, 210));
+    expect(tip.hidden).toBe(false);
+    expect(tip.textContent).toBe("빈 층 3곳건물 2동, 누르면 가까이 봐요");
+    expect(engine.canvas.style.cursor).toBe("pointer");
+    expect(events().tap!(110, 210)).toBe(true);
+    // 두 건물(동 6m · 17m)의 한가운데로, 건물마다 층이 적히는 배율까지
+    const [x, y, px] = engine.closeIn.mock.calls[0];
+    expect([x, y]).toEqual([11.5, 15]);
+    expect(px).toBeGreaterThan(2.4);
+    expect(tip.hidden).toBe(true);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("다가가면 건물마다 층이다. 누르면 그 건물을 고른다", () => {
+    const { events, flags, lay, tip, onPick, engine } = open({ scale: 4 });
+    expect(flags().map((n) => n.textContent)).toEqual(["1·2층", "3층"]);
+    lay();
+    act(() => events().hover!(null, 210, 210));
+    expect(tip.textContent).toBe("나래빌딩3층 비어 있음");
+    expect(events().tap!(210, 210)).toBe(true);
+    expect(onPick).toHaveBeenCalledWith("b2");
+    expect(engine.closeIn).not.toHaveBeenCalled();
+  });
+
+  it("딱지가 없는 자리는 건물에게 넘긴다 — 빈 층이 있는 건물, 조사한 상가, 빈 땅", () => {
+    const { events, lay, tip } = open();
+    lay();
+    expect(events().tap!(400, 400)).toBe(false);
+    act(() => events().hover!({ k: 0, lv: null } as never, 400, 400));
+    expect(tip.textContent).toBe("보배빌딩1층, 2층 비어 있음");
+    act(() => events().hover!(null, 400, 400));
+    expect(tip.hidden).toBe(true);
+  });
+
+  it("확대하다 한 단계를 넘으면 숫자를 다시 묶고, 그 안에서는 그대로 둔다", () => {
+    const { engine, events, flags } = open();
+    const [before] = flags();
+    engine.scale = 0.72;
+    act(() => events().frame!());
+    expect(flags()[0]).toBe(before);
+    engine.scale = 3;
+    act(() => events().frame!());
+    expect(flags().map((n) => n.textContent)).toEqual(["1·2층", "3층"]);
+  });
+});
+
+describe("상권 3D 의 범례", () => {
+  it("연두 건물 · 숫자 · 실측 범위까지 풀어 적고, 「자료와 그림」에도 같은 풀이가 있다", () => {
+    const { container } = open();
+    const names = ["빈 층", "빈 층 추정", "빈 층이 있는 건물", "그 둘레의 빈 층 수", "실측 범위"];
+    const read = (sel: string) => [...container.querySelectorAll(`${sel} > span`)].map((n) => n.textContent!.replace(/^12/, ""));
+    expect(read(".stage-legend")).toEqual(names);
+    expect(read(".stage-keys")).toEqual(names);
+    fireEvent.click(screen.getByRole("button", { name: "자료와 그림" }));
+    const source = screen.getByRole("region", { name: "자료에 있는 것과 그린 것" });
+    expect(within(source).getByText(/굵은 선 안쪽이 실측 범위/)).toBeTruthy();
+    expect(within(source).getByText(/표현용 · 실측 아님/)).toBeTruthy();
+  });
+});

@@ -28,9 +28,24 @@ export const U: Record<string, { value: any }> = {
   uFoc: { value: new THREE.Vector4(0, 0, 1e6, 0) },
   uBox: { value: new THREE.Vector4(-1e6, -1e6, 1e6, 1e6) },
   uEdge: { value: 0 },
+  /** 거리 1m 앞에서 화면 1px 의 크기(m) — 먹선을 늘 같은 굵기로 긋는다 */
+  uPx: { value: 0.0004 },
+  /** 건물 뒤로 숨은 선의 토막 길이(m) */
+  uDash: { value: 16 },
+  /** 실측 범위 — 안은 흰색, 밖은 검은색. 상권을 볼 때 그 밖을 옅게 눌러 어디까지 조사했는지 보인다(지도의 덮개와 같은 뜻) */
+  uSpan: { value: null },
+  uSpanB: { value: new THREE.Vector4(0, 0, 1, 1) },
 };
+{
+  const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  t.needsUpdate = true;
+  U.uSpan.value = t;
+}
+/** 실측 범위 밖에 곱하는 색 — 모형은 그대로 읽히고, 범위 안의 흰 종이가 떠 보일 만큼만 누른다 */
+const OUTSIDE = "vec3(.735,.76,.74)";
 export const LIB = /* glsl */ `
-uniform float uReal,uAmb,uNight,uFogD,uDet,uRoad,uVacI; uniform vec3 uFogC,uSun,uSunC,uSkyC,uGndC,uZen,uHor,uGlow,uClay,uVac; uniform sampler2D uVol; uniform vec4 uVolA,uVolB,uVolC,uFoc,uBox;uniform float uEdge;
+#define OUTSIDE ${OUTSIDE}
+uniform float uReal,uAmb,uNight,uFogD,uDet,uRoad,uVacI; uniform vec3 uFogC,uSun,uSunC,uSkyC,uGndC,uZen,uHor,uGlow,uClay,uVac; uniform sampler2D uVol,uSpan; uniform vec4 uVolA,uVolB,uVolC,uFoc,uBox,uSpanB;uniform float uEdge;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 h32(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
@@ -103,7 +118,7 @@ export function mat(o: MatOpt): THREE.MeshStandardMaterial {
       .replace(
         "#include <opaque_fragment>",
         `
-      ${o.glass ? "" : "{vec2 eb=min(vWP.xz-uBox.xy,uBox.zw-vWP.xz);float fg=1.-exp(-uFogD*uFogD*dot(vWP-cameraPosition,vWP-cameraPosition));fg=max(fg,uEdge*smoothstep(110.,0.,min(eb.x,eb.y))*smoothstep(60.,200.,distance(vWP.xz,uFoc.xy)));outgoingLight=mix(outgoingLight,uFogC,fg);}"}
+      ${o.glass ? "" : "{vec2 eb=min(vWP.xz-uBox.xy,uBox.zw-vWP.xz);float fg=1.-exp(-uFogD*uFogD*dot(vWP-cameraPosition,vWP-cameraPosition));fg=max(fg,uEdge*smoothstep(110.,0.,min(eb.x,eb.y))*smoothstep(60.,200.,distance(vWP.xz,uFoc.xy)));outgoingLight=mix(outgoingLight,uFogC,fg);if(uEdge<1.)outgoingLight*=mix(vec3(1.),OUTSIDE,(1.-uEdge)*(1.-texture2D(uSpan,(vWP.xz-uSpanB.xy)*uSpanB.zw).r));}"}
       #include <opaque_fragment>
       ${o.glass ? "gl_FragColor=vec4(outgoingLight,gA);" : ""}`,
       )
