@@ -25,12 +25,12 @@ const VACANT_KEYS: Key[] = [
 ];
 const listed = (keys: readonly Key[]) => keys.map((k) => <li key={k.text}><i data-shape={k.shape} style={k.color ? { background: k.color } : undefined}>{k.sample}</i>{k.text}</li>);
 
-/** `vacant` 는 지도에 빈 층을 얹었는가(Platform) */
-export function PlanTools({ base, onBase, vacant = false }: { base: MapBase; onBase: (next: MapBase) => void; vacant?: boolean }) {
+/** `vacant` 는 지도에 빈 층을 얹었는가(Platform), `chips` 는 숫자 자리에 업종 칩이 서 있는가 — 지도에 없는 것은 풀이에서도 뺀다 */
+export function PlanTools({ base, onBase, vacant = false, chips = false }: { base: MapBase; onBase: (next: MapBase) => void; vacant?: boolean; chips?: boolean }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const plan = base === "plan";
+  const plan = base === "plan", vacantKeys = chips ? VACANT_KEYS.filter((k) => k.shape !== "count") : VACANT_KEYS;
   const close = () => { setOpen(false); button.current?.focus(); };
   return (
     <div className="plan-tools" data-base={base} data-vacant={vacant || undefined}>
@@ -38,8 +38,9 @@ export function PlanTools({ base, onBase, vacant = false }: { base: MapBase; onB
         onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
         <h2>지도 읽는 법</h2>
         {vacant && <>
-          <ul className="plan-keys">{listed(VACANT_KEYS)}</ul>
-          <p>연두 건물에 빈 층이 있어요. 숫자는 그 둘레의 빈 층을 더한 수예요. 가까이 가면 건물마다 몇 층이 비었는지 적혀요. 건물을 누르면 Page에서 그 건물이 열려요.</p>
+          <ul className="plan-keys">{listed(vacantKeys)}</ul>
+          <p>연두 건물에 빈 층이 있어요. {chips ? "이 단계에서는 숫자 자리에 업종 칩이 서요. 칩을 누르면 그 자리를 비교에 담거나 빼요."
+            : "숫자는 그 둘레의 빈 층을 더한 수예요. 가까이 가면 건물마다 몇 층이 비었는지 적혀요. 건물을 누르면 Page에서 그 건물이 열려요."}</p>
           <p>굵은 선 안쪽이 실측 범위, 곧 빈 층을 조사한 곳이에요. 상권의 경계는 아니에요. 층을 모르는 공실 의심 건물은 이 지도에 없고 Page 지도에 있어요. 목록의 「빈 호실」은 건축물대장으로 센 호실이라 빈 층 수와 달라요.</p>
         </>}
         {plan && <>
@@ -51,7 +52,7 @@ export function PlanTools({ base, onBase, vacant = false }: { base: MapBase; onB
         <button type="button" className="plan-close" onClick={close}>닫기</button>
       </section>}
       {(plan || vacant) && <div className="plan-legend">
-        <ul className="plan-keys" aria-label="지도 색">{listed(vacant ? VACANT_KEYS : KEYS)}</ul>
+        <ul className="plan-keys" aria-label="지도 색">{listed(vacant ? vacantKeys : KEYS)}</ul>
         <button ref={button} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>읽는 법</button>
       </div>}
       <div className="stage-seg plan-base" role="group" aria-label="지도 바탕">

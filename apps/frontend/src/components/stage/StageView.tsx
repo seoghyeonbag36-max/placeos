@@ -140,7 +140,7 @@ export default function StageView({ track, districtId, districtName, buildingId,
         : <p className="stage-wait" role="status">3D 모형을 받고 있어요</p>)}
       {plan && form && <PlanStill file={plan} twin={next} name={called} floor={lv} />}
       {/* 네이버 지도를 못 띄웠으면 풀이할 그림도 없다 — 안내(MapHost)만 남긴다 */}
-      {!form && view === "map" && canPaint && file !== null && !error && <PlanTools base={base} vacant={!!over} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
+      {!form && view === "map" && canPaint && file !== null && !error && <PlanTools base={base} vacant={!!over} chips={chips} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
       {/* 그림을 깐 동안에는 자료 출처를 늘 적는다(이용 조건) — 「읽는 법」을 눌러야만 보이면 안 된다 */}
       {!form && plan && base === "plan" && !error && <p className="stage-credit is-map">{CREDIT}</p>}
       {over && <div ref={tipRef} className="stage-tip" hidden />}

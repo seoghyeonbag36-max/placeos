@@ -243,6 +243,8 @@ describe("Platform 지도의 빈 층", () => {
     open({ track: "platform", prefer: "map", chips: true, onPick });
     await waitFor(() => expect(over()?.marks).toHaveLength(2));
     expect(over()!.pins).toBe(false);
+    expect(list()).toBe("빈 층이 있는 건물빈 층이 추정뿐인 건물실측 범위");
+    expect(screen.getByLabelText("지도 읽는 법").textContent).toContain("숫자 자리에 업종 칩이 서요");
     point([over()!.marks![0]], 100, 100, true);
     expect(onPick).not.toHaveBeenCalled();
   });
