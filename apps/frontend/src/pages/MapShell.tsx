@@ -1,11 +1,11 @@
 import { byVacancyFirst } from "@/lib/buildingOrder";
-import type { NaverOverlay, NaverListener, NaverBounds } from "@/lib/naverTypes";
+import type { NaverOverlay, NaverListener, NaverBounds, NaverMaps } from "@/lib/naverTypes";
 // MapShell — 거지맵/직방식 "지도-우선" 풀스크린 Page 레이아웃.
 // 네이버 지도를 화면 전체 배경으로 깔고, 검색·레이어토글·범례·리스트를 오버레이로 띄운다.
 // 회의 「Page 방향성」 1번(지도 크게) + 3번(4데이터 표현) 구현의 프론트 골격.
 //
 // 공실 레이어: 백엔드 /heatmap/buildings GeoJSON → naver.maps.Polygon 렌더(백엔드 다운 시 로컬 샘플 폴백).
-// 유동인구: HeatMap + 시간 슬라이더. 임대/인구밀도: 코로플레스(데이터 연동 예정).
+// 유동인구: 구획 색칠 + 시간 슬라이더. 인구밀도: 구획 색칠. 임대시세: 금액 칩.
 //
 // 2026-08-01: App.tsx "지도" 탭에 연결(그전까지 라우팅되지 않아 방치돼 있었다).
 // 거점은 하드코딩(gangnam-garosugil)이 아니라 **실측 거점 목록에서 고른다** —
@@ -192,6 +192,19 @@ const TRDAR_BADGE: React.CSSProperties = {
   borderRadius: 5, padding: "1px 5px", fontSize: "var(--fs-caption)", fontWeight: 700,
 };
 const DENSITY_COLORS = ["#EEF2FF", "#C7D2FE", "#A5B4FC", "#818CF8", "#4F46E5"];
+const FOOTFALL_COLORS = ["#FFE3B3", "#FFC566", "#F59A2E", "#D96B0F", "#A34205"];
+/** 구획 한두 곳이 유난히 커서 값으로 똑같이 나누면 나머지가 모두 한 색이 된다 — 작은 곳부터 줄 세워 단계마다 같은 수로 나눈다 */
+function rankColor(values: number[], ramp: string[]) {
+  const sorted = [...new Set(values)].sort((a, b) => a - b);
+  return (v: number) => ramp[Math.floor((sorted.indexOf(v) / sorted.length) * ramp.length)];
+}
+const cellRing = (maps: NaverMaps, c: Pick<TrdarCell, "lat" | "lng" | "dlat" | "dlng">) =>
+  [[0, 0], [0, 1], [1, 1], [1, 0]].map(([y, x]) => new maps.LatLng(c.lat + y * c.dlat, c.lng + x * c.dlng));
+/** 색 눈금 — 양 끝이 얼마인지 적는다 */
+const HeatKey = ({ colors, min, max, unit = "" }: { colors: string[]; min: number; max: number; unit?: string }) => {
+  const say = (v: number) => (v < 10 ? Math.round(v * 10) / 10 : Math.round(v)).toLocaleString("ko-KR") + unit;
+  return <span className="heat-key"><span className="num">{say(min)}</span>{colors.map((c) => <i key={c} style={{ background: c }} />)}<span className="num">{say(max)}</span></span>;
+};
 function rampColor(v: number, min: number, max: number, ramp: string[]) {
   const span = Math.max(1e-9, max - min);
   const idx = Math.max(0, Math.min(ramp.length - 1, Math.floor(((v - min) / span) * ramp.length)));
@@ -687,38 +700,17 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
         overlaysRef.current.push(poly);
       });
     } else if (layer === "footfall" && footHm) {
-      // 유동인구: 셀 중심을 가중 포인트로 넘긴다. 값은 상권 단위라 셀들이 같은 값을
-      // 공유하는데, 그게 실제 해상도다 — 매끄럽게 보이려고 난수를 섞지 않는다.
-      const span = Math.max(1e-9, footHm.max - footHm.min);
-      const pts = footHm.cells.map((c) => ({
-        lat: c.c_lat, lng: c.c_lng, w: (c.v - footHm.min) / span,
-      }));
-      if (naver.maps.visualization?.HeatMap) {
-        const hm = new naver.maps.visualization.HeatMap({
-          map, data: pts.map((p) => ({ location: new naver.maps.LatLng(p.lat, p.lng), weight: p.w })),
-          radius: 30, opacity: 0.7,
-        });
-        overlaysRef.current.push(hm);
-      } else {
-        pts.forEach((p) => {
-          const c = new naver.maps.Circle({
-            map, center: new naver.maps.LatLng(p.lat, p.lng), radius: 32,
-            fillColor: colors.brand.primary, fillOpacity: 0.2 + p.w * 0.45, strokeWeight: 0,
-          });
-          overlaysRef.current.push(c);
-        });
-      }
+      // 유동인구: 격자 칸마다 그 칸이 든 구획의 값으로 칠한다. 이웃 칸이 같은 값이면 한 덩어리로 보이는데, 그게 실제 해상도다 — 매끄럽게 보이려고 번지게 하지 않는다.
+      // 2026-12-24: 네이버 HeatMap 은 타일 칸에 그려져 그림 지도 뒤로 숨는다. 색도 무지개라 많고 적음이 읽히지 않아 한 색의 단계로 바꿨다.
+      const colorOf = rankColor(footHm.cells.map((c) => c.v), FOOTFALL_COLORS);
+      footHm.cells.forEach((cell) => overlaysRef.current.push(new naver.maps.Polygon({
+        map, paths: cellRing(naver.maps, cell), fillColor: colorOf(cell.v), fillOpacity: 0.55, strokeWeight: 0, strokeOpacity: 0, clickable: false,
+      })));
     } else if (layer === "density" && densHm) {
       densHm.cells.forEach((cell) => {
         const color = rampColor(cell.v, densHm.min, densHm.max, DENSITY_COLORS);
-        const paths = [
-          new naver.maps.LatLng(cell.lat, cell.lng),
-          new naver.maps.LatLng(cell.lat, cell.lng + cell.dlng),
-          new naver.maps.LatLng(cell.lat + cell.dlat, cell.lng + cell.dlng),
-          new naver.maps.LatLng(cell.lat + cell.dlat, cell.lng),
-        ];
         const poly = new naver.maps.Polygon({
-          map, paths, fillColor: color, fillOpacity: 0.5,
+          map, paths: cellRing(naver.maps, cell), fillColor: color, fillOpacity: 0.5,
           strokeColor: color, strokeWeight: 1, strokeOpacity: 0.8, clickable: true,
         });
         listenersRef.current.push(naver.maps.Event.addListener(poly, "click", () => setDensCell(cell)));
@@ -1253,10 +1245,10 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
           <span className="note">
             {footHm
               ? <>
-                  유동인구 · {footHm.time_source === "trdar_band"
+                  <span className="note-more">유동인구 · {footHm.time_source === "trdar_band"
                     ? footHm.band_label
                     : `${String(footHm.hour).padStart(2, "0")}시 (${footHm.daytype === "weekend" ? "주말" : "평일"})`}
-                  {" · "}
+                  {" · "}</span>
                   {footHm.resolution === "jipgyegu"
                     ? `집계구 ${footHm.oa_count ?? 0}곳`
                     : `상권 ${footHm.trdar_count}곳`}{" "}
@@ -1281,6 +1273,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               : rentMissingFor === districtId ? "임대시세 · 이 상권의 임대료 정보가 없습니다" : "임대시세 · 불러오는 중"}
           </span>
         )}
+        {layer === "footfall" && footHm && <HeatKey colors={FOOTFALL_COLORS} min={footHm.min} max={footHm.max} unit="명" />}
+        {layer === "density" && densHm && <HeatKey colors={DENSITY_COLORS} min={densHm.min} max={densHm.max} />}
         {layer === "density" && (
           <span className="note">
             {densHm

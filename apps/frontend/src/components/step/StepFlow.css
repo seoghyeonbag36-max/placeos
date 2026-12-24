@@ -38,7 +38,7 @@
 
 /* ── 아래 단추 ── 보조 단추(건너뛰기 · 앞 화면으로)는 왼쪽에 테두리만, 다음으로 가는 단추가 남은 폭을 다 쓴다 */
 .stepflow-cta { flex: none; display: flex; flex-wrap: wrap; gap: 7px 8px; padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--dock-bg, var(--surface)); }
-.stepflow-next { flex: 1 1 140px; font: inherit; font-size: 16px; font-weight: 700; min-height: 50px; border: 0; border-radius: 10px; padding: 8px 14px; background: var(--action); color: var(--on-accent); cursor: pointer; }
+.stepflow-next { flex: 1 1 110px; font: inherit; font-size: 16px; font-weight: 700; min-height: 50px; border: 0; border-radius: 10px; padding: 8px 14px; background: var(--action); color: var(--on-accent); cursor: pointer; }
 .stepflow-next:hover:not(:disabled) { background: var(--action-pressed); }
 .stepflow-next:active:not(:disabled) { transform: translateY(1px); }
 .stepflow-next:disabled { background: #dfe4dc; color: #5d6b62; cursor: not-allowed; }
@@ -78,6 +78,11 @@
   .stepflow-hint { margin-top: 2px; font-size: 13.5px; line-height: 1.45; }
   .stepflow-next, .stepflow-skip { min-height: 46px; }
   .stepflow-cta { padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+}
+/* 320px 폰 — 두 단추가 한 줄에 서고, 앞 줄이 두 줄로 접히지 않는다 */
+@media (max-width: 359px) {
+  .stepflow-skip { padding: 8px 10px; font-size: 13px; }
+  .stepflow-lead, .stepflow-lead > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 /* 휴대폰 시트를 내리면(접힘) 진행 줄과 질문 한 줄만 남는다 — 아래 단추가 그 자리를 먹지 않게 걷는다 */
 @media (max-width: 768px) {

@@ -63,7 +63,6 @@ export interface NaverMaps {
   InfoWindow: new (options: Record<string, unknown>) => NaverInfoWindow;
   OverlayView?: new () => NaverOverlayView;
   Panorama?: new (element: HTMLElement, options: Record<string, unknown>) => NaverPanorama;
-  visualization?: { HeatMap?: OverlayConstructor };
   Event: {
     addListener<T extends unknown[]>(target: object, event: string, handler: (...args: T) => void): NaverListener;
     removeListener(listener: NaverListener): void;
