@@ -12,16 +12,18 @@ import {
   RepeatWrapping, Shape, ShapeGeometry, SRGBColorSpace, type Texture,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { colors } from "@/design/tokens/colors";
 import { boundsOf, offsetRing, pointInRing, windowBand, type PlanEntry, type PlanPiece, type Point, type WindowSpan } from "@/lib/twinGeometry";
 
 const WHITE = new Color("#ffffff");
+/** 가로수(crown*)는 푸른 기가 도는 초록이다 — 누런 초록이면 그늘진 연두(빈 층)와 섞인다(색차 9.7 → 20 · 2026-12-24) */
 export const DETAIL = {
   stone: "#ebe6dd", frame: "#4a5159", sill: "#e6e0d5", fascia: "#3f454c", canopy: "#383e45", handle: "#c7ccd1",
   glass: "#33424f", store: "#4d6476", entry: "#0B7A87", front: "#2F6FED",
-  coreFloor: "#e3e6ea", ev: "#8f99a4", step: "#cdd2d8", stepTop: "#d8dce1", slab: "#b9b4ab", hatchNeutral: "#8a94a0",
+  coreFloor: "#e3e6ea", ev: "#8f99a4", step: "#cdd2d8", stepTop: "#d8dce1", slab: "#b9b4ab", floor: "#fbf7f3",
   partition: "#f1efea", cutWall: "#f3f0ea", doorFrame: "#3a3f45", doorLeaf: "#a9c3d6",
   roof: "#cbc6bd", parapet: "#e4ded4", parapetIn: "#d9d3c9", coping: "#b9b3a8", penthouse: "#d8d2c8",
-  acBody: "#e9ebec", acPad: "#c4bfb6", acFan: "#4f565d", trunk: "#6f5d4c", crownA: "#7d9862", crownB: "#a3b27a",
+  acBody: "#e9ebec", acPad: "#c4bfb6", acFan: "#4f565d", trunk: "#6f5d4c", crownA: "#64836c", crownB: "#90aa93",
   neighborTints: ["#d9d4cb", "#cfcac1", "#dedad3", "#c8c6c2", "#d6d0c4", "#cdd1d5"],
 } as const;
 const C = (hex: string) => new Color(hex);
@@ -76,13 +78,13 @@ export function facadeTexture(): Texture {
   });
 }
 
-/** 임대 공간 바닥 빗금(공실 층은 상태 색 · 그 밖은 회색). UV 는 미터라 0.35 배율로 약 2.9m 마다 반복. */
-export function hatchTexture(color: string): Texture {
+/** 45도 빗금 — 추정(공실의심) · 판정 보류 층의 바닥 · 띠 · 벽. 한 장에 네 줄이라 이어 붙여도 어긋나지 않는다(크기는 UV 가 정한다). */
+export function hatchTexture(fill: string, stripe: string): Texture {
   return canvasTex(512, (g) => {
     const W = 512;
-    g.fillStyle = "#fbf7f3"; g.fillRect(0, 0, W, W);
-    g.strokeStyle = color; g.globalAlpha = 0.34; g.lineWidth = 16;
-    for (let k = -W; k < W * 2; k += 96) { g.beginPath(); g.moveTo(k, W); g.lineTo(k + W, 0); g.stroke(); }
+    g.fillStyle = fill; g.fillRect(0, 0, W, W);
+    g.strokeStyle = stripe; g.lineWidth = 45;
+    for (let k = -W; k <= W; k += W / 4) { g.beginPath(); g.moveTo(k - 40, W + 40); g.lineTo(k + W + 40, -40); g.stroke(); }
   });
 }
 
@@ -368,7 +370,7 @@ export function insideParts(o: InsideInput) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) * 0.35, pos.getZ(i) * 0.35);
 
   const coreFloor = o.core && o.core.length >= 3 ? capGeo(o.core, 0.02) : null;
-  const stores = merged(o.storeUnits.map((p) => capGeo(p.poly, 0.012, C("#DDF3EA"))));
+  const stores = merged(o.storeUnits.map((p) => capGeo(p.poly, 0.012, C(colors.vacancyState.occupied))));
 
   // 계단 — 공용 블록 뒤에서 앞으로 10단(디딤판 높이 0.17m)
   const step = C(DETAIL.step), stepTop = C(DETAIL.stepTop);

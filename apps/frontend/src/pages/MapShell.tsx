@@ -40,6 +40,7 @@ import { addStop, removeStop } from "@/lib/journeyState";
 import { colors } from "@/design/tokens/colors";
 import { topic } from "@/lib/businessProfile";
 import { mapLabelHTML, shortManwon, vacancyDotAnchor, vacancyDotHTML } from "@/design/components/mapMarkerHtml";
+import { VAC_LOOK, vacPolygonStyle, type VacKey } from "@/lib/vacancyLook";
 import "@/styles/tokens.css";
 import "./MapShell.css";
 
@@ -83,23 +84,23 @@ const LAYERS: { key: Layer; label: string }[] = [
 //   MapShell.test.tsx 가 부등식을 직접 센다.
 export const PIN_MAX_ZOOM = 16;   // 이 줌 **이하**면 점, 초과면 폴리곤
 
-// 공실 상태 → 색 (design 토큰 vacancy 색계열 재사용, 단일 출처)
+// 공실 상태 → 이름 · 기준. 생김새(색 · 윤곽)는 같은 키로 lib/vacancyLook 이 정한다.
 // `rule` 은 범례가 말하는 기준이다(화면설계서 2판 §Page 「공실 상태 4단계 정의」).
 // 정본은 파이프라인 build_page_master._classify — 점유율 = 영업 확인 호 ÷ 상가 수용 호.
-const STATUS: Record<VacStatus, { color: string; label: string; rule: string }> = {
-  full: { color: colors.vacancy[0], label: "만실", rule: "점유율 90% 이상" },
-  partial: { color: colors.vacancy[2], label: "부분공실", rule: "점유율 50% 이상 90% 미만" },
-  high: { color: colors.vacancy[3], label: "고공실", rule: "점유율 0% 초과 50% 미만" },
-  empty: { color: colors.vacancy[4], label: "공실의심", rule: "영업으로 확인된 호실 0 — 확정 공실이 아니다" },
+const STATUS: Record<VacStatus, { label: string; rule: string }> = {
+  full: { label: "만실", rule: "점유율 90% 이상" },
+  partial: { label: "부분공실", rule: "점유율 50% 이상 90% 미만" },
+  high: { label: "고공실", rule: "점유율 0% 초과 50% 미만" },
+  empty: { label: "공실의심", rule: "영업으로 확인된 호실 0 — 확정 공실이 아니다" },
 };
 
 // 공실 3분류 + 자료 없음(서버 `vac_class`). 없으면(샘플 폴백) 위 4상태로 물러난다.
 // `자료 없음` 은 근거가 없다는 뜻이다 — 공실 색으로 칠하지 않는다.
-const VAC_CLASS: Record<VacClass, { color: string; label: string; rule: string }> = {
-  confirmed: { color: colors.vacancy[4], label: "공실확정", rule: "자료 대조 결과 영업 흔적이 없는 층이 있음. 현장 미확인" },
-  probable: { color: colors.vacancy[3], label: "공실의심", rule: "층을 모르는 점포가 다른 층에 있다면 비는 층이 있음. 확정 아님" },
-  full: { color: colors.vacancy[0], label: "만실", rule: "상업 층에서 빈 층이 나오지 않음" },
-  unknown: { color: "#AEB7C4", label: "자료 없음", rule: "대장·점포 근거가 없어 판정하지 않음. 공실이라는 뜻이 아님" },
+const VAC_CLASS: Record<VacClass, { label: string; rule: string }> = {
+  confirmed: { label: "공실확정", rule: "자료 대조 결과 영업 흔적이 없는 층이 있음. 현장 미확인" },
+  probable: { label: "공실의심", rule: "층을 모르는 점포가 다른 층에 있다면 비는 층이 있음. 확정 아님" },
+  full: { label: "만실", rule: "상업 층에서 빈 층이 나오지 않음" },
+  unknown: { label: "자료 없음", rule: "대장·점포 근거가 없어 판정하지 않음. 공실이라는 뜻이 아님" },
 };
 const VAC_CLASS_KEYS = Object.keys(VAC_CLASS) as VacClass[];
 
@@ -129,6 +130,7 @@ const STARTUP_FILTERS: { key: Exclude<StartupFilter, "all">; label: string }[] =
 /** 건물 id(`{PNU}-{동}`) → 지번(PNU). 층 매물은 지번 단위라 한 지번에 동이 여럿이면 함께 걸린다(어느 동인지 모른다) */
 const pnuOf = (id: string) => id.split("-")[0];
 const displayOf = (b: Pick<Building, "vacClass" | "status">) => (b.vacClass ? VAC_CLASS[b.vacClass] : STATUS[b.status]);
+const lookOf = (b: Pick<Building, "vacClass" | "status">): VacKey => b.vacClass ?? b.status;
 /** 필터 값 하나로 3분류·4상태를 다 받는다 — `full` 은 양쪽에 있고 나머지 이름은 겹치지 않는다. */
 function matchesStatus(b: Building, f: VacancyFilter): boolean {
   if (f === "all") return true;
@@ -206,7 +208,7 @@ function rampColor(v: number, min: number, max: number, ramp: string[]) {
 const RENT_CLUSTER_RADIUS_M = 160;
 const metersBetween = (aLat: number, aLng: number, bLat: number, bLng: number) =>
   Math.hypot((aLat - bLat) * 111_000, (aLng - bLng) * 88_300);   // 서울 위도 기준 근사
-const RENT_CHIP_COLOR = colors.source.real.base;   // 실측 출처 토큰 — R-ONE 배지와 같은 색으로 읽힌다
+const RENT_CHIP_COLOR = colors.action.base;   // 금액은 추정이다 — 실측 출처 초록을 쓰면 「실측」으로 읽힌다(2026-12-24)
 
 /** 층 라벨 정렬 키 — B1 < 1F < 2F … */
 const floorOrder = (label: string) => (label.startsWith("B") ? -Number(label.slice(1)) || -1 : parseInt(label, 10) || 0);
@@ -449,7 +451,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   // 어차피 화면 밖 도형은 보이지 않으므로 얻는 것도 없다. 좁히는 건 목록뿐이다.
   //
   // 목록은 **빈 건물부터** 선다(2026-09-13). 종전에는 API 순서 그대로라 가로수길 첫 줄이
-  // 「신사동 516-14 · 만실 0%」였다 — 지도는 기본 줌에서 공실의심만 빨간 점으로 찍는데
+  // 「신사동 516-14 · 만실 0%」였다 — 지도는 기본 줌에서 공실의심만 점으로 찍는데
   // 목록 맨 위는 만실이라, 둘이 서로 다른 답을 말했다. 화면설계서 2판 Page 와이어프레임의
   // 순서(공실의심 100% → 고공실 67% → 만실 0%)를 따른다. 정렬은 목록에만 — 오버레이 순서는 그대로.
   const listed = useMemo(() => {
@@ -617,7 +619,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
       filtered.forEach((b) => {
         if (b.vacClass ? b.vacClass !== "confirmed" && b.vacClass !== "probable" : b.status !== "empty") return;
         const icon = (hot: boolean) => ({
-          content: vacancyDotHTML(displayOf(b).color, size, hot),
+          content: vacancyDotHTML(VAC_LOOK[lookOf(b)], size, hot),
           anchor: new naver.maps.Point(anchor, anchor),
         });
         const dot = new naver.maps.Marker({
@@ -636,21 +638,17 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
         overlaysRef.current.push(dot);
       });
     } else if (layer === "vacancy") {
-      // 가까이서 볼 때: 건물 footprint 폴리곤을 상태색으로 채움 + 클릭 상세.
+      // 가까이서 볼 때: 건물 footprint 폴리곤을 상태의 생김새로 채움 + 클릭 상세.
       // 여기서는 4상태를 다 그린다 — 건물 형상이 보이는 축척이라 색이 서로를 덮지 않는다.
       filtered.forEach((b) => {
         // 평상시 / 강조 옵션을 **여기서 한 번** 짜 둔다. 호버 useEffect 는 이 둘을
         // 바꿔 끼우기만 한다 — 그래야 마우스가 움직여도 도형을 다시 만들지 않는다.
-        const base = {
-          fillColor: displayOf(b).color, fillOpacity: b.vacClass === "unknown" ? 0.25 : 0.6,
-          strokeColor: displayOf(b).color, strokeWeight: b.vacClass === "unknown" ? 1 : 2, strokeOpacity: 0.95,
-          zIndex: 50,
-        };
+        const base = { ...vacPolygonStyle(lookOf(b)), zIndex: 50 };
         // 강조는 **색을 바꾸지 않는다** — 색은 공실 상태를 뜻하므로 건드리면 거짓말이 된다.
-        // 대신 잉크색 외곽선을 두껍게 올려 위로 띄운다.
+        // 대신 먹색 외곽선을 두껍게 올려 위로 띄운다. 점선(추정)은 점선 그대로다 — 가리켰다고 확정이 되지 않는다.
         const hot = {
-          ...base, fillOpacity: 0.78,
-          strokeColor: colors.ink, strokeWeight: 4, strokeOpacity: 1, zIndex: 200,
+          ...base, fillOpacity: 1,
+          strokeColor: colors.action.base, strokeWeight: 4, zIndex: 200,
         };
         const poly = new naver.maps.Polygon({
           map, paths: b.ring.map(([lng, lat]) => new naver.maps.LatLng(lat, lng)),
@@ -1034,7 +1032,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               onFocus={() => setHoveredId(b.id)}
               onBlur={() => setHoveredId((h) => (h === b.id ? null : h))}
             >
-              <span className="b-dot" style={{ background: displayOf(b).color }} />
+              <span className="b-dot" data-vac={lookOf(b)} />
               <span>
                 <div className="b-name">{b.name}</div>
                 {b.roadAddr && <div className="b-road">{b.roadAddr}</div>}
@@ -1069,7 +1067,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
             <button className="save-candidate" type="button" aria-label={`${b.name} 후보 ${savedIds.includes(b.id) ? "해제" : "저장"}`}
               aria-pressed={savedIds.includes(b.id)} disabled={src !== "api" || (!savedIds.includes(b.id) && candidates.length >= 3)}
               onClick={() => toggleSaved(b.id)}>{savedIds.includes(b.id) ? "♥ 저장됨" : "♡ 후보 저장"}</button>
-            {src === "api" && <button type="button" className="b-twin" aria-label={`${b.name} 3D 트윈으로 보기`}
+            {src === "api" && <button type="button" className="b-twin b-twin-3d" aria-label={`${b.name} 3D 트윈으로 보기`}
               onClick={() => { focus(b); setTwin3dOpen(true); }}>3D 트윈으로 보기</button>}
             </div>
           ))}
@@ -1226,14 +1224,14 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
             띄우면 "그 색도 어딘가 있다"는 거짓말이 된다(줌을 당겨야 나온다). */}
         {layer === "vacancy" && hasClass && (pinMode ? (["confirmed", "probable"] as VacClass[]) : VAC_CLASS_KEYS).map((k) => (
           <span key={k} className="chip" title={`${VAC_CLASS[k].label} — ${VAC_CLASS[k].rule}`}>
-            <span className={"sw" + (pinMode ? " dot" : "")} style={{ background: VAC_CLASS[k].color }} />
+            <span className={"sw" + (pinMode ? " dot" : "")} data-vac={k} />
             {VAC_CLASS[k].label}
             <span className="sr-only"> — {VAC_CLASS[k].rule}</span>
           </span>
         ))}
         {layer === "vacancy" && !hasClass && (pinMode ? ["empty"] : (Object.keys(STATUS) as VacStatus[])).map((k) => (
           <span key={k} className="chip" title={`${STATUS[k as VacStatus].label} — ${STATUS[k as VacStatus].rule}`}>
-            <span className={"sw" + (pinMode ? " dot" : "")} style={{ background: STATUS[k as VacStatus].color }} />
+            <span className={"sw" + (pinMode ? " dot" : "")} data-vac={k} />
             {STATUS[k as VacStatus].label}
             <span className="sr-only"> — {STATUS[k as VacStatus].rule}</span>
           </span>
@@ -1403,9 +1401,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               <Suspense fallback={<div className="twin-load">불러오는 중…</div>}>
                 <BuildingViewer b={{
                   name: selected.name, capacity: selected.capacity, active: selected.active,
-                  floors: selected.floors, statusColor: STATUS[selected.status].color,
-                  statusLabel: STATUS[selected.status].label, center: selected.center,
-                  comFloors: selected.comFloors, occFloors: selected.occFloors,
+                  floors: selected.floors, center: selected.center,
+                  comFloors: selected.comFloors, occFloors: selected.occFloors, vacantConfirmed: selected.vacClass === "confirmed",
                   unknownN: selected.unknownN, buildingId: src === "api" ? selected.id : undefined,
                 }} />
               </Suspense>
@@ -1418,8 +1415,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
           <BuildingTwinDialog key={`${districtId}:${selected.id}`} buildingId={selected.id} districtId={districtId} districtName={hub?.name}
             onClose={() => setTwin3dOpen(false)}
             fallback={{ name: selected.name, capacity: selected.capacity, active: selected.active, floors: selected.floors,
-              statusColor: displayOf(selected).color, statusLabel: displayOf(selected).label, center: selected.center,
-              comFloors: selected.comFloors, occFloors: selected.occFloors, unknownN: selected.unknownN }}
+              center: selected.center,
+              comFloors: selected.comFloors, occFloors: selected.occFloors, vacantConfirmed: selected.vacClass === "confirmed", unknownN: selected.unknownN }}
             onReview={onReview ? (floor, twin) => {
               setTwin3dOpen(false);
               onReview({ districtId, buildingId: selected.id, buildingName: twin.name ?? selected.name,

@@ -55,7 +55,7 @@
 .pstep-bench .pstep-foot a{color:var(--track-posting)}
 .pstep-mini{justify-self:start;font:inherit;font-size:12px;font-weight:700;color:var(--ink-alt);background:var(--surface);border:1px solid var(--line-alt);border-radius:var(--radius-md);padding:3px var(--sp-2);cursor:pointer;white-space:nowrap}
 .pstep-mini[aria-expanded="true"]{border-color:var(--track-posting);color:var(--track-posting)}
-.pstep-mini.is-strong{background:var(--track-posting);border-color:var(--track-posting);color:#fff}
+.pstep-mini.is-strong{background:var(--action);border-color:var(--action);color:var(--on-accent)}
 .pstep-mini:focus-visible,.pstep-add:focus-visible{outline:2px solid var(--track-posting);outline-offset:2px}
 .pstep-subrow > td{white-space:normal;background:var(--surface-sunken)}
 .pstep-ingr{display:grid;gap:6px;padding:4px 0}

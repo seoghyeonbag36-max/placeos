@@ -18,7 +18,7 @@
   border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: var(--fw-semibold, 600);
   cursor: pointer; white-space: nowrap;
 }
-.fitcard-empty button:hover, .fit-table button:hover, .fit-link:hover { background: var(--track-platform); color: var(--on-accent); }
+.fitcard-empty button:hover, .fit-table button:hover, .fit-link:hover { background: var(--track-platform-tint); color: var(--action); }
 .fitcard :is(button):focus-visible { outline: 2px solid var(--track-platform); outline-offset: 2px; }
 
 .fit-eyebrow { font-size: var(--fs-caption); font-weight: var(--fw-bold, 700); letter-spacing: .04em; color: var(--track-platform); }
@@ -70,7 +70,7 @@
 .fit-table tbody th small { display: block; font-size: var(--fs-caption); font-weight: var(--fw-regular, 400); color: var(--muted); }
 .fit-table .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fit-table tr.is-current { background: color-mix(in srgb, var(--track-platform) 7%, var(--surface)); }
-.fit-tag { display: inline-block; white-space: nowrap; font-style: normal; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: var(--fs-caption); font-weight: var(--fw-bold, 700); background: var(--track-platform); color: var(--on-accent); }
+.fit-tag { display: inline-block; white-space: nowrap; font-style: normal; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: var(--fs-caption); font-weight: var(--fw-bold, 700); background: var(--track-platform-tint); color: var(--action); }
 .fit-here { font-size: var(--fs-caption); color: var(--muted); white-space: nowrap; }
 
 @media (max-width: 560px) {

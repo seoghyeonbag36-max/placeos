@@ -15,10 +15,12 @@
   /* 버튼이 하나 늘어 낮은 화면(가로 폰)에서 맨 아래 둘이 잘릴 수 있다 — 잘리지 않고 레일 안에서 스크롤한다 */
   overflow-y: auto; scrollbar-width: none;
   background: var(--surface); border-right: 1px solid var(--line, var(--line-alt));
+  /* 옆 화면(.ref-theme)이 웜 그레이라 레일의 회색만 맞춘다. 클래스는 붙이지 않는다 — 모서리 · 그림자까지 따라온다 */
+  --text-tertiary: #626e68; --text-secondary: #56625c; --line: #dfe3dc; --bg: #f7f8f4;
   font-family: var(--font-sans, 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif);
 }
 /* 로고 — 2026-09-13 "S"(SpaceOS 머리글자) → PlaceOS 마크 + 워드마크.
-   레일 폭이 64px 라 워드마크는 한 줄로 작게 붙인다. 마크 색은 종전 UI 남색 그대로다. */
+   레일 폭이 64px 라 워드마크는 한 줄로 작게 붙인다. 색은 랜딩 로고 · 앞으로 가는 단추와 같은 숲색이다(2026-12-24). */
 .appshell .rail-logo {
   width: calc(var(--rail-w) - 6px); margin-bottom: 6px;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -27,12 +29,12 @@
 .appshell .rail-logo-mark {
   width: 34px; height: 34px;
   display: flex; align-items: center; justify-content: center;
-  border-radius: 10px; background: var(--ui-navy); color: var(--surface);
+  border-radius: 10px; background: var(--action); color: var(--surface);
   font-size: 16px; font-weight: 700; letter-spacing: var(--ls-heading);
 }
 .appshell .rail-logo-word {
   font-size: var(--fs-caption); font-weight: 700; letter-spacing: var(--ls-heading); line-height: 1;
-  color: var(--ui-navy); white-space: nowrap;
+  color: var(--action); white-space: nowrap;
 }
 .appshell .rail-btn {
   width: calc(var(--rail-w) - 8px); padding: 7px 0 6px;
@@ -44,24 +46,25 @@
 .appshell .rail-btn svg { width: 21px; height: 21px; }
 .appshell a.rail-btn { text-decoration: none; }  /* 5판 「홈」은 링크다(#/home) — 버튼과 같은 모양 */
 .appshell .rail-btn:hover { background: var(--bg); color: var(--text-secondary); }
-.appshell .rail-btn.active { background: var(--rail-accent, var(--ui-navy)); color: var(--surface); }
+.appshell .rail-btn.active { background: var(--rail-accent, var(--action)); color: var(--surface); }
 
 /* ── 트랙 색 (2026-09-06) ──
-   활성 버튼 여섯이 다 같은 남색이면 "눌린 자리"만 알고 "어느 트랙인지"는 모른다.
-   PPPP 넷만 --rail-accent 를 자기 트랙 색으로 갈아끼운다(App.tsx 가 data-track 으로
-   이름만 준다). 2026-09-13 서울·거점 탭이 빠져 레일 버튼은 전부 트랙이다 — 위 규칙의
-   남색 폴백은 한동안 쓰이지 않다가 2026-09-23 「계정」(B9, 트랙 아님)이 다시 쓴다.
+   활성 버튼이 다 같은 남색이면 "눌린 자리"만 알고 "어느 트랙인지"는 모른다.
+   트랙 버튼은 자기 트랙 색을 쓴다(App.tsx 가 data-track 으로 이름만 준다). 위 규칙의 남색 폴백은
+   트랙이 아닌 「계정」(B9)이 쓴다.
+   2026-12-24: 진한 색으로 꽉 채우고 흰 글자를 얹던 것을 옅은 바탕(tint) + 숲색 글자 + 왼쪽 표시(mark)로 바꿨다 —
+   파랑 · 노랑 · 빨강이 한눈에 갈리고, 색을 못 가려도 왼쪽 표시로 지금 자리가 보인다.
    색값은 여기서도 짓지 않는다 — styles/tokens.css 의 --track-* 가 단일 출처다.
    ⚠ 이번 변경은 레일까지다. 화면 본문에 트랙 색을 칠하는 건 D5-4·D5-6 몫. */
-.appshell .rail-btn[data-track="platform"] { --rail-accent: var(--track-platform); --rail-soft: var(--track-platform-soft); }
-.appshell .rail-btn[data-track="page"]     { --rail-accent: var(--track-page);     --rail-soft: var(--track-page-soft); }
-.appshell .rail-btn[data-track="proposal"] { --rail-accent: var(--track-proposal); --rail-soft: var(--track-proposal-soft); }
-.appshell .rail-btn[data-track="posting"]  { --rail-accent: var(--track-posting);  --rail-soft: var(--track-posting-soft); }
+.appshell .rail-btn[data-track="platform"] { --rail-accent: var(--track-platform); --rail-soft: var(--track-platform-soft); --rail-tint: var(--track-platform-tint); --rail-mark: var(--track-platform-mark); }
+.appshell .rail-btn[data-track="page"]     { --rail-accent: var(--track-page);     --rail-soft: var(--track-page-soft);     --rail-tint: var(--track-page-tint);     --rail-mark: var(--track-page-mark); }
+.appshell .rail-btn[data-track="proposal"] { --rail-accent: var(--track-proposal); --rail-soft: var(--track-proposal-soft); --rail-tint: var(--track-proposal-tint); --rail-mark: var(--track-proposal-mark); }
+.appshell .rail-btn[data-track="posting"]  { --rail-accent: var(--track-posting);  --rail-soft: var(--track-posting-soft);  --rail-tint: var(--track-posting-tint);  --rail-mark: var(--track-posting-mark); }
 /* 비활성 hover 도 트랙 색으로 미리 말해 준다 — 누르기 전에 무슨 색인지 보인다.
    base 는 자기 soft 위에서 AA 4.5:1 을 넘으므로 라벨이 흐려지지 않는다. */
 .appshell .rail-btn[data-track]:hover { background: var(--rail-soft); color: var(--rail-accent); }
-.appshell .rail-btn[data-track].active:hover { background: var(--rail-accent); color: var(--surface); }
-/* 계정(B9) — 트랙이 아니라 레일 맨 아래에 둔다. 색은 위 남색 폴백을 그대로 쓴다.
+.appshell .rail-btn[data-track].active, .appshell .rail-btn[data-track].active:hover { background: var(--rail-tint); color: var(--action); box-shadow: inset 4px 0 0 var(--rail-mark); }
+/* 계정(B9) — 트랙이 아니라 레일 맨 아래에 둔다. 색은 위 숲색 폴백을 그대로 쓴다.
    밀어 내리는 margin-top:auto 는 바로 위 「의견 보내기」가 받는다 — 둘이 한 덩어리로 맨 아래에 붙는다. */
 .appshell .rail-feedback + .rail-account { margin-top: var(--sp-1); }
 
@@ -70,8 +73,8 @@
    도움·의견은 내비게이션 맨 아래에 두는 쪽이 관례다(Material: 도움 마지막 · 의견은 그 바로 위).
    트랙 색과 겹치지 않게 브랜드 연한 면으로 칠해 「눌러도 되는 자리」임이 보이게 한다.
    라벨은 min-content 로 「의견 / 보내기」 두 줄 — 레일 폭(64·56px)에서 어느 쪽이든 같은 모양이다. */
-.appshell .rail-feedback { margin-top: auto; background: var(--primary-soft); color: var(--primary-pressed); }
-.appshell .rail-feedback:hover { background: color-mix(in srgb, var(--primary) 16%, var(--surface)); color: var(--primary-pressed); }
+.appshell .rail-feedback { margin-top: auto; background: var(--action-soft); color: var(--action); }
+.appshell .rail-feedback:hover { background: var(--action-line); color: var(--action); }
 /* ⚠ overflow-wrap 을 되돌린다 — 전역 `anywhere`(tokens.css)는 min-content 를 글자 한 자로 줄여 「의/견/보/내/기」 다섯 줄이 됐다(실화면 실측). */
 .appshell .rail-feedback span { width: min-content; max-width: 100%; text-align: center; word-break: keep-all; overflow-wrap: normal; }
 

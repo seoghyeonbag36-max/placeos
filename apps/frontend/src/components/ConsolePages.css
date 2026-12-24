@@ -23,5 +23,5 @@
 .console-pages-nav.is-side button b { font-size: 14px; }
 .console-pages-nav.is-side button small { font-size: 12px; font-weight: 400; line-height: 1.5; color: var(--sub); }
 .console-pages-nav.is-side button:hover { border-color: var(--tm-accent, var(--primary)); }
-.console-pages-nav.is-side button[aria-current] { background: var(--tm-soft, var(--primary-soft)); border-color: var(--tm-accent, var(--primary)); box-shadow: inset 3px 0 var(--tm-accent, var(--primary)); }
+.console-pages-nav.is-side button[aria-current] { background: var(--tm-soft, var(--primary-soft)); border-color: var(--tm-accent, var(--primary)); box-shadow: inset 3px 0 var(--tm-mark, var(--primary)); }
 .console-pages-nav.is-side button[aria-current] b { color: var(--tm-accent, var(--primary)); }

@@ -162,21 +162,17 @@ describe("랜딩 — 말하는 것", () => {
     expect(img.getAttribute("alt")).toMatch(/3D 디지털 트윈/);
     expect(img.getAttribute("alt")).toMatch(/예시/);
     expect(img.getAttribute("src")).toBeTruthy();
-    // 범례는 앱 3D 트윈의 상태 이름 · 색 그대로(lib/twinGeometry 의 TWIN_STATUS) — 그림에 나온 셋.
+    // 범례는 앱 3D 트윈의 상태 이름 · 견본 그대로(lib/twinGeometry 의 TWIN_STATUS) — 그림에 나온 셋.
     // 랜딩은 첫 청크를 가볍게 두려고 그 모듈을 읽지 않고 옮겨 적었으니 여기서 맞춰 본다
     const items = within(within(figure).getByRole("list", { name: "층 색" })).getAllByRole("listitem");
     const shown = [TWIN_STATUS.vacant_confirmed, TWIN_STATUS.vacant_probable, TWIN_STATUS.occupied];
     expect(items.map((li) => li.textContent)).toEqual(shown.map((status) => status.label));
-    const asCss = (color: string) => {
-      const probe = document.createElement("span");
-      probe.style.backgroundColor = color;
-      return probe.style.backgroundColor;
-    };
-    expect(items.map((li) => li.querySelector<HTMLElement>(".lh-key")!.style.backgroundColor)).toEqual(shown.map((status) => asCss(status.color)));
+    // 견본의 색 · 빗금은 styles/tokens.css 의 [data-vac] 한 곳이 칠한다 — 랜딩이 제 색을 따로 적지 않는다
+    expect(items.map((li) => li.querySelector(".lh-key")!.getAttribute("data-vac"))).toEqual(shown.map((status) => status.vac));
     // 그림(assets/vacancy-twin-*.webp)은 이 이름 · 색으로 뽑은 정지 이미지다 — 트윈의 상태 이름이나 색을 바꾸면 범례만 바뀌고 그림은 그대로라
     // 여기가 빨개진다. 그때는 그림을 다시 뽑고(docs/decision-landing-twin-image-2026-12-20.md 「다시 뽑는 법」) 이 값을 고친다
     expect([TWIN_STATUS.vacant_confirmed, TWIN_STATUS.vacant_probable, TWIN_STATUS.occupied].map(({ label, color }) => [label, color])).toEqual([
-      ["공실확정", "#E03E36"], ["공실의심", "#F2682C"], ["영업 확인", "#22B07D"],
+      ["공실확정", "#BCE04F"], ["공실의심", "#E3F2BC"], ["영업 확인", "#C3CCC2"],
     ]);
     expect(figure.textContent).toContain("현장에서 확인한 것이 아닙니다");
     // 처음 이름(twin-vacancy-example*)으로 되돌리지 않는다 — 같은 내용이면 같은 주소가 되고, 그 주소는 text/plain 헤더째 CDN · 브라우저 캐시에 최대 1년 남는다

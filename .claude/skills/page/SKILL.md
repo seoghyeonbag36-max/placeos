@@ -20,7 +20,8 @@ description: PPPP 트랙 — Page(공실 히트맵 + 층별 매물 목록 + 네�
 - 핵심 기술: **네이버 지도**(`naverMap.ts`, ncpKeyId — 지도 + 거리뷰 파노라마),
   **2D 층 스택**(`BuildingViewer.tsx`), 100m 그리드.
   ⚠ 3D 디지털 트윈은 계획상가(집합건물) 전용 표면이다(2026-10-27 결정 · 구현 전) — 실시간 공실 · 건물별 공실 집계 · 외부→내부 최적 동선. 만들 때 `three`·`@react-three/fiber` 를 지연 로드 청크로 들인다(feature-posting.md §0-V).
-- 색상 규칙: 공실 위험도 저→고 = 디자인 토큰 `vacancy` 배열 (#22B07D … #E03E36).
+- 색상 규칙(2026-12-24 · 정본 docs/decision-track-vacancy-colors-2026-12-24.md): 건물 · 층의 공실 **상태**는 빈 곳만 연두(확정 = 꽉 참 · 추정 = 빗금/점선), 나머지는 무채색 — 화면은 `data-vac`, 지도 · 3D 는 `lib/vacancyLook.ts` 만 쓴다.
+  상권 · 격자의 공실**률**은 디자인 토큰 `vacancy` 배열(옅은 연두 → 짙은 연두).
 - ⛔ **이 트랙의 구현 화면(`MapShell` · `#/explore` 레일 「Page」)은 절대 화면에서 빼지 않는다**(2026-10-21 사용자 확정
   PPPP 화면 보존 규칙). 흐름(5판)의 빈 자리 목록·자리 상세가 같은 질문을 답해도 **대신하지 않는다** — 10-18 에 흐름 안
   지도(`#/spaces/map`)가 이 화면 자리를 대신해 네 화면이 UI 에서 사라졌다. 정본 `CLAUDE.md` · 가드 `src/ppppScreens.test.tsx`.

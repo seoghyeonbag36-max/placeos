@@ -530,7 +530,7 @@ export interface BuildingProps {
   com_floors?: number[] | null;
   /** 점포(상가정보 flrNo)·인허가로 **확인된** 영업 층 번호 — 분자의 하한. */
   occ_floors?: number[] | null;
-  /** 층 미상 점포로 빈 상업층에 배정된 층 수(상한 − 하한). 층 스택의 '불확실'(노란) 층. */
+  /** 층 미상 점포로 빈 상업층에 배정된 층 수(상한 − 하한). 층 스택의 '불확실'(판정 보류 · 회색 빗금) 층. */
   unknown_n?: number | null;
 }
 export interface GeoJSONFC {

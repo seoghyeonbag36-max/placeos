@@ -20,21 +20,25 @@ export function groupOf(d: Pick<DistrictSummary, "city">): RankGroupKey {
 }
 export const groupName = (key: RankGroupKey) => RANK_GROUPS.find((g) => g.key === key)?.name ?? key;
 
-export const NO_VALUE_COLOR = "#CBD5E1";
+export const NO_VALUE_COLOR = "#D5D9D2"; // 값 없음 — 파랑 단계와 헷갈리지 않게 푸른 기를 뺀 회색
 /** 유형 라벨 색 — 범주형이라 지도 칩과 같은 상수를 쓴다(CSS 변수를 못 쓰는 다각형) */
 export const TYPE_COLORS: Record<string, string> = {
   T1: "#3A5A98", T2: "#B07AA1", T3: "#C2A25A", T4: "#D9736A", T5: "#E0A13E",
   T6: "#0EA5B7", T7: "#7C9BC7", T8: "#9A8CD0", T9: "#22B07D", T10: "#6BA368",
 };
-/** 묶음 안 순위 띠 — 짙을수록 위 */
+/** 묶음 안 순위 띠 — 짙을수록 위(Platform 파랑 한 계열) */
 const FIT_BANDS = [
-  { label: "상위 5곳", color: "#1E3A8A" }, { label: "상위 25%", color: "#3B62B5" },
-  { label: "상위 50%", color: "#7C9BC7" }, { label: "나머지", color: "#C3D2E8" },
+  { label: "상위 5곳", color: "#165A96" }, { label: "상위 25%", color: "#3F8EDB" },
+  { label: "상위 50%", color: "#87C0F9" }, { label: "나머지", color: "#D6E9FE" },
 ];
 const VACANCY_BANDS = [
   { label: "5% 미만", max: 5 }, { label: "5~10%", max: 10 }, { label: "10~15%", max: 15 },
   { label: "15~20%", max: 20 }, { label: "20% 이상", max: Infinity },
 ];
+
+/** 칠한 상권의 윤곽 · 이름표 색 — 공실률의 낮은 단(옅은 연두)은 바탕 지도에 묻혀서 가장 짙은 단으로 두른다 */
+export const lineColor = (mode: ColorMode, fill: string) =>
+  mode === "vacancy" && fill !== NO_VALUE_COLOR ? colors.vacancy[4] : fill;
 
 export function vacancyColor(rate: number | null | undefined): string {
   if (rate == null || !Number.isFinite(rate)) return NO_VALUE_COLOR;

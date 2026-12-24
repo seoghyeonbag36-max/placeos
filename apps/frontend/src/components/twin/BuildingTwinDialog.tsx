@@ -24,6 +24,8 @@ import { ledgerNote } from "@/lib/twinLedger";
 import { ENERGY_LINKS, jibunLabel, jibunOfBuilding } from "@/lib/twinEnergy";
 import { STORE_STATE_LABEL, storesNote, unitStoreState } from "@/lib/twinStores";
 import { areaSummary, entryText, frontRoad, isVacantStatus, ringToLocal, TWIN_STATUS } from "@/lib/twinGeometry";
+import type { VacKey } from "@/lib/vacancyLook";
+import { colors } from "@/design/tokens/colors";
 import OwnerFloorPlan from "./OwnerFloorPlan";
 import { FloorPlanViewer, type PlanViewerApi } from "./FloorPlan";
 import { usePlanOverlays, type PlanOverlays } from "./planOverlays";
@@ -53,7 +55,7 @@ const DECOR_NOTE = "창호·외장·옥상 설비·가로수·내부 배치·출
 const SPLIT_NOTE = "층 분리: 외벽 반투명 · 층 바닥과 개략 내부 · 출입구·자리는 개략, 실측 도면 아님";
 const PLAN_NOTE = "임대 공간·공용 넓이는 대장 기준 · 출입구·자리는 개략 · 실측 도면 아님";
 /** 범례 색 — 3D(twinDetail DETAIL · 내부 재질)와 같은 색 */
-const KEY = { common: "#E3E6EA", stair: "#CDD2D8", ev: "#8F99A4", front: "#2F6FED", window: "#9CC3E4", entry: "#0B7A87", tree: "#7D9862", unit: "#F6F0FB" };
+const KEY = { common: "#E3E6EA", stair: "#CDD2D8", ev: "#8F99A4", front: "#2F6FED", window: "#9CC3E4", entry: "#0B7A87", tree: "#7A9780", unit: colors.track.page.soft };
 
 const asOf = (t: BuildingTwin) => (t.built_at ? t.built_at.slice(0, 10) : null);
 const ymd = (d: string | null) => (d && d.length >= 8 ? `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6, 8)}` : d);
@@ -147,7 +149,7 @@ function FloorDetail({ twin, floor, districtId, onReview, onOpenStreet, unit, fr
   return (
     <div className="twin3d-floor">
       <div className="twin3d-floor-head">
-        <h3>{floor.label}<span className="sr-only"> · </span><span className={`twin3d-chip is-${floor.status}`} style={{ "--chip": meta.color } as React.CSSProperties}>{meta.label}</span></h3>
+        <h3>{floor.label}<span className="sr-only"> · </span><span className={`twin3d-chip is-${floor.status}`}><i data-vac={meta.vac} aria-hidden="true" />{meta.label}</span></h3>
       </div>
       <div className="twin3d-rule">
         <p className="twin3d-note">{meta.rule}</p>
@@ -260,7 +262,7 @@ function FloorAreaBox({ floor, unit, boxRef, entry }: { floor: TwinFloor; unit: 
   const excl = a.excl;
   return (
     <div className="twin3d-area" role="status" aria-label={`${floor.label} 면적`} ref={boxRef}>
-      <b><span className="twin3d-badge" style={{ background: TWIN_STATUS[floor.status].color }} aria-hidden /> {floor.label} · {TWIN_STATUS[floor.status].label}</b>
+      <b><span className="twin3d-badge" data-vac={TWIN_STATUS[floor.status].vac} aria-hidden /> {floor.label} · {TWIN_STATUS[floor.status].label}</b>
       <dl>
         <dt>전용면적</dt>
         <dd>{excl > 0
@@ -339,7 +341,7 @@ function TwinKpis({ twin, unit }: { twin: BuildingTwin; unit: TwinAreaUnit }) {
   );
 }
 
-/** 왼쪽 「층별 현황」 — 건물 단면처럼 위층부터. 막대 길이 = 층 바닥면적(대장), 빈 층은 빗금. 누르면 3D 에서 고른다. */
+/** 왼쪽 「층별 현황」 — 건물 단면처럼 위층부터. 막대 길이 = 층 바닥면적(대장), 빈 층은 연두(추정이면 빗금). 누르면 3D 에서 고른다. */
 function FloorStatusStack({ floors, selectedLv, unit, onPick }: { floors: readonly TwinFloor[]; selectedLv: number | null; unit: TwinAreaUnit; onPick: (lv: number) => void }) {
   const sorted = [...floors].sort((a, b) => b.lv - a.lv);
   const maxA = Math.max(1, ...floors.map((f) => f.area_m2 ?? 0));
@@ -347,7 +349,6 @@ function FloorStatusStack({ floors, selectedLv, unit, onPick }: { floors: readon
     <ol className="twin3d-fstack">
       {sorted.map((f, i) => {
         const meta = TWIN_STATUS[f.status];
-        const vac = isVacantStatus(f.status);
         const ex = areaSummary(f.units).excl;
         const exTxt = ex > 0 ? `전용 ${areaMain(ex, unit)}` : f.excl_est ? `전용 약 ${areaMain(f.excl_est.m2, unit)}` : null;
         const floorTxt = f.area_m2 ? `바닥 ${areaMain(f.area_m2, unit)}` : null;
@@ -358,8 +359,7 @@ function FloorStatusStack({ floors, selectedLv, unit, onPick }: { floors: readon
             <button type="button" aria-pressed={f.lv === selectedLv} onClick={() => onPick(f.lv)}>
               <span className="twin3d-fs-lv">{f.label}</span>
               <span className="twin3d-fs-bar" aria-hidden>
-                <i className={vac ? "is-vacant" : undefined}
-                  style={{ width: `${f.area_m2 ? Math.max(6, Math.round((100 * f.area_m2) / maxA)) : 0}%`, backgroundColor: meta.color }} />
+                <i data-vac={meta.vac} style={{ width: `${f.area_m2 ? Math.max(6, Math.round((100 * f.area_m2) / maxA)) : 0}%` }} />
               </span>
               <span className="twin3d-fs-rent">{showRent ? <>월 {manwon(f.rent_est_manwon!)}<small> 추정</small></> : null}</span>
               <span className="twin3d-fs-meta"><b>{meta.label}</b>
@@ -393,7 +393,8 @@ export default function BuildingTwinDialog(props: BuildingTwinDialogProps) {
   return <BuildingTwinContent key={`${props.districtId}:${props.buildingId}`} {...props} />;
 }
 
-interface LegendItem { text: string; color: string; cls?: string; title?: string }
+/** 범례 한 칸 — 공실 상태면 `vac`(칠은 tokens.css [data-vac]), 그 밖의 기호는 `cls` · `color` */
+interface LegendItem { text: string; color: string; vac?: VacKey; cls?: string; title?: string }
 
 function BuildingTwinContent({ buildingId, districtId, districtName, fallback, onClose, onReview, onOpenStreet }: BuildingTwinDialogProps) {
   const [twin, setTwin] = useState<BuildingTwin | null | undefined>(undefined);
@@ -691,13 +692,13 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
   const viewFile = planOn ? (planView === "2d" ? "평면2D" : "내부3D") : MODES.find((m) => m.key === mode)!.file;
 
   // ── 범례 — 외관 · 공실만 강조 = 상태 색, 층 분리 = 상태 + 개략 칸, 개략 배치(내부 3D · 평면 2D) = 칸 기호 ─────────
-  const statusItems: LegendItem[] = LEGEND.map((k) => ({ text: TWIN_STATUS[k].label, color: TWIN_STATUS[k].color, title: TWIN_STATUS[k].rule }));
+  const statusItems: LegendItem[] = LEGEND.map((k) => ({ text: TWIN_STATUS[k].label, color: TWIN_STATUS[k].color, vac: TWIN_STATUS[k].vac, title: TWIN_STATUS[k].rule }));
   const planItems = (f: TwinFloor | null): LegendItem[] => {
     const vac = !!f && isVacantStatus(f.status);
     const multi = !!twin && twin.floors_above + twin.floors_below > 1;
     return [
       f && (f.units?.length ?? 0) > 0 ? { text: "호실(전용)", color: KEY.unit, cls: "k-unit" }
-        : { text: "임대 공간(전용 추정)", color: vac ? TWIN_STATUS[f!.status].color : "#FFF7ED", cls: vac ? "k-vacant" : "k-lease" },
+        : { text: "임대 공간(전용 추정)", ...(vac ? { color: TWIN_STATUS[f!.status].color, vac: TWIN_STATUS[f!.status].vac } : { color: KEY.unit, cls: "k-lease" }) },
       { text: "공용(화장실·복도 등)", color: KEY.common, cls: "k-common" },
       ...(multi ? [{ text: "계단", color: KEY.stair, cls: "k-stair" }] : []),
       ...(nEv > 0 ? [{ text: "승강기(대장 대수)", color: KEY.ev, cls: "k-ev" }] : []),
@@ -727,7 +728,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
       ...(roadsOn && (twin.roads?.length ?? 0) > 0 ? [OSM_NOTE] : []),
       `PlaceOS 3D 트윈 · ${selected ? `${selected.label} · ` : ""}${viewFile} · ${day} 저장`,
     ];
-    const url = h.snapshot({ footer, legend: legendItems.map((i) => ({ color: i.color, text: i.text })) });
+    const url = h.snapshot({ footer, legend: legendItems.map((i) => ({ color: i.color, text: i.text, vac: i.vac })) });
     if (!url) { showToast("이 기기에서는 이미지를 만들지 못했습니다."); return; }
     const a = document.createElement("a");
     a.href = url;
@@ -833,7 +834,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
         {twin && (
           <div className="twin3d-grid">
             <aside className="twin3d-left" aria-label="층별 현황과 건물 정보">
-              {/* 층별 현황 — 빈 층 목록을 겸한다(빈 층은 빨간 빗금 · 월 임대 추정, 누르면 3D 에서 고른다) */}
+              {/* 층별 현황 — 빈 층 목록을 겸한다(빈 층은 연두, 추정이면 빗금 · 월 임대 추정, 누르면 3D 에서 고른다) */}
               <section className="twin3d-sec" aria-label="층별 현황">
                 <h3 className="twin3d-sec-head">
                   <span>층별 현황</span>
@@ -846,7 +847,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
                       : "매물 목록에 오른 빈 층이 없습니다."}</p>
                 )}
                 <FloorStatusStack floors={twin.floors} selectedLv={selectedLv} unit={unit} onPick={(lv) => select(lv)} />
-                {twin.floors.length > 0 && <p className="twin3d-note twin3d-fs-key">막대 길이 = 층 바닥면적(대장) · 빗금 = 빈 층 · 금액은 월 임대 추정</p>}
+                {twin.floors.length > 0 && <p className="twin3d-note twin3d-fs-key">막대 길이 = 층 바닥면적(대장) · 연두 = 빈 층(빗금은 추정) · 금액은 월 임대 추정</p>}
               </section>
               <section className="twin3d-sec">
                 <h3>건물 정보</h3>
@@ -1029,7 +1030,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
               <div className="twin3d-elev" role="group" aria-label="층 이동" ref={elevRef}>
                 {twin.floors.map((f) => (
                   <button key={f.lv} type="button" aria-pressed={f.lv === selectedLv} aria-label={`${f.label} ${TWIN_STATUS[f.status].label}`} onClick={() => select(f.lv)}>
-                    <span className="twin3d-badge" style={{ background: TWIN_STATUS[f.status].color }} aria-hidden />{f.label}
+                    <span className="twin3d-badge" data-vac={TWIN_STATUS[f.status].vac} aria-hidden />{f.label}
                   </button>
                 ))}
               </div>
@@ -1051,7 +1052,7 @@ function BuildingTwinContent({ buildingId, districtId, districtName, fallback, o
                 <button type="button" className="twin3d-legend-btn" aria-expanded={legendOpen} aria-controls={legendId} onClick={() => setLegendOpen((v) => !v)}>범례</button>
                 <div className="twin3d-legend-body" id={legendId}>
                   {legendItems.map((it) => (
-                    <span key={it.text} title={it.title}><i className={it.cls} style={{ "--k": it.color } as React.CSSProperties} />{it.text}</span>
+                    <span key={it.text} title={it.title}><i className={it.cls} data-vac={it.vac} style={{ "--k": it.color } as React.CSSProperties} />{it.text}</span>
                   ))}
                   <em>{legendNote}</em>
                   {!flat && legendKind !== "plan" && (twin.roads?.length ?? 0) > 0 && <em className="twin3d-osm">{OSM_NOTE}</em>}

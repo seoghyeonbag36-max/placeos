@@ -1,4 +1,4 @@
-"""PWA 홈 화면 아이콘 생성 — 레일 로고(App.css .rail-logo-mark)와 같은 남색·같은 글자 "P".
+"""PWA 홈 화면 아이콘 생성 — 레일 로고(App.css .rail-logo-mark)와 같은 숲색·같은 글자 "P".
 
 앱스토어 출시 대신 웹앱(PWA)으로 먼저 간다(docs/decision-lightweight-first-2026-10-05.md §4).
 홈 화면에 추가하려면 PNG 아이콘이 필요한데(안드로이드 192·512, iOS 180), 손으로 그리면 브랜드가
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FONT = ROOT / "apps" / "frontend" / "public" / "fonts" / "Pretendard-Bold.subset.woff2"
 OUT = ROOT / "apps" / "frontend" / "public" / "icons"
 
-NAVY = "#3A5A98"   # tokens.css --ui-navy (레일 로고 바탕)
+FOREST = "#1D3B31"  # tokens.css --action (레일 로고 바탕)
 WHITE = "#FFFFFF"  # tokens.css --surface (레일 로고 글자)
 
 # (파일, 한 변 px, 모서리 반경 비율, 글자 크기 비율)
@@ -38,7 +38,7 @@ def _html(size: int, radius: float, font_ratio: float) -> str:
 @font-face {{ font-family: "Pretendard"; src: url("{FONT.as_uri()}") format("woff2"); font-weight: 700; }}
 html, body {{ margin: 0; background: transparent; }}
 .mark {{ width: {size}px; height: {size}px; display: flex; align-items: center; justify-content: center;
-  border-radius: {round(size * radius)}px; background: {NAVY}; color: {WHITE};
+  border-radius: {round(size * radius)}px; background: {FOREST}; color: {WHITE};
   font-family: "Pretendard"; font-weight: 700; font-size: {round(size * font_ratio)}px; letter-spacing: -.02em; }}
 </style></head><body><div class="mark">P</div></body></html>"""
 

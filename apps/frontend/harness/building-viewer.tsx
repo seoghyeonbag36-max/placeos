@@ -26,17 +26,7 @@ import ReactDOM from "react-dom/client";
 import BuildingViewer from "@/components/BuildingViewer";
 import { placeFloors, type ViewerBuilding } from "@/components/buildingFloors";
 import { getBuildingVacancy, type BuildingProps } from "@/lib/api";
-import { colors } from "@/design/tokens/colors";
 import "@/styles/tokens.css";
-
-/** PageDashboard.B_STATUS 와 같은 표 — 상태색을 한 곳에서만 정한다는 규칙이 있으나
- *  하네스가 화면 코드를 수정하게 만들지 않으려고 여기서 같은 값을 든다. */
-const B_STATUS: Record<string, { color: string; label: string }> = {
-  full: { color: colors.vacancy[0], label: "만실" },
-  partial: { color: colors.vacancy[2], label: "부분공실" },
-  high: { color: colors.vacancy[3], label: "고공실" },
-  empty: { color: colors.vacancy[4], label: "공실의심" },
-};
 
 /** 폴리곤 외곽선의 무게중심 — 지도에서 마커가 앉던 자리와 같게 계산한다. */
 function centroid(ring: [number, number][]): { lat: number; lng: number } {
@@ -54,8 +44,7 @@ function toViewer(p: BuildingProps, center: { lat: number; lng: number }): Viewe
     capacity: p.capacity,
     active: p.active,
     floors: p.floors,
-    statusColor: B_STATUS[p.status]?.color ?? colors.vacancy[4],
-    statusLabel: B_STATUS[p.status]?.label,
+    vacantConfirmed: p.vac_class === "confirmed",
     center,
     comFloors: p.com_floors ?? undefined,
     occFloors: p.occ_floors ?? undefined,

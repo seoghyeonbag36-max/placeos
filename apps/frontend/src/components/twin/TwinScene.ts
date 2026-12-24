@@ -24,13 +24,16 @@
  * 2026-12-04 시안 외장 반영(사용자 「검증 보고서의 후 화면으로 다시 설정 · 검증 · 배포」) — 그전 줄의 「판석 외벽 · 가로수 · 옥상
  * 설비는 실측 근거가 없어 옮기지 않았다」를 사용자 결정으로 뒤집었다. 대신 **표현용임을 범례 · 저장 이미지 · 한계 목록에 적는다**.
  * 형상(외곽선) · 층수 · 높이 · 층 상태 색은 그대로 실측·판정이다. 디테일 형상은 `twinDetail.ts` 에 있다.
- * - 외벽: 판석 줄눈(범프) 위에 층 상태 색을 옅게 섞는다(20% · 고른 층 42% · 올려 보기 33% · 「공실만 강조」의 빈 층 82%) +
+ * - 외벽: 판석 줄눈(범프) 위에 층 상태 색을 옅게 섞는다(`applyTints`) +
  *   층 아래 0.3m 상태 색 띠(고른 층은 더 밝게). 창: 안쪽 유리 · 창틀 · 창대 · 넓은 창 멀리언. 1층 전면: 통유리 · 양여닫이 문 ·
  *   손잡이 · 간판 띠 · 차양(주소 도로 쪽 · 도로를 모르면 가장 긴 변).
  * - 옥상: 판석 파라펫 · 두겁 · 코어 옥탑 · 실외기. 가로수: 주소 도로 보도(건물 앞은 비움). 주변 건물: 창 무늬 + 톤 6가지.
- * - 층 분리: 외벽 반투명 + 층 바닥(빗금 · 공실 층은 상태 색) · 개략 내부(계단 · 승강기 · 칸막이 · 출입구) · 전면 띠 · 라벨에 전용.
+ * - 층 분리: 외벽 반투명 + 층 바닥(상태 색) · 개략 내부(계단 · 승강기 · 칸막이 · 출입구) · 전면 띠 · 라벨에 전용.
  * - 개략 배치(기본 꺼짐 · `setPlan`): 고른 층만 1.55m 에서 잘라 본다 — 위층은 감추고 아래층은 흐리게. 칸 넓이·자리는
  *   `planLayout`(2D 배치도와 같은 칸), 출입구·자리는 개략이다.
+ *
+ * 2026-12-24 색 결정(docs/decision-track-vacancy-colors-2026-12-24.md) — 색이 있는 층은 빈 층뿐이다. 확정은 꽉 찬 연두, 추정(공실의심)은
+ * 같은 연두 빗금(띠 · 바닥 · 「공실만 강조」의 벽), 나머지 층은 무채색이다. 생김새는 지도 · 범례와 한 벌(`lib/vacancyLook`).
  */
 import {
   BackSide, Box3, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, EdgesGeometry, Float32BufferAttribute, Fog, Group, HalfFloatType,
@@ -52,6 +55,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { BuildingTwin, TwinFloor } from "@/lib/api";
 import { createRoadLayer, type RoadLayerStats } from "./twinRoads";
 import { unitOfPiece, unitStoreState } from "@/lib/twinStores";
+import { drawVacSwatch, vacBackground, VAC_LOOK, type VacKey } from "@/lib/vacancyLook";
 import { colors } from "@/design/tokens/colors";
 import { adjacentLevel, areaSummary, boundsOf, ccwRing, explodeOffset, frontEdgeIndex, frontRoad, isVacantStatus, M_PER_LAT, nudgeOrbit, nudgeTags,
   offsetRing, planLayout, ringArea, ringToLocal, roofUnitSpots, solarNoon, stackFloors, startCamera, treeSpots, TWIN_STATUS, unitKey, windowSpans,
@@ -75,7 +79,7 @@ export interface TwinQualityInfo {
 export interface TwinSnapshotOptions {
   /** 그림 아래에 적을 줄 — 첫 줄은 굵게(건물 이름) */
   footer: string[];
-  legend: { color: string; text: string }[];
+  legend: { color: string; text: string; vac?: VacKey }[];
 }
 
 export interface TwinSceneCallbacks {
@@ -137,6 +141,8 @@ interface FloorObj {
   tag: HTMLButtonElement; tagText: Text; text: string; lw: number; lh: number;
   height: number; baseY: number; offset: number; target: number;
   wantLabel: boolean; pickable: boolean; color: Color;
+  /** 추정 층이면 외벽 빗금 — 「공실만 강조」 때만 판석 대신 입힌다 */
+  wallHatch: Texture | null;
 }
 
 interface ScreenBox { l: number; t: number; r: number; b: number; ctl: boolean }
@@ -151,7 +157,7 @@ const MAX_POLAR = Math.PI * 0.49;
 const MIN_POLAR = 0.12;
 const PICK_MIN_OPACITY = 0.5;   // 이보다 투명한 층은 클릭을 통과시킨다(시안 결함: 투명한 위층이 맞던 것) — 층 분리 화면은 예외
 const PY = 3.305785;
-const SEL = colors.track.page.base;   // 고른 층 윤곽(Page 보라) — 화면 픽셀 2.6px
+const SEL = colors.action.base;   // 고른 층 윤곽(숲색) — 화면 픽셀 2.6px
 const EDGE_SPLIT = "#98A2AD";   // 층 분리 때 다른 층 윤곽
 const GROUND = "#ECEAE5";       // 지면(보도 블록 톤)
 const SKY_TOP = "#B9CEE6";
@@ -163,6 +169,13 @@ const ENV = 1 / 0.28;
 const LABELS_ALL_MAX = 24;      // 이보다 높은 건물은 빈 층·선택 층에만 라벨을 단다
 const COMPACT_W = 520;          // 이보다 좁은 화면은 층 라벨을 「층 이름」만(상태는 색 점과 aria-label)
 
+/** 라벨 앞 네모(::before) — 범례 견본과 같은 채움 · 빗금 · 윤곽. `data-look` 은 이미지 저장이 읽는다 */
+const markDot = (tag: HTMLElement, vac: VacKey) => {
+  tag.dataset.look = vac;
+  tag.style.setProperty("--dot", vacBackground(VAC_LOOK[vac]));
+  tag.style.setProperty("--dot-line", VAC_LOOK[vac].line);
+  tag.style.setProperty("--dot-style", VAC_LOOK[vac].dashed ? "dashed" : "solid");
+};
 const reducedMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** 60fps 한 프레임 비율 f 를 실제 경과 시간에 맞춘다(느린 기기에서도 같은 시간 안에 도착) */
@@ -384,7 +397,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   const winGeos = new Map<string, { glass: BufferGeometry | null; store: BufferGeometry | null; frame: BufferGeometry | null }>();
   const geoOf = <G extends BufferGeometry>(m: Map<number, G>, k: number, make: () => G) => { let g = m.get(k); if (!g) { g = track(make()); m.set(k, g); } return g; };
   const bandRing = offsetRing(ring, 0.12);
-  const bandSide = prism(bandRing, 0, BAND_H);
+  const bandSide = prism(bandRing, 0, BAND_H, undefined, 1.2, 1.2);
   bandSide.deleteAttribute("color");
   const bandGeo = track(merged([bandSide, ringCap(bandRing, ring, BAND_H)]) ?? new BufferGeometry());
   const glassMat = trackM(new MeshStandardMaterial({ color: DETAIL.glass, roughness: 0.08, metalness: 0.7, envMapIntensity: 1.5 * ENV, fog: false }));
@@ -395,6 +408,15 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   const byLv = new Map<number, TwinFloor>(twin.floors.map((f) => [f.lv, f]));
   const pos = local.reduce<Point>((best, p) => (p[0] - p[1] > best[0] - best[1] ? p : best), local[0] ?? [0, 0]);
   const tall = twin.floors.length > LABELS_ALL_MAX;
+  // 빗금 무늬 — 상태마다 한 장(띠 · 바닥 · 벽이 UV 크기만 달리해 같이 쓴다)
+  const hatchTexs = new Map<VacKey, Texture>();
+  const hatchOf = (vac: VacKey): Texture | null => {
+    const { fill, stripe } = VAC_LOOK[vac];
+    if (!stripe) return null;
+    let t = hatchTexs.get(vac);
+    if (!t) { t = hatchTexture(fill, stripe); hatchTexs.set(vac, t); }
+    return t;
+  };
   const labelLayer = labelRenderer.domElement;
   for (const s of stack.floors) {
     const floor = byLv.get(s.lv)!;
@@ -402,10 +424,14 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     const wallsGeo = geoOf(wallGeos, key, () => prism(ring, BAND_H, h, undefined, 2.4, 2.4));
     const edges = geoOf(edgeGeos, key, () => { const full = prism(ring, 0, h); const e = new EdgesGeometry(full, 30); full.dispose(); return e; });
     const capG = geoOf(capGeos, key, () => capGeo(ring, h - 0.002));
-    const color = new Color(TWIN_STATUS[floor.status].color);
+    const { vac } = TWIN_STATUS[floor.status], look = VAC_LOOK[vac], hatch = hatchOf(vac);
+    const color = new Color(look.fill);
     const wallMat = trackM(new MeshStandardMaterial({ color: STONE.clone().lerp(color, 0.2), map: stone.map, bumpMap: stone.bump, bumpScale: 1.2,
       roughness: 0.82, envMapIntensity: 0.45 * ENV, fog: false }));
-    const bandMat = trackM(new MeshStandardMaterial({ color, roughness: 0.5, emissive: color, emissiveIntensity: 0.12, fog: false }));
+    // 상태 띠 — 추정은 빗금(확정처럼 꽉 채우지 않는다)
+    const bandMat = trackM(new MeshStandardMaterial(hatch
+      ? { map: hatch, roughness: 0.5, emissive: "#ffffff", emissiveMap: hatch, emissiveIntensity: 0.12, fog: false }
+      : { color, roughness: 0.5, emissive: color, emissiveIntensity: 0.12, fog: false }));
     const capMat = trackM(new MeshStandardMaterial({ color: wallMat.color.clone(), roughness: 0.85, fog: false }));
     const group = new Group();
     group.position.y = s.y0;
@@ -445,14 +471,15 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     const tagText = document.createTextNode(full);
     tag.appendChild(tagText);
     tag.setAttribute("aria-label", full);
-    tag.style.setProperty("--dot", TWIN_STATUS[floor.status].color);
+    markDot(tag, vac);
     Object.assign(tag.style, { position: "absolute", left: "0", top: "0", zIndex: "1000" });
     tag.hidden = true;
     tag.addEventListener("click", (e) => { e.stopPropagation(); cb.onSelect(s.lv); });
     labelLayer.appendChild(tag);
     scene.add(group);
     floorObjs.push({ floor, group, walls, wallMat, band, bandMat, cap, capMat, glass, store, frames, line, edgesKey: key, content: null, pickFloor: null,
-      tag, tagText, text: full, lw: 0, lh: 0, height: h, baseY: s.y0, offset: 0, target: 0, wantLabel: false, pickable: true, color });
+      tag, tagText, text: full, lw: 0, lh: 0, height: h, baseY: s.y0, offset: 0, target: 0, wantLabel: false, pickable: true, color,
+      wallHatch: isVacantStatus(floor.status) ? hatch : null });
   }
 
   // ── 지붕(표현용) — 맨 위 지상층 위: 판석 파라펫 · 두겁 · 코어 옥탑(개략 배치의 공용 블록 자리) · 실외기 ───────────
@@ -517,7 +544,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   }
   const treeCount = treeMeshes.length ? treeMeshes[0].count : 0;
 
-  // 고른 층 굵은 윤곽 — 화면 픽셀 두께 선(LineSegments2 · Page 보라). 층고별 윤곽 형상을 한 번씩만 만든다.
+  // 고른 층 굵은 윤곽 — 화면 픽셀 두께 선(LineSegments2 · 숲색). 층고별 윤곽 형상을 한 번씩만 만든다.
   const selLineMat = trackM(new LineMaterial({ color: new Color(SEL).getHex(), linewidth: 2.6, worldUnits: false }));
   const selGeos = new Map<number, LineSegmentsGeometry>();
   const selLine = new LineSegments2(undefined, selLineMat);
@@ -966,9 +993,9 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   }
 
   // ── 층 안(개략 — 실측 아님) ───────────────────────────────────────────────
-  // 층 분리: 층마다 바닥(빗금 · 공실 층은 상태 색) · 계단 · 승강기 · 칸막이 · 출입구 · 전면 띠(처음 층 분리할 때 만든다).
+  // 층 분리: 층마다 바닥(빈 층은 상태 색 · 빗금) · 계단 · 승강기 · 칸막이 · 출입구 · 전면 띠(처음 층 분리할 때 만든다).
   // 개략 배치(내부 3D): 고른 층만 1.55m 에서 잘라 보고, 위층은 감추고 아래층은 흐린 덩어리로 둔다. 칸 넓이·자리는 planLayout
-  // (2D 개략 배치도와 같은 칸). 상가정보 「영업 기록」 호실은 바닥을 영업 확인 색으로, 「기록 없음」은 주황 테두리만(공실처럼 칠하지 않는다).
+  // (2D 개략 배치도와 같은 칸). 상가정보 「영업 기록」 호실은 바닥을 영업 확인 색으로, 「기록 없음」은 먹색 테두리만(공실처럼 칠하지 않는다).
   const inMat = {
     core: trackM(new MeshStandardMaterial({ color: DETAIL.coreFloor, roughness: 0.9, fog: false })),
     ev: trackM(new MeshStandardMaterial({ color: DETAIL.ev, roughness: 0.6, metalness: 0.2, fog: false })),
@@ -979,17 +1006,19 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     glass: trackM(new MeshStandardMaterial({ color: "#9cc3e4", roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.38, depthWrite: false, fog: false })),
     store: trackM(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, fog: false })),
     ghost: trackM(new MeshStandardMaterial({ color: "#ffffff", roughness: 1, transparent: true, opacity: 0.22, depthWrite: false, fog: false })),
-    noStore: trackM(new LineBasicMaterial({ color: "#F2682C" })),
+    noStore: trackM(new LineBasicMaterial({ color: VAC_LOOK.confirmed.line })),
   };
-  const hatchMats = new Map<string, MeshStandardMaterial>();
-  const hatchTexs: Texture[] = [];
-  const hatchMatOf = (color: string) => {
-    let m = hatchMats.get(color);
+  const floorMats = new Map<VacKey, MeshStandardMaterial>();
+  /** 임대 공간 바닥 — 빈 층은 상태의 생김새 그대로(확정 꽉 찬 연두 · 추정 빗금), 나머지는 밝은 바닥에 상태 색을 조금 섞는다 */
+  const floorMatOf = (fl: TwinFloor) => {
+    const { vac } = TWIN_STATUS[fl.status];
+    let m = floorMats.get(vac);
     if (!m) {
-      const t = hatchTexture(color);
-      hatchTexs.push(t);
-      m = trackM(new MeshStandardMaterial({ map: t, roughness: 0.9, fog: false }));
-      hatchMats.set(color, m);
+      const map = isVacantStatus(fl.status) ? hatchOf(vac) : null;
+      const color = new Color(VAC_LOOK[vac].fill);
+      m = trackM(new MeshStandardMaterial(map ? { map, roughness: 0.9, fog: false }
+        : { color: isVacantStatus(fl.status) ? color : new Color(DETAIL.floor).lerp(color, 0.35), roughness: 0.9, fog: false }));
+      floorMats.set(vac, m);
     }
     return m;
   };
@@ -1017,7 +1046,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
       group.add(x);
       return x;
     };
-    const hatch = add(parts.hatch, hatchMatOf(isVacantStatus(fl.status) ? TWIN_STATUS[fl.status].color : DETAIL.hatchNeutral), false);
+    const hatch = add(parts.hatch, floorMatOf(fl), false);
     add(parts.coreFloor, inMat.core, false);
     add(parts.stores, inMat.store, false);
     add(parts.slab, inMat.slab);
@@ -1098,7 +1127,8 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     }
     const { group, geos: gs, lay } = insideGroup(f, CUT);
     geos.push(...gs);
-    group.position.y = f.baseY;
+    // 1층은 도로 · 보도 면(0.04~0.11m — twinRoads) 위로 올린다 — 도로 폭 추정이 건물에 걸치면 바닥 절반이 보도에 덮여 일부만 빈 층처럼 보였다
+    group.position.y = f.baseY + (f.floor.lv === 1 ? 0.12 : 0);
     root.add(group);
 
     const fl = f.floor, y = f.baseY, { pieces, areas, entries } = lay;
@@ -1115,7 +1145,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     if (lease) {
       const ex = fmt(Math.round(areas.excl));
       const t = planTag(`임대 공간${vacant ? " · 공실" : ""} · 전용 약 ${ex}(추정)`, `임대${vacant ? " · 공실" : ""} · ${ex}`, "twin3d-unit-label is-lease");
-      t.element.style.setProperty("--dot", TWIN_STATUS[fl.status].color);
+      markDot(t.element, TWIN_STATUS[fl.status].vac);
       put(t, lease.at[0], y + 0.4, lease.at[1]);
     }
     if (common && areas.common > 0) {
@@ -1245,13 +1275,18 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     }
   }
 
-  /** 외벽 톤 — 판석에 층 상태 색을 섞는 비율(기본 20% · 고른 층 42% · 올려 보기 33% · 「공실만 강조」의 빈 층 82%) · 띠 밝기 */
+  /** 외벽 톤 — 판석에 층 상태 색을 섞는 비율. 빈 층은 다른 층보다 진하고 「공실만 강조」에서 가장 진하다(추정 층은 그때 벽도 빗금) · 띠 밝기 */
   function applyTints() {
     for (const f of floorObjs) {
-      const isSel = f.floor.lv === selected, hov = f.floor.lv === hoverLv && !isSel;
-      const k = mode === "vacant" && isVacantStatus(f.floor.status) ? 0.82 : isSel ? 0.42 : hov ? 0.33 : 0.2;
+      const isSel = f.floor.lv === selected, hov = f.floor.lv === hoverLv && !isSel, vac = isVacantStatus(f.floor.status);
+      const only = mode === "vacant" && vac;
+      const k = only ? 0.88 : vac ? (isSel ? 0.66 : hov ? 0.58 : 0.48) : isSel ? 0.42 : hov ? 0.33 : 0.2;
       f.wallMat.color.copy(STONE).lerp(f.color, k);
       f.capMat.color.copy(f.wallMat.color);
+      if (f.wallHatch) {
+        f.wallMat.map = only ? f.wallHatch : stone.map;
+        if (only) f.wallMat.color.setScalar(0.94);
+      }
       f.bandMat.emissiveIntensity = isSel ? 0.35 : hov ? 0.3 : 0.12;
     }
     request();
@@ -1454,8 +1489,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
       g.fillStyle = cs.backgroundColor; g.fill();
       if (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none") { g.lineWidth = parseFloat(cs.borderTopWidth) * pr; g.strokeStyle = cs.borderTopColor; g.stroke(); }
       if (t.classList.contains("twin3d-label") || t.classList.contains("is-lease")) {
-        g.fillStyle = t.style.getPropertyValue("--dot") || "#888";
-        roundRect(g, x + 6 * pr, y + (h - 8 * pr) / 2, 8 * pr, 8 * pr, 2 * pr); g.fill();
+        drawVacSwatch(g, VAC_LOOK[(t.dataset.look ?? "unknown") as VacKey], x + 6 * pr, y + (h - 9 * pr) / 2, 9 * pr);
       }
       const node = [...t.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue?.trim());
       if (!node) continue;
@@ -1479,7 +1513,8 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
       let x = 14 * pr;
       g.font = `500 ${12 * pr}px ${font}`; g.textBaseline = "middle";
       legend.forEach((it) => {
-        g.fillStyle = it.color; roundRect(g, x, y - 5 * pr, 10 * pr, 10 * pr, 2 * pr); g.fill();
+        if (it.vac) drawVacSwatch(g, VAC_LOOK[it.vac], x, y - 5 * pr, 10 * pr);
+        else { g.fillStyle = it.color; roundRect(g, x, y - 5 * pr, 10 * pr, 10 * pr, 2 * pr); g.fill(); }
         x += 15 * pr;
         g.fillStyle = "#4e5968"; g.fillText(it.text, x, y);
         x += g.measureText(it.text).width + 14 * pr;
