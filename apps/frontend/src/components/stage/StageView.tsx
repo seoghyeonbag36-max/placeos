@@ -5,10 +5,14 @@
  * - 처음 보기는 기기와 화면이 정한다(`prefer`). 왼쪽 위 「지도 | 3D」를 누르면 그 뒤로는 누른 쪽을 지킨다(이 브라우저).
  * - 3D 를 못 그리는 기기 · 그림 자료가 없는 상권 · 자료에 없는 건물은 지도로 물러난다. 네이버 지도(MapHost)는 늘 그 아래에 살아 있다.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useMapHost } from "@/components/mapHostContext";
+import { PlanStill } from "@/components/plan/PlanStill";
+import { PlanTools } from "@/components/plan/PlanTools";
+import { usePlanMap } from "@/components/plan/usePlanMap";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
-import { loadScene, loadStageTwin, loadVacant, sceneBuilding, type SceneFile } from "@/lib/sceneGeo";
-import { savedStageView, saveStageView, sceneSupport, type StageView as View } from "@/lib/sceneSupport";
+import { loadScene, loadStageTwin, loadVacant, sceneBuilding } from "@/lib/sceneGeo";
+import { savedMapBase, savedStageView, saveMapBase, saveStageView, sceneSupport, type StageView as View } from "@/lib/sceneSupport";
 import StageScene from "./StageScene";
 import "./stage.css";
 
@@ -24,47 +28,62 @@ export interface StageViewProps {
   prefer: View;
   onPick?: (buildingId: string) => void;
   onFloor?: (lv: number) => void;
+  /** 고른 건물의 이름을 알았다 — 희망서를 링크로 바로 열면 이름을 아는 화면이 무대뿐이다(탭 아래 글이 쓴다) */
+  onNamed?: (kind: "building", id: string, name: string) => void;
 }
 
-/** 받은 것은 무엇에 대한 것인지와 같이 둔다 — 상권 · 건물이 바뀌면 지난 값을 쓰지 않는다. undefined = 받는 중, null = 없음 */
-function useStageData(districtId: string, buildingId: string | null, wanted: boolean) {
-  const [scene, setScene] = useState<{ id: string; file: SceneFile | null; units: FloorVacancyUnit[] | null } | null>(null);
+/** 받은 것은 무엇에 대한 것인지와 같이 둔다 — 상권 · 건물이 바뀌면 지난 값을 쓰지 않는다. undefined = 받는 중(또는 받지 않음), null = 없음 */
+function useLoaded<T>(key: string | null, load: () => Promise<T>): T | null | undefined {
+  const [got, setGot] = useState<{ key: string; value: T | null } | null>(null);
+  const loader = useRef(load);
+  useLayoutEffect(() => { loader.current = load; });
   useEffect(() => {
-    if (!wanted) return;
+    if (key === null) return;
     let live = true;
-    Promise.all([loadScene(districtId), loadVacant(districtId).catch(() => null)])
-      .then(([file, units]) => { if (live) setScene({ id: districtId, file, units }); })
-      .catch(() => { if (live) setScene({ id: districtId, file: null, units: null }); });
+    loader.current().then((value) => { if (live) setGot({ key, value }); }, () => { if (live) setGot({ key, value: null }); });
     return () => { live = false; };
-  }, [districtId, wanted]);
-  const [picked, setPicked] = useState<{ id: string; twin: BuildingTwin | null } | null>(null);
-  useEffect(() => {
-    if (!buildingId || !wanted) return;
-    let live = true;
-    loadStageTwin(districtId, buildingId)
-      .then((twin) => { if (live) setPicked({ id: buildingId, twin }); })
-      .catch(() => { if (live) setPicked({ id: buildingId, twin: null }); });
-    return () => { live = false; };
-  }, [districtId, buildingId, wanted]);
-  const here = scene?.id === districtId ? scene : null;
-  return {
-    file: here ? here.file : undefined,
-    units: here?.units ?? null,
-    twin: !buildingId ? null : picked?.id === buildingId ? picked.twin : undefined,
-  };
+  }, [key]);
+  return key !== null && got?.key === key ? got.value : undefined;
 }
 
-export default function StageView({ track, districtId, districtName, buildingId, floor, prefer, onPick, onFloor }: StageViewProps) {
+/** 지도가 먼저다 — 3D 모형은 네이버 지도가 선 뒤에(늦으면 1.8초 뒤에) 짓기 시작한다. Proposal 에는 지도가 없어 기다리지 않는다 */
+const MAP_FIRST_MS = 1800;
+function useMapSettled(skip: boolean): boolean {
+  const { ready, error } = useMapHost();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (skip) return;
+    const t = window.setTimeout(() => setLate(true), MAP_FIRST_MS);
+    return () => window.clearTimeout(t);
+  }, [skip]);
+  return skip || ready || !!error || late;
+}
+
+/** 지도를 캔버스에 그릴 수 있는가 — jsdom 과 아주 옛 브라우저에는 Path2D 가 없다 */
+const paints = () => typeof Path2D !== "undefined";
+
+export default function StageView({ track, districtId, districtName, buildingId, floor, prefer, onPick, onFloor, onNamed }: StageViewProps) {
   const [support] = useState(sceneSupport);
   const [choice, setChoice] = useState(savedStageView);
+  const [base, setBase] = useState(savedMapBase);
   const [failed, setFailed] = useState<"create" | "lost" | null>(null);
+  const form = track === "proposal", canPaint = paints();
   const can = support !== "none" && failed !== "create";
-  const { file, units, twin } = useStageData(districtId, buildingId, can);
+  const file = useLoaded(can || (canPaint && (form || base === "plan")) ? districtId : null, () => loadScene(districtId));
+  const units = useLoaded(can ? districtId : null, () => loadVacant(districtId));
+  const loaded = useLoaded(buildingId && (can || form) ? `${districtId}/${buildingId}` : null, () => loadStageTwin(districtId, buildingId!));
+  const twin = buildingId ? loaded : null;
+  const settled = useMapSettled(form);
   const drawable = can && file !== null;
   const missing = !!file && !!buildingId && (twin === null || (!!twin && !sceneBuilding(file, twin)));
   const wants = (choice ?? (support === "full" ? prefer : "map")) === "3d";
   const view: View = drawable && wants && failed !== "lost" && !missing ? "3d" : "map";
   const choose = (next: View) => { setFailed((f) => (f === "lost" ? null : f)); setChoice(next); saveStageView(next); };
+  const plan = view === "map" && canPaint && file ? file : null;
+  usePlanMap(!form && base === "plan" ? plan : null);
+
+  const nameFound = form ? twin?.name : null;
+  useEffect(() => { if (nameFound && buildingId) onNamed?.("building", buildingId, nameFound); }, [nameFound, buildingId, onNamed]);
 
   // 건물 자료를 받는 동안에는 앞 장면(상권 · 앞 건물)을 그대로 둔다 — 빈 화면을 끼우지 않는다
   const [shown, setShown] = useState<BuildingTwin | null>(null);
@@ -73,7 +92,7 @@ export default function StageView({ track, districtId, districtName, buildingId,
 
   const note = failed === "lost" ? "3D 화면이 멈춰 지도로 바꿨어요. 「3D」를 누르면 다시 켜요."
     : wants && missing ? "이 건물은 3D 자료가 없어 지도로 보여 드려요."
-      : view === "3d" && file && !units ? "빈 층 자료를 받지 못했어요. 새로 고치면 다시 받아요." : null;
+      : view === "3d" && file && units === null ? "빈 층 자료를 받지 못했어요. 새로 고치면 다시 받아요." : null;
   return (
     <div className={"stage" + (view === "3d" ? " is-3d" : "")} data-track={track}>
       {drawable && (
@@ -82,10 +101,12 @@ export default function StageView({ track, districtId, districtName, buildingId,
           <button type="button" aria-pressed={view === "3d"} onClick={() => choose("3d")}>3D</button>
         </div>
       )}
-      {view === "3d" && (file
+      {view === "3d" && (file && units !== undefined && settled
         ? <StageScene key={districtId} track={track} file={file} units={units ?? NO_UNITS} districtName={districtName ?? ""} twin={next} floor={next?.id === buildingId ? floor : null}
           onPick={onPick} onFloor={onFloor} onFail={setFailed} />
         : <p className="stage-wait" role="status">3D 모형을 받고 있어요</p>)}
+      {plan && form && <PlanStill file={plan} twin={next} floor={next?.id === buildingId ? floor : null} />}
+      {!form && view === "map" && canPaint && file !== null && <PlanTools base={base} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
       {note && <p className="stage-note" role="status">{note}</p>}
     </div>
   );

@@ -300,11 +300,11 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   const [business, setBusiness] = useState<BusinessState>(initialBusiness);
   const [bizOpen, setBizOpen] = useState(() => business.status === "unset");
   const [industries, setIndustries] = useState<IndustryOption[] | null | "error">(null);
-  // 상권 목록은 카드(지금 가게 상권)와 칩 문구(지금 상권 이름)에만 쓴다 — 필요할 때 한 번만 받는다.
+  // 상권 목록은 카드(지금 가게 상권)와 칩 문구(지금 상권 이름), 링크로 바로 연 희망서의 상권 이름(탭 · 3D 받침)에만 쓴다 — 필요할 때 한 번만 받는다.
   // 요약 응답은 상권마다 격자를 다시 계산해 무겁다(services/business_fit._served 독스트링).
   const [bizDistricts, setBizDistricts] = useState<DistrictSummary[]>([]);
   const profile = business.status === "set" ? business.profile : null;
-  const needDistricts = bizOpen || !!profile?.homeDistrictId;
+  const needDistricts = bizOpen || !!profile?.homeDistrictId || (view === "proposal" && named.district?.id !== districtId);
   useEffect(() => {
     let alive = true;
     listIndustries().then((r) => alive && setIndustries(r.industries)).catch(() => alive && setIndustries("error"));
@@ -530,7 +530,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
         <div className="formstage">
           <Suspense fallback={null}>
             <StageView track="proposal" districtId={districtId} districtName={stageName} buildingId={proposalPlace?.buildingId ?? null}
-              floor={floorNumberOf(floorFromUnitId(proposalPlace?.unitId)) ?? floorOf(proposalPlace?.buildingId)} prefer="3d" />
+              floor={floorNumberOf(floorFromUnitId(proposalPlace?.unitId)) ?? floorOf(proposalPlace?.buildingId)} prefer="3d" onNamed={onNamed} />
           </Suspense>
         </div>
       )}

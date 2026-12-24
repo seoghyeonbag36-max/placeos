@@ -60,6 +60,16 @@ export function saveStageView(v: StageView): void {
   try { window.localStorage.setItem(VIEW_KEY, v); } catch { /* 저장 못 해도 이번 화면은 바뀐다 */ }
 }
 
+/** 지도 바탕 — `plan` 상권 그림 자료로 그린 지도(기본) · `naver` 네이버 타일 */
+export type MapBase = "plan" | "naver";
+const BASE_KEY = "placeos.map.base";
+export function savedMapBase(): MapBase {
+  try { return window.localStorage.getItem(BASE_KEY) === "naver" ? "naver" : "plan"; } catch { return "plan"; }
+}
+export function saveMapBase(v: MapBase): void {
+  try { window.localStorage.setItem(BASE_KEY, v); } catch { /* 저장 못 해도 이번 화면은 바뀐다 */ }
+}
+
 /** 화질 — 작은 화면이나 약한 기기는 모형과 빛 모으는 횟수를 줄인다 */
 export function sceneQuality(support: SceneSupport): { small: boolean; samples: number; dpr: number } {
   const nav = navigator as Navigator & { deviceMemory?: number };

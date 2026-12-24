@@ -1,5 +1,5 @@
 /** 거점 하나를 도시 모형으로 — 상가 건물, 주변 건물, 땅, 길, 노면 표시 */
-import type { SceneBuilding, SceneDistrict } from "@/lib/sceneGeo";
+import { SCENE_FONT, type SceneBuilding, type SceneDistrict } from "@/lib/sceneGeo";
 import { THREE, mat, Geo, VD, VD_F, VV, dec, rng, U, sarea } from "./core";
 import { offsetRing, ringArea, pointInRing } from "@/lib/twinGeometry";
 export const WALLS = /* glsl */ `
@@ -184,7 +184,6 @@ export interface City {
   g: any;
   green: { wood: number[][][]; park: number[][][] };
 }
-export const PLATE_FONT = '"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 export const FH = (H: number) => H / Math.max(1, Math.round(H / 3.3));
 /** 준공연도와 높이로 고른 대표 외벽. 표현용이다 */
 export function styleOf(seed: number, H: number, yr = 0, area = 200): number {
@@ -745,9 +744,9 @@ export function buildCity(h: SceneDistrict): City {
     x2.fillStyle = "#26382c";
     x2.textBaseline = "middle";
     x2.textAlign = "left";
-    x2.font = `700 ${Math.round(ch * 0.5)}px ${PLATE_FONT}`;
+    x2.font = `700 ${Math.round(ch * 0.5)}px ${SCENE_FONT}`;
     x2.fillText(name, MG * pm4, ch * 0.5);
-    x2.font = `600 ${Math.round(ch * 0.4)}px ${PLATE_FONT}`;
+    x2.font = `600 ${Math.round(ch * 0.4)}px ${SCENE_FONT}`;
     const xr = (Wm - MG) * pm4;
     for (let i = 0; i < 4; i++) {
       x2.fillRect(xr - (i + 1) * 50 * pm4, ch * 0.62, 50 * pm4, ch * 0.09);

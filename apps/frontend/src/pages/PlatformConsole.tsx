@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import DistrictPicker, { CaveatNote, MeasuredValue } from "@/components/DistrictPicker";
 import PlatformComparison from "@/components/PlatformComparison";
 import DistrictCompareDialog from "@/components/DistrictCompareDialog";
@@ -22,6 +22,8 @@ import { findIndustry, workIndustryKey, type BusinessProfile } from "@/lib/busin
 import { lstmPromoted } from "@/lib/forecastSkill";
 import { colors } from "@/design/tokens/colors";
 import { useMapHost } from "@/components/mapHostContext";
+import { usePlanShown } from "@/components/plan/usePlanMap";
+import type { NaverOverlay } from "@/lib/naverTypes";
 import { fitInView, useMapMarkers, type MapMarkerItem } from "@/components/useMapMarkers";
 import { boundaryBadge, computeHubBoundary, EMPTY_BOUNDARY, type HubBoundary } from "@/lib/hubBoundary";
 import type { BuildingSelection } from "@/lib/workspaceState";
@@ -509,6 +511,8 @@ function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite }: {
 
   const current = boundary?.id === districtId ? boundary.b : null;
 
+  const planShown = usePlanShown();
+  const lines = useRef<NaverOverlay[]>([]);
   // 선 그리기 + 카메라. 카메라는 거점 center 가 아니라 경계 bbox 에 맞춘다 — center 는
   // 수집 원점이라 실측 범위와 어긋날 수 있다(HubExplorer 에서 옮겨 온 규칙).
   useEffect(() => {
@@ -525,13 +529,21 @@ function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite }: {
         clickable: false,
       });
     });
+    lines.current = polys;
     if (current.bbox) {
       const { south, west, north, east } = current.bbox;
       fitInView(map, naver,
         new naver.maps.LatLngBounds(new naver.maps.LatLng(south, west), new naver.maps.LatLng(north, east)));
     }
-    return () => { polys.forEach((p) => p.setMap?.(null)); };
+    return () => { lines.current = []; polys.forEach((p) => p.setMap?.(null)); };
   }, [ready, map, current]);
+  // 그림 지도 위에서는 선만 남긴다 — 옅은 파란 면이 덮이면 길 쪽 파란 변과 섞인다. 카메라는 건드리지 않는다
+  useEffect(() => {
+    if (!planShown) return;
+    const drawn = lines.current;
+    drawn.forEach((p) => p.setOptions?.({ fillOpacity: 0 }));
+    return () => { if (lines.current === drawn) drawn.forEach((p, i) => p.setOptions?.({ fillOpacity: (current?.pieces[i]?.cells ?? 0) <= 1 ? 0 : 0.07 })); };
+  }, [planShown, current, ready, map]);
 
   const siteLabel = mySite?.label;
   const siteInput = mySite?.input;

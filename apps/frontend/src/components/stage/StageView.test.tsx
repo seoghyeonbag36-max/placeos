@@ -1,0 +1,140 @@
+/** 무대 — 무엇으로 열리고, 못 그릴 때 어디로 물러나는가. 3D 장면과 그림 지도 층은 모의다(픽셀은 실제 화면 확인이 본다) */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MapHostCtx } from "@/components/mapHostContext";
+import type { BuildingTwin } from "@/lib/api";
+import { sceneFixture } from "@/test/sceneFixture";
+import StageView, { type StageViewProps } from "./StageView";
+
+const m = vi.hoisted(() => ({ support: vi.fn(), scene: vi.fn(), vacant: vi.fn(), twin: vi.fn(), plan: vi.fn(), fail: null as null | ((why: "create" | "lost") => void) }));
+vi.mock("@/lib/sceneSupport", async (load) => ({ ...(await load<typeof import("@/lib/sceneSupport")>()), sceneSupport: m.support }));
+vi.mock("@/lib/sceneGeo", async (load) => ({ ...(await load<typeof import("@/lib/sceneGeo")>()), loadScene: m.scene, loadVacant: m.vacant, loadStageTwin: m.twin }));
+vi.mock("@/components/plan/usePlanMap", () => ({ usePlanMap: m.plan }));
+vi.mock("./StageScene", () => ({ default: ({ twin, floor, onFail }: { twin: BuildingTwin | null; floor: number | null; onFail: (why: "create" | "lost") => void }) => {
+  m.fail = onFail;
+  return <p>3D 장면 {twin?.name ?? "상권"} {floor ?? "-"}</p>;
+} }));
+vi.mock("@/components/plan/PlanStill", () => ({ PlanStill: ({ twin }: { twin: BuildingTwin | null }) => <p>희망서 지도 {twin?.name ?? "상권"}</p> }));
+
+const twin = (id: string, name: string) => ({ id, name, floors: [], floors_above: 3, floors_below: 0, ring: [], lat: 37.52, lng: 127.02 }) as unknown as BuildingTwin;
+function open(props: Partial<StageViewProps> = {}, host = { map: null, ready: true, error: null }) {
+  const ui = (p: Partial<StageViewProps>) => <MapHostCtx.Provider value={host}>
+    <StageView track="page" districtId="demo" buildingId={null} floor={null} prefer="3d" {...props} {...p} /></MapHostCtx.Provider>;
+  const r = render(ui({}));
+  return { ...r, again: (p: Partial<StageViewProps>) => r.rerender(ui(p)) };
+}
+const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+/** 지금 네이버 지도에 까는 그림 자료(없으면 null) */
+const laid = () => m.plan.mock.calls[m.plan.mock.calls.length - 1][0];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.removeItem("placeos.stage.view"); localStorage.removeItem("placeos.map.base");
+  vi.stubGlobal("Path2D", class {});
+  m.support.mockReturnValue("full");
+  m.scene.mockResolvedValue(sceneFixture()); m.vacant.mockResolvedValue([]);
+  m.twin.mockImplementation(async (_d: string, id: string) => twin(id, id === "b1" ? "보배빌딩" : "자료 밖 건물"));
+});
+
+describe("무대가 처음 보여 주는 것", () => {
+  it("기기가 되면 화면이 고른 대로 열고, 사람이 누른 쪽을 다음에도 지킨다", async () => {
+    open({ track: "platform" });
+    expect(await screen.findByText("3D 장면 상권 -")).toBeTruthy();
+    expect(laid()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "지도" }));
+    expect(pressed("지도")).toBe("true");
+    expect(laid()).toMatchObject({ id: "demo" });
+    expect(localStorage.getItem("placeos.stage.view")).toBe("map");
+  });
+
+  it("느린 기기는 지도로 열고, 누르면 3D 를 켠다", async () => {
+    m.support.mockReturnValue("weak");
+    open();
+    await waitFor(() => expect(laid()).toMatchObject({ id: "demo" }));
+    expect(screen.queryByText(/3D 장면/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "3D" }));
+    expect(await screen.findByText("3D 장면 상권 -")).toBeTruthy();
+  });
+
+  it("3D 를 못 그리는 기기에는 3D 단추가 없고, 그림 지도는 그대로 깐다", async () => {
+    m.support.mockReturnValue("none");
+    open();
+    await waitFor(() => expect(laid()).toMatchObject({ id: "demo" }));
+    expect(screen.queryByRole("button", { name: "3D" })).toBeNull();
+    expect(m.vacant).not.toHaveBeenCalled();
+  });
+
+  it("지도가 서기 전에는 3D 를 짓지 않는다", async () => {
+    vi.useFakeTimers();
+    open({ track: "platform" }, { map: null, ready: false, error: null });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(screen.queryByText(/3D 장면/)).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(screen.getByText("3D 장면 상권 -")).toBeTruthy();
+    vi.useRealTimers();
+  });
+});
+
+describe("물러나기", () => {
+  it("그림 자료가 없는 상권은 네이버 지도만 남긴다 — 단추도 없다", async () => {
+    m.scene.mockResolvedValue(null);
+    open();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "3D" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "그림 지도" })).toBeNull();
+    expect(laid()).toBeNull();
+  });
+
+  it("3D 자료에 없는 건물이면 지도로 보여 주고 그렇다고 적는다", async () => {
+    const { again } = open({ buildingId: "b1", floor: 2 });
+    expect(await screen.findByText("3D 장면 보배빌딩 2")).toBeTruthy();
+    again({ buildingId: "b9", floor: null });
+    expect(await screen.findByText("이 건물은 3D 자료가 없어 지도로 보여 드려요.")).toBeTruthy();
+    expect(pressed("지도")).toBe("true");
+  });
+
+  it("건물을 바꿔 받는 동안에는 앞 장면을 그대로 둔다", async () => {
+    const { again } = open({ buildingId: "b1" });
+    await screen.findByText("3D 장면 보배빌딩 -");
+    m.twin.mockReturnValue(new Promise(() => {}));
+    again({ buildingId: "b2" });
+    expect(screen.getByText("3D 장면 보배빌딩 -")).toBeTruthy();
+  });
+
+  it("그리다 멈추면 지도로 바꾸고, 다시 누르면 켠다. 아예 못 만들면 단추를 걷는다", async () => {
+    open();
+    await screen.findByText("3D 장면 상권 -");
+    act(() => m.fail!("lost"));
+    expect(screen.getByText(/3D 화면이 멈춰 지도로 바꿨어요/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "3D" }));
+    expect(screen.getByText("3D 장면 상권 -")).toBeTruthy();
+    act(() => m.fail!("create"));
+    expect(screen.queryByRole("button", { name: "3D" })).toBeNull();
+  });
+});
+
+describe("그림 지도와 네이버 지도", () => {
+  it("바탕을 바꾸면 그림을 걷고, 고른 것을 기억한다. 색 풀이는 그림 지도에서만 보인다", async () => {
+    open({ prefer: "map" });
+    await waitFor(() => expect(laid()).toMatchObject({ id: "demo" }));
+    expect(screen.getByRole("list", { name: "지도 색" }).textContent).toBe("조사한 상가길 쪽 벽옆 건물과 붙은 벽그 밖의 건물횡단보도");
+    fireEvent.click(screen.getByRole("button", { name: "읽는 법" }));
+    expect(screen.getByRole("region", { name: "지도 읽는 법" }).textContent).toContain("길 폭과 길 쪽 벽은 추정이에요");
+    fireEvent.click(screen.getByRole("button", { name: "네이버 지도" }));
+    expect(laid()).toBeNull();
+    expect(screen.queryByRole("list", { name: "지도 색" })).toBeNull();
+    expect(localStorage.getItem("placeos.map.base")).toBe("naver");
+    fireEvent.click(screen.getByRole("button", { name: "그림 지도" }));
+    expect(laid()).toMatchObject({ id: "demo" });
+  });
+
+  it("희망서에서는 네이버 지도를 켜지 않고 그림 지도에 고른 건물을 짚는다. 이름을 알면 탭에 알린다", async () => {
+    const onNamed = vi.fn();
+    open({ track: "proposal", buildingId: "b1", onNamed }, { map: null, ready: false, error: null });
+    await screen.findByText("3D 장면 보배빌딩 -");
+    expect(onNamed).toHaveBeenCalledWith("building", "b1", "보배빌딩");
+    fireEvent.click(screen.getByRole("button", { name: "지도" }));
+    expect(screen.getByText("희망서 지도 보배빌딩")).toBeTruthy();
+    expect(laid()).toBeNull();
+    expect(screen.queryByRole("button", { name: "네이버 지도" })).toBeNull();
+  });
+});

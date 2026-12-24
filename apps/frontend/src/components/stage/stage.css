@@ -6,7 +6,7 @@
   position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none;
   color: var(--stage-ink); font-size: 13px; line-height: 1.45;
 }
-.stage.is-3d { pointer-events: auto; }
+.stage.is-3d { pointer-events: auto; background: #ccd4c9; }
 .stage button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 .stage :is(button, input):focus-visible { outline: 2.5px solid var(--action); outline-offset: 2px; }
 
@@ -20,6 +20,9 @@
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 10px 16px; border-radius: 10px;
   background: var(--stage-card); box-shadow: var(--stage-shadow); font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none;
 }
+/* 금방 끝나면 글이 번쩍이지 않게 조금 뒤에 뜬다 */
+.stage-wait { animation: stage-late .2s .4s backwards; }
+@keyframes stage-late { from { opacity: 0; } }
 .stage-note { top: auto; bottom: 78px; transform: translateX(-50%); max-width: calc(100% - 28px); font-size: 13px; white-space: normal; }
 
 /* ── 이름표 ── */
@@ -106,6 +109,32 @@
 
 .stage-credit { position: absolute; right: 0; bottom: 0; margin: 0; padding: 2px 8px 3px; border-radius: 6px 0 0; background: rgba(252, 252, 249, .8); color: #33433a; font-size: 11px; line-height: 1.3; }
 
+/* ── 그림 지도 ── 오른쪽 아래에 색 풀이와 바탕 고르기. 네이버 로고(오른쪽 맨 아래)를 가리지 않게 띄운다 */
+.plan-tools { position: absolute; z-index: 2; right: var(--stage-side); bottom: 34px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.plan-tools > * { pointer-events: auto; }
+.plan-legend { padding: 10px 8px 6px 12px; border-radius: 11px; background: var(--stage-card); box-shadow: var(--stage-shadow); }
+.plan-keys { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.plan-keys li { display: flex; align-items: center; gap: 8px; padding-right: 6px; white-space: nowrap; }
+.plan-keys i { flex: none; width: 15px; height: 13px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(22, 39, 29, .28); }
+.plan-keys i[data-shape="edge"] { height: 3.5px; border-radius: 0; box-shadow: none; }
+.plan-keys i[data-shape="dot"] { width: 7px; height: 7px; margin: 0 4px; border-radius: 50%; box-shadow: none; }
+.plan-legend button { height: 30px; margin: 3px 0 0 -7px; padding: 0 8px; border-radius: 7px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #9aa79d; }
+.plan-legend button:hover, .plan-close:hover { background: var(--stage-hover); }
+.plan-help { position: relative; box-sizing: border-box; width: min(340px, calc(100vw - var(--dock-w) - 28px)); padding: 15px 18px 16px; border-radius: 12px; background: var(--stage-card); box-shadow: 0 8px 30px -6px rgba(22, 39, 29, .34); font-size: 13.5px; line-height: 1.55; }
+.plan-help h2 { margin: 0; font-size: 15.5px; font-weight: 700; }
+.plan-help p { margin: 8px 0 0; color: #33433a; }
+.plan-help .plan-keys { display: none; margin-top: 10px; }
+.plan-link { padding: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.plan-close { position: absolute; right: 8px; top: 8px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
+.plan-base button { height: 32px; padding: 0 11px; font-size: 13.5px; }
+
+/* Proposal 의 지도 — 네이버 지도 없이 그림만 */
+.plan-still { position: absolute; inset: 0; background: #cdd3db; pointer-events: auto; cursor: grab; touch-action: none; overflow: hidden; }
+.plan-still:active { cursor: grabbing; }
+.plan-still:focus-visible { outline: 2.5px solid var(--action); outline-offset: -4px; }
+.plan-still canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plan-still .sl-building { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
+
 /* 3D 를 볼 때는 지도 위의 것(레이어 단추 · 지도 범례 · 시간 막대)을 걷는다 — 「지도」를 누르면 그대로 돌아온다 */
 .stage.is-3d ~ .mapshell :is(.overlay-top, .overlay-bottom) { display: none; }
 /* 지도에서는 레이어 단추가 「지도 | 3D」 오른쪽에 선다 */
@@ -113,11 +142,12 @@
 
 /* 접으면 도크가 왼쪽 위에 카드로 남는다(App.css) — 그 오른쪽에서 시작한다 */
 .appshell.is-folded .stage { --stage-side: calc(var(--dock-w) + 24px); }
-.appshell.is-folded .stage :is(.stage-nav) { right: 14px; }
+.appshell.is-folded .stage :is(.stage-nav, .plan-tools) { right: 14px; }
 .appshell.is-folded .stage .stage-bar { padding: 0 14px; }
 .appshell.is-folded .stage:has(.stage-switch) ~ .mapshell.is-slotted .overlay-top { left: calc(var(--dock-w) + 24px + 122px); }
 
 @media (max-width: 1240px) {
+  .plan-tools { bottom: 62px; }   /* 무대가 좁아 지도 범례와 나란히 설 수 없다 — 그 위로 */
   .stage .stage-legend .is-wide { display: none; }
   .stage-time input { width: 140px; }
   .stage-lit { width: 122px; }
@@ -138,6 +168,15 @@
   .stage-source { left: 8px; top: 8px; width: calc(100% - 16px); max-height: calc(100% - 16px); }
   .stage-bar, .appshell.is-folded .stage .stage-bar { bottom: 9px; gap: 6px; padding: 0 8px; }
   .stage-note { bottom: 60px; }
+  /* 아래에는 지도 범례가 있다 — 위 단추 줄 바로 아래 오른쪽에 하나만 둔다 */
+  .plan-tools, .appshell.is-folded .stage .plan-tools { right: 8px; top: calc(var(--stage-top) + 48px); bottom: auto; }
+  .plan-tools[data-base="plan"] .plan-base { display: none; }
+  .plan-legend { padding: 0; }
+  .plan-legend .plan-keys { display: none; }
+  .plan-legend button { height: 34px; margin: 0; padding: 0 12px; }
+  .plan-help { position: fixed; z-index: 1300; left: 8px; right: 8px; bottom: 12px; width: auto; }
+  .plan-help .plan-keys { display: grid; grid-template-columns: 1fr 1fr; }
+  .plan-base button { height: 30px; padding: 0 10px; font-size: 13px; }
   /* 해 시각은 오른쪽 해 단추로 연다. 자리가 하나뿐이라 열면 보는 방식과 바꿔 선다 */
   .stage-sun { display: none; gap: 2px; }
   .stage-bar.is-sun-open .stage-sun { display: flex; }

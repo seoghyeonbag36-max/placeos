@@ -1,11 +1,11 @@
 /** 도시 모형 하나로 세 화면을 보여 주는 장면 */
 import { createRenderer, tableMat } from "./render";
-import { buildCity, PLATE_FONT, type City } from "./city";
+import { buildCity, type City } from "./city";
 import { buildHero, floorFrame, heroMat, glassMat, heroDepth, setCutY, setTint, CUT, frontOf, type Hero } from "./hero";
 import { buildProps, type Props, LEAF, Glow, glowMat } from "./props";
 import { THREE, U } from "./core";
 import { pointInRing } from "@/lib/twinGeometry";
-import { UNKNOWN_FLOOR, type SceneBuilding, type SceneDistrict } from "@/lib/sceneGeo";
+import { SCENE_FONT, UNKNOWN_FLOOR, type SceneBuilding, type SceneDistrict } from "@/lib/sceneGeo";
 const V3 = THREE.Vector3,
   RAD = Math.PI / 180,
   cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)),
@@ -561,7 +561,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
         c.rename(name);
         touch();
       };
-    if (name) document.fonts?.load(`700 20px ${PLATE_FONT}`, name).then(put, put);
+    if (name) document.fonts?.load(`700 20px ${SCENE_FONT}`, name).then(put, put);
   }
   function setHub(d: SceneDistrict, anim = false) {
     hub = d;

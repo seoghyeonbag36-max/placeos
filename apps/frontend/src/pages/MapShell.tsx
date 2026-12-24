@@ -40,6 +40,7 @@ import { addStop, removeStop } from "@/lib/journeyState";
 import { colors } from "@/design/tokens/colors";
 import { topic } from "@/lib/businessProfile";
 import { mapLabelHTML, shortManwon, vacancyDotAnchor, vacancyDotHTML } from "@/design/components/mapMarkerHtml";
+import { usePlanShown } from "@/components/plan/usePlanMap";
 import { VAC_LOOK, vacPolygonStyle, type VacKey } from "@/lib/vacancyLook";
 import "@/styles/tokens.css";
 import "./MapShell.css";
@@ -615,6 +616,9 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     if (map && naver) map.panTo(new naver.maps.LatLng(b.center.lat, b.center.lng));
   };
 
+  // 바탕이 그림 지도면 빈 곳이 아닌 건물은 칠하지 않는다 — 점 모드(멀리)에서는 원래 그리지 않으므로 바탕이 바뀌어도 다시 그릴 것이 없다
+  const planShown = usePlanShown();
+  const onPlan = planShown && !pinMode;
   // 레이어 전환/데이터 변경 → 오버레이 다시 그림 (form follows data)
   useEffect(() => {
     if (!ready || !map) return;
@@ -655,11 +659,11 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
       filtered.forEach((b) => {
         // 평상시 / 강조 옵션을 **여기서 한 번** 짜 둔다. 호버 useEffect 는 이 둘을
         // 바꿔 끼우기만 한다 — 그래야 마우스가 움직여도 도형을 다시 만들지 않는다.
-        const base = { ...vacPolygonStyle(lookOf(b)), zIndex: 50 };
+        const look = lookOf(b), base = { ...vacPolygonStyle(look, onPlan), zIndex: 50 };
         // 강조는 **색을 바꾸지 않는다** — 색은 공실 상태를 뜻하므로 건드리면 거짓말이 된다.
         // 대신 먹색 외곽선을 두껍게 올려 위로 띄운다. 점선(추정)은 점선 그대로다 — 가리켰다고 확정이 되지 않는다.
         const hot = {
-          ...base, fillOpacity: 1,
+          ...base, fillOpacity: onPlan ? base.fillOpacity : 1, strokeOpacity: 1,
           strokeColor: colors.action.base, strokeWeight: 4, zIndex: 200,
         };
         const poly = new naver.maps.Polygon({
@@ -719,7 +723,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     prevHotRef.current = new Set();
     applyHot(hotIds());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layer, pinMode, ready, map, filtered, footHm, densHm, center.lat, center.lng]);
+  }, [layer, pinMode, onPlan, ready, map, filtered, footHm, densHm, center.lat, center.lng]);
 
   // ── 임대시세 칩 ──────────────────────────────────────────────────────────────
   const rentOverlaysRef = useRef<{ ov: NaverOverlay[]; ls: NaverListener[] }>({ ov: [], ls: [] });
@@ -1234,7 +1238,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
       <div className="overlay legend">
         {/* 범례는 **지금 화면에 그려진 것만** 말한다. 점 모드에서 만실·부분공실 칩을
             띄우면 "그 색도 어딘가 있다"는 거짓말이 된다(줌을 당겨야 나온다). */}
-        {layer === "vacancy" && hasClass && (pinMode ? (["confirmed", "probable"] as VacClass[]) : VAC_CLASS_KEYS).map((k) => (
+        {layer === "vacancy" && hasClass && (pinMode || onPlan ? (["confirmed", "probable"] as VacClass[]) : VAC_CLASS_KEYS).map((k) => (
           <span key={k} className="chip" title={`${VAC_CLASS[k].label} — ${VAC_CLASS[k].rule}`}>
             <span className={"sw" + (pinMode ? " dot" : "")} data-vac={k} />
             {VAC_CLASS[k].label}
@@ -1251,6 +1255,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
         {layer === "vacancy" && pinMode && (
           <span className="note">{hasClass ? "빈 층이 나온 건물만 표시 · 현장 미확인 · 확대하면 건물별 상태" : "공실의심만 표시 · 확대하면 건물별 상태"}</span>
         )}
+        {layer === "vacancy" && hasClass && onPlan && <span className="note">흰 건물은 빈 층이 안 나왔거나 자료가 없는 상가</span>}
         {layer === "footfall" && (
           <span className="note">
             {footHm

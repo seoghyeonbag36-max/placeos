@@ -38,6 +38,8 @@ export interface SceneFile {
   /** 횡단보도 [x×10, y×10, 각도, 반폭×10] */
   cx: [number, number, number, number][];
 }
+/** 그림 위에 새기는 글(캔버스) — 화면 글꼴과 같다(styles/tokens.css) */
+export const SCENE_FONT = '"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 export const ROAD_CLASSES = ["trunk", "primary", "secondary", "tertiary", "minor", "service", "pedestrian"] as const;
 
 /** 점 줄 풀기 — 0.1m 차이 정수 → [x, y] 미터 */
