@@ -1,7 +1,7 @@
 """창업 준비 API — 후보 비용 검토 · 창업자 조건으로 상권 고르기."""
 from fastapi import APIRouter, HTTPException
-from app.schemas.founder import CandidateCosts, CostAssessment, DistrictMatchIn, DistrictMatchOut, FounderItems
-from app.services import district_match
+from app.schemas.founder import CandidateCosts, CostAssessment, DistrictMatchIn, DistrictMatchOut, FounderItems, FounderSpots
+from app.services import district_match, founder_spots
 from app.services.founder import assess_costs
 
 router = APIRouter()
@@ -16,6 +16,12 @@ def costs(body: CandidateCosts) -> CostAssessment:
 def items() -> dict:
     """「무엇을 파나요」 — 분야별 품목과 서울 상권 81곳의 가게 수."""
     return district_match.items()
+
+
+@router.get("/spots", response_model=FounderSpots)
+def spots() -> dict:
+    """「어떤 자리를 찾으세요?」 — 서울 상권 81곳의 빈 층을 층 · 대로변 · 승강기 · 확정 여부로 묶은 표. 세는 것은 화면이 한다."""
+    return founder_spots.table()
 
 
 @router.post("/district-match", response_model=DistrictMatchOut)

@@ -218,6 +218,20 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     }
   });
 
+  it("찾는 자리에서 답한 월세 상한도 창업자의 예산이다 — 빈 자리 목록에서 따로 정한 상한이 있으면 그것이 먼저다(2026-12-24)", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    for (const [rentCap, want] of [[null, "500"], [250, "250"]] as const) {
+      flow({ rentCap, spot: { rentCap: 500 }, costs: { rent: 240 }, target: { itemLabel: "커피·음료" } });
+      render(<ProposalConsole districtId="garosugil" industryLabel="카페·디저트"
+        selection={{ districtId: "garosugil", buildingId: "B9", buildingName: "다른빌딩", unitId: "vfu-B9-4", requestId: 1 }} />);
+      fill();
+      await goToStep(P.price);
+      expect(input("월세(만 원)").value).toBe(want);
+      cleanup();
+      window.history.replaceState(null, "", "#/explore?track=proposal");
+    }
+  });
+
   it("건물주 확인 매물에서 옮겨 적은 금액은 그 매물의 상권 희망서에만 넣는다 — 흐름에서 보던 상권이 달라도(2026-12-22)", async () => {
     vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
     for (const [flowDistrict, districtId, want, listingDistrictId] of [["garosugil", "seongsu", "3000", "seongsu"], ["garosugil", "garosugil", "", "seongsu"],

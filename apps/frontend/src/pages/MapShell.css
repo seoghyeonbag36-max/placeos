@@ -510,6 +510,9 @@
 .mapshell .b-floor-pick { margin-top: 6px; font-size: var(--fs-caption); color: var(--ink); line-height: 1.6; }
 .mapshell .b-floor-pick b { color: var(--track-page); }
 .mapshell .b-floor-clear { font: inherit; font-size: var(--fs-caption); border: 0; background: none; padding: 0; color: var(--track-page); text-decoration: underline; cursor: pointer; }
+/* 찾는 자리와 견준 한 줄(2026-12-24) — 폭 0 이라 칸을 넓히지 않고 아랫줄의 빈 곳으로 흐른다(휴대폰에서 금액이 꺾이지 않게). 그래서 칸은 첫 줄에 맞춘다 */
+.mapshell .b-fit { display: block; width: 0; white-space: nowrap; color: var(--muted); font-size: inherit; }
+.mapshell .b-rent-table.is-pickable td { vertical-align: baseline; }
 .mapshell .b-rent-table.is-pickable th:nth-child(2), .mapshell .b-rent-table.is-pickable td:nth-child(2) { text-align: left; }
 
 /* 층별 공실 필터(2026-11-10) */

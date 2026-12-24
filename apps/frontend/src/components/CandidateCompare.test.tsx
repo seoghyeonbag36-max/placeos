@@ -92,6 +92,25 @@ describe("후보 계약 전 확인 흐름", () => {
     expect(dialog.textContent ?? "").not.toMatch(/허가됨|입점 가능/);
   });
 
+  it("흐름에서 고른 품목과 필요 면적을 같이 묻는다 — 후보의 업종을 바꾸면 그 업종의 품목이 아니라서 품목은 뺀다(2026-12-24)", async () => {
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "a",
+      target: { item: "cafe-coffee", itemLabel: "커피·음료" }, spot: { area: "10_20" } }));
+    vi.mocked(listIndustries).mockResolvedValue({ industries: [
+      { key: "restaurant", label: "음식점", input: "음식점", model_label: "음식점" }, { key: "cafe", label: "카페·디저트", input: "카페", model_label: "카페" },
+    ] });
+    vi.mocked(getCandidateReview).mockResolvedValue(null);
+    const floor: ReviewCandidate = { ...candidate("H"), id: candidateId("a", "H", "H-2"), unitId: "H-2", kind: "floor", floorLabel: "2층" };
+    render(<CandidateCompare districtName="상권" candidates={[floor]} availableIds={["H"]} onClose={() => {}} onRemove={() => {}} onNote={() => {}} onRecord={() => {}} />);
+    const ask = () => fireEvent.click(within(screen.getByRole("region", { name: "H 계약 전 확인" })).getByRole("button", { name: "공적 자료 조회 / 갱신" }));
+    const industry = await screen.findByLabelText("H 내 업종");
+    ask();
+    await waitFor(() => expect(getCandidateReview).toHaveBeenLastCalledWith("H", "a", "H-2", expect.any(AbortSignal), "cafe", "cafe-coffee", 66));
+    fireEvent.change(industry, { target: { value: "restaurant" } });
+    await waitFor(() => expect((within(screen.getByRole("region", { name: "H 계약 전 확인" })).getByRole("button", { name: "공적 자료 조회 / 갱신" }) as HTMLButtonElement).disabled).toBe(false));
+    ask();
+    await waitFor(() => expect(getCandidateReview).toHaveBeenLastCalledWith("H", "a", "H-2", expect.any(AbortSignal), "restaurant", undefined, 66));
+  });
+
   it("업종 목록을 못 받으면 선택 칸을 숨기고, 흐름 업종을 몰래 보내지 않는다", async () => {
     window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "restaurant", districtId: "a" }));
     vi.mocked(listIndustries).mockRejectedValueOnce(new Error("down"));

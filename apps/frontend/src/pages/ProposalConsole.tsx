@@ -108,7 +108,7 @@ export default function ProposalConsole({ districtId, selection, industryLabel, 
     const heard = !heardIn || heardIn === districtId ? flow.costs : null;
     const deposit = manwon(heard?.deposit);
     if (deposit) fill.deposit = { value: deposit, src: "flow" };
-    const rent = manwon(flow.rentCap) || manwon(heard?.rent);
+    const rent = manwon(flow.rentCap ?? flow.spot.rentCap) || manwon(heard?.rent);
     if (rent) fill.rent = { value: rent, src: "flow" };
     const maint = manwon(heard?.maintenance);
     if (maint) fill.maint = { value: maint, src: "flow" };

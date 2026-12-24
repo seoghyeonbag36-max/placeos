@@ -4,6 +4,7 @@
  * ⛔ 신용 점수·등급을 만들지 않는다 — 이 파일에도 점수 계산이 없다.
  */
 import type { DirectBriefInput, DirectBriefSelf, DirectFitStatus, DirectFloorBand, DirectBusinessStage } from "@/lib/api";
+import { needM2 } from "./spot";
 import type { FlowState } from "./state";
 
 export interface BriefDraft {
@@ -24,14 +25,18 @@ export const emptyBriefDraft = (): BriefDraft => ({
 
 const s = (v: number | null | undefined) => (v == null ? "" : String(v));
 
-/** 흐름에서 이미 답한 것(업종·상권·월세 상한·예산)으로 첫 초안을 채운다 — 창업자가 다시 적지 않게 */
+/** 흐름에서 이미 답한 것(업종·상권·월세 상한·예산 · 찾는 자리의 층·필요 면적)으로 첫 초안을 채운다 — 창업자가 다시 적지 않게 */
 export function draftFromFlow(state: FlowState): BriefDraft {
   const d = emptyBriefDraft();
   const industry = state.goal === "pivot" ? state.targetIndustryKey : state.industryKey;
   if (industry && industry !== "other") d.industry_key = industry;
   const districts = [state.districtId, state.goal === "move" ? state.homeDistrictId : null].filter((x): x is string => !!x);
   d.district_ids = Array.from(new Set(districts)).slice(0, 3);
-  if (state.rentCap != null) d.rent_cap = String(state.rentCap);
+  d.rent_cap = s(state.rentCap ?? state.spot.rentCap);
+  if (state.spot.floor) d.floor_bands = [state.spot.floor];
+  const area = needM2(state.spot);
+  d.area_min = s(area.min);
+  d.area_max = s(area.max);
   if (state.costs.deposit != null) d.deposit_cap = String(state.costs.deposit);
   return d;
 }

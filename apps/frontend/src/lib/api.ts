@@ -586,6 +586,9 @@ export interface FloorVacancyUnit {
   /** 근거가 없으면 **없다**. 빈 배열이 아니라 부재로 온다 —
    *  빈 목록을 주면 "이 자리에 들어갈 업종이 없다"로 읽힌다. */
   fit?: SiteIndustryFit | null;
+  /** 필지가 대로변에 닿았나 · 건물에 승용 승강기가 있나(2026-12-24 · 서울만). null = 모름 — 「없음」이 아니다 */
+  big_road?: boolean | null;
+  elevator?: boolean | null;
 }
 
 export interface FloorVacancyList {
@@ -1015,6 +1018,8 @@ export interface FounderPay {
 export interface FounderItem {
   key: string; industry: string; label: string; hint: string;
   stores: number; floor_known: number; first_floor_share: number | null;
+  /** 도로 접면을 아는 같은 품목 가게 가운데 대로변 필지에 있는 몫(2026-12-24) */
+  big_road_share?: number | null;
   /** 미리 고른 답 — 1층에 몰린 품목이면 passing. 검증한 값이 아니라 첫 값이다(창업자가 바꾼다) */
   visit: Visit;
   /** false = 가게가 적어 상권 순서에는 쓰지 않는다(개수만 보인다) */
@@ -1024,6 +1029,16 @@ export interface FounderItem {
 }
 export interface FounderItems { items: FounderItem[]; n: number; as_of: string[]; note: string; source: string }
 export const getFounderItems = () => getJSON<FounderItems>("/founder/items");
+
+/** 「어떤 자리를 찾으세요?」(2026-12-24) — 상권마다 빈 층을 묶은 표. 답은 서버로 보내지 않고 화면이 이 표로 센다(`flow/spot.ts`) */
+export interface SpotDistrict {
+  /** 층 묶음(지하 · 1층 · 2층 · 3층 · 4층 이상)마다 ㎡당 추정 월세(천원). null = 임대료 통계가 없는 상권 */
+  rent: number[] | null;
+  /** [층 묶음 0~4, 대로변, 승강기, 확정, 그 층들의 면적(㎡)] — 대로변 · 승강기의 null 은 모름이다 */
+  floors: [number, boolean | null, boolean | null, boolean, number[]][];
+}
+export interface FounderSpots { districts: Record<string, SpotDistrict> }
+export const getFounderSpots = () => getJSON<FounderSpots>("/founder/spots");
 
 /** 빈 칸(빈 배열 · null)은 조건에서 빠진다 */
 export interface DistrictMatchBody {
@@ -1057,21 +1072,43 @@ export type UseCheckStatus = "ledger_ok" | "needs_check" | "use_change_needed" |
 export interface UseCheckItem {
   item: string; status: "ok" | "check" | "blocked" | "missing"; reason: string;
   source: string; source_date: string | null; estimated: boolean;
+  /** 확인할 것이면 물어볼 곳 — 관할 구청 · 교육지원청 · 소방서(2026-12-24) */
+  contact?: string | null;
 }
 export interface UseCheck {
-  pnu: string; industry: string; industry_label: string; act: string;
+  /** `act` = 견준 건축법 분류. null = 이 품목은 행위제한 자료를 받은 적이 없다 */
+  pnu: string; industry: string; industry_label: string; act: string | null;
   regulation_status: UseCheckStatus; headline: string; checks: UseCheckItem[];
   note: string; sources: { name: string; url: string }[]; permission: null; ledger_live_status?: string | null;
+  /** 품목으로 물었으면 그 이름(2026-12-24) · 업종이나 품목마다 따로 알아야 할 한 마디 */
+  item?: string | null; item_label?: string | null; scope?: string | null;
 }
+/** `item` · `useM2`(쓰려는 면적의 위쪽 끝)를 주면 품목의 용도 · 법적 제한으로 본다(2026-12-24) */
 export const getUseCheck = (
   buildingId: string, districtId: string, floor: number, industry: string, areaM2?: number | null, purps?: string | null,
+  item?: string | null, useM2?: number | null,
 ) => {
   const q = new URLSearchParams({ district: districtId, floor: String(floor), industry });
   if (areaM2 != null && areaM2 > 0) q.set("area_m2", String(areaM2));
   // 층에 대장 행이 여럿일 때 이 자리의 행으로 좁힌다(사무소 행이 그 층 용도로 잡히지 않게)
   if (purps) q.set("purps", purps);
+  if (item) q.set("item", item);
+  if (useM2 != null) q.set("use_m2", String(useM2));
   return getJSON<UseCheck>(`/buildings/${encodeURIComponent(buildingId)}/use-check?${q}`);
 };
+
+/** 이 지번에서 최근 `years` 년에 닫은 가게(2026-12-24 · 지방행정 인허가). 닫은 이유는 자료에 없다 — 폐업은 실패와 같지 않다. 404 = 이 지번의 자료가 없다 */
+export interface BuildingClosures {
+  as_of: string; years: number;
+  /** 내 업종으로 센 묶음 이름. 비었으면 **폐업 자료가 없는 업종**이다(「폐업 없음」이 아니다) */
+  kinds: string[];
+  /** `floors` 가 비었으면 층을 모르는 것이다(지하는 음수) */
+  rows: { closed: string; opened: string; floors: number[]; business: string; name: string }[];
+  /** 같은 지번에서 닫은 다른 업종 가게 수 */
+  others: number;
+}
+export const getBuildingClosures = (buildingId: string, industry: string, item?: string | null) =>
+  getJSON<BuildingClosures>(`/buildings/${encodeURIComponent(buildingId)}/closures${query({ industry, item: item ?? undefined })}`);
 
 /** 업종 하나로 본 상권 한 줄. 공실률은 싣지 않는다 — 상권 목록(`listDistricts`)에서 합친다.
  *  ⚠ `fit` 은 매출·생존이 아니라 "비슷한 입지에 그 업종이 모여 있는 정도"(GNN 상권 평균)이고,
@@ -1830,8 +1867,8 @@ export interface CandidateReviewEvidence {
   /** 입점 점검 결과 — 허가 판정이 아니다 */
   use_check?: UseCheck | null;
 }
-export const getCandidateReview = (buildingId: string, district: string, unitId?: string, signal?: AbortSignal, industry?: string) =>
-  getOptional<CandidateReviewEvidence>(`/buildings/${encodeURIComponent(buildingId)}/candidate-review${query({ district, unit_id: unitId, industry })}`, signal);
+export const getCandidateReview = (buildingId: string, district: string, unitId?: string, signal?: AbortSignal, industry?: string, item?: string, useM2?: number) =>
+  getOptional<CandidateReviewEvidence>(`/buildings/${encodeURIComponent(buildingId)}/candidate-review${query({ district, unit_id: unitId, industry, item, use_m2: useM2 })}`, signal);
 /** 건물 지번 월별 가스 · 전기 사용량 — 건축HUB 건물에너지정보 실시간(서버 services/building_energy_live · 2026-11-09) */
 export interface BuildingEnergy {
   /** ok · refused(활용신청 전 · 키 거절 등) · no_key · no_pnu(산 지번 등) · backoff · error */

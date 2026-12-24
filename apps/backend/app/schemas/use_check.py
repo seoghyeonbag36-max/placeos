@@ -19,6 +19,7 @@ class UseCheckItem(BaseModel):
     source: str
     source_date: str | None = None
     estimated: bool = False
+    contact: str | None = None      # 물어볼 곳(법적 제한이 걸린 줄만 · 2026-12-24) — 없으면 관할 구청
 
 
 class UseCheckSource(BaseModel):
@@ -30,9 +31,12 @@ class UseCheck(BaseModel):
     pnu: str
     industry: str
     industry_label: str
-    act: str = Field(description="토지이음 행위명 — 이 업종을 어떤 행위로 조회했나")
+    item: str | None = None         # 품목(data/config/founder_items)을 주었을 때만 — 업종이 아니라 이 품목의 기준으로 봤다
+    item_label: str | None = None
+    act: str | None = Field(description="토지이음 행위명 — 이 업종 · 품목을 어떤 행위로 조회했나. 없으면 그 품목의 행위제한을 받지 않았다")
     regulation_status: UseCheckStatus
     headline: str
+    scope: str | None = None        # 이 점검이 무엇을 기준으로 봤고 무엇은 못 보나 — 업종 · 품목마다 다르다. 접지 않고 보인다
     checks: list[UseCheckItem]
     note: str
     sources: list[UseCheckSource]
