@@ -49,15 +49,23 @@ function probe(): SceneSupport {
   }
 }
 
-/** 사람이 고른 보기 — 고른 적이 없으면 null(그때는 기기와 화면이 정한다) */
+/** 사람이 고른 보기 — 고른 적이 없으면 null(그때는 기기와 화면이 정한다). 무대의 「지도 | 3D」와 Page 의 레이어 단추가 같이 쓴다 */
+let unsaved: StageView | null = null;   // 저장이 막힌 브라우저에서도 이 탭 동안은 지킨다
+const watchers = new Set<() => void>();
 export function savedStageView(): StageView | null {
+  if (unsaved) return unsaved;
   try {
     const v = window.localStorage.getItem(VIEW_KEY);
     return v === "3d" || v === "map" ? v : null;
   } catch { return null; }
 }
 export function saveStageView(v: StageView): void {
-  try { window.localStorage.setItem(VIEW_KEY, v); } catch { /* 저장 못 해도 이번 화면은 바뀐다 */ }
+  try { window.localStorage.setItem(VIEW_KEY, v); unsaved = null; } catch { unsaved = v; }
+  watchers.forEach((f) => f());
+}
+export function watchStageView(f: () => void): () => void {
+  watchers.add(f);
+  return () => { watchers.delete(f); };
 }
 
 /** 지도 바탕 — `plan` 상권 그림 자료로 그린 지도(기본) · `naver` 네이버 타일 */

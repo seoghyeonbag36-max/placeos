@@ -33,6 +33,7 @@ import { createPageWorkspace, type FloorPick, type PageWorkspace, type BuildingS
 import FlowApp from "@/flow/FlowApp";
 import { explorePath, hashWithStep, isExploreHash, isFlowHash, parseExplore, stepOf, type ExploreTrack } from "@/flow/route";
 import { clearFlow, flowToBusiness, loadFlow } from "@/flow/state";
+import { saveStageView, type StageView as StageShows } from "@/lib/sceneSupport";
 import { PLAN_ON_SCREEN, visibleTracks } from "@/lib/screenFlags";
 import { showsDistrictTypes } from "@/lib/siteScope";
 import "./App.css";
@@ -42,6 +43,9 @@ import "./App.css";
 const clearLegacyPlan = () => {
   try { window.sessionStorage.removeItem("placeos.flow.plan.v1"); } catch { /* 지울 것이 없다 */ }
 };
+
+/** 무대를 지도로 돌린다 — Page 의 레이어 단추를 3D 에서 눌렀을 때 */
+const showMap = () => saveStageView("map");
 
 // 트랙 화면(2026-11-29 넷)은 전부 지도 위 오버레이다. 지도 SDK 는 MapHost 가 받지만, 화면마다
 // 거리뷰·층 스택·차트 같은 무거운 자식이 있어 청크를 나눈다.
@@ -210,6 +214,8 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   // 무대(2026-12-24) — 고른 층은 Page 의 「빈 층 임대료」 표와 오른쪽 3D 가 같이 쓰고, 자리 비교 단계는 지도 위 칩으로 골라 지도로 연다
   const [floorPick, setFloorPick] = useState<FloorPick | null>(null);
   const [platformStep, setPlatformStep] = useState("pick");
+  // 무대가 지금 보이는 것 — Page 의 레이어 단추를 3D 에서 누르면 지도로 돌아가 그 자료를 보인다
+  const [stageShows, setStageShows] = useState<StageShows>("map");
   const pageWorkspaceRef = useRef(pageWorkspace);
   useLayoutEffect(() => { pageWorkspaceRef.current = pageWorkspace; }, [pageWorkspace]);
   const setView = useCallback((asked: View, selection?: Partial<BuildingSelection>) => {
@@ -509,7 +515,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
           <StageView track={view === "map" ? "page" : "platform"} districtId={districtId} districtName={stageName}
             buildingId={view === "map" ? pageWorkspace.selectedId : null} floor={floorOf(pageWorkspace.selectedId)}
             prefer={view === "map" ? (pageWorkspace.selectedId ? "3d" : "map") : platformStep === "sites" ? "map" : "3d"}
-            onPick={pickOnStage} onFloor={(lv) => { if (pageWorkspace.selectedId) setFloorPick({ buildingId: pageWorkspace.selectedId, lv }); }} />
+            onPick={pickOnStage} onFloor={(lv) => { if (pageWorkspace.selectedId) setFloorPick({ buildingId: pageWorkspace.selectedId, lv }); }} onView={setStageShows} />
         </Suspense>
         {/* 후보 줄은 질문 띠 바로 위다 — 단계 설명(패널 맨 아래)에 넣으면 스크롤해야 보인다 */}
         {picks && <MapSlot name="right" className="candidate-slot" track={view === "map" ? "page" : "platform"}>
@@ -524,7 +530,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
             </TrackMapFrame>
           )}
           {view === "map" && <MapShell workspace={pageWorkspace} onWorkspaceChange={changePageWorkspace} onReview={reviewBuilding}
-            floorPick={floorPick} onFloorPick={setFloorPick} myIndustry={myIndustry} onNamed={onNamed} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
+            floorPick={floorPick} onFloorPick={setFloorPick} onShowMap={stageShows === "3d" ? showMap : undefined} myIndustry={myIndustry} onNamed={onNamed} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
         </Suspense>
       </MapHost>
       {view === "proposal" && (

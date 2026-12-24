@@ -5,14 +5,14 @@
  * - 처음 보기는 기기와 화면이 정한다(`prefer`). 왼쪽 위 「지도 | 3D」를 누르면 그 뒤로는 누른 쪽을 지킨다(이 브라우저).
  * - 3D 를 못 그리는 기기 · 그림 자료가 없는 상권 · 자료에 없는 건물은 지도로 물러난다. 네이버 지도(MapHost)는 늘 그 아래에 살아 있다.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useMapHost } from "@/components/mapHostContext";
 import { PlanStill } from "@/components/plan/PlanStill";
 import { PlanTools } from "@/components/plan/PlanTools";
 import { usePlanMap } from "@/components/plan/usePlanMap";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
 import { loadScene, loadStageTwin, loadVacant, sceneBuilding } from "@/lib/sceneGeo";
-import { savedMapBase, savedStageView, saveMapBase, saveStageView, sceneSupport, type StageView as View } from "@/lib/sceneSupport";
+import { savedMapBase, savedStageView, saveMapBase, saveStageView, sceneSupport, watchStageView, type StageView as View } from "@/lib/sceneSupport";
 import StageScene from "./StageScene";
 import "./stage.css";
 
@@ -30,6 +30,8 @@ export interface StageViewProps {
   onFloor?: (lv: number) => void;
   /** 고른 건물의 이름을 알았다 — 희망서를 링크로 바로 열면 이름을 아는 화면이 무대뿐이다(탭 아래 글이 쓴다) */
   onNamed?: (kind: "building", id: string, name: string) => void;
+  /** 지금 무엇을 보이는가 — Page 의 레이어 단추가 쓴다(3D 에서 누르면 지도로 돌아간다) */
+  onView?: (view: View) => void;
 }
 
 /** 받은 것은 무엇에 대한 것인지와 같이 둔다 — 상권 · 건물이 바뀌면 지난 값을 쓰지 않는다. undefined = 받는 중(또는 받지 않음), null = 없음 */
@@ -62,9 +64,9 @@ function useMapSettled(skip: boolean): boolean {
 /** 지도를 캔버스에 그릴 수 있는가 — jsdom 과 아주 옛 브라우저에는 Path2D 가 없다 */
 const paints = () => typeof Path2D !== "undefined";
 
-export default function StageView({ track, districtId, districtName, buildingId, floor, prefer, onPick, onFloor, onNamed }: StageViewProps) {
+export default function StageView({ track, districtId, districtName, buildingId, floor, prefer, onPick, onFloor, onNamed, onView }: StageViewProps) {
   const [support] = useState(sceneSupport);
-  const [choice, setChoice] = useState(savedStageView);
+  const choice = useSyncExternalStore(watchStageView, savedStageView);
   const [base, setBase] = useState(savedMapBase);
   const [failed, setFailed] = useState<"create" | "lost" | null>(null);
   const form = track === "proposal", canPaint = paints();
@@ -78,7 +80,8 @@ export default function StageView({ track, districtId, districtName, buildingId,
   const missing = !!file && !!buildingId && (twin === null || (!!twin && !sceneBuilding(file, twin)));
   const wants = (choice ?? (support === "full" ? prefer : "map")) === "3d";
   const view: View = drawable && wants && failed !== "lost" && !missing ? "3d" : "map";
-  const choose = (next: View) => { setFailed((f) => (f === "lost" ? null : f)); setChoice(next); saveStageView(next); };
+  const choose = (next: View) => { setFailed((f) => (f === "lost" ? null : f)); saveStageView(next); };
+  useEffect(() => { onView?.(view); }, [onView, view]);
   const plan = view === "map" && canPaint && file ? file : null;
   usePlanMap(!form && base === "plan" ? plan : null);
 

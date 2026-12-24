@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MapHostCtx } from "@/components/mapHostContext";
 import type { BuildingTwin } from "@/lib/api";
+import { saveStageView } from "@/lib/sceneSupport";
 import { sceneFixture } from "@/test/sceneFixture";
 import StageView, { type StageViewProps } from "./StageView";
 
@@ -45,6 +46,16 @@ describe("무대가 처음 보여 주는 것", () => {
     expect(pressed("지도")).toBe("true");
     expect(laid()).toMatchObject({ id: "demo" });
     expect(localStorage.getItem("placeos.stage.view")).toBe("map");
+  });
+
+  it("무대 밖에서 지도로 돌릴 수 있고(Page 의 레이어 단추), 지금 보기를 셸에 알린다", async () => {
+    const onView = vi.fn();
+    open({ onView });
+    await screen.findByText("3D 장면 상권 -");
+    expect(onView).toHaveBeenLastCalledWith("3d");
+    act(() => saveStageView("map"));
+    expect(pressed("지도")).toBe("true");
+    expect(onView).toHaveBeenLastCalledWith("map");
   });
 
   it("느린 기기는 지도로 열고, 누르면 3D 를 켠다", async () => {
@@ -116,9 +127,9 @@ describe("그림 지도와 네이버 지도", () => {
   it("바탕을 바꾸면 그림을 걷고, 고른 것을 기억한다. 색 풀이는 그림 지도에서만 보인다", async () => {
     open({ prefer: "map" });
     await waitFor(() => expect(laid()).toMatchObject({ id: "demo" }));
-    expect(screen.getByRole("list", { name: "지도 색" }).textContent).toBe("조사한 상가길 쪽 벽옆 건물과 붙은 벽그 밖의 건물횡단보도");
+    expect(screen.getByRole("list", { name: "지도 색" }).textContent).toBe("조사한 상가길 쪽 벽옆 건물과 붙은 벽그 밖의 건물횡단보도 추정");
     fireEvent.click(screen.getByRole("button", { name: "읽는 법" }));
-    expect(screen.getByRole("region", { name: "지도 읽는 법" }).textContent).toContain("길 폭과 길 쪽 벽은 추정이에요");
+    expect(screen.getByRole("region", { name: "지도 읽는 법" }).textContent).toContain("길 폭, 길 쪽 벽, 횡단보도 자리는 추정이에요");
     fireEvent.click(screen.getByRole("button", { name: "네이버 지도" }));
     expect(laid()).toBeNull();
     expect(screen.queryByRole("list", { name: "지도 색" })).toBeNull();

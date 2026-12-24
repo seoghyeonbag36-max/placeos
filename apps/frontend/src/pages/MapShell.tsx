@@ -252,9 +252,11 @@ interface MapShellProps {
   /** 고른 층 — 「빈 층 임대료」 표와 오른쪽 3D 가 같이 쓴다(셸이 들고 있다 · 2026-12-24). 안 주면 이 화면만의 상태다 */
   floorPick?: FloorPick | null;
   onFloorPick?: (pick: FloorPick | null) => void;
+  /** 무대가 3D 를 보이는 동안에만 온다 — 레이어(공실 · 유동인구 · 임대시세 · 인구밀도)는 지도 위의 자료라, 누르면 지도로 돌아가 보여 준다(2026-12-24) */
+  onShowMap?: () => void;
 }
 
-export default function MapShell({ workspace: externalWorkspace, onWorkspaceChange, onReview, myIndustry, stepHeader, onPreviousStep, onNamed, floorPick: sharedFloor, onFloorPick }: MapShellProps = {}) {
+export default function MapShell({ workspace: externalWorkspace, onWorkspaceChange, onReview, myIndustry, stepHeader, onPreviousStep, onNamed, floorPick: sharedFloor, onFloorPick, onShowMap }: MapShellProps = {}) {
   const [localWorkspace, setLocalWorkspace] = useState(createPageWorkspace);
   const workspace = externalWorkspace ?? localWorkspace;
   const setWorkspace = onWorkspaceChange ?? setLocalWorkspace;
@@ -891,7 +893,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const layerSeg = (
         <div className="seg" role="group" aria-label="지도 데이터 레이어">
           {LAYERS.map((l) => (
-            <button key={l.key} aria-pressed={layer === l.key} className={layer === l.key ? "active" : ""} onClick={() => setLayer(l.key)}>{l.label}</button>
+            <button key={l.key} aria-pressed={layer === l.key} className={layer === l.key ? "active" : ""} onClick={() => { setLayer(l.key); onShowMap?.(); }}>{l.label}</button>
           ))}
         </div>
   );
@@ -1044,7 +1046,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
             const lo = Math.min(...rows.map((x) => x.monthly_rent)), hi = Math.max(...rows.map((x) => x.monthly_rent));
             const units = floorOn ? currentFloorVac?.byPnu?.get(pnuOf(b.id)) : undefined;
             const open = look === "confirmed" || look === "probable" || look === "empty";
-            const meta = [shortRoad(b.roadAddr), b.industry || "업종 미상", b.floors ? `지상 ${b.floors}층` : null].filter(Boolean).join(", ");
+            const meta = [shortRoad(b.roadAddr), b.industry?.trim() || "업종 미상", b.floors ? `지상 ${b.floors}층` : null].filter(Boolean).join(", ");
             return (
             <div key={b.id} className={"building-card" + (hoveredId === b.id ? " is-hot" : "")}>
             <button
@@ -1252,10 +1254,10 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
                   {footHm.resolution === "jipgyegu"
                     ? `집계구 ${footHm.oa_count ?? 0}곳`
                     : `상권 ${footHm.trdar_count}곳`}{" "}
-                  {/* 공간 눈금 — 어느 구획의 집계인지 밝힌다. 둘 다 격자 실측은 아니다. */}
-                  <span style={TRDAR_BADGE}>
+                  {/* 공간 눈금 — 어느 구획의 집계인지 밝힌다. 둘 다 격자 실측은 아니다. 휴대폰에서는 앞의 「집계구 N곳」이 그 말을 한다 */}
+                  <span className="note-more"><span style={TRDAR_BADGE}>
                     {footHm.resolution === "jipgyegu" ? "집계구 단위" : "상권 단위"}
-                  </span>{" "}
+                  </span>{" "}</span>
                 </>
               : "유동인구 · 불러오는 중"}
           </span>

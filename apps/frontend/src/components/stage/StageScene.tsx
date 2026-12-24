@@ -220,7 +220,7 @@ export default function StageScene({ track, file, units, districtName, twin, flo
         <h2>자료에 있는 것과 그린 것</h2>
         <div className="stage-keys">{keys}</div>
         <p>건물 외곽선은 V-World, 높이는 V-World 이고 없으면 층수 × 3.3m 로 추정했어요. 층수와 쓰임새는 건축물대장, 빈 층은 점포 기록 대조예요. 현장은 아직 확인하지 않았어요.</p>
-        <p><b>표현용 · 실측 아님</b> 창, 외벽, 간판, 옥상 설비, 실내 칸막이와 가구, 나무, 차, 사람은 보기 좋게 그린 것이에요. 상가가 아닌 건물 가운데 높이를 모르는 것은 모두 10m로 그렸고, 땅의 높낮이는 그리지 않았어요.</p>
+        <p><b>표현용 · 실측 아님</b> 창, 외벽, 간판, 옥상 설비, 실내 칸막이와 가구, 차선과 횡단보도, 나무, 차, 사람은 보기 좋게 그린 것이에요. 상가가 아닌 건물 가운데 높이를 모르는 것은 모두 10m로 그렸고, 땅의 높낮이는 그리지 않았어요.</p>
         <p>도로, 공원, 물, 주변 건물은 © OpenStreetMap 기여자(ODbL)와 East Asian Buildings(CC BY 4.0)이고 Overture Maps로 받았어요. 길 폭은 추정이에요. 해의 위치와 그림자는 그날 그 시각으로 계산해요. 시각 막대의 주황색은 가게 앞에 해가 드는 때예요.</p>
         <label><input type="checkbox" checked={plain} onChange={(e) => setPlain(e.target.checked)} />그린 것은 빼고 자료만 보기</label>
         <button type="button" className="stage-source-close" onClick={closeSource}>닫기</button>

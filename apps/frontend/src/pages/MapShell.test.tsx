@@ -71,7 +71,7 @@ function mountClassified() {
 function openAtList() { window.history.replaceState(null, "", "#/explore?track=page"); }
 
 /** `withBuildings: false` 면 /heatmap/buildings 가 404 → 화면이 로컬 샘플로 폴백한다. */
-function mount(opts: { withBuildings?: boolean; rent?: RentHeatmap; floorVac?: unknown; startupFit?: unknown; footCells?: unknown[]; onReview?: (selection: { districtId: string; buildingId: string; buildingName: string }) => void } = {}) {
+function mount(opts: { withBuildings?: boolean; onShowMap?: () => void; rent?: RentHeatmap; floorVac?: unknown; startupFit?: unknown; footCells?: unknown[]; onReview?: (selection: { districtId: string; buildingId: string; buildingName: string }) => void } = {}) {
   const routes: Route[] = [
     ...(opts.floorVac ? [{ match: /\/api\/v1\/commercial-districts\/garosugil\/floor-vacancies\?/, body: opts.floorVac }] : []),
     ...(opts.startupFit ? [{ match: /\/api\/v1\/commercial-districts\/garosugil\/startup-fit\?detail=false$/, body: opts.startupFit }] : []),
@@ -95,7 +95,7 @@ function mount(opts: { withBuildings?: boolean; rent?: RentHeatmap; floorVac?: u
   }
   api = installFetchStub(routes);
   openAtList();
-  return renderOnMap(<MapShell onReview={opts.onReview} />);
+  return renderOnMap(<MapShell onReview={opts.onReview} onShowMap={opts.onShowMap} />);
 }
 
 beforeEach(() => { naver = installNaverStub(); });
@@ -315,6 +315,15 @@ describe("MapShell — API 경로", () => {
     expect(await screen.findByText("서울만 제공")).toBeTruthy();
     fireEvent.click(within(layers).getByRole("button", { name: "임대시세" }));
     await waitFor(() => expect(api.count(/rent-history/)).toBe(1));
+  });
+
+  it("3D 를 보는 동안 레이어 단추를 누르면 지도로 돌아가 그 자료를 보인다", async () => {
+    const onShowMap = vi.fn();
+    mount({ onShowMap });
+    const layers = await screen.findByRole("group", { name: "지도 데이터 레이어" });
+    fireEvent.click(within(layers).getByRole("button", { name: "유동인구" }));
+    expect(onShowMap).toHaveBeenCalledTimes(1);
+    expect(within(layers).getByRole("button", { name: "유동인구" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("3분류가 오면 필터·범례·점이 3분류를 따르고, 자료 없음은 공실 점으로 찍지 않는다", async () => {

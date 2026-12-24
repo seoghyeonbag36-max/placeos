@@ -135,10 +135,13 @@
 .plan-still canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .plan-still .sl-building { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
 
-/* 3D 를 볼 때는 지도 위의 것(레이어 단추 · 지도 범례 · 시간 막대)을 걷는다 — 「지도」를 누르면 그대로 돌아온다 */
-.stage.is-3d ~ .mapshell :is(.overlay-top, .overlay-bottom) { display: none; }
-/* 지도에서는 레이어 단추가 「지도 | 3D」 오른쪽에 선다 */
+/* 3D 를 볼 때는 지도 범례 · 시간 막대를 걷는다 — 「지도」를 누르면 그대로 돌아온다.
+   레이어 단추(공실 · 유동인구 · 임대시세 · 인구밀도)는 어느 쪽에서나 「지도 | 3D」 오른쪽에 남는다. 3D 에서 누르면 지도로 돌아가 그 자료를 보인다 */
+.stage.is-3d ~ .mapshell .overlay-bottom { display: none; }
 .stage:has(.stage-switch) ~ .mapshell.is-slotted .overlay-top { left: calc(14px + 122px); }
+/* 그래서 Page 의 3D 범례는 그 아랫줄에 선다 */
+.stage[data-track="page"] .stage-legend { left: var(--stage-side); top: calc(var(--stage-top) + 50px); }
+.stage[data-track="page"] .stage-source { top: calc(var(--stage-top) + 100px); max-height: calc(100% - var(--stage-top) - 180px); }
 
 /* 접으면 도크가 왼쪽 위에 카드로 남는다(App.css) — 그 오른쪽에서 시작한다 */
 .appshell.is-folded .stage { --stage-side: calc(var(--dock-w) + 24px); }
@@ -189,6 +192,10 @@
   .stage-lit { width: calc(26vw - 18px); }
   .stage-time output { width: 84px; font-size: 13px; }
   .stage:has(.stage-switch) ~ .mapshell.is-slotted .overlay-top, .appshell.is-folded .stage:has(.stage-switch) ~ .mapshell.is-slotted .overlay-top { left: calc(8px + 106px); right: 8px; }
+  /* 3D 에서는 오른쪽 끝이 나침반 줄이다 */
+  .stage.is-3d ~ .mapshell.is-slotted .overlay-top, .appshell.is-folded .stage.is-3d ~ .mapshell.is-slotted .overlay-top { right: 62px; }
+  .stage[data-track="page"] .stage-legend { top: calc(var(--stage-top) + 48px); }
+  .stage[data-track="page"] .stage-source { top: 58px; max-height: calc(100% - 80px); }
 }
 /* 시트를 다 올리면 무대는 한 뼘만 남는다 — 로고 뒤로 비치는 단추 · 범례 · 이름표를 걷는다 */
 @media (max-width: 768px) {
