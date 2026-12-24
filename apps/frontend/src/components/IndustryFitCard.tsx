@@ -18,9 +18,9 @@ import {
 import { GOALS, topic, toward, type BusinessProfile } from "@/lib/businessProfile";
 import { fitGroups, mixedRulers, rankText } from "@/lib/fitGroups";
 import "./IndustryFitCard.css";
+import DistrictRankList, { RankFacts, RankSkeleton, RankSourceNote, rankItem, type RankFact } from "@/components/DistrictRankList";
 import { IndustryCompetitionPanel } from "@/components/IndustryDetailFields";
 
-const TOP_N = 5;
 const FIT_NOTE = "입지 적합도는 비슷한 입지에 그 업종이 이미 모여 있는 정도를 모델이 배운 값입니다 — 매출·생존율이 아닙니다. 순위로만 읽으세요.";
 
 const pct1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : `${(v * 100).toFixed(1)}%`);
@@ -33,6 +33,8 @@ export interface IndustryFitCardProps {
   onDistrictChange: (id: string) => void;
   onOpenBusiness?: () => void;
   onTryIndustry?: (input: string) => void;
+  /** 고른 상권을 펼친 자리에 더 적을 사실(매출이 가장 큰 때) — 상권 정체성 응답을 든 화면이 준다 */
+  extraFact?: RankFact | null;
 }
 
 export default function IndustryFitCard(props: IndustryFitCardProps) {
@@ -87,7 +89,7 @@ function SourceDisclosure({ source }: { source: string }) {
 
 /* ── 창업 · 상권 옮기기: 상권 순위 ─────────────────────────────────────────── */
 
-function DistrictRankCard({ business, ind, districtId, districts, onDistrictChange }: CardProps) {
+function DistrictRankCard({ business, ind, districtId, districts, onDistrictChange, extraFact }: CardProps) {
   const headId = useId();
   const [data, setData] = useState<{ key: string; fit: IndustryFit } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -100,8 +102,8 @@ function DistrictRankCard({ business, ind, districtId, districts, onDistrictChan
   }, [ind.key]);
   const fit = data?.key === ind.key ? data.fit : null;
 
-  if (err) return <div className="fitcard"><Eyebrow goal={business.goal} /><p className="fit-err">업종 기준 상권 비교를 불러오지 못했습니다.</p></div>;
-  if (!fit) return <div className="fitcard"><Eyebrow goal={business.goal} /><p className="fit-loading">{ind.label} 기준으로 상권을 견주는 중…</p></div>;
+  if (err) return <div className="fitcard is-list"><p className="fit-err">업종 기준 상권 비교를 불러오지 못했습니다.</p></div>;
+  if (!fit) return <div className="fitcard is-list"><RankSkeleton>{ind.label} 기준으로 상권을 견주는 중…</RankSkeleton></div>;
 
   const byId = new Map(fit.districts.map((d) => [d.district_id, d]));
   const here = byId.get(districtId) ?? null;
@@ -109,95 +111,65 @@ function DistrictRankCard({ business, ind, districtId, districts, onDistrictChan
   const home = homeId ? byId.get(homeId) ?? null : null;
   const hereName = here?.name ?? districts.find((d) => d.id === districtId)?.name ?? districtId;
 
-  // 순위는 묶음(잣대 × 시도)마다 따로다(2026-10-27 · 11-01) — 표는 지금 보는 상권이 든 묶음(없으면 첫 묶음 = 서울)의 상위 5.
+  // 순위는 묶음(잣대 × 시도)마다 따로다(2026-10-27 · 11-01) — 목록은 지금 보는 상권이 든 묶음(없으면 첫 묶음 = 서울)이다.
   // 평균도 그 묶음 것이다 — 같은 잣대의 묶음이 둘(경기 · 광주)이라 잣대가 아니라 묶음 열쇠로 찾는다
   const groups = fitGroups(fit);
   const group = groups.find((g) => here && g.rows.includes(here)) ?? groups[0];
   const meanFit = fit.rank_groups?.find((g) => (g.key ?? g.fit_model) === group?.key)?.mean_fit ?? fit.seoul_fit;
-  // 표: (옮기기) 지금 상권 고정 → 순위 상위 5 → 지금 보는 상권이 그 밖이면 한 줄 더
-  const rows: Array<{ row: IndustryFitRow; tag?: string }> = [];
-  if (fit.model_covered) {
-    if (home) rows.push({ row: home, tag: "지금" });
-    for (const r of (group?.rows ?? []).slice(0, TOP_N)) {
-      if (r.district_id !== homeId) rows.push({ row: r });
-    }
-    if (here && !rows.some((x) => x.row.district_id === here.district_id)) rows.push({ row: here, tag: "보는 중" });
-  }
+  const covered = fit.model_covered;
+  // 순위가 있으면 그 묶음의 순위 + (옮기기) 지금 가게 상권 + 순위 밖이어도 지금 보는 상권. 없으면 순위 칸 없이 전부
+  const rows: IndustryFitRow[] = covered ? [...(group?.rows ?? [])] : fit.districts;
+  if (covered) for (const r of [home, here]) if (r && !rows.includes(r)) rows.push(r);
+  const hub = (id: string) => districts.find((d) => d.id === id);
+  const items = rows.map((r) => ({
+    ...rankItem(r.district_id, hub(r.district_id), r),
+    // 목록은 한 묶음의 순위다. 그 묶음 밖 줄(옮기기의 「지금」 상권)은 숫자만 두면 이 묶음의 순위로 읽힌다 —
+    // 「경기 1위」처럼 묶음을 붙인다(리뷰 2026-11-01: 광주 표에 밤가시마을 「1」이 섰다)
+    ...(r.fit_rank != null && group && !group.rows.includes(r) ? { rank: rankText(r, true), order: null } : {}),
+  }));
+  if (!here) items.push(rankItem(districtId, hub(districtId), undefined));   // 산출물에 없는 상권을 보고 있어도 그 줄은 선다
 
   // 지금 상권 대비 차이는 같은 잣대일 때만 — 잣대가 다르면 점수 차이가 모델 차이를 섞는다(묶음만 다른 경기 · 광주는 낸다 · 11-01)
   const diff = home && here && home.district_id !== here.district_id && home.fit != null && here.fit != null
     && !mixedRulers([home, here]) ? (here.fit - home.fit) * 100 : null;
+  const meanName = group?.name || SITE_DEFAULT_REGION;
+  const facts: RankFact[] = here ? [
+    ...(covered ? [{ label: "입지 적합도", value: pct1(here.fit) ?? "미제공",
+      note: meanFit != null ? `${meanName} 평균 ${pct1(meanFit)}` : undefined }] : []),
+    { label: "같은 업종", value: shareText(here) },
+    ...(extraFact ? [extraFact] : []),
+  ] : [];
 
   return (
-    <section className="fitcard" aria-labelledby={headId}>
-      <Eyebrow goal={business.goal} />
-      <h2 id={headId}>
-        {ind.label} — {hereName}
-        {fit.model_covered && (here?.fit_rank != null
-          ? <> {here.rank_group_name ?? SITE_DEFAULT_REGION} {here.rank_n ?? fit.ranked_n}곳 중 <b>{here.fit_rank}위</b></>
-          : <> <span className="fit-muted">순위 없음(이 상권은 모델 산출물이 없습니다)</span></>)}
-      </h2>
-      {!fit.model_covered && (
-        <p className="fit-uncovered">{topic(ind.label)} 적합도 순위를 내지 않습니다{fit.fit_unavailable_reason ? ` — ${fit.fit_unavailable_reason}` : " — 모델 추천 대상 밖"}. 같은 업종 비중·임대료를 보여줍니다.</p>
+    <section className="fitcard is-list" aria-labelledby={headId}>
+      {!covered && (
+        <p className="fit-uncovered">{topic(ind.label)} 적합도 순위를 내지 않습니다{fit.fit_unavailable_reason ? ` — ${fit.fit_unavailable_reason}` : " — 모델 추천 대상 밖"}. 같은 업종 비중·임대료를 보여드립니다.</p>
       )}
-      {diff != null && (
-        <p className="fit-diff">지금 상권({home!.name}) 대비 적합도 <b>{diff > 0 ? "+" : ""}{diff.toFixed(1)}%p</b></p>
-      )}
-      {home && home.district_id === districtId && (
-        <p className="fit-diff">지금 가게 상권을 보고 있습니다 — 아래 표에서 다른 상권과 견주세요.</p>
-      )}
-      {home && here && home.district_id !== here.district_id && mixedRulers([home, here]) && (
-        <p className="fit-diff">지금 상권({home.name})과 이 상권은 다른 모델로 매긴 점수라 차이를 내지 않습니다.</p>
-      )}
-      {here && <Facts row={here} meanFit={meanFit} meanName={group?.name || SITE_DEFAULT_REGION} covered={fit.model_covered} />}
+      <DistrictRankList ranked={covered} items={items} currentId={districtId} pinnedId={homeId} onPick={onDistrictChange}
+        caption={covered ? `${ind.label} 기준 ${group?.name ? `${group.name} ` : ""}상권 순위` : "상권 목록 · 빈 호실이 많은 곳부터"}
+        more={<>
+          <h2 id={headId}>
+            {ind.label} — {hereName}
+            {covered && (here?.fit_rank != null
+              ? <> {here.rank_group_name ?? SITE_DEFAULT_REGION} {here.rank_n ?? fit.ranked_n}곳 중 <b>{here.fit_rank}위</b></>
+              : <> <span className="fit-muted">순위 없음(이 상권은 모델 산출물이 없습니다)</span></>)}
+          </h2>
+          {diff != null && (
+            <p className="fit-diff">지금 상권({home!.name}) 대비 적합도 <b>{diff > 0 ? "+" : ""}{diff.toFixed(1)}%p</b></p>
+          )}
+          {home && home.district_id === districtId && (
+            <p className="fit-diff">지금 가게 상권을 보고 있습니다 — 목록에서 다른 상권과 견주세요.</p>
+          )}
+          {home && here && home.district_id !== here.district_id && mixedRulers([home, here]) && (
+            <p className="fit-diff">지금 상권({home.name})과 이 상권은 다른 모델로 매긴 점수라 차이를 내지 않습니다.</p>
+          )}
+          <RankFacts facts={facts} />
+        </>} />
       {/* 적합도·순위를 읽는 법이라 순위가 없으면 싣지 않는다 */}
-      {fit.model_covered && <p className="fit-note">{FIT_NOTE}</p>}
-
-      {rows.length > 0 && (
-        <div className="fit-table-wrap">
-          <table className="fit-table">
-            <caption>{ind.label} 기준 {group?.name ? `${group.name} ` : ""}상권 순위 · 상위 {TOP_N}</caption>
-            <thead><tr><th scope="col">순위</th><th scope="col">상권</th><th scope="col">적합도</th><th scope="col">같은 업종</th><th scope="col">1층 평당</th><th scope="col"><span className="sr-only">이동</span></th></tr></thead>
-            <tbody>
-              {rows.map(({ row, tag }) => {
-                const current = row.district_id === districtId;
-                // 표는 한 묶음의 순위다. 그 묶음 밖 줄(옮기기의 「지금」 상권)은 숫자만 두면 이 묶음의 순위로 읽힌다 —
-                // 「경기 1위」처럼 묶음을 붙인다(리뷰 2026-11-01: 광주 표에 밤가시마을 「1」이 섰다)
-                const rank = row.fit_rank == null ? "—" : group && !group.rows.includes(row) ? rankText(row, true) : row.fit_rank;
-                return (
-                  <tr key={`${tag ?? "r"}-${row.district_id}`} className={current ? "is-current" : undefined}>
-                    <td className="num">{rank}</td>
-                    <th scope="row">{row.name}{tag && <em className="fit-tag">{tag}</em>}<small>{row.gu}</small></th>
-                    <td className="num">{pct1(row.fit) ?? "미제공"}</td>
-                    <td className="num">{shareText(row)}</td>
-                    <td className="num">{row.rent_1f_per_pyeong != null ? `${row.rent_1f_per_pyeong}만` : "미제공"}</td>
-                    <td>
-                      {current
-                        ? <span className="fit-here">보는 중</span>
-                        : <button type="button" onClick={() => onDistrictChange(row.district_id)}
-                            aria-label={`${row.name} 상권 보기`}>이 상권 보기</button>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {covered && <p className="fit-note">왼쪽 숫자는 {meanName} 상권 가운데 순서예요. {FIT_NOTE}</p>}
+      <RankSourceNote shared={items.some((r) => r.rentShared)} />
       <SourceDisclosure key={ind.key} source={fit.source} />
     </section>
-  );
-}
-
-function Facts({ row, meanFit, meanName, covered }: {
-  row: IndustryFitRow; meanFit: number | null; meanName: string; covered: boolean;
-}) {
-  return (
-    <dl className="fit-facts">
-      {covered && <div><dt>입지 적합도</dt><dd>{pct1(row.fit) ?? "미제공"}{meanFit != null && <small> {meanName} 평균 {pct1(meanFit)}</small>}</dd></div>}
-      <div><dt>같은 업종</dt><dd>{shareText(row)}</dd></div>
-      <div><dt>1층 평당 월세</dt><dd>{row.rent_1f_per_pyeong != null ? `${row.rent_1f_per_pyeong}만원` : "미제공"}{row.rent_shared && <small> 인접 상권 표본</small>}</dd></div>
-    </dl>
   );
 }
 
@@ -205,7 +177,6 @@ function shareText(row: { same_n: number | null; same_share: number | null; samp
   if (row.same_n == null || row.same_share == null) return "미제공";
   return row.sample_n != null ? `${pct1(row.same_share)} (${row.same_n}/${row.sample_n}곳)` : `${pct1(row.same_share)} (${row.same_n}곳)`;
 }
-
 
 
 /* ── 업종 바꾸기: 이 상권 업종 순위 ─────────────────────────────────────────── */

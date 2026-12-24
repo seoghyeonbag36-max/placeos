@@ -29,6 +29,9 @@ export interface MapMarkerItem {
   /** `icon.content` 에 들어갈 HTML. 데이터 문자열은 `escapeHTML` 을 거쳐 넣는다. */
   html: string;
   zIndex?: number;
+  /** 겹치면 줄일 점과, 겹침을 볼 칩의 크기(px · 좌표 위쪽 가운데로 선다). 둘 다 있을 때만 줄인다 */
+  dot?: string;
+  size?: [number, number];
 }
 
 export function useMapMarkers(items: MapMarkerItem[], onClick?: (id: string) => void): void {
@@ -41,17 +44,40 @@ export function useMapMarkers(items: MapMarkerItem[], onClick?: (id: string) => 
     if (!ready || !map || !naver?.maps) return;
     const overlays: NaverOverlay[] = [];
     const listeners: NaverListener[] = [];
+    const chips: { it: MapMarkerItem; at: NaverLatLng; marker: NaverOverlay; full: boolean }[] = [];
     for (const it of items) {
       if (!Number.isFinite(it.lat) || !Number.isFinite(it.lng)) continue;
+      const at = new naver.maps.LatLng(it.lat, it.lng);
       const marker = new naver.maps.Marker({
         map,
-        position: new naver.maps.LatLng(it.lat, it.lng),
+        position: at,
         zIndex: it.zIndex ?? 70,
         // 칩 HTML 이 스스로 translate(-50%,-100%) 로 꼬리 끝을 좌표에 맞춘다 — 앵커는 0,0.
         icon: { content: it.html, anchor: new naver.maps.Point(0, 0) },
       });
       listeners.push(naver.maps.Event.addListener(marker, "click", () => clickRef.current?.(it.id)));
       overlays.push(marker);
+      if (it.dot && it.size) chips.push({ it, at, marker, full: true });
+    }
+    // 겹치는 칩은 뒤 순서부터 점으로 줄인다(2026-12-24) — 서로 덮인 칩은 어느 것도 읽히지 않는다. 확대하면 다시 펼쳐진다
+    if (chips.length > 1) {
+      chips.sort((a, b) => (b.it.zIndex ?? 70) - (a.it.zIndex ?? 70));
+      const arrange = () => {
+        const proj = map.getProjection?.();
+        if (!proj?.fromCoordToOffset) return;
+        const kept: number[][] = [];
+        for (const c of chips) {
+          const p = proj.fromCoordToOffset(c.at), [w, h] = c.it.size!;
+          const [l, t, r, b] = [p.x - w / 2, p.y - h, p.x + w / 2, p.y];
+          const full = kept.every((k) => r + 4 < k[0] || l - 4 > k[2] || b + 3 < k[1] || t - 3 > k[3]);
+          if (full) kept.push([l, t, r, b]);
+          if (full === c.full) continue;
+          c.full = full;   // 점은 칩 아래로 — 칩 글자를 덮지 않는다
+          c.marker.setOptions({ zIndex: full ? c.it.zIndex ?? 70 : 60, icon: { content: full ? c.it.html : c.it.dot, anchor: new naver.maps.Point(0, 0) } });
+        }
+      };
+      arrange();
+      listeners.push(naver.maps.Event.addListener(map, "zoom_changed", arrange), naver.maps.Event.addListener(map, "idle", arrange));
     }
     return () => {
       // 리스너를 **먼저** 뗀다 — 오버레이 참조를 버린 뒤에는 짝을 찾을 자리가 없다.
@@ -129,9 +155,12 @@ function centerInView(map: NaverMap, naver: NaverSDK, lat: number, lng: number):
  * 맞춘 뒤 줌을 정수로 내리는데, 그때 치우침(px)도 같이 줄어든다 — 09-13 Posting 실측: left 710 ·
  * right 72 를 줬는데 자리들의 중심이 화면 가운데에서 +160px(기대 319px)에 그쳐 가장 왼쪽 칩이 패널
  * 끝에 걸렸다. 줌은 네이버가 고른 대로 두고, 범위 중심만 가려지지 않은 영역 가운데로 다시 민다.
+ *
+ * `minZoom` 은 그보다 멀어지지 않게 한다 — 휴대폰은 지도 칸이 낮아 상권 전체를 담으면 그림 지도가 걷히는 배율까지 내려간다.
  */
-export function fitInView(map: NaverMap, naver: NaverSDK, bounds: NaverBounds, pad: FitPadding = mapFitPadding()): void {
+export function fitInView(map: NaverMap, naver: NaverSDK, bounds: NaverBounds, pad: FitPadding = mapFitPadding(), minZoom = 0): void {
   map.fitBounds?.(bounds, pad);
+  if (minZoom && (map.getZoom?.() ?? minZoom) < minZoom) map.setZoom?.(minZoom);
   const center = bounds.getCenter?.();
   if (center) shiftIntoView(map, naver, center, pad);
 }
