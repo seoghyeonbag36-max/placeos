@@ -13,7 +13,7 @@
 .appshell {
   min-height: 100dvh;
   /* 휴대폰 시트의 높이 셋 — 탭(도크)과 패널(MapHost · 희망서)이 같은 값을 읽어 한 덩어리로 움직인다 */
-  --sheet-h: 56dvh;
+  --sheet-h: 60dvh;
 }
 .appshell.is-sheet-peek { --sheet-h: calc(var(--dock-grab-h) + var(--dock-tabs-h) + 82px); }
 .appshell.is-sheet-full { --sheet-h: 92dvh; }

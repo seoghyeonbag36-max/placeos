@@ -37,7 +37,7 @@ export interface StepDef {
   hideCta?: boolean;
   /** 넓게 쓰는 단계(3D 편집 · 미리보기) — 가운데 한 단 폭을 넓힌다 */
   wide?: boolean;
-  /** 하단 버튼 아래 보조 글자 버튼 */
+  /** 하단 버튼 왼쪽의 보조 버튼(앞 화면으로 돌아가기 같은) */
   secondary?: { label: string; onClick: () => void };
 }
 
@@ -158,10 +158,10 @@ export default function StepFlow({ track, label, steps, bodies, activeId, onChan
     </div>
     {(showCta || current.secondary || current.optional) && <div className="stepflow-cta">
       {!ready && current.reason && <p id={reasonId} className="stepflow-reason" role="status">{current.reason}</p>}
+      {current.secondary && <button type="button" className="stepflow-skip" onClick={current.secondary.onClick}>{current.secondary.label}</button>}
+      {current.optional && !isLast && <button type="button" className="stepflow-skip" onClick={() => go(index + 1)}>건너뛰기</button>}
       {showCta && <button type="button" className="stepflow-next" disabled={!ready} aria-describedby={!ready && current.reason ? reasonId : undefined}
         onClick={next}>{current.cta ?? "다음"}</button>}
-      {current.optional && !isLast && <button type="button" className="stepflow-skip" onClick={() => go(index + 1)}>건너뛰기</button>}
-      {current.secondary && <button type="button" className="stepflow-skip" onClick={current.secondary.onClick}>{current.secondary.label}</button>}
     </div>}
   </section>;
 }

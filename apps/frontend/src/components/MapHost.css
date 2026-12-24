@@ -96,11 +96,11 @@
   .mh-grab:focus-visible { outline: 2.5px solid var(--action); outline-offset: -3px; }
   .maphost .mh-grab { margin-bottom: var(--dock-tabs-h); }
   .maphost .mh-panel {
-    top: auto; right: 0; width: auto; height: var(--sheet-h, 56dvh);
+    top: auto; right: 0; width: auto; height: var(--sheet-h, 60dvh);
     border-radius: 16px 16px 0 0; box-shadow: var(--shadow-sheet); transition: height .2s ease;
   }
   /* 무대는 시트 위에 보이는 만큼 — 시트의 둥근 모서리 뒤로 조금 겹친다 */
-  .maphost .map-frame { left: 0; bottom: calc(var(--sheet-h, 56dvh) - 16px); }
+  .maphost .map-frame { left: 0; bottom: calc(var(--sheet-h, 60dvh) - 16px); }
   .maphost .map-overlays { bottom: 16px; }
   .maphost.is-collapsed .map-frame { bottom: var(--dock-tabs-h); }
   .maphost.is-collapsed .map-overlays { bottom: 0; }

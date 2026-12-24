@@ -20,6 +20,7 @@ import type { TrackKey } from "@/design/tokens/colors";
 import PageDashboard from "@/pages/PageDashboard";
 import AdminCoverage from "@/pages/AdminCoverage";
 import MapHost, { SheetGrab, type SheetHeight, type StageShape } from "@/components/MapHost";
+import { typesText } from "@/components/mapHostContext";
 import MapSlot from "@/components/MapSlot";
 import TrackMapFrame from "@/components/TrackMapFrame";
 import BusinessSetup from "@/components/BusinessSetup";
@@ -535,7 +536,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
         </div>
       )}
       {(view === "proposal" || view === "posting") && (
-        <div className="steppage">
+        <div className="steppage" onFocusCapture={(e) => { if (typesText(e.target)) setFormSheet("full"); }}>
           {view === "proposal" && <SheetGrab sheet={formSheet} onChange={setFormSheet} />}
           <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
             {view === "proposal" && (

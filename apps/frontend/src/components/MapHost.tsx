@@ -1,4 +1,4 @@
-import { MapHostCtx } from "./mapHostContext";
+import { MapHostCtx, typesText } from "./mapHostContext";
 import type { NaverMap } from "@/lib/naverTypes";
 /**
  * MapHost — 앱 전체가 공유하는 **단 하나의** 네이버 지도.
@@ -177,6 +177,15 @@ export default function MapHost({ active, children, onShape }: { active: boolean
     return () => { alive = false; };
   }, [everActive]);
 
+  // 글자를 치는 칸에 들어가면 시트를 다 올린다. 칸의 내용은 portal 이라 React 이벤트로는 여기까지 오지 않아 DOM 이벤트를 듣는다
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = panelRef.current;
+    const on = (e: FocusEvent) => { if (e.target && typesText(e.target)) setSheet("full"); };
+    el?.addEventListener("focusin", on);
+    return () => el?.removeEventListener("focusin", on);
+  }, []);
+
   // ref-theme(2026-12-21 사용자 결정): 지도 위 Platform · Page 화면의 칩 · 패널 · 버튼만 참고 시안 토큰을 받는다.
   // 도크(로고 · 탭)는 이 안에 없어 그대로다. 지도 캔버스 · 공실 색(--source-* · 공실 축)은 그 토큰을 건드리지 않는다.
   const cls = ["maphost", "ref-theme", active ? "" : "is-hidden", collapsed ? "is-collapsed" : "", `is-sheet-${sheet}`,
@@ -187,7 +196,7 @@ export default function MapHost({ active, children, onShape }: { active: boolean
       <div className={cls} aria-hidden={!active}>
         {/* 칸 — 2026-12-24 부터 어느 폭에서나 왼쪽 패널 하나에 차례로 쌓인다(휴대폰은 하단 시트 · MapHost.css). 오른쪽은 전부 무대다.
             트랙 화면이 MapSlot 으로 채운다. React 는 이 세 div 에 자식을 그리지 않는다 — 안은 portal 몫이다. */}
-        <div className="mh-panel">
+        <div className="mh-panel" ref={panelRef}>
           <SheetGrab sheet={sheet} onChange={setSheet} />
           <div ref={headRef} className="mh-head" />
           <div ref={leftRef} className="mh-left" />

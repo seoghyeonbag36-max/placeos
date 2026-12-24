@@ -43,6 +43,8 @@
 
 /* 왼쪽 패널 본문 맨 끝(StepFlow after · 2026-12-24) — 세 단계가 어떻게 이어지는지 적은 조용한 글이다. 위 질문과 다투지 않게 한 단 작다 */
 .stepflow-after .explore-step-header { padding: 18px 22px 26px; background: var(--off, #eef1eb); border-bottom: 0; }
+/* 「2 / 3 · PAGE」는 바로 아래 숫자 줄이 같은 말을 한다 — 읽어 주는 글로만 남긴다 */
+.stepflow-after .explore-step-header .explore-step-count { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .stepflow-after .explore-step-header h1 { margin-bottom: 4px; font-size: 16px; }
 .stepflow-after .explore-step-header ol { margin-bottom: 10px; }
 .stepflow-after .explore-step-header li > span, .stepflow-after .explore-step-header li button > span:first-child { background: var(--surface); }

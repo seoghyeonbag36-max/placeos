@@ -41,6 +41,9 @@ import { colors } from "@/design/tokens/colors";
 import { topic } from "@/lib/businessProfile";
 import { mapLabelHTML, shortManwon, vacancyDotAnchor, vacancyDotHTML } from "@/design/components/mapMarkerHtml";
 import { usePlanShown } from "@/components/plan/usePlanMap";
+import FloorTable, { MiniFloors } from "@/components/FloorStack";
+import { floorCode, floorStates } from "@/components/floorStates";
+import { floorName } from "@/components/stage/stageText";
 import { VAC_LOOK, vacPolygonStyle, type VacKey } from "@/lib/vacancyLook";
 import "@/styles/tokens.css";
 import "./MapShell.css";
@@ -53,6 +56,7 @@ const BuildingTwinDialog = lazy(() => import("@/components/twin/BuildingTwinDial
 // 가로수길 코어 (강남구 신사동) — poc-building-vacancy.md §0.5. 거점 목록이 오기 전 초기 중심.
 const GAROSU = { lat: 37.5205, lng: 127.023 };
 const EMPTY_BUILDINGS: Building[] = [];
+const NO_RENT: RentListing[] = [];
 
 
 type Layer = "footfall" | "vacancy" | "rent" | "density";
@@ -214,8 +218,13 @@ const RENT_CHIP_COLOR = colors.action.base;   // 금액은 추정이다 — 실�
 /** 층 라벨 정렬 키 — B1 < 1F < 2F … */
 const floorOrder = (label: string) => (label.startsWith("B") ? -Number(label.slice(1)) || -1 : parseInt(label, 10) || 0);
 
+/** 「서울특별시 강남구 가로수길 25 (신사동)」 → 「가로수길 25」 — 목록 줄에만 쓴다. 온전한 주소는 고른 건물에 있다 */
+const shortRoad = (address?: string | null) => (address ? / ([^\s]+(?:대로|로|길)\s*(?:지하\s*)?\d[\d-]*)/.exec(` ${address}`)?.[1] ?? address : null);
+
 /** 분기 코드(20262) → "26년 2분기" */
 const quarterText = (q?: string | null) => (q && q.length >= 5 ? `${q.slice(2, 4)}년 ${q.slice(4)}분기` : "기준 분기 미상");
+
+const Heart = () => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.2a4.4 4.4 0 0 1 7.5 2.7C19.5 15.4 12 20 12 20z" /></svg>;
 
 interface MapShellProps {
   stepHeader?: ReactNode;
@@ -309,8 +318,9 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   }
   // 넘겨받은 건물이 이 상권 목록에 없으면(목록을 받은 뒤) 건물 고르기로 돌아와 그 사실을 보인다(handoff-miss)
   if (step !== "list" && workspace.selectedId && currentInventory && src === "api" && !selected) setStep("list");
+  const selectedRent = (selected && rentByBuilding.get(selected.id)) || NO_RENT;
   const chosenFloor = selected && floorPick?.buildingId === selected.id
-    ? (rentByBuilding.get(selected.id) ?? []).find((x) => floorOrder(x.floor_label) === floorPick.lv) ?? null : null;
+    ? selectedRent.find((x) => floorOrder(x.floor_label) === floorPick.lv) ?? null : null;
   // 좁은 화면(<1200px)에서는 칸이 지도 위 패널 하나에 쌓여 상세가 목록 아래에 선다 — 건물을 고르면 상세로 내려 준다
   const selectedId = selected?.id ?? null;
   useEffect(() => {
@@ -884,7 +894,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               emptyLabel={hubListStatus === "loading" ? "선택한 상권 확인 중…" : hubListStatus === "failed" ? "상권 목록 조회 실패" : "상권 목록 없음"}
               value={districtId} onChange={setDistrictId} />
             <CaveatNote district={hubs.find((h) => h.id === districtId)} />
-        <input className="search" aria-label="건물 검색" placeholder={`건물 검색 (${hub?.name ?? "가로수길"})`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="search" aria-label="건물 검색" placeholder="건물 이름, 도로명" value={q} onChange={(e) => setQ(e.target.value)} />
   </>;
   const layerSeg = (
         <div className="seg" role="group" aria-label="지도 데이터 레이어">
@@ -938,41 +948,30 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   </>;
   const buildingFilters = <>
         <div className="building-filters">
-          <label>공실 상태<select aria-label="공실 상태 필터" value={workspace.status}
+          <select aria-label="공실 상태 필터" value={workspace.status}
             onChange={(e) => setWorkspace((w) => ({ ...w, status: e.target.value as VacancyFilter }))}>
             <option value="all">전체 상태</option>
             {hasClass
               ? VAC_CLASS_KEYS.map((key) => <option key={key} value={key}>{VAC_CLASS[key].label}</option>)
               : (Object.keys(STATUS) as VacStatus[]).map((key) => <option key={key} value={key}>{STATUS[key].label}</option>)}
-          </select></label>
-          <label>층별<select aria-label="층별 공실 필터" value={floorFilter} disabled={src !== "api"}
+          </select>
+          <select aria-label="층별 공실 필터" value={floorFilter} disabled={src !== "api"}
             title={src !== "api" ? "샘플 자료에는 층별 공실이 없습니다" : "그 층에 빈 층이 있는 건물만 보입니다"}
             onChange={(e) => setFloorFilter(e.target.value as FloorFilter)}>
             <option value="all">전체 층</option>
             {FLOOR_FILTERS.map((f) => <option key={f.key} value={f.key}>
               {f.label}{currentFloorVac?.byPnu ? ` · ${buildings.filter((b) => floorMatch(b, f.key)).length.toLocaleString("ko-KR")}동` : ""}
             </option>)}
-          </select></label>
-          <label>창업 · 건물주<select aria-label="창업 가능 · 건물주 등록 필터" value={startupFilter} disabled={src !== "api"}
+          </select>
+          <select aria-label="창업 가능 · 건물주 등록 필터" value={startupFilter} disabled={src !== "api"}
             title={src !== "api" ? "샘플 자료에는 창업 가능 등급이 없습니다" : "빈 층의 창업 가능 등급 · 건물주 등록으로 거릅니다(허가 판정 아님)"}
             onChange={(e) => setStartupFilter(e.target.value as StartupFilter)}>
-            <option value="all">전체</option>
+            <option value="all">창업 · 건물주 전체</option>
             {STARTUP_FILTERS.map((f) => <option key={f.key} value={f.key}>
               {f.label}{currentStartup?.data && (f.key === "startup" || currentStartup.data.owner_status === "ready")
                 ? ` · ${buildings.filter((b) => startupMatch(b, f.key)).length.toLocaleString("ko-KR")}동` : ""}
             </option>)}
-          </select></label>
-          <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)}>저장한 후보 {candidates.length}</button>
-          {/* 뷰포트 동기화 스위치(R2). 켜 두는 것이 기본이다 — 화면 밖 매물은 사용자에게
-              존재하지 않으므로, 지도를 옮겼는데 목록이 그대로면 둘 다 못 믿게 된다.
-              끌 수는 있어야 한다: 거점 전체 건수를 세야 할 때가 있다. */}
-          <button type="button" aria-pressed={viewportOnly} onClick={() => setViewportOnly((v) => !v)}
-            title="지도를 움직이면 목록이 화면에 보이는 범위로 좁혀집니다">
-            {viewportOnly ? "지도 범위만" : "거점 전체"}
-          </button>
-          {(q || workspace.status !== "all" || savedOnly || floorFilter !== "all" || startupFilter !== "all") && <button type="button" onClick={() => {
-            setWorkspace((w) => ({ ...w, query: "", status: "all" })); setSavedOnly(false); setFloorFilter("all"); setStartupFilter("all");
-          }}>조건 초기화</button>}
+          </select>
           {floorOn && <p className="floor-filter-note" role="status">
             {!currentFloorVac ? "층별 공실을 불러오는 중…"
               : !currentFloorVac.byPnu ? "이 상권은 층별 공실 자료가 없어 층으로 거르지 않았습니다."
@@ -991,12 +990,25 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
         {/* 건수를 **먼저 수로** 말한다 — 네모가 "이 조건의 매물 N건"을 먼저 답하는 것과
             같은 자리다(design/references/INDEX.md §1-4). 뷰포트가 목록을 실제로 줄이고
             있을 때만 분모를 같이 보인다. */}
-        {currentInventory && (
-          <p className="sp-count" aria-live="polite">
+        <div className="b-listhead">
+          <p className="sp-count" aria-live="polite">{currentInventory && <>
             <strong className="num">{listed.length.toLocaleString("ko-KR")}</strong>동
-            {clipped && <span className="sp-count-of"> · 조건에 맞는 <span className="num">{filtered.length.toLocaleString("ko-KR")}</span>동 중 지금 화면 안</span>}
-          </p>
-        )}
+            {clipped && <span className="sp-count-of" title={`조건에 맞는 ${filtered.length.toLocaleString("ko-KR")}동 가운데 지금 화면 안에 있는 건물입니다`}> / 조건에 맞는 <span className="num">{filtered.length.toLocaleString("ko-KR")}</span>동</span>}
+          </>}</p>
+          <div className="b-toggles">
+            <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)}>저장한 후보 {candidates.length}</button>
+            {/* 뷰포트 동기화 스위치(R2). 켜 두는 것이 기본이다 — 화면 밖 매물은 사용자에게
+                존재하지 않으므로, 지도를 옮겼는데 목록이 그대로면 둘 다 못 믿게 된다.
+                끌 수는 있어야 한다: 거점 전체 건수를 세야 할 때가 있다. */}
+            <button type="button" aria-pressed={viewportOnly} onClick={() => setViewportOnly((v) => !v)}
+              title="지도를 움직이면 목록이 화면에 보이는 범위로 좁혀집니다">
+              {viewportOnly ? "지도 범위만" : "거점 전체"}
+            </button>
+            {(q || workspace.status !== "all" || savedOnly || floorFilter !== "all" || startupFilter !== "all") && <button type="button" onClick={() => {
+              setWorkspace((w) => ({ ...w, query: "", status: "all" })); setSavedOnly(false); setFloorFilter("all"); setStartupFilter("all");
+            }}>조건 초기화</button>}
+          </div>
+        </div>
         {/* 다른 트랙에서 넘겨받은 건물이 이 상권 목록에 없을 때(화면설계서 2판 인계 표 — Platform → Page).
             조용히 아무것도 안 열면 버튼이 고장 난 것처럼 읽힌다. 목록은 그대로 두고 사실만 적는다. */}
         {workspace.selectedId && currentInventory && src === "api" && !selected && (
@@ -1005,13 +1017,14 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
             <button type="button" onClick={() => setWorkspace((w) => ({ ...w, selectedId: null }))}>닫기</button>
           </p>
         )}
+        {currentRent && listed.length > 0 && <p className="b-listnote">가장 싼 빈 층의 월 임대료(만원, 추정)</p>}
         <div className="sp-list" aria-label="건물 목록" aria-busy={!currentInventory}>
           {/* 로딩 중에는 **최종 레이아웃의 회색 골격**을 세운다(R5). 그전에는 빈 패널이라
               "불러오는 중"과 "이 거점엔 건물이 없다"가 화면에서 구분되지 않았다
               → design/references/INDEX.md §2-5(Linear·Stripe). */}
           {!currentInventory && Array.from({ length: 5 }, (_, i) => (
             <div key={i} className="building-card b-skeleton" aria-hidden>
-              <span className="skeleton sk-dot" />
+              <span className="skeleton sk-floors" />
               <span className="sk-lines">
                 <span className="skeleton sk-line sk-line-name" />
                 <span className="skeleton sk-line" />
@@ -1034,7 +1047,13 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
                 : "검색어·공실 상태·층별 조건을 바꾸거나 저장한 후보 조건을 해제해 주세요."}
             </p>
           </div>}
-          {listed.map((b) => (
+          {listed.map((b) => {
+            const rows = rentByBuilding.get(b.id) ?? NO_RENT, saved = savedIds.includes(b.id), look = lookOf(b);
+            const lo = Math.min(...rows.map((x) => x.monthly_rent)), hi = Math.max(...rows.map((x) => x.monthly_rent));
+            const units = floorOn ? currentFloorVac?.byPnu?.get(pnuOf(b.id)) : undefined;
+            const open = look === "confirmed" || look === "probable" || look === "empty";
+            const meta = [shortRoad(b.roadAddr), b.industry || "업종 미상", b.floors ? `지상 ${b.floors}층` : null].filter(Boolean).join(", ");
+            return (
             <div key={b.id} className={"building-card" + (hoveredId === b.id ? " is-hot" : "")}>
             <button
               className={"b-item" + (selected?.id === b.id ? " active" : "")}
@@ -1048,45 +1067,38 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               onFocus={() => setHoveredId(b.id)}
               onBlur={() => setHoveredId((h) => (h === b.id ? null : h))}
             >
-              <span className="b-dot" data-vac={lookOf(b)} />
-              <span>
-                <div className="b-name">{b.name}</div>
-                {b.roadAddr && <div className="b-road">{b.roadAddr}</div>}
-                {/* 공실의심 건물은 영업 점포가 없어 대표 업종이 빈 값으로 온다 — 「 · 공실의심」처럼 점만 남기지 않는다. */}
-                <div className="b-meta">{b.industry || "업종 미상"} · {displayOf(b).label}</div>
-                <div className="b-meta">수용 {b.capacity}호 · 영업 {b.active}호{b.floors ? ` · 지상 ${b.floors}층` : " · 층수 미상"}</div>
-                {rentByBuilding.has(b.id) && (() => {
-                  const rows = rentByBuilding.get(b.id)!;
-                  const vals = rows.map((x) => x.monthly_rent);
-                  const lo = Math.min(...vals), hi = Math.max(...vals);
-                  return (
-                    <div className="b-rent">
-                      빈 층 {rows.length}개 · 월 <b className="num">{lo.toLocaleString("ko-KR")}{lo !== hi ? `~${hi.toLocaleString("ko-KR")}` : ""}만원</b> 추정
-                    </div>
-                  );
-                })()}
-                {floorOn && currentFloorVac?.byPnu && (currentFloorVac.byPnu.get(pnuOf(b.id)) ?? []).length > 0 && (() => {
-                  const test = FLOOR_FILTERS.find((f) => f.key === floorFilter)!.test;
-                  return (
-                    <div className="b-floors">빈 층 {(currentFloorVac.byPnu.get(pnuOf(b.id)) ?? []).map((u, i) => (
-                      <span key={u.id}>{i > 0 && " · "}{test(u.floor) ? <b>{u.floor_label}</b> : u.floor_label}{u.certainty === "probable" && <i> 추정</i>}</span>
-                    ))}</div>
-                  );
-                })()}
+              <MiniFloors code={floorCode(floorStates(b, rows))} below={floorCode(rows.filter((x) => x.floor < 0).map((x) => x.certainty))}
+                some={open && !rows.length ? (look === "confirmed" ? "v" : "p") : ""} />
+              <span className="b-text">
+                <span className="b-name">{b.name}</span>{" "}
+                <span className="b-meta" title={`수용 ${b.capacity}호, 영업 ${b.active}호`}>{meta}</span>{" "}
+                <span className="b-state" data-open={open || undefined}><b>{displayOf(b).label}</b>{" "}
+                  {/* 층 조건을 걸었으면 그 근거(지번의 층 매물)를, 아니면 금액이 붙은 빈 층을 적는다 */}
+                  {units?.length ? <span className="b-floors">빈 층 {units.map((u, i) => (
+                    <span key={u.id}>{i > 0 && " · "}{FLOOR_FILTERS.find((f) => f.key === floorFilter)!.test(u.floor) ? <b>{u.floor_label}</b> : u.floor_label}{u.certainty === "probable" && <i> 추정</i>}</span>
+                  ))}</span>
+                    : rows.length > 5 ? `${rows.length}개 층`
+                    : rows.map((x) => floorName(x.floor) + (look === "confirmed" && x.certainty === "probable" ? " 추정" : "")).join(", ")}
+                </span>
                 {/* 내 업종 점수는 건물 상세를 열 때 받는다(첫 렌더 fetch 불변). */}
                 {selected?.id === b.id && rec && rec.model !== "gnn-stub" && myIndustry?.model_label && !myIndustry.fit_unavailable_reason && (() => {
                   const mine = rec.recommendations.find((r) => r.industry === myIndustry.model_label);
-                  return <div className="b-mine">{topic(myIndustry.input)} {mine ? <b className="num">{Math.round(mine.score * 100)}%</b> : "추천 3위 밖"} · 성공 확률 아님</div>;
+                  return <span className="b-mine">{topic(myIndustry.input)} {mine ? <b className="num">{Math.round(mine.score * 100)}%</b> : "추천 3위 밖"} · 성공 확률 아님</span>;
                 })()}
               </span>
+              {rows.length > 0 && <span className="b-rent">
+                <span className="sr-only">빈 층 {rows.length}개 · 월 {lo.toLocaleString("ko-KR")}{lo !== hi ? `~${hi.toLocaleString("ko-KR")}` : ""}만원 추정</span>
+                <span className="num" aria-hidden="true">{lo.toLocaleString("ko-KR")}<small>만{lo !== hi && "~"}</small></span>
+              </span>}
             </button>
-            <button className="save-candidate" type="button" aria-label={`${b.name} 후보 ${savedIds.includes(b.id) ? "해제" : "저장"}`}
-              aria-pressed={savedIds.includes(b.id)} disabled={src !== "api" || (!savedIds.includes(b.id) && candidates.length >= 3)}
-              onClick={() => toggleSaved(b.id)}>{savedIds.includes(b.id) ? "♥ 저장됨" : "♡ 후보 저장"}</button>
-            {src === "api" && <button type="button" className="b-twin b-twin-3d" aria-label={`${b.name} 3D 트윈으로 보기`}
-              onClick={() => { focus(b); setTwin3dOpen(true); }}>3D 트윈으로 보기</button>}
+            <button className="save-candidate" type="button" aria-label={`${b.name} 후보 ${saved ? "해제" : "저장"}`} title={saved ? "저장한 후보" : "후보로 저장"}
+              aria-pressed={saved} disabled={src !== "api" || (!saved && candidates.length >= 3)}
+              onClick={() => toggleSaved(b.id)}><Heart /></button>
+            {src === "api" && <button type="button" className="b-open3d" aria-label={`${b.name} 3D 트윈으로 보기`} title="3D 트윈으로 보기"
+              onClick={() => { focus(b); setTwin3dOpen(true); }}>3D</button>}
             </div>
-          ))}
+            );
+          })}
         </div>
 
   </>;
@@ -1095,6 +1107,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
             <button className="building-back" type="button" onClick={() => setWorkspace((w) => ({ ...w, selectedId: null }))}>← 건물 목록</button>
             <div className="b-name">{selected.name}</div>
             {selected.roadAddr && <div className="b-road">{selected.roadAddr}</div>}
+  </> : null;
+  const detailFacts = selected ? <>
             <div className="row"><span>상태</span><span title={displayOf(selected).rule}>{displayOf(selected).label}</span></div>
             <div className="row"><span>상가 수용 / 영업</span><span>{selected.capacity}호 / {selected.active}호</span></div>
             <div className="row"><span>건물 대표 업종</span><span>{selected.industry || "미상"}</span></div>
@@ -1111,35 +1125,15 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const detailFloors = selected ? <>
             {/* 이 건물의 빈 층이 **각각 월 얼마인가** — 임대시세 레이어의 답이 건물 단위로 내려온 자리.
                 층이 없으면(빈 층 없음 · R-ONE 미제공) 그 사실을 적는다 — 0 원처럼 비워 두지 않는다. */}
-            {currentRent && (
               <div className="b-rentbox">
                 <div className="b-rec-h">빈 층 임대료<span className="b-rent-badge">추정</span></div>
-                {(rentByBuilding.get(selected.id) ?? []).length === 0
-                  ? <div className="b-rec-note">이 건물에는 금액을 붙일 빈 층 매물이 없다.</div>
-                  : (
-                    <table className="b-rent-table is-pickable">
-                      <thead><tr><th><span className="sr-only">입점 희망서에 넣을 층</span></th><th>층</th><th>면적</th><th>평당/월</th><th>월 임대료</th><th>후보</th></tr></thead>
-                      <tbody>
-                        {rentByBuilding.get(selected.id)!.map((x) => (
-                          <tr key={x.id} className={(x.certainty === "probable" ? "is-probable" : "") + (chosenFloor?.id === x.id ? " is-chosen" : "")}
-                            onClick={() => setFloorPick({ buildingId: selected.id, lv: floorOrder(x.floor_label) })}>
-                            <td><input type="radio" name={`cost-floor-${selected.id}`} checked={chosenFloor?.id === x.id}
-                              disabled={src !== "api"} aria-label={`${x.floor_label} 고르기`}
-                              onChange={() => setFloorPick({ buildingId: selected.id, lv: floorOrder(x.floor_label) })} /></td>
-                            <td>{x.floor_label}{x.certainty === "probable" && <i title="층 미상 점포가 다른 층에 있으면 빈다"> 추정</i>}</td>
-                            <td className="num">{x.area_py.toLocaleString("ko-KR")}평</td>
-                            <td className="num">{x.rent_per_pyeong.toLocaleString("ko-KR")}만</td>
-                            <td className="num"><b>{x.monthly_rent.toLocaleString("ko-KR")}만원</b></td>
-                            <td><button type="button" aria-label={`${selected.name} ${x.floor_label} 후보 ${candidates.some(c => c.id === candidateId(districtId, selected.id, x.id)) ? "해제" : "저장"}`}
-                              disabled={src !== "api" || (candidates.length >= 3 && !candidates.some(c => c.id === candidateId(districtId, selected.id, x.id)))}
-                              onClick={e => { e.stopPropagation(); toggleSaved(selected.id, x); }}>
-                              {candidates.some(c => c.id === candidateId(districtId, selected.id, x.id)) ? "저장됨" : "층 저장"}</button></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                {(rentByBuilding.get(selected.id) ?? []).length > 0 && (
+                {(selected.floors || selectedRent.length > 0) && <FloorTable name={selected.name} building={selected} listings={selectedRent}
+                  chosenId={chosenFloor?.id ?? null} looked={floorPick?.buildingId === selected.id ? floorPick.lv : null} disabled={src !== "api"}
+                  isSaved={(x) => candidates.some((c) => c.id === candidateId(districtId, selected.id, x.id))} saveFull={candidates.length >= 3}
+                  onChoose={(x) => setFloorPick({ buildingId: selected.id, lv: floorOrder(x.floor_label) })} onSave={(x) => toggleSaved(selected.id, x)} />}
+                {selectedRent.length === 0 && <div className="b-rec-note">{currentRent ? "이 건물에는 금액을 붙일 빈 층 매물이 없다."
+                  : rentMissingFor === districtId ? "이 상권은 임대료 자료가 없다." : "빈 층 임대료를 불러오는 중…"}</div>}
+                {selectedRent.length > 0 && (
                   <div className="b-floor-pick" role="status">
                     {chosenFloor
                       ? <>「이 자리로 입점 희망서 쓰기」는 <b>{chosenFloor.floor_label}</b>(월 {chosenFloor.monthly_rent.toLocaleString("ko-KR")}만원 · {chosenFloor.area_py.toLocaleString("ko-KR")}평)로 이어갑니다.
@@ -1147,11 +1141,10 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
                       : "빈 층을 고르면 「이 자리로 입점 희망서 쓰기」가 그 층으로 이어갑니다. 고르지 않으면 건물 기준입니다."}
                   </div>
                 )}
-                <div className="b-rec-note">
+                {currentRent && selectedRent.length > 0 && <div className="b-rec-note">
                   실제 호가와 다를 수 있습니다. {currentRent.excludes.join("·")} 제외 · 한 층에 호실이 여럿이면 층 전체 금액입니다.
-                </div>
+                </div>}
               </div>
-            )}
 
   </> : null;
   const detailFit = selected ? <>
@@ -1204,7 +1197,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   </> : null;
   const detail = selected ? (
           <div className="b-detail" ref={detailRef}>
-            {detailHead}{detailAccess}{detailFloors}{detailFit}{detailLook}{detailReview}
+            {detailHead}{detailFacts}{detailAccess}{detailFloors}{detailFit}{detailLook}{detailReview}
           </div>
   ) : null;
   const tray = (
@@ -1253,7 +1246,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
           </span>
         ))}
         {layer === "vacancy" && pinMode && (
-          <span className="note">{hasClass ? "빈 층이 나온 건물만 표시 · 현장 미확인 · 확대하면 건물별 상태" : "공실의심만 표시 · 확대하면 건물별 상태"}</span>
+          <span className="note">{hasClass ? <>현장 미확인<span className="note-more"> · 빈 층이 나온 건물만 표시 · 확대하면 건물별 상태</span></> : "공실의심만 표시 · 확대하면 건물별 상태"}</span>
         )}
         {layer === "vacancy" && hasClass && onPlan && <span className="note">흰 건물은 빈 층이 안 나왔거나 자료가 없는 상가</span>}
         {layer === "footfall" && (
@@ -1323,9 +1316,11 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const needBuilding = <p className="page-step-empty" role="note">먼저 건물을 골라 주세요. 목록이나 지도의 점을 누르면 이어서 볼 수 있어요.</p>;
   const asDetail = (node: ReactNode) => (selected ? <div className="b-detail">{node}</div> : needBuilding);
   const pageBodies = {
-    list: <>{districtTools}{buildingFilters}{buildingItems}{tray}{layerPanels}
+    list: <><div className="b-find">{districtTools}</div>{buildingFilters}{buildingItems}{tray}{layerPanels}
       <p className="page-step-tip">마음에 들면 ♡ 로 후보에 저장해요(상권마다 3곳까지). 공실 · 임대시세 · 유동인구 · 인구밀도는 지도 위에서 바꿔요.</p></>,
-    floors: asDetail(<>{detailHead}{detailFloors}</>),
+    floors: asDetail(<>{detailHead}
+      {src === "api" && <button type="button" className="b-head3d" onClick={() => setTwin3dOpen(true)}>3D 트윈으로 보기</button>}
+      {detailFloors}{detailFacts}</>),
     fit: asDetail(detailFit),
     access: asDetail(detailAccess),
     look: asDetail(detailLook),
