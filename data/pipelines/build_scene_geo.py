@@ -613,9 +613,9 @@ def build(slug: str, base: Any, gold: Path = GOLD, built_at: str | None = None) 
     hub = unary_union([Polygon([frame.xy(*q) for q in r]).buffer(0) for r in outline_of(slug, gold)])
 
     edge = closing(unary_union([hub.buffer(30)] + [b.buffer(26) for b in shapes]), 60).buffer(6).simplify(1.2)
-    main = max(polygons(edge), key=lambda g: g.area)
-    ground = box(*main.bounds)
-    # 떨어진 조각의 건물은 땅 밖이다. 1㎡ 가 안 되는 외곽선은 대장 폴리곤의 자투리라 건물로 그리지 않는다
+    # 상권이 여러 조각이면(반포 · 잠실) 조각을 모두 담는 네모를 땅으로 쓴다 — 큰 조각만 남기면 건물이 통째로 빠진다
+    ground = box(*edge.bounds)
+    # 1㎡ 가 안 되는 외곽선은 대장 폴리곤의 자투리라 건물로 그리지 않는다
     keep = [i for i, b in enumerate(shapes) if b.area >= 1 and ground.contains(b)]
     shops, rings, shapes = ([a[i] for i in keep] for a in (shops, rings, shapes))
     window = frame.lnglat_box(ground.bounds, 20)
