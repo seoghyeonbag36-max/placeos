@@ -389,8 +389,7 @@ void main(){vec4 r=texture2D(tR,vUv),a=texture2D(tA,vUv),c=mix(r,a,mixA);vec4 w=
     }
     dif.intensity = 0;
     U.uAmb.value = st.dk;
-    cam.clearViewOffset();
-    cam.updateProjectionMatrix();
+    cam.updateProjectionMatrix();   // 무대가 옮겨 둔 중심(engine.inset)은 그대로 둔다 — 지우면 이름표만 어긋난다
     cam.updateMatrixWorld();
     draw(rt);
     R.shadowMap.needsUpdate = false;
@@ -422,7 +421,6 @@ void main(){vec4 r=texture2D(tR,vUv),a=texture2D(tA,vUv),c=mix(r,a,mixA);vec4 w=
     sun.shadow.needsUpdate = dif.shadow.needsUpdate = true;
     R.shadowMap.needsUpdate = true;
     U.uAmb.value = 0;
-    cam.clearViewOffset();
     cam.updateProjectionMatrix();
     J.copy(cam.projectionMatrix);
     P0.copy(cam.position);

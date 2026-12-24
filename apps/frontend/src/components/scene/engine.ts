@@ -176,10 +176,12 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     cityR = () => Math.hypot(city.box[2] - city.box[0], city.box[3] - city.box[1]) / 2;
   /** 받침 네 귀퉁이가 화면에 꽉 차는 거리와 중심을 찾는다 */
   const homeView = (): View => {
+    // 가로로 넓은지는 단추가 가리고 남은 자리로 본다 — 휴대폰 무대는 거의 네모지만 남는 자리는 가로로 길다
     const P = city.plate,
+      wide = aspect / free() >= 1.2,
       f = 22,
-      az = aspect < 1.2 ? 188 : 199,
-      e2 = aspect < 1.2 ? 58 : 44,
+      az = wide ? 199 : 188,
+      e2 = wide ? 44 : 58,
       c = [(P[0] + P[2]) / 2, (P[1] + P[3]) / 2];
     let d = 2000,
       x = c[0],

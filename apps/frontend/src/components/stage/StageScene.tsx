@@ -23,8 +23,8 @@ const MODES: { mode: Mode; label: string }[] = [
 const LANDING_MS = 2350;
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 const phone = () => window.innerWidth <= 768;
-/** 휴대폰에서 위쪽 단추 두 줄 · 아래 막대가 가리는 폭(px) — stage.css 의 자리와 같다 */
-const COVER = { top: 104, bottom: 68, city: 20 };
+/** 휴대폰에서 위쪽 단추 두 줄 · 아래 막대가 가리는 폭(px) — stage.css 의 자리와 같다. 상권 모형은 기울어 있어 모서리가 단추 사이 빈 곳으로 들어간다 */
+const COVER = { top: 104, bottom: 68, city: { top: 84, bottom: 14 } };
 
 export default function StageScene({ track, file, units, districtName, twin, floor, onPick, onFloor, onFail }: {
   track: "platform" | "page" | "proposal";
@@ -80,7 +80,8 @@ export default function StageScene({ track, file, units, districtName, twin, flo
     if (!engine) return;
     const move = animate && !still();
     window.clearTimeout(later.current);
-    engine.inset(phone() ? COVER.top : 0, !phone() ? 0 : building ? COVER.bottom : COVER.city);
+    const cover = !phone() ? { top: 0, bottom: 0 } : building ? COVER : COVER.city;
+    engine.inset(cover.top, cover.bottom);
     if (engine.district !== district) engine.setHub(district, move && !building);
     engine.setPlain(plain);
     engine.marks(!!building && (floor != null || vacant));

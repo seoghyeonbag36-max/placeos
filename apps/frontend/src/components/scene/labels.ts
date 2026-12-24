@@ -96,7 +96,8 @@ export function placeLabels(engine: Engine, layer: HTMLElement, items: readonly 
       let turn = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
       if (turn > 90) turn -= 180;
       if (turn < -90) turn += 180;
-      return { transform: `translate(${m.x}px,${m.y}px) rotate(${turn}deg) translate(-50%,-50%)` };
+      // 가운데를 길 위에 놓은 뒤에 돌린다 — 먼저 돌리면 기운 만큼 길에서 벗어난다(돌리는 축은 글자 한가운데다)
+      return { transform: `translate(${m.x}px,${m.y}px) translate(-50%,-50%) rotate(${turn}deg)` };
     }
     if (!hero || view !== "bld") return null;
     if (it.kind === "building") {

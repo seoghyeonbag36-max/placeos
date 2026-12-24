@@ -27,6 +27,10 @@ describe("길 이름", () => {
     ]);
     expect(roadLabels(engine(), 1)).toHaveLength(1);
   });
+  it("비스듬한 길에서도 글자 한가운데가 길 위에 선다 — 가운데로 옮긴 다음에 돌린다", () => {
+    const [n] = layer(engine({ view: "city" }), [{ kind: "road", text: "비탈길", a: [0, 0], b: [100, -100] }]);
+    expect(n.style.transform.replace(/\s/g, "")).toBe("translate(50px,49px)translate(-50%,-50%)rotate(45deg)");
+  });
   it("상권을 볼 때만 보이고, 먼저 적은 이름과 붙으면 적지 않는다", () => {
     const items = roadLabels(engine(), 5);
     expect(layer(engine({ view: "city" }), items).map((n) => n.style.visibility)).toEqual(["", "hidden"]);
