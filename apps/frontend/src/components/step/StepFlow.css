@@ -20,7 +20,7 @@
 .stepflow-prog li.is-done { background: var(--sf-accent); }
 .stepflow-prog li button, .stepflow-prog li span { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: inherit; }
 .stepflow-prog li button { cursor: pointer; }
-.stepflow-prog li:has(button) { height: 20px; margin: -8px 0; background: none; overflow: visible; }
+.stepflow-prog li.is-done:has(button) { height: 20px; margin: -8px 0; background: none; overflow: visible; }
 .stepflow-prog li:has(button) button { height: 20px; border-radius: 4px; background: linear-gradient(var(--sf-accent), var(--sf-accent)) center / 100% 4px no-repeat; }
 .stepflow-prog li:has(button) button:hover { background-size: 100% 7px; }
 .stepflow-count { font-size: 12.5px; font-variant-numeric: tabular-nums; color: #2f3e35; min-width: 34px; text-align: right; flex: none; }

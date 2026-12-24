@@ -5,7 +5,7 @@
  * ⚠ three 를 import 하지 않는다 — 지도 화면이 3D 청크를 끌어오지 않게(3D 는 `components/scene/engine.ts` 부터다).
  * 좌표: 원점 `o` 에서 x = 동(+), y = 북(+), 0.1m 정수이고 앞 점과의 차이로 적혀 있다. `dec` 가 미터로 푼다.
  */
-import { getDistrictScene, type BuildingTwin, type FloorVacancyUnit, type TwinFloorStatus } from "@/lib/api";
+import { getBuildingTwin, getDistrictScene, getFloorVacancies, type BuildingTwin, type FloorVacancyUnit, type TwinFloorStatus } from "@/lib/api";
 import { frontRoad, M_PER_LAT, ringToLocal } from "@/lib/twinGeometry";
 
 /** 0.1m 정수 · 앞 점과의 차이로 적은 점 줄 */
@@ -84,11 +84,23 @@ export function sceneIndex(file: SceneFile, id: string | null | undefined): numb
   return id ? map.get(id) ?? -1 : -1;
 }
 
-/** 서버 트윈 응답 → 3D 건물. 그림 자료에 없는 건물이면 null(그때는 종전 3D 화면으로 그린다) */
+/** 「서울특별시 강남구 압구정로10길 21」 → 「압구정로10길」 — 도로 대조를 받지 않은 응답(`live=false`)에서 정면을 고를 때 */
+export const roadOfAddress = (address: string | null | undefined): string | null =>
+  / ([^\s]*[가-힣0-9](?:대로|로|길))\s*(?:지하\s*)?\d/.exec(` ${address ?? ""}`)?.[1] ?? null;
+
+const buildingOf = new WeakMap<BuildingTwin, SceneBuilding | null>();
+/** 서버 트윈 응답 → 3D 건물. 그림 자료에 없는 건물이면 null(그때는 종전 3D 화면으로 그린다).
+ *  같은 응답이면 늘 같은 객체다 — 화면(Page → Proposal)이 바뀌어도 엔진이 건물을 다시 세우지 않게 */
 export function sceneBuilding(file: SceneFile, twin: BuildingTwin): SceneBuilding | null {
+  let b = buildingOf.get(twin);
+  if (b === undefined) buildingOf.set(twin, (b = readBuilding(file, twin)));
+  return b;
+}
+function readBuilding(file: SceneFile, twin: BuildingTwin): SceneBuilding | null {
   const k = sceneIndex(file, twin.id);
   if (k < 0) return null;
-  const live = twin.ledger_live?.status === "ok" ? twin.ledger_live : null, road = twin.road_check?.found ? twin.road_check.name : null;
+  const live = twin.ledger_live?.status === "ok" ? twin.ledger_live : null;
+  const road = twin.road_check ? (twin.road_check.found ? twin.road_check.name : null) : roadOfAddress(twin.road_addr);
   return {
     k, above: Math.max(1, twin.floors_above), below: Math.max(0, twin.floors_below), h: twin.height_m,
     year: twin.approval_date ? Number(twin.approval_date.slice(0, 4)) || 0 : 0, road,
@@ -100,6 +112,11 @@ export function sceneBuilding(file: SceneFile, twin: BuildingTwin): SceneBuildin
     })),
   };
 }
+
+/** 처음 보여 줄 층 — 확정 공실, 추정 공실, 1층, 맨 위 순서 */
+export const firstFloor = <T extends { lv: number; status: TwinFloorStatus }>(floors: readonly T[]): T | null =>
+  floors.find((f) => f.status === "vacant_confirmed") ?? floors.find((f) => f.status === "vacant_probable")
+    ?? floors.find((f) => f.lv === 1) ?? floors[0] ?? null;
 
 /** 빈 층 매물 목록 → 도시 모형에 칠할 건물. 확정이 추정보다 앞이라 같은 층이 두 번 오면 확정을 남긴다 */
 export function vacantBuildings(file: SceneFile, units: readonly FloorVacancyUnit[]): SceneBuilding[] {
@@ -122,15 +139,42 @@ const area2 = (r: readonly (readonly [number, number])[]) =>
   r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
 export const ringM2 = (r: readonly (readonly [number, number])[]) => Math.abs(area2(r)) / 2;
 
-const cache = new Map<string, Promise<SceneFile | null>>();
-const KEEP = 4;
+/** 최근 `keep` 개만 기억하는 받기 — 실패는 기억하지 않는다(다시 부르면 다시 받는다) */
+function remember<T>(keep: number, get: (key: string) => Promise<T>): (key: string) => Promise<T> {
+  const cache = new Map<string, Promise<T>>();
+  return (key) => {
+    const hit = cache.get(key);
+    if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
+    const p = get(key);
+    p.catch(() => { if (cache.get(key) === p) cache.delete(key); });
+    cache.set(key, p);
+    while (cache.size > keep) cache.delete(cache.keys().next().value!);
+    return p;
+  };
+}
+
 /** 상권 그림 자료 — 한 번 받은 것은 이 탭에서 다시 받지 않는다(최근 4곳). 자료가 없는 상권이면 null */
-export function loadScene(districtId: string): Promise<SceneFile | null> {
-  const hit = cache.get(districtId);
-  if (hit) { cache.delete(districtId); cache.set(districtId, hit); return hit; }
-  const p = getDistrictScene(districtId).then((f) => (f && f.v === 1 ? f : null));
-  p.catch(() => { if (cache.get(districtId) === p) cache.delete(districtId); });
-  cache.set(districtId, p);
-  while (cache.size > KEEP) cache.delete(cache.keys().next().value!);
-  return p;
+export const loadScene = remember(4, (districtId) => getDistrictScene(districtId).then((f) => (f && f.v === 1 ? f : null)));
+
+/** 상권의 빈 층 목록 — 무대의 연두 층과 말풍선이 쓴다. 층 산출물이 없는 상권(404)이면 빈 목록 */
+export const loadVacant = remember(4, (districtId) => getFloorVacancies(districtId, { limit: 2000 }).then((r) => r.units).catch((e: unknown) => {
+  if (e instanceof Error && / 404\b/.test(e.message)) return [] as FloorVacancyUnit[];
+  throw e;
+}));
+
+const twinOf = remember(24, (key) => {
+  const [district, building] = key.split("\n");
+  return getBuildingTwin(building, district, undefined, false);
+});
+/** 건물 한 채의 층(Gold 만 — 바깥 API 를 부르지 않는다). 무대 3D 와 Page 의 층 목록이 같이 쓴다 */
+export const loadStageTwin = (districtId: string, buildingId: string) => twinOf(`${districtId}\n${buildingId}`);
+
+const districts = new WeakMap<SceneFile, { units: readonly FloorVacancyUnit[]; scene: SceneDistrict }>();
+/** 같은 상권 · 같은 빈 층 목록이면 늘 같은 객체를 준다 — 엔진이 도시를 다시 짓지 않게 */
+export function sceneDistrict(file: SceneFile, units: readonly FloorVacancyUnit[], name: string): SceneDistrict {
+  const had = districts.get(file);
+  if (had?.units === units) return had.scene;
+  const scene = { name, file, vac: vacantBuildings(file, units) };
+  districts.set(file, { units, scene });
+  return scene;
 }

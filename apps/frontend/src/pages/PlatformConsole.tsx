@@ -81,8 +81,10 @@ function approxVacancyPct(fc: VacancyForecast | null, hub?: DistrictSummary): nu
 const dirMark = (d: string) => (d === "up" ? "▲" : d === "down" ? "▼" : "—");
 
 export default function PlatformConsole({ districtId: sharedDistrict, onDistrictChange, onOpenInPage,
-  business = null, industries = null, onOpenBusiness, onTryIndustry, onOpenPage, onNext, onNamed, after, guided = false }: {
+  business = null, industries = null, onOpenBusiness, onTryIndustry, onOpenPage, onNext, onNamed, onStep, after, guided = false }: {
   guided?: boolean;
+  /** 지금 단계를 셸에 알린다 — 자리 비교(sites)는 지도 위 칩으로 고르므로 무대가 지도로 열린다(2026-12-24) */
+  onStep?: (step: string) => void;
   /** 지금 상권의 이름을 셸에 알린다 — 「Platform」 탭 아래 작은 글(2026-12-24) */
   onNamed?: (kind: "district" | "building", id: string, name: string) => void;
   /** 한 페이지씩(guided) 본문 맨 끝에 설 설명 — 세 단계가 어떻게 이어지는지(ExploreStepHeader) */
@@ -105,6 +107,7 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
   onNext?: () => void;
 } = {}) {
   const [sheetStep, setSheetStep] = useState("pick");
+  useEffect(() => { onStep?.(sheetStep); }, [onStep, sheetStep]);
   const [districts, setDistricts] = useState<DistrictSummary[]>([]);
   const [districtsLoaded, setDistrictsLoaded] = useState(false);
   const [ownDistrict, setOwnDistrict] = useState(sharedDistrict ?? DEFAULT_DISTRICT);

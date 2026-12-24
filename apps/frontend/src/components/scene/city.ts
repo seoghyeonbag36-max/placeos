@@ -143,7 +143,7 @@ const GND = /* glsl */ `
  else if(k<9.5){float y=vWP.y;c=cl=uClay*(.93-.05*step(.5,fract(y*.5)));ro=.9;}
  else if(k<10.5){float s=fract(vA.x/8.);float d=vA.z>.5?smoothstep(0.,fwidth(vA.x)/8.+.001,s)*(1.-smoothstep(.375,.375+fwidth(vA.x)/8.+.001,s)):1.;if(d<.5)discard;float w=smoothstep(.2,.55,vn(p*3.)+.35);c=mix(vec3(.17),vec3(.82,.60,.12),.55+.4*w);cl*=1.02;ro=.7;}
  else if(k>12.5){c=cl=uClay*.985;ro=.95;}
- else if(k>11.5){c=cl=uClay*(.80+.12*step(.5,fract((p.x+p.y)*.7)));ro=.95;}
+ else if(k>11.5){cl=uClay*(.80+.12*step(.5,fract((p.x+p.y)*.7)));c=cl*.5;ro=.95;}
  else{float s=fract(vA.x/8.);if(vA.z>.5&&s>.375)discard;float w=smoothstep(.15,.5,vn(p*3.4)+.33);c=mix(vec3(.2),vec3(.80,.80,.78),.5+.45*w);cl*=1.04;ro=.7;}
  alb=mix(cl,c,uReal);ro=mix(.95,ro,uReal);`;
 export const groundMat = () => mat({ vdecl: VD, fdecl: VD_F, vert: VV, surf: GND });
@@ -174,6 +174,8 @@ export interface City {
   near(x: number, y: number, r: number): number[];
   blocked(x: number, y: number, m: number): boolean;
   roads: { n: string; c: number; w: number; sw: number; ow: number; p: number[][] }[];
+  /** 받침에 새긴 상권 이름을 고친다 */
+  rename(name: string): void;
   dispose(): void;
   vac: THREE.Mesh;
   setVac(f: (k: number) => boolean): void;
@@ -181,6 +183,7 @@ export interface City {
   g: any;
   green: { wood: number[][][]; park: number[][][] };
 }
+export const PLATE_FONT = '"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 export const FH = (H: number) => H / Math.max(1, Math.round(H / 3.3));
 /** 준공연도와 높이로 고른 대표 외벽. 표현용이다 */
 export function styleOf(seed: number, H: number, yr = 0, area = 200): number {
@@ -727,34 +730,38 @@ export function buildCity(h: SceneDistrict): City {
   ground.receiveShadow = true;
   ground.castShadow = false;
   (ground.material as any).side = THREE.DoubleSide;
-  // 받침 여백에 새긴 이름과 축척
+  // 받침 여백에 새긴 이름과 축척 — 상권 이름은 목록보다 그림 자료가 먼저 오면 나중에 새긴다(rename)
   const cv = document.createElement("canvas"),
     Wm = bx1 - bx0 + 2 * MG;
   cv.width = 4096;
   cv.height = Math.round((4096 * MG) / Wm);
-  const x2 = cv.getContext("2d")!,
-    pm4 = 4096 / Wm,
-    ch = cv.height;
-  x2.fillStyle = "#fff";
-  x2.fillRect(0, 0, 4096, ch);
-  x2.fillStyle = "#26382c";
-  x2.textBaseline = "middle";
-  x2.font = `750 ${Math.round(ch * 0.5)}px "Pretendard Variable", Pretendard, sans-serif`;
-  x2.fillText(h.name, MG * pm4, ch * 0.5);
-  x2.font = `600 ${Math.round(ch * 0.4)}px "Place Num", "Pretendard Variable", sans-serif`;
-  const xr = (Wm - MG) * pm4;
-  for (let i = 0; i < 4; i++) {
-    x2.fillRect(xr - (i + 1) * 50 * pm4, ch * 0.62, 50 * pm4, ch * 0.09);
-    if (i % 2) {
-      x2.fillStyle = "#fff";
-      x2.fillRect(xr - (i + 1) * 50 * pm4 + 5, ch * 0.62 + 5, 50 * pm4 - 5, ch * 0.09 - 10);
-      x2.fillStyle = "#26382c";
+  const engrave = (name: string) => {
+    const x2 = cv.getContext("2d")!,
+      pm4 = 4096 / Wm,
+      ch = cv.height;
+    x2.fillStyle = "#fff";
+    x2.fillRect(0, 0, 4096, ch);
+    x2.fillStyle = "#26382c";
+    x2.textBaseline = "middle";
+    x2.textAlign = "left";
+    x2.font = `700 ${Math.round(ch * 0.5)}px ${PLATE_FONT}`;
+    x2.fillText(name, MG * pm4, ch * 0.5);
+    x2.font = `600 ${Math.round(ch * 0.4)}px ${PLATE_FONT}`;
+    const xr = (Wm - MG) * pm4;
+    for (let i = 0; i < 4; i++) {
+      x2.fillRect(xr - (i + 1) * 50 * pm4, ch * 0.62, 50 * pm4, ch * 0.09);
+      if (i % 2) {
+        x2.fillStyle = "#fff";
+        x2.fillRect(xr - (i + 1) * 50 * pm4 + 5, ch * 0.62 + 5, 50 * pm4 - 5, ch * 0.09 - 10);
+        x2.fillStyle = "#26382c";
+      }
     }
-  }
-  x2.textAlign = "right";
-  x2.fillText("200 m", xr, ch * 0.36);
-  x2.textAlign = "left";
-  x2.fillText("0", xr - 200 * pm4, ch * 0.36);
+    x2.textAlign = "right";
+    x2.fillText("200 m", xr, ch * 0.36);
+    x2.textAlign = "left";
+    x2.fillText("0", xr - 200 * pm4, ch * 0.36);
+  };
+  engrave(h.name);
   const tx = new THREE.CanvasTexture(cv);
   tx.anisotropy = 16;
   tx.colorSpace = THREE.SRGBColorSpace;
@@ -894,7 +901,12 @@ export function buildCity(h: SceneDistrict): City {
       }
       return false;
     },
+    rename(name) {
+      engrave(name);
+      tx.needsUpdate = true;
+    },
     dispose() {
+      tx.dispose();
       group.traverse((o: any) => {
         o.geometry?.dispose?.();
         o.material?.dispose?.();

@@ -24,7 +24,7 @@ import TransitAccessPanel from "@/components/TransitAccessPanel";
 import NearbyCompetitionPanel from "@/components/NearbyCompetitionPanel";
 import StartupFitPanel from "@/components/StartupFitPanel";
 import { DensityPanel, HourlyPanel, RentTrendPanel, SelectedTravel } from "@/components/PageLayerPanels";
-import { createPageWorkspace, type PageWorkspace, type BuildingSelection, type VacancyFilter } from "@/lib/workspaceState";
+import { createPageWorkspace, type FloorPick, type PageWorkspace, type BuildingSelection, type VacancyFilter } from "@/lib/workspaceState";
 import { useRecordCapture } from "@/lib/workspaceRecords";
 import DistrictPicker, { CaveatNote } from "@/components/DistrictPicker";
 import { useMapHost } from "@/components/mapHostContext";
@@ -226,9 +226,12 @@ interface MapShellProps {
   myIndustry?: IndustryOption | null;
   /** 지금 상권 · 고른 건물의 이름을 셸에 알린다 — 도크의 「Platform」 · 「Page」 탭 아래 작은 글(2026-12-24) */
   onNamed?: (kind: "district" | "building", id: string, name: string) => void;
+  /** 고른 층 — 「빈 층 임대료」 표와 오른쪽 3D 가 같이 쓴다(셸이 들고 있다 · 2026-12-24). 안 주면 이 화면만의 상태다 */
+  floorPick?: FloorPick | null;
+  onFloorPick?: (pick: FloorPick | null) => void;
 }
 
-export default function MapShell({ workspace: externalWorkspace, onWorkspaceChange, onReview, myIndustry, stepHeader, onPreviousStep, onNamed }: MapShellProps = {}) {
+export default function MapShell({ workspace: externalWorkspace, onWorkspaceChange, onReview, myIndustry, stepHeader, onPreviousStep, onNamed, floorPick: sharedFloor, onFloorPick }: MapShellProps = {}) {
   const [localWorkspace, setLocalWorkspace] = useState(createPageWorkspace);
   const workspace = externalWorkspace ?? localWorkspace;
   const setWorkspace = onWorkspaceChange ?? setLocalWorkspace;
@@ -289,7 +292,9 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const selected = buildings.find((b) => b.id === workspace.selectedId) ?? null;
   // 「이 자리 비용 확인」 · 「입점 검토」로 넘길 빈 층(2026-11-10 사용자 요청) — 고른 건물의 「빈 층 임대료」 표에서 고른다.
   // 층 매물 id(`vfu-`)를 넘기면 Posting 이 그 층의 대장 면적 · 층 임대료로 계산한다. 다른 건물을 고르면 풀린다
-  const [costFloor, setCostFloor] = useState<{ bid: string; unitId: string } | null>(null);
+  const [ownFloor, setOwnFloor] = useState<FloorPick | null>(null);
+  const floorPick = onFloorPick ? sharedFloor ?? null : ownFloor;
+  const setFloorPick = onFloorPick ?? setOwnFloor;
   // 지도의 핀 · 목록에서 건물을 고르면 휴대폰 시트가 접혀 있어도 반으로 올라와 그 답이 보인다(2026-11-30)
   useEffect(() => { if (workspace.selectedId) raiseSheet?.(); }, [workspace.selectedId, raiseSheet]);
   // ── 한 페이지씩(2026-11-30 · 화면설계서 6판 6-2 · 사용자 승인) — 지도 무대 위 패널 하나가 질문을 차례로 묻는다(칸 배치일 때) ──
@@ -303,8 +308,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   }
   // 넘겨받은 건물이 이 상권 목록에 없으면(목록을 받은 뒤) 건물 고르기로 돌아와 그 사실을 보인다(handoff-miss)
   if (step !== "list" && workspace.selectedId && currentInventory && src === "api" && !selected) setStep("list");
-  const chosenFloor = selected && costFloor?.bid === selected.id
-    ? (rentByBuilding.get(selected.id) ?? []).find((x) => x.id === costFloor.unitId) ?? null : null;
+  const chosenFloor = selected && floorPick?.buildingId === selected.id
+    ? (rentByBuilding.get(selected.id) ?? []).find((x) => floorOrder(x.floor_label) === floorPick.lv) ?? null : null;
   // 좁은 화면(<1200px)에서는 칸이 지도 위 패널 하나에 쌓여 상세가 목록 아래에 선다 — 건물을 고르면 상세로 내려 준다
   const selectedId = selected?.id ?? null;
   useEffect(() => {
@@ -1113,10 +1118,10 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
                       <tbody>
                         {rentByBuilding.get(selected.id)!.map((x) => (
                           <tr key={x.id} className={(x.certainty === "probable" ? "is-probable" : "") + (chosenFloor?.id === x.id ? " is-chosen" : "")}
-                            onClick={() => setCostFloor({ bid: selected.id, unitId: x.id })}>
+                            onClick={() => setFloorPick({ buildingId: selected.id, lv: floorOrder(x.floor_label) })}>
                             <td><input type="radio" name={`cost-floor-${selected.id}`} checked={chosenFloor?.id === x.id}
                               disabled={src !== "api"} aria-label={`${x.floor_label} 고르기`}
-                              onChange={() => setCostFloor({ bid: selected.id, unitId: x.id })} /></td>
+                              onChange={() => setFloorPick({ buildingId: selected.id, lv: floorOrder(x.floor_label) })} /></td>
                             <td>{x.floor_label}{x.certainty === "probable" && <i title="층 미상 점포가 다른 층에 있으면 빈다"> 추정</i>}</td>
                             <td className="num">{x.area_py.toLocaleString("ko-KR")}평</td>
                             <td className="num">{x.rent_per_pyeong.toLocaleString("ko-KR")}만</td>
@@ -1134,7 +1139,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
                   <div className="b-floor-pick" role="status">
                     {chosenFloor
                       ? <>「이 자리로 입점 희망서 쓰기」는 <b>{chosenFloor.floor_label}</b>(월 {chosenFloor.monthly_rent.toLocaleString("ko-KR")}만원 · {chosenFloor.area_py.toLocaleString("ko-KR")}평)로 이어갑니다.
-                        {" "}<button type="button" className="b-floor-clear" onClick={() => setCostFloor(null)}>층 선택 해제</button></>
+                        {" "}<button type="button" className="b-floor-clear" onClick={() => setFloorPick(null)}>층 선택 해제</button></>
                       : "빈 층을 고르면 「이 자리로 입점 희망서 쓰기」가 그 층으로 이어갑니다. 고르지 않으면 건물 기준입니다."}
                   </div>
                 )}

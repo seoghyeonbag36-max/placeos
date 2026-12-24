@@ -1,0 +1,68 @@
+/**
+ * 이 기기에서 새 3D 무대를 켜도 되는지 — 한 번 재서 이 탭 동안 기억한다(2026-12-24).
+ *
+ * - `full`  그래픽 장치로 그린다. 무대가 3D 로 열린다.
+ * - `weak`  그릴 수는 있지만 느리거나 자료를 아껴야 하는 기기(소프트웨어 WebGL · 데이터 절약 · 메모리 4GB 미만).
+ *           무대는 지도로 열리고, 사람이 「3D」를 누르면 가볍게 그린다.
+ * - `none`  WebGL2 가 없다. 3D 단추를 보이지 않고 지도만 쓴다.
+ *
+ * ⚠ three 를 import 하지 않는다 — 지도만 쓰는 사람이 3D 청크를 받지 않게.
+ */
+export type SceneSupport = "full" | "weak" | "none";
+const KEY = "placeos.scene.support";
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render|software/i;
+
+/** 무대 위에서 보는 것 */
+export type StageView = "3d" | "map";
+const VIEW_KEY = "placeos.stage.view";
+
+const session = {
+  get: (k: string) => { try { return window.sessionStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { window.sessionStorage.setItem(k, v); } catch { /* 저장 못 해도 다시 재면 된다 */ } },
+};
+
+let known: SceneSupport | null = null;
+export function sceneSupport(): SceneSupport {
+  if (known) return known;
+  // jsdom · 옛 브라우저 — getContext 를 부르지 않고 물러난다
+  if (typeof window === "undefined" || typeof WebGL2RenderingContext === "undefined") return "none";
+  const kept = session.get(KEY);
+  if (kept === "full" || kept === "weak" || kept === "none") return (known = kept);
+  known = probe();
+  session.set(KEY, known);
+  return known;
+}
+
+function probe(): SceneSupport {
+  let gl: WebGL2RenderingContext | null = null;
+  try { gl = document.createElement("canvas").getContext("webgl2"); } catch { gl = null; }
+  if (!gl) return "none";
+  try {
+    // 엔진은 반정밀 실수 그림판에 빛을 모은다 — 그게 없으면 못 그린다
+    if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) return "none";
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
+    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+    return SOFTWARE.test(name) || nav.connection?.saveData || (nav.deviceMemory ?? 8) < 4 ? "weak" : "full";
+  } finally {
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+}
+
+/** 사람이 고른 보기 — 고른 적이 없으면 null(그때는 기기와 화면이 정한다) */
+export function savedStageView(): StageView | null {
+  try {
+    const v = window.localStorage.getItem(VIEW_KEY);
+    return v === "3d" || v === "map" ? v : null;
+  } catch { return null; }
+}
+export function saveStageView(v: StageView): void {
+  try { window.localStorage.setItem(VIEW_KEY, v); } catch { /* 저장 못 해도 이번 화면은 바뀐다 */ }
+}
+
+/** 화질 — 작은 화면이나 약한 기기는 모형과 빛 모으는 횟수를 줄인다 */
+export function sceneQuality(support: SceneSupport): { small: boolean; samples: number; dpr: number } {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  const small = support !== "full" || Math.min(window.innerWidth, window.innerHeight) < 760 || (nav.deviceMemory ?? 8) <= 4;
+  return { small, samples: support !== "full" ? 24 : small ? 56 : 128, dpr: Math.min(window.devicePixelRatio || 1, support !== "full" ? 1 : small ? 1.6 : 2) };
+}

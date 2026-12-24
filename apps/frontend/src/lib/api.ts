@@ -1852,8 +1852,9 @@ export interface BuildingEnergy {
 }
 export const getBuildingEnergy = (buildingId: string, kind: "gas" | "electricity" = "gas", signal?: AbortSignal) =>
   getOptional<BuildingEnergy>(`/buildings/${encodeURIComponent(buildingId)}/energy${query({ kind })}`, signal);
-export const getBuildingTwin = (buildingId: string, district: string, signal?: AbortSignal) =>
-  getOptional<BuildingTwin>(`/buildings/${encodeURIComponent(buildingId)}/twin${query({ district })}`, signal);
+/** `live=false` 면 Gold 만 읽는다 — 도로 타일 · 대장 실시간 · 상가정보를 부르지 않는다(무대 3D · Page 층 목록 · 2026-12-24) */
+export const getBuildingTwin = (buildingId: string, district: string, signal?: AbortSignal, live = true) =>
+  getOptional<BuildingTwin>(`/buildings/${encodeURIComponent(buildingId)}/twin${query({ district, ...(live ? {} : { live: "false" }) })}`, signal);
 
 export interface InteriorImage {
   source: "ai_generated"; image_data_url: string; model: string; note: string;

@@ -1,0 +1,24 @@
+/** 무대에 적는 짧은 글 — 층 이름 · 시각 · 빈 층 요약(2026-12-24) */
+import type { FloorVacancyUnit, TwinFloorStatus } from "@/lib/api";
+
+export const SEASONS = [{ label: "봄가을", day: 80 }, { label: "여름", day: 172 }, { label: "겨울", day: 355 }] as const;
+
+export const floorName = (lv: number) => (lv < 0 ? `지하 ${-lv}층` : `${lv}층`);
+
+const STATUS_TEXT: Record<TwinFloorStatus, string> = {
+  vacant_confirmed: "빈 층", vacant_probable: "빈 층 추정", occupied: "영업 중", uncertain: "판정 보류", noncom: "상가 아님", unknown: "자료 없음",
+};
+export const floorText = (lv: number, status: TwinFloorStatus) => `${floorName(lv)}, ${STATUS_TEXT[status]}`;
+
+/** 15.25 → 「오후 3시 15분」 */
+export function clockText(h: number): string {
+  const H = Math.floor(h + 1e-6), m = Math.round((h - H) * 60);
+  return `${H < 12 ? "오전" : "오후"} ${H % 12 || 12}시${m ? ` ${m}분` : ""}`;
+}
+
+/** 「1층, 3층 비어 있음(추정)」 — 확정이 하나라도 있으면 (추정)을 붙이지 않고, 넷이 넘으면 층수로 줄인다 */
+export function vacantText(units: readonly Pick<FloorVacancyUnit, "floor" | "certainty">[]): string {
+  const levels = [...new Set(units.map((u) => u.floor))].sort((a, b) => a - b);
+  const guess = units.every((u) => u.certainty !== "confirmed") ? "(추정)" : "";
+  return `${levels.length > 4 ? `${levels.length}개 층` : levels.map(floorName).join(", ")} 비어 있음${guess}`;
+}

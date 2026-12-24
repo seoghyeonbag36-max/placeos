@@ -1,6 +1,6 @@
 /** 도시 모형 하나로 세 화면을 보여 주는 장면 */
 import { createRenderer, tableMat } from "./render";
-import { buildCity, type City } from "./city";
+import { buildCity, PLATE_FONT, type City } from "./city";
 import { buildHero, floorFrame, heroMat, glassMat, heroDepth, setCutY, setTint, CUT, frontOf, type Hero } from "./hero";
 import { buildProps, type Props, LEAF, Glow, glowMat } from "./props";
 import { THREE, U } from "./core";
@@ -80,6 +80,8 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     props: Props = null as any,
     hero: Hero | null = null,
     heroK = -1,
+    /** 지금 세운 건물의 자료 — 같은 건물이라도 자료가 바뀌면(대장 실시간을 받으면) 다시 세운다 */
+    heroB: SceneBuilding | null = null,
     mode: Mode = "out",
     lv = 1,
     view: "city" | "bld" = "city",
@@ -115,11 +117,16 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       dirty = true;
       wake();
     };
+  /** 위아래로 단추가 가리는 폭(px) — 구도를 남은 자리 가운데로 옮긴다. 휴대폰처럼 무대가 낮을 때 쓴다 */
+  let over = [0, 0];
+  const free = () => Math.max(0.45, 1 - (over[0] + over[1]) / Math.max(1, el.clientHeight));
   const put = () => {
     const a = cur.az * RAD,
       e = cur.el * RAD;
     cam.fov = cur.fov;
     cam.aspect = aspect;
+    if (over[0] !== over[1] && el.clientHeight) cam.setViewOffset(el.clientWidth, el.clientHeight, 0, (over[1] - over[0]) / 2, el.clientWidth, el.clientHeight);
+    else cam.clearViewOffset();
     cam.near = Math.max(0.2, cur.d * 0.03);
     cam.far = cur.d + 4000;
     cam.position.set(
@@ -171,8 +178,8 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
   const homeView = (): View => {
     const P = city.plate,
       f = 22,
-      az = aspect < 1 ? 188 : 199,
-      e2 = aspect < 1 ? 58 : 44,
+      az = aspect < 1.2 ? 188 : 199,
+      e2 = aspect < 1.2 ? 58 : 44,
       c = [(P[0] + P[2]) / 2, (P[1] + P[3]) / 2];
     let d = 2000,
       x = c[0],
@@ -202,7 +209,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
           b0 = Math.min(b0, q.y);
           b1 = Math.max(b1, q.y);
         }
-      const s = Math.max((a1 - a0) / 1.86, (b1 - b0) / 1.8);
+      const s = Math.max((a1 - a0) / 1.86, (b1 - b0) / (1.8 * free()));
       d *= mix(1, s, 0.8);
       const mx = (a0 + a1) / 2,
         my = (b0 + b1) / 2,
@@ -250,6 +257,52 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       }
     }
     return [...out];
+  }
+  /** 화면 아래쪽을 앞 건물이 덮는 몫(0~1) — 큰 지붕이 앞을 차지해 길이 안 보이는 자리를 피한다 */
+  function crowd(v: View): number {
+    const P = camP(v),
+      e = v.el * RAD,
+      a = v.az * RAD,
+      t = Math.tan((v.fov * RAD) / 2),
+      F = [-Math.sin(a) * Math.cos(e), -Math.cos(a) * Math.cos(e), -Math.sin(e)],
+      S = [-Math.cos(a), Math.sin(a)],
+      up = [-Math.sin(a) * Math.sin(e), -Math.cos(a) * Math.sin(e), Math.cos(e)],
+      front: number[] = [];
+    // 카메라와 고른 건물 사이에 있는 것만
+    BC.forEach((c, k) => {
+      if (k !== heroK && (c[0] - P[0]) * F[0] + (c[1] - P[1]) * F[1] + (0 - P[2]) * F[2] - c[2] < v.d * 0.92 && Math.hypot(c[0] - v.x, c[1] + v.z) < v.d + c[2]) front.push(k);
+    });
+    let hit = 0;
+    const X = [-0.85, -0.5, -0.17, 0.17, 0.5, 0.85],
+      Y = [-0.9, -0.62, -0.34];
+    for (const y of Y)
+      for (const x of X) {
+        const D = [F[0] + S[0] * x * t * aspect + up[0] * y * t, F[1] + S[1] * x * t * aspect + up[1] * y * t, F[2] + up[2] * y * t],
+          far = v.d * 0.9;
+        if (
+          front.some((k) => {
+            const q = city.full[k],
+              h = city.fullH[k],
+              roof = (P[2] - h) / -D[2];
+            if (roof > 0 && roof < far && pointInRing(q as any, [P[0] + D[0] * roof, P[1] + D[1] * roof] as any)) return true;
+            for (let i = 0; i < q.length; i++) {
+              const g = q[i],
+                b = q[(i + 1) % q.length],
+                ex = b[0] - g[0],
+                ey = b[1] - g[1],
+                de = D[0] * ey - D[1] * ex;
+              if (Math.abs(de) < 1e-9) continue;
+              const w = ((g[0] - P[0]) * ey - (g[1] - P[1]) * ex) / de,
+                u = ((g[0] - P[0]) * D[1] - (g[1] - P[1]) * D[0]) / de,
+                z = P[2] + D[2] * w;
+              if (w > 0 && w < far && u >= 0 && u <= 1 && z > 0 && z < h) return true;
+            }
+            return false;
+          })
+        )
+          hit++;
+      }
+    return hit / (X.length * Y.length);
   }
   const aim = (): number[][] => {
     if (!hero) return [];
@@ -371,7 +424,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       hh = Ht * Math.cos(el0 * RAD) + w * Math.sin(el0 * RAD),
       pad = m === "in" ? 1.0 : m === "apart" ? 1.3 : aspect < 1.1 ? 1.45 : 1.62,
       d =
-        Math.max((hh * pad) / (2 * Math.tan((f * RAD) / 2)), (w * (m === "in" ? 1.08 : 1.75)) / (2 * Math.tan((f * RAD) / 2) * aspect)) +
+        Math.max((hh * pad) / free() ** 0.7 / (2 * Math.tan((f * RAD) / 2)), (w * (m === "in" ? 1.08 : 1.75)) / (2 * Math.tan((f * RAD) / 2) * aspect)) +
         w * (m === "in" ? 0.2 : 0.4);
     let best: any = null;
     for (const da of [32, -32, 22, -22, 44, -44, 10, 60, -60])
@@ -384,6 +437,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
           bk = back(c, v.az),
           sc =
             (m === "in" ? 0 : -1.5 * (1 - Math.min(bk, 240) / 240)) -
+            (m === "out" ? crowd(v) * 4 : 0) -
             near * 1.5 -
             q.hid * 6 -
             Math.abs(Math.abs(da) - 32) * 0.03 -
@@ -494,6 +548,16 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     fly = { from, to, da, ms, t0: 0, midDone: false, ...f };
     touch();
   }
+  /** 받침의 상권 이름 — 글꼴이 늦게 오면 받은 뒤 한 번 더 새긴다 */
+  function rename(name: string) {
+    const c = city,
+      put = () => {
+        if (dead || city !== c) return;
+        c.rename(name);
+        touch();
+      };
+    if (name) document.fonts?.load(`700 20px ${PLATE_FONT}`, name).then(put, put);
+  }
   function setHub(d: SceneDistrict, anim = false) {
     hub = d;
     if (city) {
@@ -524,6 +588,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     });
     props = buildProps(city, seedOf(d.file.id));
     scene.add(city.group, props.all);
+    rename(d.name);
     season();
     tBox.value.set(city.plate[0], -city.plate[3], city.plate[2], -city.plate[1]);
     U.uBox.value.set(city.box[0], -city.box[3], city.box[2], -city.box[1]);
@@ -581,7 +646,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
   /** 건물로 내려간다 */
   function open(e: SceneBuilding, level: number, anim = true) {
     const k = e.k,
-      same = heroK === k && view === "bld";
+      same = heroB === e && heroK === k && view === "bld";
     lv = level;
     if (same) {
       if (mode === "in") setMode("in", level, anim);
@@ -602,6 +667,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     mode = "out";
     city.hide(k);
     hero = buildHero(city, e, mats);
+    heroB = e;
     marked = "";
     lv = floorOf(level);
     apK = 0;
@@ -869,7 +935,10 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
   const ro = new ResizeObserver(() => {
     const a = aspect;
     size();
-    if (Math.abs(a - aspect) < 0.02 || !hub) return;
+    if (Math.abs(a - aspect) >= 0.02) reframe();
+  });
+  function reframe() {
+    if (!hub) return;
     const to = view === "city" ? homeView() : hero ? bldView(mode) : { ...cur };
     if (fly) {
       fly.to = to;
@@ -882,7 +951,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       start(to, 0);
       if (view === "bld") recut();
     }
-  });
+  }
   ro.observe(el);
   function draw() {
     put();
@@ -1261,8 +1330,16 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
         ro.observe(to);
       }
       C.tabIndex = useKeys ? 0 : -1;
+      const a = aspect;
       size();
+      if (Math.abs(a - aspect) >= 0.02) reframe();
       touch();
+    },
+    /** 위 · 아래에서 단추가 가리는 폭(px) */
+    inset(top: number, bottom: number) {
+      if (over[0] === top && over[1] === bottom) return;
+      over = [top, bottom];
+      reframe();
     },
     canvas: C,
     setPage: (c: string) => {
@@ -1270,6 +1347,10 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       touch();
     },
     setHub,
+    rename: (name: string) => {
+      city?.rename(name);
+      rename(name);
+    },
     toCity,
     open,
     setMode,
@@ -1298,6 +1379,9 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
     },
     get heroK() {
       return heroK;
+    },
+    get building() {
+      return view === "bld" ? heroB : null;
     },
     /** 돌리기 · 기울이기(도) */
     turn(az: number, tilt = 0) {
@@ -1385,6 +1469,8 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       return C.toDataURL(type, q);
     },
     north: () => -cur.az + 180,
+    /** 북쪽을 위로 */
+    faceNorth: () => start({ ...cur, az: 180 }, 500, { end: recut }),
     dispose() {
       dead = true;
       cancelAnimationFrame(raf);

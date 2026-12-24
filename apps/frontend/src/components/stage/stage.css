@@ -1,0 +1,152 @@
+/* 무대 위 단추와 이름표 — 지도 | 3D 전환 · 범례 · 나침반과 확대 · 보는 방식과 해 시각(2026-12-24 · 예시 「PlaceOS 대안 예시」의 무대를 옮긴 것).
+   종이색 카드 하나로 통일한다. 트랙 색은 쓰지 않는다 — 장면 위에서는 연두(빈 층)만 색을 갖는다. */
+.stage {
+  --stage-card: #fcfcf9; --stage-ink: #16271d; --stage-mute: #53625a; --stage-hover: #eef1eb;
+  --stage-shadow: 0 1px 6px rgba(22, 39, 29, .17); --stage-top: 14px; --stage-side: 14px;
+  position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none;
+  color: var(--stage-ink); font-size: 13px; line-height: 1.45;
+}
+.stage.is-3d { pointer-events: auto; }
+.stage button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.stage :is(button, input):focus-visible { outline: 2.5px solid var(--action); outline-offset: 2px; }
+
+/* ── 그림판 ── 첫 장면이 그려질 때까지는 아래 지도가 비친다 */
+.stage-gl { position: absolute; inset: 0; opacity: 0; transition: opacity .35s; }
+.stage-gl[data-drawn] { opacity: 1; }
+.stage-gl canvas { cursor: grab; }
+.stage-gl canvas:active { cursor: grabbing; }
+.stage-gl canvas:focus-visible { outline: 2.5px solid var(--action); outline-offset: -4px; }
+.stage-wait, .stage-note {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 10px 16px; border-radius: 10px;
+  background: var(--stage-card); box-shadow: var(--stage-shadow); font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none;
+}
+.stage-note { top: auto; bottom: 78px; transform: translateX(-50%); max-width: calc(100% - 28px); font-size: 13px; white-space: normal; }
+
+/* ── 이름표 ── */
+.stage-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.stage-labels > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.sl-road { font-size: 12px; font-weight: 700; color: #34453b; -webkit-text-stroke: 3.5px rgba(252, 252, 249, .9); paint-order: stroke fill; letter-spacing: .02em; }
+.sl-building { margin-top: -16px; padding: 7px 12px 8px; border-radius: 9px; background: #16271d; color: #fff; font-size: 14px; line-height: 1.3; }
+.sl-building b { display: block; font-weight: 700; }
+.sl-building span { color: #c7d0ca; font-size: 13px; }
+.sl-building.is-vacant span { color: #d6f27a; }
+.sl-building::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 14px; background: #16271d; }
+.sl-floor { padding: 1px 7px 2px; border-radius: 5px; background: #fcfcf9; color: #16271d; font-size: 12.5px; font-weight: 600; line-height: 1.35; box-shadow: 0 1px 3px rgba(22, 39, 29, .2); }
+.sl-floor.is-vacant { background: var(--vacant); }
+.sl-floor.is-chosen { box-shadow: 0 0 0 1.5px #16271d; font-weight: 700; }
+.sl-size { height: 0; border-top: 1.5px solid #16271d; transform-origin: 0 0; }
+.sl-size::before, .sl-size::after { content: ""; position: absolute; top: -6px; width: 1.5px; height: 11px; background: #16271d; }
+.sl-size::before { left: 0; }
+.sl-size::after { right: 0; }
+.sl-size > span { position: absolute; left: 50%; top: -1px; transform: translate(-50%, -50%); padding: 1px 7px 2px; border-radius: 5px; background: #fcfcf9; color: #16271d; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.stage-tip { position: absolute; left: 0; top: 0; z-index: 3; padding: 8px 12px; border-radius: 9px; background: var(--stage-card); box-shadow: 0 3px 14px rgba(22, 39, 29, .22); font-size: 13.5px; white-space: nowrap; pointer-events: none; }
+.stage-tip :is(b, span) { display: block; }
+.stage-tip span { color: var(--stage-mute); font-size: 13px; }
+.stage [hidden] { display: none; }
+
+/* ── 왼쪽 위 ── 지도 | 3D 와 범례 */
+.stage-seg { display: flex; gap: 2px; padding: 4px; border-radius: 11px; background: var(--stage-card); box-shadow: var(--stage-shadow); pointer-events: auto; }
+.stage-seg button { height: 34px; padding: 0 13px; border-radius: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.stage-seg button:hover { background: var(--stage-hover); }
+.stage-seg button[aria-pressed="true"] { background: var(--stage-ink); color: #fff; }
+.stage-switch { position: absolute; z-index: 2; left: var(--stage-side); top: var(--stage-top); }
+.stage-legend {
+  position: absolute; left: calc(var(--stage-side) + 122px); top: var(--stage-top); display: flex; align-items: center; gap: 13px;
+  height: 42px; padding: 0 6px 0 13px; border-radius: 11px; background: var(--stage-card); box-shadow: var(--stage-shadow); pointer-events: auto;
+}
+.stage :is(.stage-legend, .stage-keys) span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.stage-legend .is-quiet { color: var(--stage-mute); }
+.stage-legend button { height: 32px; padding: 0 9px; border-radius: 8px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #9aa79d; white-space: nowrap; }
+.stage-legend button:hover { background: var(--stage-hover); }
+.stage-key { width: 15px; height: 15px; border-radius: 3px; flex: none; box-shadow: inset 0 0 0 1px rgba(22, 39, 29, .18); }
+.stage-key.is-vacant { background: var(--vacant); }
+.stage-key.is-probable { background: repeating-linear-gradient(135deg, var(--vacant) 0 3px, #f4f7e9 3px 6px); }
+.stage-key.is-shop { background: #fff; }
+.stage-key.is-other { background: #bfc6be; }
+.stage-source {
+  position: absolute; z-index: 4; left: var(--stage-side); top: calc(var(--stage-top) + 50px); box-sizing: border-box;
+  width: min(380px, calc(100% - 2 * var(--stage-side))); max-height: calc(100% - var(--stage-top) - 130px); overflow: auto;
+  padding: 16px 18px; border-radius: 12px; background: var(--stage-card); box-shadow: 0 8px 30px -6px rgba(22, 39, 29, .34); font-size: 13.5px; line-height: 1.55; pointer-events: auto;
+}
+.stage-source h2 { margin: 0; font-size: 15.5px; font-weight: 700; }
+.stage-source p { margin: 8px 0 0; color: #33433a; }
+.stage-keys { display: none; }
+.stage-source label { display: flex; gap: 8px; align-items: center; margin-top: 13px; padding-top: 12px; border-top: 1px solid #dde3da; font-weight: 600; cursor: pointer; }
+.stage-source input { width: 18px; height: 18px; accent-color: var(--stage-ink); }
+.stage-source-close { position: absolute; right: 10px; top: 10px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
+.stage-source-close:hover { background: var(--stage-hover); }
+
+/* ── 오른쪽 위 ── 나침반 · 확대 · 처음. Platform · Page 는 그 위에 「내 사업」 칩이 있다(BusinessSetup.css) */
+.stage-nav { position: absolute; right: var(--stage-side); top: calc(var(--stage-top) + 50px); display: flex; gap: 4px; padding: 4px; border-radius: 11px; background: var(--stage-card); box-shadow: var(--stage-shadow); pointer-events: auto; }
+.stage[data-track="proposal"] .stage-nav { top: var(--stage-top); }
+.stage-nav button { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0; border-radius: 8px; font-size: 19px; line-height: 1; }
+.stage-nav button:hover { background: var(--stage-hover); }
+.stage-nav button[aria-pressed="true"] { background: var(--stage-ink); color: #fff; }
+.stage-nav svg { width: 28px; height: 28px; }
+.stage-nav g { transform-origin: 16px 16px; }
+.stage-nav .is-home { padding: 0 10px; font-size: 13px; font-weight: 600; }
+.stage-nav .is-sun { display: none; }
+.stage-nav .is-sun svg { width: 24px; height: 24px; }
+
+/* ── 아래 ── 보는 방식 · 계절 · 시각 */
+.stage-bar { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 var(--stage-side); pointer-events: none; }
+.stage-sun { display: flex; align-items: center; gap: 10px; border-radius: 11px; background: var(--stage-card); box-shadow: var(--stage-shadow); pointer-events: auto; }
+.stage-sun .stage-seg { background: none; box-shadow: none; }
+.stage-sun .stage-seg button { padding: 0 10px; }
+.stage-time { position: relative; display: flex; align-items: center; gap: 10px; padding-right: 12px; }
+.stage-time input { position: relative; z-index: 1; width: 200px; height: 36px; margin: 0; appearance: none; background: none; cursor: pointer; }
+.stage-time input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: rgba(22, 39, 29, .22); }
+.stage-time input::-moz-range-track { height: 3px; border-radius: 2px; background: rgba(22, 39, 29, .22); }
+.stage-time input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -8px; border-radius: 50%; background: #fff; border: 4.5px solid #16271d; }
+.stage-time input::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 4.5px solid #16271d; }
+.stage-time output { width: 92px; font-size: 13.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 가게 앞에 해가 드는 때 — 손잡이 가운데가 움직이는 폭(양 끝 9px 안쪽)에 맞춘다 */
+.stage-lit { position: absolute; left: 9px; width: 182px; top: 26px; height: 5px; }
+.stage-lit i { position: absolute; top: 0; height: 5px; border-radius: 2px; background: #f0b429; }
+
+.stage-credit { position: absolute; right: 0; bottom: 0; margin: 0; padding: 2px 8px 3px; border-radius: 6px 0 0; background: rgba(252, 252, 249, .8); color: #33433a; font-size: 11px; line-height: 1.3; }
+
+/* 3D 를 볼 때는 지도 위의 것(레이어 단추 · 지도 범례 · 시간 막대)을 걷는다 — 「지도」를 누르면 그대로 돌아온다 */
+.stage.is-3d ~ .mapshell :is(.overlay-top, .overlay-bottom) { display: none; }
+/* 지도에서는 레이어 단추가 「지도 | 3D」 오른쪽에 선다 */
+.stage:has(.stage-switch) ~ .mapshell.is-slotted .overlay-top { left: calc(14px + 122px); }
+
+/* 접으면 도크가 왼쪽 위에 카드로 남는다(App.css) — 그 오른쪽에서 시작한다 */
+.appshell.is-folded .stage { --stage-side: calc(var(--dock-w) + 24px); }
+.appshell.is-folded .stage :is(.stage-nav) { right: 14px; }
+.appshell.is-folded .stage .stage-bar { padding: 0 14px; }
+.appshell.is-folded .stage:has(.stage-switch) ~ .mapshell.is-slotted .overlay-top { left: calc(var(--dock-w) + 24px + 122px); }
+
+@media (max-width: 1240px) {
+  .stage .stage-legend .is-wide { display: none; }
+  .stage-time input { width: 140px; }
+  .stage-lit { width: 122px; }
+}
+@media (max-width: 768px) {
+  .stage, .appshell.is-folded .stage { --stage-top: 60px; --stage-side: 8px; font-size: 12.5px; }
+  .stage-gl { bottom: -16px; }
+  .stage-seg button { height: 32px; padding: 0 12px; font-size: 13.5px; }
+  .stage-legend { left: calc(var(--stage-side) + 106px); height: 40px; padding: 0 4px; }
+  .stage .stage-legend span { display: none; }
+  .stage-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
+  .stage-keys .is-wide { display: flex; }
+  .stage-nav, .stage[data-track="proposal"] .stage-nav, .appshell.is-folded .stage .stage-nav { top: var(--stage-top); right: 8px; flex-direction: column; }
+  .stage-nav .is-zoom { display: none; }
+  .stage-nav .is-sun { display: grid; }
+  .stage-nav .is-home { padding: 0 6px; }
+  .stage-nav button { min-width: 38px; }
+  .stage-source { left: 8px; top: 8px; width: calc(100% - 16px); max-height: calc(100% - 16px); }
+  .stage-bar, .appshell.is-folded .stage .stage-bar { bottom: 9px; gap: 6px; padding: 0 8px; }
+  .stage-note { bottom: 60px; }
+  /* 해 시각은 오른쪽 해 단추로 연다. 자리가 하나뿐이라 열면 보는 방식과 바꿔 선다 */
+  .stage-sun { display: none; gap: 2px; }
+  .stage-bar.is-sun-open .stage-sun { display: flex; }
+  .stage-bar.is-sun-open .stage-modes { display: none; }
+  .stage-sun .stage-seg button { padding: 0 8px; font-size: 13px; }
+  .stage-time { gap: 7px; padding-right: 8px; }
+  .stage-time input { width: 26vw; }
+  .stage-lit { width: calc(26vw - 18px); }
+  .stage-time output { width: 84px; font-size: 13px; }
+  .stage:has(.stage-switch) ~ .mapshell.is-slotted .overlay-top, .appshell.is-folded .stage:has(.stage-switch) ~ .mapshell.is-slotted .overlay-top { left: calc(8px + 106px); right: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .stage-gl { transition: none; } }

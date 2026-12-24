@@ -41,6 +41,7 @@
   width: 100%;
   height: 100%;
   background: #cdd3db; /* 지도 로드 전/실패 시 바탕 — 상권 그림의 바깥 색과 같다 */
+  isolation: isolate; /* SDK 가 로고 · 말풍선에 z-index 100 을 준다 — 지도 안에 가둬야 3D 무대(.stage) 위로 뚫고 나오지 않는다 */
   outline: none;
 }
 

@@ -27,7 +27,8 @@ import AccountDialog, { type AccountScreen } from "@/components/AccountDialog";
 import { Button } from "@/design/components/Button";
 import { getBusinessWorkspace, saveBusinessWorkspace, listDistricts, listIndustries, SESSION_EXPIRED_EVENT, type DistrictSummary, type IndustryOption } from "@/lib/api";
 import { businessChipText, customWorkIndustry, findIndustry, workIndustryKey, type BusinessProfile, type BusinessState } from "@/lib/businessProfile";
-import { createPageWorkspace, type PageWorkspace, type BuildingSelection } from "@/lib/workspaceState";
+import { floorFromUnitId, floorNumberOf } from "@/lib/proposalPlace";
+import { createPageWorkspace, type FloorPick, type PageWorkspace, type BuildingSelection } from "@/lib/workspaceState";
 import FlowApp from "@/flow/FlowApp";
 import { explorePath, hashWithStep, isExploreHash, isFlowHash, parseExplore, stepOf, type ExploreTrack } from "@/flow/route";
 import { clearFlow, flowToBusiness, loadFlow } from "@/flow/state";
@@ -47,6 +48,8 @@ const loadMapShell = () => import("@/pages/MapShell");
 const loadPlatform = () => import("@/pages/PlatformConsole");
 const loadPosting = () => import("@/pages/PostingConsole");
 const loadProposal = () => import("@/pages/ProposalConsole");
+/** 오른쪽 무대(지도 | 3D) — 3D 엔진(three)은 이 안에서 3D 를 켤 때 따로 받는다 */
+const StageView = lazy(() => import("@/components/stage/StageView"));
 const MapShell = lazy(loadMapShell);
 const PlatformConsole = lazy(loadPlatform);
 const PostingConsole = lazy(loadPosting);
@@ -203,6 +206,9 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   const onNamed = useCallback((kind: "district" | "building", id: string, name: string) => setNamed((prev) =>
     prev[kind]?.id === id && prev[kind]?.name === name ? prev : { ...prev, [kind]: { id, name } }), []);
   const [blanks, setBlanks] = useState<number | null>(null);
+  // 무대(2026-12-24) — 고른 층은 Page 의 「빈 층 임대료」 표와 오른쪽 3D 가 같이 쓰고, 자리 비교 단계는 지도 위 칩으로 골라 지도로 연다
+  const [floorPick, setFloorPick] = useState<FloorPick | null>(null);
+  const [platformStep, setPlatformStep] = useState("pick");
   const pageWorkspaceRef = useRef(pageWorkspace);
   useLayoutEffect(() => { pageWorkspaceRef.current = pageWorkspace; }, [pageWorkspace]);
   const setView = useCallback((asked: View, selection?: Partial<BuildingSelection>) => {
@@ -283,6 +289,12 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
       track: "page", district: next.districtId, building: next.selectedId,
     })}`, stepOf(window.location.hash)));
   }, [districtId, setDistrictId]);
+
+  /** 3D 에서 건물을 눌렀다 — Platform 이면 Page 로 이어 열고, Page 면 그 건물로 바꾼다(목록 조건에 걸려 안 보이면 안 되니 조건을 비운다) */
+  const pickOnStage = useCallback((buildingId: string) => {
+    if (view === "platform") openInPage({ districtId, buildingId, buildingName: "고른 건물" });
+    else changePageWorkspace((w) => ({ ...w, selectedId: buildingId, query: "", status: "all" }));
+  }, [view, districtId, openInPage, changePageWorkspace]);
 
   // ── 「내 사업」(화면설계서 3판 공통 프레임) ───────────────────────────────────
   const [business, setBusiness] = useState<BusinessState>(initialBusiness);
@@ -365,9 +377,15 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     }, PRELOAD_DELAY_MS);
     return () => window.clearTimeout(t);
   }, []);
+  // 희망서의 자리 — Page 「이 자리 비용 확인」 · 「입점 검토」로 넘긴 자리(층까지). Page 에서 그 뒤 다른 건물을 골랐으면 그 건물(층은 모른다)
+  const handed = postingSelection?.districtId === districtId ? postingSelection : undefined;
+  const proposalPlace = pageWorkspace.selectedId && pageWorkspace.selectedId !== handed?.buildingId
+    ? { districtId, buildingId: pageWorkspace.selectedId, buildingName: "고른 건물", requestId: 0 } : handed;
+  const stageName = (named.district?.id === districtId ? named.district.name : null)
+    ?? picks?.find((p) => p.id === districtId)?.name ?? bizDistricts.find((d) => d.id === districtId)?.name;
+  const floorOf = (buildingId: string | null | undefined) => (floorPick && floorPick.buildingId === buildingId ? floorPick.lv : null);
   const tabNote: Record<View, string> = {
-    platform: (named.district?.id === districtId ? named.district.name : null)
-      ?? picks?.find((p) => p.id === districtId)?.name ?? bizDistricts.find((d) => d.id === districtId)?.name ?? "상권 고르기",
+    platform: stageName ?? "상권 고르기",
     map: !pageWorkspace.selectedId ? "건물 고르기" : named.building?.id === pageWorkspace.selectedId ? named.building.name : "고른 건물",
     proposal: blanks == null ? "희망서 쓰기" : blanks ? `${blanks}칸 남음` : "다 채웠어요",
     posting: "입점 계산",
@@ -485,6 +503,13 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
           기록(WorkspaceRecordsProvider)과 「내 사업」 창은 두 모드가 같이 쓰므로 지도 밖에 둔다. */}
       <WorkspaceRecordsProvider key={`${districtId}:${token ?? "anonymous"}`} districtId={districtId}>
       <MapHost active={view === "platform" || view === "map"} onShape={setMapShape}>
+        {/* 무대 — 지도 위에 3D 를 얹는다. 패널 · 레이어 단추보다 먼저 그려 그 아래에 깔린다 */}
+        <Suspense fallback={null}>
+          <StageView track={view === "map" ? "page" : "platform"} districtId={districtId} districtName={stageName}
+            buildingId={view === "map" ? pageWorkspace.selectedId : null} floor={floorOf(pageWorkspace.selectedId)}
+            prefer={view === "map" ? (pageWorkspace.selectedId ? "3d" : "map") : platformStep === "sites" ? "map" : "3d"}
+            onPick={pickOnStage} onFloor={(lv) => { if (pageWorkspace.selectedId) setFloorPick({ buildingId: pageWorkspace.selectedId, lv }); }} />
+        </Suspense>
         {/* 후보 줄은 질문 띠 바로 위다 — 단계 설명(패널 맨 아래)에 넣으면 스크롤해야 보인다 */}
         {picks && <MapSlot name="right" className="candidate-slot" track={view === "map" ? "page" : "platform"}>
           <CandidateBar picks={picks} current={districtId} onPick={switchCandidate} focusCurrent={pressedCandidate === districtId} />
@@ -492,27 +517,32 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
         <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
           {view === "platform" && (
             <TrackMapFrame track="platform" label="상권 정체성">
-              <PlatformConsole guided districtId={districtId} onNamed={onNamed} after={<ExploreStepHeader track="platform" onNavigate={navigateStep} />} onNext={() => setView("map")} onDistrictChange={setDistrictId} onOpenInPage={openInPage}
+              <PlatformConsole guided districtId={districtId} onNamed={onNamed} onStep={setPlatformStep} after={<ExploreStepHeader track="platform" onNavigate={navigateStep} />} onNext={() => setView("map")} onDistrictChange={setDistrictId} onOpenInPage={openInPage}
                 business={profile} industries={Array.isArray(industries) ? industries : null}
                 onOpenBusiness={() => setBizOpen(true)} onTryIndustry={PLAN_ON_SCREEN ? tryIndustry : undefined} onOpenPage={() => { setPageWorkspace((w) => ({ ...w, query: "", status: "all", openTwin: true })); setView("map"); }} />
             </TrackMapFrame>
           )}
           {view === "map" && <MapShell workspace={pageWorkspace} onWorkspaceChange={changePageWorkspace} onReview={reviewBuilding}
-            myIndustry={myIndustry} onNamed={onNamed} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
+            floorPick={floorPick} onFloorPick={setFloorPick} myIndustry={myIndustry} onNamed={onNamed} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
         </Suspense>
       </MapHost>
+      {view === "proposal" && (
+        <div className="formstage">
+          <Suspense fallback={null}>
+            <StageView track="proposal" districtId={districtId} districtName={stageName} buildingId={proposalPlace?.buildingId ?? null}
+              floor={floorNumberOf(floorFromUnitId(proposalPlace?.unitId)) ?? floorOf(proposalPlace?.buildingId)} prefer="3d" />
+          </Suspense>
+        </div>
+      )}
       {(view === "proposal" || view === "posting") && (
         <div className="steppage">
           {view === "proposal" && <SheetGrab sheet={formSheet} onChange={setFormSheet} />}
           <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
             {view === "proposal" && (
-              /* 채울 자리 — Page 「이 자리 비용 확인」 · 「입점 검토」로 넘긴 자리(층까지). Page 에서 그 뒤 다른 건물을 골랐으면 그 건물(층은 모른다) */
               <ProposalConsole districtId={districtId} onBlanks={setBlanks}
                 header={picks && <CandidateBar picks={picks} current={districtId} onPick={openCandidate} note="다른 상권을 누르면 그 상권의 빈 자리(Page)부터 열려요. 여기 적은 내용은 남지 않아요." />}
                 onOpenPlan={PLAN_ON_SCREEN ? () => setView("posting") : undefined}
-                selection={pageWorkspace.selectedId && pageWorkspace.selectedId !== (postingSelection?.districtId === districtId ? postingSelection.buildingId : null)
-                  ? { districtId, buildingId: pageWorkspace.selectedId, buildingName: "고른 건물", requestId: 0 }
-                  : postingSelection?.districtId === districtId ? postingSelection : undefined}
+                selection={proposalPlace}
                 industryKey={workIndustryKey(profile)} industryLabel={workIndustry?.label ?? customIndustry ?? null} />
             )}
             {view === "posting" && PLAN_ON_SCREEN && (customIndustry ? <div className="fitcard"><h2>{customIndustry} · 입점 비용 검토</h2>
