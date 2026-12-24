@@ -70,6 +70,17 @@ def test_a_road_squeezed_between_buildings_stays_in_one_piece() -> None:
     assert all(s.car.intersection(b).area < .1 for b in shops)      # 차도가 건물을 덮지 않는다
 
 
+def test_two_straight_roads_that_cross_make_a_junction() -> None:
+    """곧은 길은 점을 솎아 양 끝만 남는다 — 그래도 만나던 점을 기억해 가운데 선을 끊고 횡단보도를 놓는다(2026-12-24 에 네거리 22%가 빠져 있었다)."""
+    a, b = LineString([(-60, 0), (60, 0)]), LineString([(0, -60), (0, 60)])
+    met = [(-60, 0), (0, 0), (60, 0)], [(0, -60), (0, 0), (0, 60)]
+    roads = [sg.Road("가로", "tertiary", False, 16, 3, a, met[0]), sg.Road("나로", "tertiary", False, 16, 3, b, met[1])]
+    m = sg.markings(roads)
+    assert len(m.crossings) == 4 and len(m.lanes) == 4
+    # 위아래로 엇갈려 지나는 길(고가)은 만나는 점이 없다 — 교차로로 치지 않는다
+    assert sg.markings([sg.Road(r.name, r.cls, False, 16, 3, r.line) for r in roads]) == ([[0, 0, 1200], [1, 0, 1200]], [])
+
+
 def test_wall_codes_tell_street_side_from_touching_walls() -> None:
     left, right = [(0, 0), (10, 0), (10, 10), (0, 10)], [(10, 0), (20, 0), (20, 10), (10, 10)]
     rings = [left, right]

@@ -237,10 +237,12 @@ class Base:
 class Road:
     """길 한 줄. `w` = 보도까지 전체 폭, `sw` = 한쪽 보도 폭(0 이면 차도 · 보도 구분이 없는 골목)."""
 
-    __slots__ = ("name", "cls", "oneway", "w", "sw", "line", "pair")
+    __slots__ = ("name", "cls", "oneway", "w", "sw", "line", "joints", "pair")
 
-    def __init__(self, name: str, cls: str, oneway: bool, w: float, sw: float, line: LineString) -> None:
+    def __init__(self, name: str, cls: str, oneway: bool, w: float, sw: float, line: LineString, joints: Sequence[XY] = ()) -> None:
         self.name, self.cls, self.oneway, self.w, self.sw, self.line = name, cls, oneway, w, sw, line
+        # 원자료의 점 전부. 곧은 길을 펴면(`_simplify`) 다른 길과 만나는 점까지 사라져 네거리를 못 알아본다
+        self.joints: Sequence[XY] = joints or list(line.coords)
         self.pair = 0    # 상하행이 나뉜 길의 한쪽이면 1(왼쪽에 짝) · -1(오른쪽에 짝)
 
     @property
@@ -331,7 +333,7 @@ def roads_of(rows: list[dict], frame: Frame, ground: BaseGeometry) -> list[Road]
         cut = line.intersection(ground)
         for s in ([cut] if cut.geom_type == "LineString" else [g for g in cut.geoms if g.geom_type == "LineString"]):
             if s.length > 2:
-                out.append(Road(r["n"], r["c"], bool(r["ow"]), w, sw, s))
+                out.append(Road(r["n"], r["c"], bool(r["ow"]), w, sw, s, [p for p in pts if s.distance(Point(p)) < .5]))
     return out
 
 
@@ -536,8 +538,8 @@ def markings(roads: list[Road]) -> Marks:
     lines = [r.line for r in roads]
     tree = STRtree(lines)
     nodes: dict[tuple[int, int], tuple[Point, set[int]]] = {}
-    for i, line in enumerate(lines):
-        for x, y in line.coords:
+    for i, r in enumerate(roads):
+        for x, y in r.joints:
             p = Point(x, y)
             for j in tree.query(p.buffer(1.2)):
                 if j != i and lines[j].distance(p) < 1:
