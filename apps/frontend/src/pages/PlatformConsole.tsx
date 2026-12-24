@@ -81,8 +81,12 @@ function approxVacancyPct(fc: VacancyForecast | null, hub?: DistrictSummary): nu
 const dirMark = (d: string) => (d === "up" ? "▲" : d === "down" ? "▼" : "—");
 
 export default function PlatformConsole({ districtId: sharedDistrict, onDistrictChange, onOpenInPage,
-  business = null, industries = null, onOpenBusiness, onTryIndustry, onOpenPage, onNext, guided = false }: {
+  business = null, industries = null, onOpenBusiness, onTryIndustry, onOpenPage, onNext, onNamed, after, guided = false }: {
   guided?: boolean;
+  /** 지금 상권의 이름을 셸에 알린다 — 「Platform」 탭 아래 작은 글(2026-12-24) */
+  onNamed?: (kind: "district" | "building", id: string, name: string) => void;
+  /** 한 페이지씩(guided) 본문 맨 끝에 설 설명 — 세 단계가 어떻게 이어지는지(ExploreStepHeader) */
+  after?: ReactNode;
   /** 네 트랙이 공유하는 상권(App). 주면 제어 모드, 안 주면 화면이 스스로 든다(단독 렌더·테스트). */
   districtId?: string;
   onDistrictChange?: (id: string) => void;
@@ -146,6 +150,7 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
     () => districts.find((d) => d.id === districtId),
     [districts, districtId],
   );
+  useEffect(() => { if (hub) onNamed?.("district", hub.id, hub.name); }, [hub, onNamed]);
 
   useEffect(() => {
     let live = true;
@@ -445,8 +450,8 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
       sites: <>{openingsNode}{foldNode}{sentimentNode}</>,
       done: <p className="platstep-done">{head.verdict}</p>,
     };
-    return <div className="platconsole"><div className="wrap">
-      <StepFlow track="platform" label="상권 살펴보기" variant="sheet" steps={sheetSteps} bodies={sheetBodies} activeId={sheetStep} onChange={setSheetStep} onDone={onNext} />
+    return <div className="platconsole is-guided"><div className="wrap">
+      <StepFlow track="platform" label="상권 살펴보기" variant="sheet" steps={sheetSteps} bodies={sheetBodies} activeId={sheetStep} onChange={setSheetStep} onDone={onNext} after={after} />
     </div></div>;
   }
 

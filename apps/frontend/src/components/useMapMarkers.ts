@@ -69,32 +69,29 @@ const CHIP_CLEARANCE = 72;
 /**
  * 지도 캔버스 중 **UI 가 덮고 있는 가장자리**(px) — 카메라를 맞출 때 이만큼 비킨다.
  *
- * 캔버스는 레일 **밑**(x=0)부터 깔리고 오버레이는 `--rail-w` 부터 시작한다(MapHost.css).
- * 2026-09-13 실사이트 확인: 종전 여백은 `패널 폭 + 48` 이라 레일 64px + 패널 좌측 여백 12px 가
- * 빠져 있었고, Posting 에서 가장 왼쪽 자리 칩(월 1,307만 · 월 562만)이 패널 가장자리에 잘렸다.
- * 상수를 더하지 않고 **그려진 패널을 잰다** — 접힌 패널(=레일만)·모바일 시트 높이·좁은 화면의
- * `min(560px, 100% − 24px)` 가 저절로 맞는다. DOM 이 없으면(단위 테스트) 레일·패널 0 으로 본다.
- *
- * 2026-11-08 칸 배치: 넓은 화면(≥1200px)에서는 지도가 가운데 칸이라 패널이 지도를 덮지 않는다 — 패널 묶음
- * (.mh-panel)은 그때 `display: contents` 라 상자가 없고(크기 0), 여백은 레일 0 + 칩 반폭만 남는다.
- * 좁은 화면에서는 예전처럼 지도가 뷰포트 전체이고 패널 묶음이 그 위를 덮는다. 좌표는 **지도 캔버스 기준**으로 잰다.
+ * 상수를 더하지 않고 **그려진 상자를 잰다**. 2026-12-24 부터 지도 캔버스는 왼쪽 패널 오른쪽 전부(무대)라 평소에는
+ * 덮는 것이 없고 칩 반폭만 남는다. 패널을 접으면 도크(로고 · 탭 카드)가 캔버스 왼쪽 위에 남고, 휴대폰에서는 시트가
+ * 캔버스 아래쪽을 조금 덮는다(MapHost.css) — 둘 다 겹친 만큼만 비킨다. 좌표는 **지도 캔버스 기준**이다.
+ * 지도 셸 밖에서 뜨는 패널(.trackmap-panel 단독 렌더)도 같은 식으로 잰다. DOM 이 없으면(단위 테스트) 0 으로 본다.
  */
 export function mapFitPadding(): FitPadding {
   const canvas = document.querySelector(".maphost .map-canvas")?.getBoundingClientRect();
-  const originX = canvas?.left ?? 0;
-  const bottomY = canvas && canvas.height > 0 ? canvas.bottom : window.innerHeight;
-  const overlays = document.querySelector(".maphost .map-overlays")?.getBoundingClientRect();
-  // 지도 위 UI 가 시작하는 곳 — 좁은 화면에서는 레일(과 패널)을 비킨 자리다
-  const rail = Math.max(0, (overlays?.left ?? 0) - originX);
-  const panel = document.querySelector(".maphost .mh-panel")?.getBoundingClientRect()
-    ?? document.querySelector(".trackmap-panel:not([hidden])")?.getBoundingClientRect();
-  const shown = !!panel && panel.width > 0 && panel.height > 0;
+  const view = canvas && canvas.width > 0 && canvas.height > 0 ? canvas
+    : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+  const box = (selector: string) => {
+    const r = document.querySelector(selector)?.getBoundingClientRect();
+    return r && r.width > 0 && r.height > 0 ? r : null;
+  };
+  const panel = box(".maphost .mh-panel") ?? box(".trackmap-panel:not([hidden])");
   if (window.innerWidth <= 768) {
-    // 모바일: 패널은 하단 시트다 — 시트 윗변부터 아래가 가려진다.
-    const covered = shown ? Math.max(0, bottomY - panel.top) : 0;
-    return { top: 72, right: 24, bottom: Math.round(covered) + 24, left: Math.round(Math.min(rail, 96)) + 24 };
+    // 모바일: 패널은 하단 시트다 — 시트 윗변부터 아래가 가려진다. 위에는 로고 · 레이어 단추가 한 줄 선다
+    const covered = panel ? Math.max(0, view.bottom - Math.max(view.top, panel.top)) : 0;
+    return { top: 72, right: 24, bottom: Math.round(covered) + 24, left: 24 };
   }
-  return { top: 72, right: CHIP_CLEARANCE, bottom: 48, left: Math.round(shown ? panel.right - originX : rail) + CHIP_CLEARANCE };
+  // 넓은 화면: 패널이 캔버스와 겹치면(단독 렌더) 그 오른쪽 끝까지, 접었으면 도크 카드 아래로 비킨다
+  const covered = panel && panel.right > view.left ? panel.right - view.left : 0;
+  const dock = document.querySelector(".appshell.is-folded") ? box(".dock") : null;
+  return { top: dock ? Math.max(72, Math.round(dock.bottom - view.top) + 24) : 72, right: CHIP_CLEARANCE, bottom: 48, left: Math.round(covered) + CHIP_CLEARANCE };
 }
 
 /**

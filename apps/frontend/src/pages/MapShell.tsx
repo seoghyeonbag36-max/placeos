@@ -224,9 +224,11 @@ interface MapShellProps {
   onReview?: (selection: BuildingSelection) => void;
   /** 「내 사업」 업종(화면설계서 3판 PG-10). 서빙 모델 어휘 안이면 건물 상세 업종 추천에서 표시한다. */
   myIndustry?: IndustryOption | null;
+  /** 지금 상권 · 고른 건물의 이름을 셸에 알린다 — 도크의 「Platform」 · 「Page」 탭 아래 작은 글(2026-12-24) */
+  onNamed?: (kind: "district" | "building", id: string, name: string) => void;
 }
 
-export default function MapShell({ workspace: externalWorkspace, onWorkspaceChange, onReview, myIndustry, stepHeader, onPreviousStep }: MapShellProps = {}) {
+export default function MapShell({ workspace: externalWorkspace, onWorkspaceChange, onReview, myIndustry, stepHeader, onPreviousStep, onNamed }: MapShellProps = {}) {
   const [localWorkspace, setLocalWorkspace] = useState(createPageWorkspace);
   const workspace = externalWorkspace ?? localWorkspace;
   const setWorkspace = onWorkspaceChange ?? setLocalWorkspace;
@@ -464,6 +466,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const clipped = listed.length !== filtered.length;
 
   const hub = useMemo(() => hubs.find((h) => h.id === districtId), [hubs, districtId]);
+  useEffect(() => { if (hub) onNamed?.("district", hub.id, hub.name); }, [hub, onNamed]);
+  useEffect(() => { if (selected) onNamed?.("building", selected.id, selected.name); }, [selected, onNamed]);
   const center = hub ? { lat: hub.center[0], lng: hub.center[1] } : GAROSU;
 
   // 실측 거점 목록
@@ -551,6 +555,9 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     if (!naver?.maps) return;
     const target = selectedRef.current?.center ?? { lat: centerLat, lng: centerLng };
     map.setCenter(new naver.maps.LatLng(target.lat, target.lng));
+    // 지도가 막 만들어졌을 때 옮기면 `idle` 이 오지 않을 때가 있다 — 그러면 목록이 옛 자리(강남) 범위로 걸러져
+    // 지도에는 점이 있는데 「0동 · 이 화면 범위에는 없습니다」로 남았다(2026-12-24 실사이트에서도 확인). 옮긴 자리에서 바로 받는다.
+    setBounds(map.getBounds?.() ?? null);
   }, [ready, map, hub, centerLat, centerLng]);
 
   // 고른 건물이 바뀌면 카메라를 그 건물로(화면설계서 2판 PG-07). 목록 클릭은 focus() 가 이미
@@ -1291,7 +1298,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const reviewReady = src === "api" && !!currentInventory && !!selected;
   const pageSteps: StepDef[] = [
     // 조건(상권 · 검색 · 공실 상태 · 층)과 목록은 **한 단계**다 — 조건을 바꾸면 목록 · 지도가 바로 따라가므로 갈라 두면 조건을 만질 때마다 돌아와야 한다(설계서 6판 G1 · G2 를 합침)
-    { id: "list", body: "list", title: "어느 건물을 볼까요?", hint: "상권 · 건물 이름 · 공실 상태 · 층으로 좁히고, 목록이나 지도의 점을 눌러 건물을 골라요. 마음에 들면 ♡ 로 후보에 저장해요. 지도의 레이어(공실 · 임대시세 · 유동인구 · 인구밀도)는 지도 위에서 바꿔요.",
+    { id: "list", body: "list", title: "어느 건물을 볼까요?", hint: "목록이나 지도의 점을 눌러 건물을 골라요.",
       ready: !!selected, reason: "건물을 골라 주세요", cta: "이 건물 보기",
       secondary: onPreviousStep ? { label: "← 상권(Platform)으로", onClick: onPreviousStep } : undefined },
     { id: "floors", body: "floors", title: "이 건물의 어느 층이 비었어요?", hint: "빈 층 임대료는 호가가 아닌 추정이에요. 층을 고르면 그 층으로 이어져요." },
@@ -1306,7 +1313,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const needBuilding = <p className="page-step-empty" role="note">먼저 건물을 골라 주세요. 목록이나 지도의 점을 누르면 이어서 볼 수 있어요.</p>;
   const asDetail = (node: ReactNode) => (selected ? <div className="b-detail">{node}</div> : needBuilding);
   const pageBodies = {
-    list: <>{districtTools}{buildingFilters}{buildingItems}{tray}{layerPanels}</>,
+    list: <>{districtTools}{buildingFilters}{buildingItems}{tray}{layerPanels}
+      <p className="page-step-tip">마음에 들면 ♡ 로 후보에 저장해요(상권마다 3곳까지). 공실 · 임대시세 · 유동인구 · 인구밀도는 지도 위에서 바꿔요.</p></>,
     floors: asDetail(<>{detailHead}{detailFloors}</>),
     fit: asDetail(detailFit),
     access: asDetail(detailAccess),
@@ -1339,16 +1347,13 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
       )}
 
       {inSlots ? <>
-        {/* 칸 배치(2026-11-08): 머리 칸 = 단계 · 질문 / 왼쪽 칸 = 상권 · 검색 · 건물 목록 / 오른쪽 칸 = 고른 건물 상세 + 레이어 요약.
-            참고 시안 Case 1 의 「목록 | 지도 | 상세」 배치다. 접기(‹)는 좌우 칸을 함께 걷는다(MapHost is-collapsed). */}
-        {stepHeader && <MapSlot name="head" className="page-head" track="page">{stepHeader}</MapSlot>}
-        {/* 오른쪽 칸 하나 = 단계 패널(왼쪽 칸은 비어 지도가 그 폭을 쓴다). 접기(‹ · Esc)는 그대로 칸을 걷고 지도를 넓힌다. */}
+        {/* 칸 배치(2026-11-08) — 2026-12-24 부터 칸은 왼쪽 패널 하나다: 질문 띠(상권 · 동 수 · 질문) / 본문 / 아래 단추.
+            세 단계 설명(stepHeader)은 본문 맨 끝이다. 접기(‹ · Esc)는 패널을 걷고 무대를 넓힌다(MapHost is-collapsed). */}
         <MapSlot name="right" className="mapshell mapshell-slot page-steps" track="page">
           <section id="page-side-panel" hidden={!panelOpen} className="side-panel page-detail-panel page-steps-panel" aria-label="건물 찾기">
             <div className="page-panel-scroll">
-              {spHead}
               <StepFlow track="page" label="빈 자리 찾기" variant="sheet" steps={pageSteps} bodies={pageBodies} activeId={step} onChange={setStep}
-                onDone={() => { if (selected) review(selected); }} />
+                onDone={() => { if (selected) review(selected); }} lead={spHead} after={stepHeader} />
             </div>
           </section>
         </MapSlot>

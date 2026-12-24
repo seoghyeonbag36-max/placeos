@@ -1,46 +1,27 @@
 /* 공유 지도 셸(2026-09-05 지도 셸 승격 — 설계서 §10-1).
 
-   2026-11-08 칸 배치 — 「지도를 가운데, 기능을 양옆에」(사용자 피드백: 지도가 크고 기능이 작아 쓰기 불편하다).
-   넓은 화면(≥1200px)은 그리드다:
-       머리(단계 · 질문)
-       왼쪽(고르기) | 지도 | 오른쪽(답)
-   참고 시안 Renewal/PlaceOS 참고.html Case 1 의 `270px | 지도 | 390px` 배치를 따른다.
-   좁은 화면은 예전처럼 지도가 화면 전체이고, 칸 셋이 지도 위 패널 하나(태블릿 좌측 · 휴대폰 하단 시트)에 차례로 쌓인다.
-   칸은 MapHost 가 세우고 트랙 화면이 MapSlot(portal)으로 채운다 → components/mapLayoutContext.ts.
-
-   칸 폭은 :root 에 둔다 — 지도 셸 밖의 떠 있는 버튼(「내 사업」 칩)도 칸을 피해야 해서다. */
-:root {
-  --mh-gap: 12px;
-  --mh-left-w: clamp(264px, 21vw, 340px);
-  --mh-right-w: clamp(380px, 33vw, 560px);
-  /* 좁은 화면의 패널 하나 — 예전 좌측 패널(최대 560px)보다 조금 좁다. 지도도 보여야 한다 */
-  --mh-panel-w: min(480px, calc(100vw - var(--rail-w, 0px) - 2 * var(--mh-gap)));
-  --mh-sheet-h: 72dvh;
-}
-
+   2026-12-24 사용자 승인 「예시 그대로」 — **왼쪽 패널 하나 + 오른쪽 전체가 무대**다(→ docs/decision-panel-tabs-stage-2026-12-24.md).
+       도크(로고 · 탭 — App.css) ┐
+       패널(질문 · 답 · 단추)     │ 무대(지도 · 3D) — 화면 높이 전체
+   그전(2026-11-08)의 「머리 / 왼쪽 · 지도 · 오른쪽」 세 칸을 걷었다. 칸 이름(head · left · right)과 꽂는 길(MapSlot)은 그대로이고,
+   어느 폭에서나 패널 하나에 차례로 쌓인다. 휴대폰(≤768px)은 무대가 위, 패널이 하단 시트다.
+   치수는 styles/tokens.css 의 --dock-* · App.css 의 --sheet-h 를 읽는다(여기서 숫자를 다시 적지 않는다). */
 .maphost {
   position: fixed;
-  /* 좁은 화면에서 지도 캔버스는 **뷰포트 전체**다(2026-09-12 「지도 전체화면」) — 레일 밑까지 지도가 깔린다.
-     UI 가 레일 밑으로 숨는 문제는 `.map-overlays` 와 `.mh-panel` 이 레일 폭만큼 비켜서 막는다. */
   inset: 0;
   overflow: hidden;
   font-family: var(--font-sans, system-ui, sans-serif);
   color: var(--ink);
 }
+/* 층별 창(.twin-modal)은 화면 전체를 덮는다 — 이 상자가 쌓임 맥락이라, 열려 있는 동안만 도크(1200) 위로 올린다 */
+.maphost:has(.twin-modal) { z-index: 1250; }
 
-/* 지도 칸 — 좁은 화면은 뷰포트 전체, 넓은 화면은 그리드 가운데 칸(아래 @media). */
-.maphost .map-frame { position: absolute; inset: 0; overflow: hidden; }
+/* ── 무대 ── 지도 캔버스와 그 위 UI. 패널 오른쪽 전부다 */
+.maphost .map-frame { position: absolute; left: var(--dock-w); top: 0; right: 0; bottom: 0; overflow: hidden; background: #ccd4c9; }
 
-/* ── 오버레이 층(지도 위 UI) ──
-   2026-11-08 부터 지도 칸 안에 있다. 넓은 화면에서는 지도 칸 = 보이는 지도라 inset 0 이고,
-   좁은 화면에서는 레일 · 패널을 비켜 **보이는 지도 영역**만 덮는다(아래 @media).
-   pointer-events:none 이라 빈 자리는 지도 드래그가 그대로 통과한다
+/* 지도 위 UI 층 — pointer-events:none 이라 빈 자리는 지도 드래그가 그대로 통과한다
    (자식이 각자 auto 로 되살린다 — .mapshell · .trackmap 의 버튼). */
-.maphost .map-overlays {
-  position: absolute;
-  inset: 0 0 0 var(--rail-w, 0px);
-  pointer-events: none;
-}
+.maphost .map-overlays { position: absolute; inset: 0; pointer-events: none; }
 
 /* 지도 뷰가 아닐 때 — 언마운트하지 않고 숨긴다.
    display:none 은 컨테이너를 0×0 으로 만들어 다시 보일 때 지도가 접힌 채로 남는다.
@@ -59,15 +40,14 @@
      width/height 100% 는 position 이 뭐가 되든 부모(.map-frame)를 채운다. */
   width: 100%;
   height: 100%;
-  background: #e9eef5; /* 지도 로드 전/실패 시 바탕 */
+  background: #cdd3db; /* 지도 로드 전/실패 시 바탕 — 상권 그림의 바깥 색과 같다 */
   outline: none;
 }
 
 /* 지도 키 미설정/도메인 미등록 시 안내 (레이아웃은 그대로 시연) */
 .maphost .map-note {
   position: absolute;
-  /* 안내도 레일을 피한다 — 레일 위로 글자가 겹치면 둘 다 안 읽힌다. */
-  inset: 0 0 0 var(--rail-w, 0px);
+  inset: 0;
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
@@ -88,96 +68,40 @@
   border-radius: 6px; padding: 2px 6px; font-size: 12px;
 }
 
-/* ── 칸 ── 빈 칸은 그리지 않는다(MapHost 가 mh-no-* 클래스로도 알려 그리드를 고친다). */
+/* ── 패널 ── 도크 바로 아래에서 화면 끝까지. 스크롤은 패널 안의 본문(StepFlow)이 갖고, 질문 띠와 아래 단추는 늘 보인다 */
+.maphost .mh-panel {
+  position: absolute; z-index: 6;   /* z 축: 지도 0 · 오버레이 5 · 패널 6 · 모달 20 */
+  left: 0; top: var(--dock-top); bottom: 0; width: var(--dock-w); box-sizing: border-box;
+  display: flex; flex-direction: column;
+  background: var(--dock-bg, var(--bg)); box-shadow: 1px 0 0 var(--line);
+}
+.maphost.is-collapsed .mh-panel { display: none; }
+.maphost.is-collapsed .map-frame { left: 0; }
 .maphost .mh-head:empty, .maphost .mh-left:empty, .maphost .mh-right:empty { display: none; }
+.maphost .mh-head, .maphost .mh-left { flex: none; min-width: 0; }
+.maphost .mh-right { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .maphost .mh-slot { min-width: 0; }
+.maphost .mh-right > .mh-slot { flex: none; }
+.maphost .mh-right > .mh-slot:last-child { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
-/* 좁은 화면(<1200px): 칸 셋을 지도 위 패널 하나에 차례로 쌓는다 — 예전 좌측 패널 자리. 패널이 통째로 스크롤한다. */
-@media (max-width: 1199px) {
-  .maphost .mh-panel {
-    position: absolute; z-index: 6;   /* z 축: 지도 0 · 오버레이 5 · 패널 6 · 모달 20 */
-    top: var(--mh-gap); bottom: var(--mh-gap); left: calc(var(--rail-w, 0px) + var(--mh-gap));
-    width: var(--mh-panel-w);
-    display: flex; flex-direction: column;
-    overflow-y: auto; overscroll-behavior: contain;
-    background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
-    box-shadow: var(--shadow-card, 0 1px 3px rgba(11,27,51,.08));
-  }
-  .maphost.mh-no-head.mh-no-left.mh-no-right .mh-panel,
-  .maphost.is-collapsed .mh-panel { display: none; }
-  /* 지도 위 UI 는 패널 오른쪽의 보이는 지도에 선다 — 패널 밑에 깔리면 눌리지 않는다 */
-  .maphost:not(.is-collapsed):not(.mh-no-head.mh-no-left.mh-no-right) .map-overlays {
-    left: calc(var(--rail-w, 0px) + var(--mh-panel-w) + 2 * var(--mh-gap));
-  }
-}
-/* 시트 손잡이 — 휴대폰 하단 시트에서만 보인다(아래 ≤768px) */
-.maphost .mh-grab { display: none; }
+/* 시트 손잡이 — 휴대폰 하단 시트에서만 보인다. 탭(도크)이 바로 아래에 겹쳐 서므로 그 자리를 비운다 */
+.mh-grab { display: none; }
 @media (max-width: 768px) {
-  /* 시트 높이 셋(2026-11-30): 접힘 = 손잡이 + 진행 줄 · 반(기본) · 전체. 지도 위 UI 의 아래 여백도 같은 변수를 따라 움직인다 */
-  .maphost { --mh-sheet-h: 46dvh; }
-  .maphost.is-sheet-peek { --mh-sheet-h: 148px; }
-  .maphost.is-sheet-full { --mh-sheet-h: 88dvh; }
-  .maphost .mh-panel { transition: height .2s ease; }
-  .maphost.is-sheet-peek .mh-panel { overflow: hidden; }
-  .maphost .mh-grab {
-    display: block; position: sticky; top: 0; z-index: 4; flex: none; width: 100%; height: 26px; padding: 0;
-    border: 0; background: var(--bg); cursor: grab; touch-action: none;
-    border-radius: var(--radius-lg, 16px) var(--radius-lg, 16px) 0 0;
+  .mh-grab {
+    display: block; flex: none; width: 100%; height: var(--dock-grab-h); padding: 0;
+    border: 0; background: none; cursor: grab; touch-action: none; border-radius: 16px 16px 0 0;
   }
-  .maphost .mh-grab i { display: block; width: 40px; height: 4px; margin: 0 auto; border-radius: 4px; background: var(--line-strong, #C8CED6); }
-  .maphost .mh-grab:focus-visible { outline: 2px solid var(--ui-blue, #3182F6); outline-offset: -2px; }
-  /* 단계 패널이 시트 맨 위에 서고, 단계 머리(Platform → Page → … 설명)는 그 아래로 — 접힌 시트에 진행 줄이 보인다 */
-  .maphost .mh-head { order: 10; }
-  .maphost.is-sheet-peek .mh-head { display: none; }
-}
-@media (max-width: 768px) {
-  /* 휴대폰: 하단 시트 — 지도는 시트 위에 보인다 */
+  .mh-grab i { display: block; width: 40px; height: 4px; margin: 0 auto; border-radius: 4px; background: var(--line-strong, #C8CED6); }
+  .mh-grab:focus-visible { outline: 2.5px solid var(--action); outline-offset: -3px; }
+  .maphost .mh-grab { margin-bottom: var(--dock-tabs-h); }
   .maphost .mh-panel {
-    top: auto; left: var(--rail-w, 0px); right: 0; bottom: 0; width: auto; height: var(--mh-sheet-h);
-    border: 0; border-radius: var(--radius-lg, 16px) var(--radius-lg, 16px) 0 0;
-    box-shadow: var(--shadow-sheet);
+    top: auto; right: 0; width: auto; height: var(--sheet-h, 56dvh);
+    border-radius: 16px 16px 0 0; box-shadow: var(--shadow-sheet); transition: height .2s ease;
   }
-  .maphost:not(.is-collapsed):not(.mh-no-head.mh-no-left.mh-no-right) .map-overlays {
-    left: var(--rail-w, 0px); bottom: var(--mh-sheet-h);
-  }
+  /* 무대는 시트 위에 보이는 만큼 — 시트의 둥근 모서리 뒤로 조금 겹친다 */
+  .maphost .map-frame { left: 0; bottom: calc(var(--sheet-h, 56dvh) - 16px); }
+  .maphost .map-overlays { bottom: 16px; }
+  .maphost.is-collapsed .map-frame { bottom: var(--dock-tabs-h); }
+  .maphost.is-collapsed .map-overlays { bottom: 0; }
 }
-
-/* 넓은 화면(≥1200px): 머리 / 왼쪽 · 지도 · 오른쪽. 칸이 각자 스크롤하고 지도는 가운데 카드다. */
-@media (min-width: 1200px) {
-  .maphost {
-    display: grid;
-    grid-template-columns: var(--mh-left-w) minmax(0, 1fr) var(--mh-right-w);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: "head head head" "left map right";
-    column-gap: var(--mh-gap);
-    padding: var(--mh-gap) var(--mh-gap) var(--mh-gap) calc(var(--rail-w, 0px) + var(--mh-gap));
-    background: var(--bg);
-  }
-  .maphost .mh-panel { display: contents; }
-  .maphost .mh-head { grid-area: head; min-width: 0; padding-bottom: var(--mh-gap); }
-  .maphost .mh-left { grid-area: left; }
-  .maphost .mh-right { grid-area: right; }
-  .maphost .mh-left, .maphost .mh-right { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--mh-gap); }
-  .maphost .mh-left > .mh-slot, .maphost .mh-right > .mh-slot { min-height: 0; }
-  .maphost .map-frame {
-    position: relative; inset: auto; grid-area: map; min-width: 0; min-height: 0;
-    border: 1px solid var(--line); border-radius: 14px;
-    box-shadow: var(--shadow-card, 0 1px 3px rgba(11,27,51,.08));
-    background: #e9eef5;
-  }
-  /* 지도 칸이 곧 보이는 지도다 — 레일은 그리드 여백이 이미 비켰다 */
-  .maphost .map-overlays, .maphost .map-note { inset: 0; }
-  .maphost.mh-no-left { grid-template-columns: minmax(0, 1fr) var(--mh-right-w); grid-template-areas: "head head" "map right"; }
-  .maphost.mh-no-right { grid-template-columns: var(--mh-left-w) minmax(0, 1fr); grid-template-areas: "head head" "left map"; }
-  .maphost.mh-no-left.mh-no-right,
-  .maphost.is-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "map"; }
-  .maphost.is-collapsed .mh-left, .maphost.is-collapsed .mh-right { display: none; }
-
-}
-/* 태블릿: 오버레이 층이 패널 오른쪽 지도로 줄어 첫 방문 「내 사업」 카드가 200px 대로 짓눌렸다 — 화면 기준으로 띄운다(2026-11-08 리뷰) */
-@media (min-width: 769px) and (max-width: 1199px) {
-  .maphost .biz-card {
-    position: fixed; left: calc(50% + var(--rail-w, 0px) / 2);
-    width: min(520px, calc(100vw - var(--rail-w, 0px) - 24px)); max-height: calc(100dvh - 96px);
-  }
-}
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) { .maphost .mh-panel { transition: none; } }

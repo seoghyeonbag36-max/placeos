@@ -58,22 +58,24 @@ const TAB_LOAD = { timeout: 20000 };
 // 20초인데 테스트 기본 한도가 5초라, 세 화면을 연달아 여는 테스트가 판정 전에 잘렸다(09-13).
 const MULTI_TAB = { timeout: 60000 };
 
-describe("App — 레일과 지도 셸 (2026-09-13)", MULTI_TAB, () => {
-  it("레일에는 PlaceOS 로고와 트랙 넷(2026-11-29), 맨 아래 「의견 보내기」·「계정」이 있다 — 서울·거점 탭도 보고서 단추도 없다", async () => {
+describe("App — 화면 탭과 지도 셸 (2026-09-13)", MULTI_TAB, () => {
+  it("패널 머리에는 PlaceOS 로고와 「의견 보내기」·「계정」, 그 아래 화면 탭 넷(2026-11-29)이 있다 — 서울·거점 탭도 보고서 단추도 없다", async () => {
     mount(true);
-    const rail = screen.getByRole("navigation", { name: "주요 화면" });
-    expect(rail.textContent).toContain("PlaceOS");
-    expect(rail.textContent).not.toMatch(/SpaceOS/);
-    const tracks = Array.from(rail.querySelectorAll("button[data-track]")).map((b) => b.textContent);
-    // 레일 순서(2026-09-26 · 2026-11-29 사용자 지시로 넷 — Proposal(입점 희망서) 새로 · 계산은 이름만 Plan)
+    // 메뉴 자리는 2026-12-24 에 왼쪽 세로 레일에서 패널 위쪽 탭으로 옮겼다(docs/decision-panel-tabs-stage-2026-12-24.md)
+    const dock = screen.getByRole("navigation", { name: "주요 화면" });
+    expect(dock.textContent).toContain("PlaceOS");
+    expect(dock.textContent).not.toMatch(/SpaceOS/);
+    // 버튼 글자는 트랙 이름뿐이다 — 이름 밑 작은 글(지금 고른 상권·건물·남은 칸)은 버튼 밖에 있고 설명(aria-describedby)으로 잇는다
+    const tracks = Array.from(dock.querySelectorAll("button[data-track]")).map((b) => b.textContent);
+    // 탭 순서(2026-09-26 · 2026-11-29 사용자 지시로 넷 — Proposal(입점 희망서) 새로 · 계산은 이름만 Plan)
     expect(tracks).toEqual(["Platform", "Page", "Proposal", "Plan"]);
-    // 의견 보내기·계정은 트랙 바로 아래(맨 아래)에 있다. 「상권 분석 보고서」 단추는 2026-11-22 에 지웠다(PPPP 보고서는 뺀다).
-    const labels = Array.from(rail.querySelectorAll("button")).map((b) => b.textContent);
-    expect(labels).toEqual([...tracks, "의견 보내기", "계정"]);
+    // 의견 보내기·계정은 로고 줄 오른쪽에 있다. 「상권 분석 보고서」 단추는 2026-11-22 에 지웠다(PPPP 보고서는 뺀다).
+    const labels = Array.from(dock.querySelectorAll("button")).map((b) => b.textContent);
+    expect(labels).toEqual(["의견 보내기", "계정", ...tracks]);
     expect(screen.queryByRole("button", { name: "상권 분석 보고서" })).toBeNull();
     expect(screen.queryByRole("button", { name: "서울" })).toBeNull();
     expect(screen.queryByRole("button", { name: "거점" })).toBeNull();
-    // 레일 맨 위와 첫 화면은 같은 트랙이다(2026-09-26) — 어긋나면 여기가 운다.
+    // 맨 앞 탭과 첫 화면은 같은 트랙이다(2026-09-26) — 어긋나면 여기가 운다.
     expect(screen.getByRole("button", { name: "Platform" }).getAttribute("aria-current")).toBe("page");
     await screen.findByRole("complementary", { name: "상권 정체성" }, TAB_LOAD);
   });
@@ -101,7 +103,7 @@ describe("App — 레일과 지도 셸 (2026-09-13)", MULTI_TAB, () => {
       expect(host().classList.contains("is-hidden")).toBe(true);
       expect(naver.map()).toBe(map);
     }
-    // 레일의 네 버튼은 그대로 — Page 로 돌아오면 같은 지도다
+    // 탭 넷은 그대로 — Page 로 돌아오면 같은 지도다
     fireEvent.click(screen.getByRole("button", { name: "Page" }));
     await screen.findByRole("button", { name: "검토 건물 후보 저장" }, TAB_LOAD);
     expect(host().classList.contains("is-hidden")).toBe(false);
@@ -148,7 +150,7 @@ describe("App — 레일과 지도 셸 (2026-09-13)", MULTI_TAB, () => {
     expect(screen.queryByRole("combobox", { name: "상권 선택" })).toBeNull();
   });
 
-  it("레일 「의견 보내기」가 「계정」 바로 위에서 의견창을 열고, 닫으면(× · Esc) 초점이 그 버튼으로 돌아온다 (2026-11-08)", async () => {
+  it("머리 줄 「의견 보내기」가 「계정」 바로 앞에서 의견창을 열고, 닫으면(× · Esc) 초점이 그 버튼으로 돌아온다 (2026-11-08)", async () => {
     mount(true);
     render(<VisitorFeedback />);
     await screen.findByRole("complementary", { name: "상권 정체성" }, TAB_LOAD);
@@ -187,7 +189,7 @@ describe("App — 트랙 간 인계 (화면설계서 2판)", MULTI_TAB, () => {
     await openPlan();
     await waitFor(() => expect(api.count(/simulate-revenue$/)).toBe(1));
     expect(api.matching(/simulate-revenue$/)[0].body).toMatchObject({ district_id: "garosugil", unit_id: "vu-g1" });
-    fireEvent.click(screen.getByRole("button", { name: "Page" }));   // 지도 없는 화면에는 단계 머리가 없다 — 레일로 돌아간다(2026-11-30)
+    fireEvent.click(screen.getByRole("button", { name: "Page" }));   // 지도 없는 화면에는 단계 머리가 없다 — 탭으로 돌아간다(2026-11-30)
     await waitFor(() => expect(document.querySelector(".b-detail .b-name")?.textContent).toBe("검토 건물"));
   });
 
