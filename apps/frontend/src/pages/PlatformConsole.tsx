@@ -23,7 +23,7 @@ import { findIndustry, workIndustryKey, type BusinessProfile } from "@/lib/busin
 import { lstmPromoted } from "@/lib/forecastSkill";
 import { colors } from "@/design/tokens/colors";
 import { useMapHost } from "@/components/mapHostContext";
-import { usePlanShown } from "@/components/plan/usePlanMap";
+import { usePlanShown, useVacantShown } from "@/components/plan/usePlanMap";
 import { PLAN_MIN_ZOOM } from "@/components/plan/planLayer";
 import type { NaverOverlay } from "@/lib/naverTypes";
 import { fitInView, useFitMap, useMapMarkers, type MapMarkerItem } from "@/components/useMapMarkers";
@@ -294,7 +294,8 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
     recommendationSource: rec?.district_id === districtId ? rec.model : null,
     candidates: selectedSiteIds.flatMap(id => { const site = sitesHere?.find(s => s.unit_id === id); return site ? [{ id, name: site.name }] : []; }),
   } : null);
-  const boundary = usePlatformMap({ districtId, sites: sitesHere, selectedIds: selectedSiteIds, onToggle: toggleSite, mySite, center: hub?.center });
+  const boundary = usePlatformMap({ districtId, sites: sitesHere, selectedIds: selectedSiteIds, onToggle: toggleSite, mySite, center: hub?.center,
+    comparing: !guided || sheetStep === "sites" });
   // 상권 비교의 업종 — 해 볼 업종(바꾸기면 바꿀 업종). 추천 모델 밖이면 입지 점수 줄을 빼고 그렇다고 적는다
   const workInd = findIndustry(industries, workIndustryKey(business));
   const compareIndustry = workInd?.model_label && !workInd.fit_unavailable_reason ? { key: workInd.key, label: workInd.label } : null;
@@ -505,7 +506,7 @@ export default function PlatformConsole({ districtId: sharedDistrict, onDistrict
 
 /* ───────────────── 지도 (2026-09-13) ───────────────── */
 
-const NO_POINTS: Array<{ lat: number; lng: number }> = [];
+const NO_POINTS: Array<{ lat: number; lng: number }> = [], NO_MARKERS: MapMarkerItem[] = [];
 
 /**
  * Platform 이 지도에 그리는 두 가지 — "이 상권은 어디까지인가" 와 "그 안 어느 자리에 무엇이".
@@ -517,15 +518,20 @@ const NO_POINTS: Array<{ lat: number; lng: number }> = [];
  *      없으면 GNN Top-1, 그것도 없으면 "추천 없음". 칩을 누르면 비교 후보에 넣고 뺀다 —
  *      목록 체크박스와 같은 상태다.
  *
+ * 무대(StageView)가 빈 층과 실측 범위를 그리는 동안(`useVacantShown` · 2026-12-24)에는 ①을 맡기고, ②는 업종을 견주는 단계에서만 세운다 —
+ * 칩 수십 개가 덮으면 정작 어느 건물이 비었는지 보이지 않는다. 무대가 못 그리면(그림 자료 없는 상권 등) 둘 다 종전대로 선다.
+ *
  * 지도가 없으면(단독 렌더·테스트) 경계 요청도 보내지 않는다 — 그릴 곳이 없는 값을 받지 않는다.
  * 경계를 돌려준다(패널 칩이 배지를 쓴다). 지도가 없으면 null.
  */
-function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite, center }: {
+function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite, center, comparing }: {
   districtId: string; sites: OpeningSite[] | null;
   selectedIds: string[]; onToggle: (id: string) => void;
   mySite: { label: string; input: string } | null;
   /** 상권 중심 — 실측 범위를 받기 전과 못 받았을 때의 카메라 */
   center?: [number, number];
+  /** 자리마다의 업종을 견주는 단계인가 */
+  comparing: boolean;
 }): HubBoundary | null {
   const { map, ready } = useMapHost();
   const [boundary, setBoundary] = useState<{ id: string; b: HubBoundary } | null>(null);
@@ -544,13 +550,20 @@ function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite, cent
   // 실측 범위가 늦거나 오지 않아도 고른 상권을 보인다 — 종전에는 지도가 처음 자리(가로수길)에 남았다(2026-12-24)
   useFitMap(current?.bbox ? null : districtId, NO_POINTS, center ? { lat: center[0], lng: center[1] } : null);
 
-  const planShown = usePlanShown();
-  const lines = useRef<NaverOverlay[]>([]);
-  // 선 그리기 + 카메라. 카메라는 거점 center 가 아니라 경계 bbox 에 맞춘다 — center 는
+  const planShown = usePlanShown(), vacantShown = useVacantShown();
+  // 카메라는 거점 center 가 아니라 경계 bbox 에 맞춘다 — center 는
   // 수집 원점이라 실측 범위와 어긋날 수 있다(HubExplorer 에서 옮겨 온 규칙).
   useEffect(() => {
     const naver = window.naver;
-    if (!ready || !map || !naver?.maps || !current) return;
+    if (!ready || !map || !naver?.maps || !current?.bbox) return;
+    const { south, west, north, east } = current.bbox;
+    fitInView(map, naver,
+      new naver.maps.LatLngBounds(new naver.maps.LatLng(south, west), new naver.maps.LatLng(north, east)), undefined, PLAN_MIN_ZOOM);
+  }, [ready, map, current]);
+  const lines = useRef<NaverOverlay[]>([]);
+  useEffect(() => {
+    const naver = window.naver;
+    if (!ready || !map || !naver?.maps || !current || vacantShown) return;
     const polys = current.pieces.map((piece) => {
       const toPath = (ring: Array<[number, number]>) => ring.map(([lat, lng]) => new naver.maps.LatLng(lat, lng));
       const solo = piece.cells <= 1;
@@ -563,20 +576,15 @@ function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite, cent
       });
     });
     lines.current = polys;
-    if (current.bbox) {
-      const { south, west, north, east } = current.bbox;
-      fitInView(map, naver,
-        new naver.maps.LatLngBounds(new naver.maps.LatLng(south, west), new naver.maps.LatLng(north, east)), undefined, PLAN_MIN_ZOOM);
-    }
     return () => { lines.current = []; polys.forEach((p) => p.setMap?.(null)); };
-  }, [ready, map, current]);
+  }, [ready, map, current, vacantShown]);
   // 그림 지도 위에서는 선만 남긴다 — 옅은 파란 면이 덮이면 길 쪽 파란 변과 섞인다. 카메라는 건드리지 않는다
   useEffect(() => {
     if (!planShown) return;
     const drawn = lines.current;
     drawn.forEach((p) => p.setOptions?.({ fillOpacity: 0 }));
     return () => { if (lines.current === drawn) drawn.forEach((p, i) => p.setOptions?.({ fillOpacity: (current?.pieces[i]?.cells ?? 0) <= 1 ? 0 : 0.07 })); };
-  }, [planShown, current, ready, map]);
+  }, [planShown, vacantShown, current, ready, map]);
 
   const siteLabel = mySite?.label;
   const siteInput = mySite?.input;
@@ -602,7 +610,7 @@ function usePlatformMap({ districtId, sites, selectedIds, onToggle, mySite, cent
         dot: mapDotHTML({ text, sub, color: colors.track.platform.base }), size: mapLabelSize(text, sub),
       };
     }), [sites, selectedIds, siteLabel, siteInput]);
-  useMapMarkers(markers, onToggle);
+  useMapMarkers(vacantShown && !comparing ? NO_MARKERS : markers, onToggle);
 
   return ready && map ? current : null;
 }

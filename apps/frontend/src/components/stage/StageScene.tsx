@@ -13,8 +13,8 @@ import { borrowScene, type Engine } from "@/components/scene/session";
 import type { Mode } from "@/components/scene/engine";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
 import { isEditableTarget } from "@/lib/keyboard";
-import { firstFloor, sceneBuilding, sceneDistrict, sceneIndex, type SceneFile } from "@/lib/sceneGeo";
-import { clockText, CREDIT, floorText, SEASONS, vacantText } from "./stageText";
+import { firstFloor, sceneBuilding, sceneDistrict, unitsByBuilding, type SceneFile } from "@/lib/sceneGeo";
+import { clockText, CREDIT, floorText, placeTip, SEASONS, vacantText } from "./stageText";
 
 const MODES: { mode: Mode; label: string }[] = [
   { mode: "out", label: "겉모습" }, { mode: "apart", label: "층별" }, { mode: "in", label: "실내" }, { mode: "eye", label: "눈높이" },
@@ -131,14 +131,7 @@ export default function StageScene({ track, file, units, districtName, twin, nam
     if (box) placeLabels(engine, box, labels.current, (phone() ? COVER.top : 66) + 68, box.clientHeight - COVER.bottom);
     if (needleRef.current) needleRef.current.style.transform = `rotate(${engine.north()}deg)`;
   };
-  const vacantNames = useMemo(() => {
-    const by = new Map<number, FloorVacancyUnit[]>();
-    for (const u of units) {
-      const k = sceneIndex(file, u.building_id);
-      if (k >= 0) by.set(k, [...(by.get(k) ?? []), u]);
-    }
-    return by;
-  }, [file, units]);
+  const vacantNames = useMemo(() => unitsByBuilding(file, units), [file, units]);
   const tip = (k: number, x: number, y: number) => {
     const box = tipRef.current, host = hostRef.current;
     if (!box || !host) return;
@@ -148,7 +141,7 @@ export default function StageScene({ track, file, units, districtName, twin, nam
     title.textContent = list ? list[0].n : "조사한 상가";
     text.textContent = list ? vacantText(list) : "누르면 이 건물을 볼 수 있어요";
     box.replaceChildren(title, text);
-    box.style.transform = `translate(${Math.max(8, Math.min(x + 14, host.clientWidth - box.offsetWidth - 8))}px,${Math.max(8, Math.min(y + 16, host.clientHeight - box.offsetHeight - 8))}px)`;
+    placeTip(box, host, x, y);
   };
 
   // 엔진은 처음 한 번만 빌리고, 부를 때마다 지금 화면의 함수를 부른다

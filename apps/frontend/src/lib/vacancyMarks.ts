@@ -1,0 +1,97 @@
+/**
+ * 빈 층이 **어디에 · 어디까지** 있는가 — Platform 의 지도와 3D 가 같은 값으로 표시한다(2026-12-24 사용자 요청).
+ *
+ *   자리   빈 층이 있는 건물의 외곽선. 지도는 면을, 3D 는 벽 띠와 지붕을 칠한다.
+ *   숫자   그 둘레의 빈 층 수. 멀리서는 가까운 건물끼리 묶고, 다가가면 건물마다 층을 적는다.
+ *
+ * 화면을 모르는 순수 함수만 둔다. 출처는 층 공실 목록(`loadVacant`) 하나다 — 층을 모르는 「공실 의심」 건물은 여기 없다(Page 지도에만 있다).
+ * 좌표는 3D 와 같은 미터(동 · 북)다. 지도는 북을 뒤집어 쓴다(components/plan).
+ */
+import { dec, type SceneDistrict } from "@/lib/sceneGeo";
+
+type XY = [number, number];
+export interface VacancyMark {
+  /** 그림 자료에서의 자리 */
+  k: number;
+  /** 건물 한가운데(m) */
+  x: number; y: number;
+  ring: XY[];
+  /** 빈 층 — 아래에서 위로 */
+  levels: number[];
+  /** 한 층이라도 확정인가. 아니면 모두 추정이다 */
+  sure: boolean;
+}
+export interface VacancyGroup { x: number; y: number; marks: VacancyMark[]; floors: number; sure: boolean }
+
+const marksOf = new WeakMap<SceneDistrict, VacancyMark[]>();
+export function vacancyMarks(scene: SceneDistrict): VacancyMark[] {
+  let out = marksOf.get(scene);
+  if (!out) {
+    out = scene.vac.map(({ k, floors }) => {
+      const ring = dec(scene.file.B[k][0]), [x, y] = middle(ring);
+      return { k, x, y, ring, levels: floors.map((f) => f.lv).sort((a, b) => a - b), sure: floors.some((f) => f.st === 0) };
+    });
+    marksOf.set(scene, out);
+  }
+  return out;
+}
+
+/** 넓이로 잰 한가운데 — 점이 몰린 모서리로 쏠리지 않는다 */
+function middle(ring: readonly XY[]): XY {
+  let a = 0, x = 0, y = 0;
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length], c = p[0] * q[1] - q[0] * p[1];
+    a += c; x += (p[0] + q[0]) * c; y += (p[1] + q[1]) * c;
+  });
+  if (Math.abs(a) > 1e-6) return [x / (3 * a), y / (3 * a)];
+  return [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
+}
+
+/**
+ * 가까운 건물끼리 묶는다 — 묶음의 한가운데끼리 `reach`(m) 이상 떨어진다. 빈 층이 몰린 곳부터 자리를 잡고,
+ * 나머지는 가장 가까운 묶음에 든다. 같은 자료 · 같은 `reach` 면 늘 같은 묶음이다(돌리거나 끌어도 숫자가 바뀌지 않게).
+ */
+export function groupMarks(marks: readonly VacancyMark[], reach: number): VacancyGroup[] {
+  const near = (m: VacancyMark) => marks.reduce((s, q) => s + (Math.hypot(q.x - m.x, q.y - m.y) < reach / 2 ? q.levels.length : 0), 0);
+  const order = marks.map((m) => ({ m, w: near(m) })).sort((a, b) => b.w - a.w || a.m.k - b.m.k);
+  let seeds: { x: number; y: number }[] = [];
+  for (const { m } of order) if (seeds.every((s) => Math.hypot(s.x - m.x, s.y - m.y) >= reach)) seeds.push(m);
+  let groups: VacancyGroup[] = [];
+  for (let turn = 0; turn < 3; turn++) {
+    const held = seeds.map(() => [] as VacancyMark[]);
+    for (const m of marks) {
+      let best = 0, d = Infinity;
+      seeds.forEach((s, i) => { const e = Math.hypot(s.x - m.x, s.y - m.y); if (e < d) { d = e; best = i; } });
+      held[best].push(m);
+    }
+    groups = join(held.filter((h) => h.length).map(gather), reach);
+    seeds = groups;
+  }
+  return groups;
+}
+function gather(marks: VacancyMark[]): VacancyGroup {
+  const floors = marks.reduce((s, m) => s + m.levels.length, 0), at = (of: (m: VacancyMark) => number) => marks.reduce((s, m) => s + of(m) * m.levels.length, 0) / floors;
+  return { x: at((m) => m.x), y: at((m) => m.y), marks, floors, sure: marks.some((m) => m.sure) };
+}
+/** 옮겨 앉다가 너무 붙은 묶음은 합친다 */
+function join(groups: VacancyGroup[], reach: number): VacancyGroup[] {
+  const out: VacancyGroup[] = [];
+  for (const g of [...groups].sort((a, b) => b.floors - a.floors)) {
+    const i = out.findIndex((o) => Math.hypot(o.x - g.x, o.y - g.y) < reach * 0.8);
+    if (i < 0) out.push(g); else out[i] = gather([...out[i].marks, ...g.marks]);
+  }
+  return out;
+}
+
+/** 빈 층을 짧게 — 「1·2층」, 셋부터 이어지면 「1~4층」, 띄엄띄엄 넷이 넘으면 「5개 층」. 지하가 섞이면 「B1·1층」, 지하뿐이면 「지하 1층」 */
+export function levelsText(levels: readonly number[]): string {
+  const sorted = [...new Set(levels)].sort((a, b) => a - b), name = (lv: number) => (lv < 0 ? `B${-lv}` : `${lv}`);
+  if (sorted.length === 1 && sorted[0] < 0) return `지하 ${-sorted[0]}층`;
+  const runs: number[][] = [];
+  for (const lv of sorted) {
+    const last = runs[runs.length - 1];
+    if (last && lv - last[last.length - 1] === 1) last.push(lv); else runs.push([lv]);
+  }
+  if (runs.length > 3) return `${sorted.length}개 층`;
+  return `${runs.map((r) => (r.length > 2 ? `${name(r[0])}~${name(r[r.length - 1])}` : r.map(name).join("·"))).join("·")}층`;
+}

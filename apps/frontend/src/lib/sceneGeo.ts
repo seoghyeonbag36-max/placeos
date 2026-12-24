@@ -149,6 +149,16 @@ export function vacantBuildings(file: SceneFile, units: readonly FloorVacancyUni
   return [...by.values()].sort((a, b) => a.k - b.k);
 }
 
+/** 빈 층 매물을 건물 자리마다 모은다 — 말풍선이 이름과 층을 적는다 */
+export function unitsByBuilding(file: SceneFile, units: readonly FloorVacancyUnit[]): Map<number, FloorVacancyUnit[]> {
+  const by = new Map<number, FloorVacancyUnit[]>();
+  for (const u of units) {
+    const k = sceneIndex(file, u.building_id);
+    if (k >= 0) by.set(k, [...(by.get(k) ?? []), u]);
+  }
+  return by;
+}
+
 /** 넓이의 두 배(부호 있음 · 시계 반대면 +) */
 const area2 = (r: readonly (readonly [number, number])[]) =>
   r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);

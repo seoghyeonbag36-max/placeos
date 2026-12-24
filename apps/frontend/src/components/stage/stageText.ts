@@ -1,4 +1,4 @@
-/** 무대에 적는 짧은 글 — 층 이름 · 시각 · 빈 층 요약(2026-12-24) */
+/** 무대에 적는 짧은 글 — 층 이름 · 시각 · 빈 층 요약 · 말풍선 자리(2026-12-24) */
 import type { FloorVacancyUnit, TwinFloorStatus } from "@/lib/api";
 
 export const SEASONS = [{ label: "봄가을", day: 80 }, { label: "여름", day: 172 }, { label: "겨울", day: 355 }] as const;
@@ -24,4 +24,10 @@ export function vacantText(units: readonly Pick<FloorVacancyUnit, "floor" | "cer
   const levels = [...new Set(units.map((u) => u.floor))].sort((a, b) => a - b);
   const guess = units.every((u) => u.certainty !== "confirmed") ? "(추정)" : "";
   return `${levels.length > 4 ? `${levels.length}개 층` : levels.map(floorName).join(", ")} 비어 있음${guess}`;
+}
+
+/** 말풍선을 가리킨 자리 오른쪽 아래에 — 무대 밖으로 나가지 않게 */
+export function placeTip(tip: HTMLElement, host: HTMLElement, x: number, y: number): void {
+  const inside = (v: number, size: number, room: number) => Math.max(8, Math.min(v, room - size - 8));
+  tip.style.transform = `translate(${inside(x + 14, tip.offsetWidth, host.clientWidth)}px,${inside(y + 16, tip.offsetHeight, host.clientHeight)}px)`;
 }

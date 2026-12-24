@@ -515,7 +515,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
         <Suspense fallback={null}>
           <StageView track={view === "map" ? "page" : "platform"} districtId={districtId} districtName={stageName}
             buildingId={view === "map" ? pageWorkspace.selectedId : null} buildingName={buildingNameOf(pageWorkspace.selectedId)} floor={floorOf(pageWorkspace.selectedId)}
-            prefer={view === "map" ? (pageWorkspace.selectedId ? "3d" : "map") : platformStep === "sites" ? "map" : "3d"}
+            prefer={view === "map" ? (pageWorkspace.selectedId ? "3d" : "map") : platformStep === "sites" ? "map" : "3d"} chips={platformStep === "sites"}
             onPick={pickOnStage} onFloor={(lv) => { if (pageWorkspace.selectedId) setFloorPick({ buildingId: pageWorkspace.selectedId, lv }); }} onView={setStageShows} />
         </Suspense>
         {/* 후보 줄은 질문 띠 바로 위다 — 단계 설명(패널 맨 아래)에 넣으면 스크롤해야 보인다 */}
