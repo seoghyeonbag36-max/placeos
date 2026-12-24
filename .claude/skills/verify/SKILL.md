@@ -107,14 +107,14 @@ with sync_playwright() as p:
 
 ## PPPP 화면 보존 — 실화면 검사 (2026-10-21)
 
-흐름(`apps/frontend/src/flow/`) · `App.tsx` · 랜딩 · 레일을 건드렸으면 띄운 채로 돌린다. 규칙은 루트 CLAUDE.md
+흐름(`apps/frontend/src/flow/`) · `App.tsx` · 랜딩 · 메뉴를 건드렸으면 띄운 채로 돌린다. 규칙은 루트 CLAUDE.md
 「PPPP 화면 보존 규칙」(Platform/Page/Posting 구현 화면은 절대 화면에서 제외하지 않는다).
 
 ```powershell
 $env:PYTHONIOENCODING="utf-8"; py -3.11 scripts/pppp_screens_check.py --district bulgwang --screens
 ```
 
-종료코드 0 = 통과. 레일 네 트랙이 **보이는지**(CSS 숨김), 흐름의 「지도」 진입로 넷을 **새 페이지로 주소를 바로 연 뒤** 눌러
+종료코드 0 = 통과. 메뉴(왼쪽 패널 위쪽 탭)의 트랙이 **보이는지**(CSS 숨김 · 접은 패널 P9 · 내린 휴대폰 시트 P10), 흐름의 「지도」 진입로 넷을 **새 페이지로 주소를 바로 연 뒤** 눌러
 2.5초 뒤에도 `#/explore` 인지(브라우저 이벤트 순서), C2 상권 이어받기, 랜딩 네 질문을 잰다 — jsdom 가드
 (`src/ppppScreens.test.tsx`)가 원리상 못 보는 자리다. ⚠ 같은 페이지에서 해시만 바꿔 옮겨 다니며 손으로 확인하면 10-21 의
 「탭 「지도」가 홈으로 튕김」이 가려진다(그날 그렇게 한 번 놓쳤다).
@@ -211,15 +211,17 @@ python -u scripts/screen_loop.py --hubs yeonnam --canary    # 없는 셀렉터�
 **`"거점"`**(HubExplorer) 이 새로 생겼다. 낡은 이름으로 `get_by_role` 을 부르면 30초 타임아웃만
 난다. ⚠ **2026-09-13 네비가 또 바뀌었다: `Platform · Page · Posting` 셋뿐이다**(Program 은 2026-11-25 에 빠졌고 Posting 의 화면 이름은 `Proposal` 이다)
 (`서울`·`거점` 삭제). ⚠ **2026-11-29 부터 다시 넷: `Platform · Page · Proposal · Plan`** — `Proposal` 은 새 입점 희망서 화면(aside 「입점 희망서」),
-계산 화면은 레일 이름이 `Plan`(aside 「입점 계산」 · 트랙 키 `posting`)이다. 모든 탭이 지도(MapHost) 위에 뜨므로 **어느 탭이든 `.map-canvas` 가 보여야 한다.**
+계산 화면은 메뉴 이름이 `Plan`(aside 「입점 계산」 · 트랙 키 `posting` · 2026-12-01 부터 화면에서 숨김)이다. ⚠ **2026-11-30 부터 `.map-canvas` 는 Platform · Page 에서만 보인다** —
+Proposal 은 왼쪽 양식 + 오른쪽 무대(3D 또는 그림 지도)이고 네이버 지도는 숨겨 둔다. **2026-12-24 부터** 메뉴는 왼쪽 패널 위쪽 탭이고, Platform 과 건물을 고른 Page 는 3D 로 열릴 수 있다
+(그래픽 장치가 있는 기기) — 지도를 재려면 무대 왼쪽 위 「지도」를 먼저 누른다.
 명세: `docs/screen-spec-pppp-2026-09-13.html`.
 
 | 탭 | 컴포넌트 | 무엇 |
 |---|---|---|
 | `Platform` | TrackMapFrame > PlatformConsole | 좌측 패널(aside "상권 정체성") + 지도에 실측 범위 점선·자리별 업종 칩 |
 | `Page` | MapShell | 공실·유동·**임대시세(금액 칩·층별 평당 표)**·밀도 + 건물 패널 + 층 스택·거리뷰 |
-| `Proposal` | TrackMapFrame > ProposalConsole | 패널(aside "입점 희망서") — 입점 희망서 작성(빈칸 채우기 · PDF 미리보기 · 저장) · 매칭 · 계약 현황(2026-11-29) |
-| `Plan` | TrackMapFrame > PostingConsole | 패널(aside "입점 계산") + 지도에 자리별 "월 ○○만" 칩 (그전 레일 이름 Posting → Proposal) |
+| `Proposal` | ProposalConsole + StageView | 왼쪽 양식(입점 희망서) + 오른쪽 무대 — 입점 희망서 작성(빈칸 채우기 · PDF 미리보기 · 저장) · 매칭 · 계약 현황(2026-11-29) |
+| `Plan` | TrackMapFrame > PostingConsole | 패널(aside "입점 계산") + 지도에 자리별 "월 ○○만" 칩 (그전 메뉴 이름 Posting → Proposal) |
 
 지도는 더 이상 MapShell 이 만들지 않는다 — `MapHost` 가 앱 전체에서 하나만 만들어 들고,
 탭 전환 때 `visibility` 로 숨긴다. 그래서 **탭을 옮겨도 언마운트되지 않는다**(카메라 유지).

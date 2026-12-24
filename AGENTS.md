@@ -13,6 +13,8 @@
 > → docs/decision-plan-hidden-2026-12-01.md.
 > **2026-12-22 사용자 지시** — 창업자 흐름은 **분야부터** 묻는다: `#/start` → `#/customer` → `#/hours` → `#/product` → `#/price`(가격대 · 12-23 · 자료가 있는 품목만) → `#/district-types`(T1~T10) → `#/matched`(3곳까지)
 > → 지도 탐색. 건물주 경로 · 네 트랙 · 진입로는 그대로다. 순서는 「고른 조건과 닮은 정도」라 합친 점수 · 「추천」 문구를 만들지 않는다 → docs/decision-founder-path-2026-12-22.md.
+> **2026-12-24 사용자 승인(「예시 그대로」)** — 좌측 레일을 없애고 Platform · Page · Proposal 을 **왼쪽 패널 위쪽 탭**(`App.tsx` `nav.dock`)으로 옮겼다. 오른쪽은 화면 높이 전체가 무대(그림 지도 · 3D · `components/stage` · `components/scene` · `components/plan`)다.
+> 패널을 접어도 · 휴대폰 시트를 내려도 탭은 남는다. 이 문서의 「레일」은 이 탭을 말한다. 트랙 · 순서 · 진입로 · 랜딩 질문은 그대로 → docs/decision-panel-tabs-stage-2026-12-24.md.
 > (이력: 2026-11-25 사용자 결정으로 Program 을 제품 화면에서 제거 · 11-29 Program 코드 삭제 — CampaignStudio · components/program · 서버 /program·/marketing.)
 
 **여기가 작업 루트다.** `.git` 이 이 디렉터리에 있다. 상위 폴더에서는 아무것도 만들지 않는다.
@@ -27,12 +29,12 @@ Promotion 을 나눠 가졌다):
 - **Promotion ▶ Program** — 어떤 홍보 program 을 돌릴까 (마케팅 자동화)
 
 > ⛔ **PPPP 화면 보존 규칙 (2026-10-21 사용자 확정 — 절대 규칙)** — Platform · Page · Proposal · Plan(Posting) 의 구현 화면은
-> 절대 화면에서 제외하지 않는다. 구현 화면 = `#/explore` 레일의 네 트랙(PlatformConsole · MapShell · ProposalConsole ·
-> PostingConsole — 2026-11-29). 화면·레일 버튼·진입로(흐름의 허브 탭 「지도」 · 상권 소개 「지도에서 자세히」 · 빈 자리 목록 「지도」 →
+> 절대 화면에서 제외하지 않는다. 구현 화면 = `#/explore` 메뉴(왼쪽 패널 위쪽 탭)의 네 트랙(PlatformConsole · MapShell · ProposalConsole ·
+> PostingConsole — 2026-11-29). 화면·메뉴 탭·진입로(흐름의 허브 탭 「지도」 · 상권 소개 「지도에서 자세히」 · 빈 자리 목록 「지도」 →
 > 늘 `#/explore` · 상권 소개 하단 주 버튼 「이 상권 네 단계로 따져 보기」(버튼 위 「Platform → Page → Proposal → Plan」) → 늘 `#/explore?track=platform&district={상권}`
 > (2026-11-01))·랜딩의 네 질문(`#how`)을 지우거나 · 숨기거나(접힌 `<details>` 포함) · 다른 화면으로 돌리거나 갈아끼우지 않는다.
 > (예외는 하나 — 2026-12-01 사용자 지시로 Plan 만 `lib/screenFlags.PLAN_ON_SCREEN` 설정으로 화면에서 숨긴다(건물주 Plan 탭 포함). 숨긴 동안 위의 「네」는 셋 · 「네 단계」는 「세 단계」다.)
-> 가드 `apps/frontend/src/ppppScreens.test.tsx` · 짝 가드 `ppppScreens.planOn.test.tsx` 를 지우거나 고쳐서 통과시키지 않는다. 흐름·App·랜딩·레일을 건드렸으면
+> 가드 `apps/frontend/src/ppppScreens.test.tsx` · 짝 가드 `ppppScreens.planOn.test.tsx` 를 지우거나 고쳐서 통과시키지 않는다. 흐름·App·랜딩·메뉴를 건드렸으면
 > 실화면 검사 `scripts/pppp_screens_check.py` 결과(종료코드 0)도 함께 낸다. 상세는 [CLAUDE.md](CLAUDE.md) 같은 이름의 절.
 
 > 이 문서는 Codex 등 외부 에이전트용 요약이다. 설계 배경·판단 이력은
@@ -175,7 +177,7 @@ Claude Code와 병행 작업 중이다. 아래는 **설계·판단 영역이라 
   (`floor_approx` · `expos_units`(집합건물) · `polygon_only`)
 - 브랜치 머지 판단
 - 상위 디렉터리(`../`)의 무엇이든 — 특히 `../archive/`
-- **PPPP 네 구현 화면과 그 진입로**(`App.tsx` 레일 · 흐름의 「지도」 진입로 셋 · 랜딩 `#how`)를 빼거나 · 숨기거나 ·
+- **PPPP 네 구현 화면과 그 진입로**(`App.tsx` 메뉴 탭 · 흐름의 「지도」 진입로 셋 · 랜딩 `#how`)를 빼거나 · 숨기거나 ·
   다른 화면으로 돌리는 변경, 그리고 `apps/frontend/src/ppppScreens.test.tsx` · `ppppScreens.planOn.test.tsx` 의 수정·삭제,
   `lib/screenFlags.PLAN_ON_SCREEN` 값 바꾸기(2026-12-01 사용자 지시로 Plan 화면 숨김 — 켜고 끄는 것도 사용자 결정) — 2026-10-21 사용자 확정
   규칙이다. 「지도를 누르면 보던 것이 이어지지 않는다」 같은 작업을 받아도 **진입로를 돌리지 말고 보고한다** —
