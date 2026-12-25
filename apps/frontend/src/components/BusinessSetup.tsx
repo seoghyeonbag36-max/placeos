@@ -26,7 +26,7 @@ export interface BusinessSetupProps {
   onStart: (profile: BusinessProfile) => void;
   onBrowse: () => void;
   saving?: boolean;
-  /** 「내 사업」 칩을 그리는가 — 지도가 있는 화면(Platform · Page)에서만. 지도 없는 단계 화면(Proposal · Plan)은 업종을 단계 안에서 묻는다(2026-11-30) */
+  /** 「내 사업」 칩을 그리는가 — 자리를 고르는 화면(Platform · Page)에서만. 적는 화면(Proposal · Plan)은 업종을 단계 안에서 묻는다(2026-11-30) */
   showChip?: boolean;
 }
 

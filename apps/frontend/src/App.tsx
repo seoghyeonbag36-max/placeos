@@ -214,8 +214,8 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   // 무대(2026-12-24) — 고른 층은 Page 의 「빈 층 임대료」 표와 오른쪽 3D 가 같이 쓰고, 자리 비교 단계는 지도 위 칩으로 골라 지도로 연다
   const [floorPick, setFloorPick] = useState<FloorPick | null>(null);
   const [platformStep, setPlatformStep] = useState("pick");
-  // 무대가 지금 보이는 것 — Page 의 레이어 단추를 3D 에서 누르면 지도로 돌아가 그 자료를 보인다
-  const [stageShows, setStageShows] = useState<StageShows>("map");
+  // 무대가 지금 보이는 것(아직 모르면 null) — Page 의 레이어 단추를 3D 에서 누르면 지도로 돌아가 그 자료를 보인다. Proposal 은 지도를 볼 때만 네이버 지도를 켠다
+  const [stageShows, setStageShows] = useState<StageShows | null>(null);
   const pageWorkspaceRef = useRef(pageWorkspace);
   useLayoutEffect(() => { pageWorkspaceRef.current = pageWorkspace; }, [pageWorkspace]);
   const setView = useCallback((asked: View, selection?: Partial<BuildingSelection>) => {
@@ -506,20 +506,26 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
       {/* 지도는 앱 수명 동안 **하나**다. 탭이 바뀌어도 언마운트하지 않고 오버레이만
           갈아끼운다 — 그래야 사용자가 맞춰 둔 중심·줌이 탭 왕복에도 남는다. */}
       {/* 2026-11-30 사용자 승인(화면설계서 6판 6-1): Proposal · Plan 은 **한 페이지에 한 질문씩** 넘어가는 화면이다.
-          2026-12-24 사용자 승인 「예시 그대로」: Proposal 도 왼쪽 패널 + 오른쪽 무대다 — 무대에는 고른 자리의 3D 가 선다(StepStage). Plan 은 무대가 없다.
+          2026-12-24 사용자 승인 「예시 그대로」: Proposal 도 왼쪽 패널 + 오른쪽 무대다 — 무대에는 고른 자리의 3D 가 선다. Plan 은 무대가 없다.
+          2026-12-25 사용자 요청 「Proposal에도 Platform, Page와 같은 지도 형식」: 무대(지도 · 3D)는 세 화면이 하나를 같이 쓴다. Proposal 의 왼쪽만 제 패널(.steppage)이다.
           지도 인스턴스는 MapHost 가 그대로 쥐고(숨길 뿐 지우지 않는다) Page 로 돌아오면 카메라 · 후보 · 레이어가 그대로다.
           기록(WorkspaceRecordsProvider)과 「내 사업」 창은 두 모드가 같이 쓰므로 지도 밖에 둔다. */}
       <WorkspaceRecordsProvider key={`${districtId}:${token ?? "anonymous"}`} districtId={districtId}>
-      <MapHost active={view === "platform" || view === "map"} onShape={setMapShape}>
+      <MapHost active={view !== "posting"} bare={view === "proposal"} idle={view === "proposal" && stageShows !== "map"} onShape={setMapShape}>
         {/* 무대 — 지도 위에 3D 를 얹는다. 패널 · 레이어 단추보다 먼저 그려 그 아래에 깔린다 */}
         <Suspense fallback={null}>
-          <StageView track={view === "map" ? "page" : "platform"} districtId={districtId} districtName={stageName}
-            buildingId={view === "map" ? pageWorkspace.selectedId : null} buildingName={buildingNameOf(pageWorkspace.selectedId)} floor={floorOf(pageWorkspace.selectedId)}
-            prefer={view === "map" ? (pageWorkspace.selectedId ? "3d" : "map") : platformStep === "sites" ? "map" : "3d"} chips={platformStep === "sites"}
-            onPick={pickOnStage} onFloor={(lv) => { if (pageWorkspace.selectedId) setFloorPick({ buildingId: pageWorkspace.selectedId, lv }); }} onView={setStageShows} />
+          <StageView districtId={districtId} districtName={stageName} onNamed={onNamed} onView={setStageShows} {...(view === "proposal" ? {
+            // Proposal 은 자리를 보여 주기만 한다 — 무대를 눌러 바꾸면 적던 희망서가 다른 건물 것이 된다
+            track: "proposal", buildingId: proposalPlace?.buildingId ?? null, buildingName: buildingNameOf(proposalPlace?.buildingId), prefer: "3d",
+            floor: floorNumberOf(floorFromUnitId(proposalPlace?.unitId)) ?? floorOf(proposalPlace?.buildingId),
+          } : {
+            track: view === "map" ? "page" : "platform", buildingId: view === "map" ? pageWorkspace.selectedId : null, buildingName: buildingNameOf(pageWorkspace.selectedId),
+            prefer: view === "map" ? (pageWorkspace.selectedId ? "3d" : "map") : platformStep === "sites" ? "map" : "3d", floor: floorOf(pageWorkspace.selectedId),
+            chips: platformStep === "sites", onPick: pickOnStage, onFloor: (lv) => { if (pageWorkspace.selectedId) setFloorPick({ buildingId: pageWorkspace.selectedId, lv }); },
+          })} />
         </Suspense>
         {/* 후보 줄은 질문 띠 바로 위다 — 단계 설명(패널 맨 아래)에 넣으면 스크롤해야 보인다 */}
-        {picks && <MapSlot name="right" className="candidate-slot" track={view === "map" ? "page" : "platform"}>
+        {picks && view !== "proposal" && <MapSlot name="right" className="candidate-slot" track={view === "map" ? "page" : "platform"}>
           <CandidateBar picks={picks} current={districtId} onPick={switchCandidate} focusCurrent={pressedCandidate === districtId} />
         </MapSlot>}
         <Suspense fallback={<div className="map-loading">화면 불러오는 중…</div>}>
@@ -534,14 +540,6 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
             floorPick={floorPick} onFloorPick={setFloorPick} onShowMap={stageShows === "3d" ? showMap : undefined} myIndustry={myIndustry} onNamed={onNamed} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
         </Suspense>
       </MapHost>
-      {view === "proposal" && (
-        <div className="formstage">
-          <Suspense fallback={null}>
-            <StageView track="proposal" districtId={districtId} districtName={stageName} buildingId={proposalPlace?.buildingId ?? null} buildingName={buildingNameOf(proposalPlace?.buildingId)}
-              floor={floorNumberOf(floorFromUnitId(proposalPlace?.unitId)) ?? floorOf(proposalPlace?.buildingId)} prefer="3d" onNamed={onNamed} />
-          </Suspense>
-        </div>
-      )}
       {(view === "proposal" || view === "posting") && (
         <div className="steppage" onFocusCapture={(e) => { if (typesText(e.target)) setFormSheet("full"); }}>
           {view === "proposal" && <SheetGrab sheet={formSheet} onChange={setFormSheet} />}

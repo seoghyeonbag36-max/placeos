@@ -80,9 +80,9 @@ describe("App — 화면 탭과 지도 셸 (2026-09-13)", MULTI_TAB, () => {
     await screen.findByRole("complementary", { name: "상권 정체성" }, TAB_LOAD);
   });
 
-  it("Platform 은 지도 위 패널로, Proposal · Plan 은 지도 없는 한 페이지씩 화면으로 뜬다 — 탭을 옮겨도 지도는 하나이고 Page 로 돌아오면 그대로다(2026-11-30)", async () => {
+  it("Platform 은 지도 위 패널로, Proposal · Plan 은 한 페이지씩 화면으로 뜬다 — 지도 하나를 Platform · Page · Proposal 이 같이 쓰고(2026-12-25), Plan 에서만 숨는다", async () => {
     mount(true);
-    // 첫 화면이 Platform 이라(2026-09-26) Page 는 눌러서 연다 — 지도 한 개를 쓰는 곳은 Platform · Page 뿐이다.
+    // 첫 화면이 Platform 이라(2026-09-26) Page 는 눌러서 연다
     fireEvent.click(screen.getByRole("button", { name: "Page" }));
     await screen.findByRole("button", { name: "검토 건물 후보 저장" }, TAB_LOAD);
     const map = naver.map();
@@ -93,24 +93,26 @@ describe("App — 화면 탭과 지도 셸 (2026-09-13)", MULTI_TAB, () => {
     const aside = await screen.findByRole("complementary", { name: "상권 정체성" }, TAB_LOAD);
     expect(aside.closest(".maphost")).not.toBeNull();
     expect(host().classList.contains("is-hidden")).toBe(false);
-    // Proposal · Plan — 지도 밖(.steppage) 전체 화면. 지도는 숨는다(지우지 않는다)
-    for (const [tab, label] of [["Proposal", "입점 희망서"], ["Plan", "입점 계산"]] as const) {
+    // Proposal · Plan — 제 패널(.steppage)은 지도 밖에 선다. Proposal 은 그 옆에 같은 지도를 보이고(지도 셸의 패널은 걷는다), Plan 은 숨긴다(지우지 않는다)
+    for (const [tab, label, hidden] of [["Proposal", "입점 희망서", false], ["Plan", "입점 계산", true]] as const) {
       fireEvent.click(screen.getByRole("button", { name: tab }));
       const page = await screen.findByRole("region", { name: label }, TAB_LOAD);
       expect(page.closest(".steppage")).not.toBeNull();
       expect(page.closest(".maphost")).toBeNull();
       expect(screen.queryByRole("complementary", { name: label })).toBeNull();
-      expect(host().classList.contains("is-hidden")).toBe(true);
+      expect(host().classList.contains("is-hidden"), tab).toBe(hidden);
+      expect(document.querySelector<HTMLElement>(".mh-panel")!.hidden, tab).toBe(!hidden);
       expect(naver.map()).toBe(map);
     }
     // 탭 넷은 그대로 — Page 로 돌아오면 같은 지도다
     fireEvent.click(screen.getByRole("button", { name: "Page" }));
     await screen.findByRole("button", { name: "검토 건물 후보 저장" }, TAB_LOAD);
     expect(host().classList.contains("is-hidden")).toBe(false);
+    expect(document.querySelector<HTMLElement>(".mh-panel")!.hidden).toBe(false);
     expect(naver.map()).toBe(map);
   });
 
-  it("「내 사업」 칩은 지도가 있는 화면(Platform · Page)에만 뜨고, 지도 없는 Proposal · Plan 에는 없다(2026-11-30)", async () => {
+  it("「내 사업」 칩은 고르는 화면(Platform · Page)에만 뜨고, 적는 화면(Proposal · Plan)에는 없다(2026-11-30)", async () => {
     mount(true);
     const chip = () => document.querySelector(".biz-chip");
     await screen.findByRole("complementary", { name: "상권 정체성" }, TAB_LOAD);

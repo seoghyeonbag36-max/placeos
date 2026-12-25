@@ -5,7 +5,7 @@
 > `PostingConsole` · 트랙 키 `posting` 그대로). 화면 보존 규칙과 검증은 이 네 트랙, 기존 지도 진입로, 랜딩의 네 질문에 적용한다.
 > 상권 소개 주 버튼은 「이 상권 네 단계로 따져 보기」이며, 위 안내는 「Platform → Page → Proposal → Plan」이다
 > → docs/decision-proposal-plan-split-2026-11-29.md.
-> **2026-11-30 사용자 승인(6-1)** — Proposal · Plan 은 지도 위 패널이 아니라 **지도 없는 한 페이지씩 화면**(`components/step/StepFlow` · 주소 `&step=N`)이다. 지도(MapHost)는 Platform · Page 에서만 켠다. 같은 날 6-2(Platform · Page 도 지도 무대 + 오른쪽 패널 한 칸의 한 페이지씩)와 D2(Page 주 버튼 → Proposal)도 승인됐다 → docs/decision-step-pages-proposal-plan-2026-11-30.md.
+> **2026-11-30 사용자 승인(6-1)** — Proposal · Plan 은 지도 위 패널이 아니라 **지도 없는 한 페이지씩 화면**(`components/step/StepFlow` · 주소 `&step=N`)이다. 지도(MapHost)는 Platform · Page 에서만 켠다(⚠ 2026-12-25 부터 Proposal 무대에서도 같은 지도를 켠다 · Plan 만 숨긴다 → docs/decision-proposal-map-2026-12-25.md). 같은 날 6-2(Platform · Page 도 지도 무대 + 오른쪽 패널 한 칸의 한 페이지씩)와 D2(Page 주 버튼 → Proposal)도 승인됐다 → docs/decision-step-pages-proposal-plan-2026-11-30.md.
 > **2026-12-01 사용자 지시** — Plan 은 **화면에서만 숨긴다**(「plan 파트 데이터는 없애지말고 화면에만 안보이게」 → 「배포해줘」): 설정 한 값
 > `apps/frontend/src/lib/screenFlags.ts` 의 `PLAN_ON_SCREEN = false`. 숨긴 동안 레일 · 랜딩 질문은 셋(Platform · Page · Proposal),
 > 상권 소개 주 버튼은 「이 상권 세 단계로 따져 보기」(위 「Platform → Page → Proposal」), 건물주 탭은 Page · Proposal 둘이다.

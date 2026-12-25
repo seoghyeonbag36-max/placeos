@@ -211,8 +211,8 @@ python -u scripts/screen_loop.py --hubs yeonnam --canary    # 없는 셀렉터�
 **`"거점"`**(HubExplorer) 이 새로 생겼다. 낡은 이름으로 `get_by_role` 을 부르면 30초 타임아웃만
 난다. ⚠ **2026-09-13 네비가 또 바뀌었다: `Platform · Page · Posting` 셋뿐이다**(Program 은 2026-11-25 에 빠졌고 Posting 의 화면 이름은 `Proposal` 이다)
 (`서울`·`거점` 삭제). ⚠ **2026-11-29 부터 다시 넷: `Platform · Page · Proposal · Plan`** — `Proposal` 은 새 입점 희망서 화면(aside 「입점 희망서」),
-계산 화면은 메뉴 이름이 `Plan`(aside 「입점 계산」 · 트랙 키 `posting` · 2026-12-01 부터 화면에서 숨김)이다. ⚠ **2026-11-30 부터 `.map-canvas` 는 Platform · Page 에서만 보인다** —
-Proposal 은 왼쪽 양식 + 오른쪽 무대(3D 또는 그림 지도)이고 네이버 지도는 숨겨 둔다. **2026-12-24 부터** 메뉴는 왼쪽 패널 위쪽 탭이고, Platform 과 건물을 고른 Page 는 3D 로 열릴 수 있다
+계산 화면은 메뉴 이름이 `Plan`(aside 「입점 계산」 · 트랙 키 `posting` · 2026-12-01 부터 화면에서 숨김)이다. ⚠ **2026-12-25 부터 `.map-canvas` 는 Platform · Page · Proposal 에서 보이고 Plan 에서만 숨는다**(2026-11-30 ~ 12-24 에는 Platform · Page 뿐이었다) —
+Proposal 은 왼쪽 양식 + 오른쪽 무대(같은 네이버 지도 또는 3D)이고, 3D 로만 보면 지도 SDK 를 받지 않는다. **2026-12-24 부터** 메뉴는 왼쪽 패널 위쪽 탭이고, Platform 과 건물을 고른 Page 는 3D 로 열릴 수 있다
 (그래픽 장치가 있는 기기) — 지도를 재려면 무대 왼쪽 위 「지도」를 먼저 누른다.
 명세: `docs/screen-spec-pppp-2026-09-13.html`.
 

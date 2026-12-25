@@ -42,6 +42,22 @@ describe("PlanTools", () => {
     for (const gone of ["흰 건물", "조사한 상가", "길 쪽 벽"]) expect(help.textContent, gone).not.toContain(gone);
   });
 
+  it("Proposal 은 희망서를 쓰는 자리를 맨 앞에 풀이하고, 자리를 바꾸는 곳은 Page 라고 적는다", () => {
+    open({ vacant: true, soft: true, form: true, picked: true });
+    expect(key()).toBe("희망서를 쓰는 자리빈 층이 있는 건물빈 층이 추정뿐인 건물12그 둘레의 빈 층 수실측 범위");
+    const help = read();
+    expect(help.textContent).toContain("자리를 바꾸려면 Page에서 다른 건물을 고르세요");
+    expect(help.textContent).toContain("건물을 누르면 몇 층이 비었는지 나와요");
+    // 눌러도 Page 로 가지 않고, 이 화면에는 목록이 없다
+    for (const gone of ["누르면 Page에서 그 건물이 열려요", "목록의 「빈 호실」"]) expect(help.textContent, gone).not.toContain(gone);
+  });
+
+  it("Proposal 에서 아직 건물을 고르지 않았으면 지도에 없는 자리를 풀이하지 않는다", () => {
+    open({ vacant: true, soft: true, form: true });
+    expect(key()).not.toContain("희망서를 쓰는 자리");
+    expect(read().textContent).toContain("Page에서 건물을 고르면 희망서를 쓰는 자리를 여기에 짚어 드려요");
+  });
+
   it("빈 층 자료를 못 받았으면 연두를 말하지 않는다 — 빈 건물도 옅게 보인다", () => {
     open({ soft: true });
     expect(screen.queryByRole("list", { name: "지도 색" })).toBeNull();

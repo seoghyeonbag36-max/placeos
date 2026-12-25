@@ -19,7 +19,7 @@ src/flow/        질문 흐름(화면설계서 5판 · `#/…`) — 「지도」
 src/components/  공용 컴포넌트 (MapHost · TrackMapFrame · useMapMarkers · BuildingViewer · DistrictPicker)
   stage/         오른쪽 무대 — 「지도 | 3D」를 고르고, 못 그리면 지도로 물러난다
   scene/         3D 엔진(three · 지연 로드) — 무대와 「3D 트윈으로 보기」 창이 그림판 하나를 돌려 쓴다(session.ts)
-  plan/          네이버 지도에 끼우는 우리 그림(planLayer — 조사한 상가 · 빈 층 · 실측 범위)과 상권 그림 지도(planPaint · Proposal 무대 PlanStill). scene/ 과 같은 자료(lib/sceneGeo.ts)를 읽는다
+  plan/          네이버 지도에 끼우는 우리 그림(planLayer — 조사한 상가 · 빈 층 · 실측 범위)과 상권 그림 지도(planPaint). Proposal 이 짚는 자리(PickedPlace)와 네이버 지도를 못 띄웠을 때의 그림(PlanStill)도 여기다. scene/ 과 같은 자료(lib/sceneGeo.ts)를 읽는다
 src/lib/         api.ts(백엔드 호출) · naverMap.ts(지도·거리뷰) · hubBoundary.ts
 src/design/      디자인 토큰 + 토큰 기반 컴포넌트
 ```
@@ -34,8 +34,8 @@ src/design/      디자인 토큰 + 토큰 기반 컴포넌트
   흐름 안에 지도를 따로 두어 그 자리를 대신하지 않고, 랜딩의 네 질문(`#how`)을 접지 않는다. 가드 `src/ppppScreens.test.tsx` 를
   지우거나 · `skip` 하거나 · `{ hidden: true }`·기대값 수정으로 통과시키지 않는다 → 루트 CLAUDE.md 같은 이름의 절
 
-- **Platform · Page 는 지도(MapHost) 옆 왼쪽 패널에 선다**(Platform 은 `TrackMapFrame` · Page 는 `MapShell`). 지도(MapHost)는 이 둘에서만 켜고, Proposal 은 왼쪽 양식 +
-  지도 없는 무대(`StageView` · 3D 또는 그림 지도)다(2026-11-30 · 12-24). 지도 표식은 `useMapMarkers`/`useFitMap` 으로만 그린다 — 리스너·오버레이를 같은 수명으로 걷는 규칙이 거기 있다
+- **Platform · Page 는 지도(MapHost) 옆 왼쪽 패널에 선다**(Platform 은 `TrackMapFrame` · Page 는 `MapShell`). Proposal 은 왼쪽 양식(`.steppage`) + 오른쪽 무대(`StageView`)이고,
+  무대의 지도는 같은 지도(MapHost)를 패널 없이(`bare`) 쓴다 — 3D 로만 보는 동안에는 SDK 를 받지 않는다(`idle` · 2026-12-25). Plan 에서만 숨긴다. 지도 표식은 `useMapMarkers`/`useFitMap` 으로만 그린다 — 리스너·오버레이를 같은 수명으로 걷는 규칙이 거기 있다
 
 - 함수형 컴포넌트 + 훅. `@/` 경로 별칭을 쓴다
 - **API 호출은 `src/lib/api.ts` 로 일원화한다.** 컴포넌트에서 `fetch` 를 직접 부르지 않는다

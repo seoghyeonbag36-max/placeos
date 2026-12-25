@@ -17,7 +17,9 @@ vi.mock("./StageScene", () => ({ default: ({ twin, name, floor, onFail }: { twin
   m.fail = onFail;
   return <p>3D 장면 {name ?? twin?.name ?? "상권"} {floor ?? "-"}</p>;
 } }));
-vi.mock("@/components/plan/PlanStill", () => ({ PlanStill: ({ twin, name }: { twin: BuildingTwin | null; name?: string }) => <p>희망서 지도 {name ?? twin?.name ?? "상권"}</p> }));
+vi.mock("@/components/plan/PlanStill", () => ({ PlanStill: ({ twin, name }: { twin: BuildingTwin | null; name?: string }) => <p>물러난 그림 지도 {name ?? twin?.name ?? "상권"}</p> }));
+vi.mock("@/components/plan/PickedPlace", () => ({ PickedPlace: ({ twin, name, shown, waiting }: { twin: BuildingTwin | null; name?: string; shown: boolean; waiting: boolean }) =>
+  <p>짚은 자리 {name ?? twin?.name ?? "상권"} {shown ? "보임" : "가림"}{waiting && " 받는 중"}</p> }));
 
 const twin = (id: string, name: string) => ({ id, name, floors: [], floors_above: 3, floors_below: 0, ring: [], lat: 37.52, lng: 127.02 }) as unknown as BuildingTwin;
 function open(props: Partial<StageViewProps> = {}, host: MapHostValue = { map: null, ready: true, error: null }) {
@@ -185,7 +187,7 @@ describe("그림 지도와 네이버 지도", () => {
     expect(screen.getByRole("region", { name: "지도 읽는 법" }).textContent).not.toContain("흰 건물");
   });
 
-  it("지도를 처음 볼 때 이름을 띄우고, 3D 를 오가는 동안에는 그대로 둔다 — 타일을 다시 받지 않는다. 희망서와 자료 없는 상권에서는 하지 않는다", async () => {
+  it("지도를 처음 볼 때 이름을 띄우고, 3D 를 오가거나 희망서로 넘어가도 그대로 둔다 — 타일을 다시 받지 않는다. 자료 없는 상권에서는 하지 않는다", async () => {
     const r = open();
     await screen.findByText("3D 장면 상권 -");
     expect(splits()).toBe(false);
@@ -194,7 +196,7 @@ describe("그림 지도와 네이버 지도", () => {
     fireEvent.click(screen.getByRole("button", { name: "3D" }));
     expect(splits()).toBe(true);
     r.again({ track: "proposal" });
-    expect(splits()).toBe(false);
+    expect(splits()).toBe(true);
     r.unmount();
     m.scene.mockResolvedValue(null);
     open({ prefer: "map" });
@@ -210,7 +212,7 @@ describe("그림 지도와 네이버 지도", () => {
     expect(mark.ring).toHaveLength(3);
     // [경도, 위도] 를 상권 원점에서 잰 미터로 옮긴다 — 동쪽으로 약 9m, 북쪽으로 약 11m
     expect(mark.ring[1][0] - mark.ring[0][0]).toBeCloseTo(8.8, 0); expect(mark.ring[2][1] - mark.ring[1][1]).toBeCloseTo(11.1, 0);
-    expect(over()).toMatchObject({ base: "mixed", range: false, pins: false, soft: false });      // 옅게 물리는 것은 Platform 뿐이다
+    expect(over()).toMatchObject({ base: "mixed", range: false, pins: false, soft: false });      // 옅게 물리는 것은 Platform · Proposal 이다
     expect(m.plan.mock.calls[m.plan.mock.calls.length - 1][1]).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "그림 지도" }));
     expect(over()!.marks).toBeNull();
@@ -221,23 +223,68 @@ describe("그림 지도와 네이버 지도", () => {
     await screen.findByText("3D 장면 신사동 1-1 -");
     expect(onNamed).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "지도" }));
-    expect(screen.getByText("희망서 지도 신사동 1-1")).toBeTruthy();
+    expect(screen.getByText("짚은 자리 신사동 1-1 보임")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "3D" }));
     // 다음 건물을 받는 동안에는 앞 건물이 서 있다 — 새 이름을 앞 건물에 붙이지 않는다
     m.twin.mockReturnValue(new Promise(() => {}));
     r.again({ track: "proposal", buildingId: "b2", buildingName: "신사동 2-2", onNamed });
     expect(screen.getByText("3D 장면 신사동 1-1 -")).toBeTruthy();
+    expect(screen.getByText("짚은 자리 신사동 1-1 가림 받는 중")).toBeTruthy();
   });
+});
 
-  it("희망서에서는 네이버 지도를 켜지 않고 그림 지도에 고른 건물을 짚는다. 이름을 알면 탭에 알린다", async () => {
+describe("Proposal 지도 — Platform · Page 와 같은 지도에 희망서를 쓰는 자리를 짚는다(2026-12-25 사용자 요청)", () => {
+  beforeEach(() => { m.vacant.mockResolvedValue([unit("b1", 1, "보배빌딩"), unit("b1", 2, "보배빌딩"), unit("b2", 3, "나빌딩")]); });
+
+  it("Platform 과 같은 빈 층 · 숫자 · 실측 범위를 옅은 건물 위에 얹고, 바탕도 셋 가운데 고른다. 3D 는 지도를 기다리지 않는다", async () => {
     const onNamed = vi.fn();
     open({ track: "proposal", buildingId: "b1", onNamed }, { map: null, ready: false, error: null });
     await screen.findByText("3D 장면 보배빌딩 -");
     expect(onNamed).toHaveBeenCalledWith("building", "b1", "보배빌딩");
+    expect(over()).toBeNull(); expect(splits()).toBe(false);
+    expect(screen.getByText("짚은 자리 보배빌딩 가림")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "지도" }));
-    expect(screen.getByText("희망서 지도 보배빌딩")).toBeTruthy();
-    expect(laid()).toBeNull();
-    expect(screen.queryByRole("button", { name: "네이버 지도" })).toBeNull();
+    expect(screen.getByText("짚은 자리 보배빌딩 보임")).toBeTruthy();
+    expect(over()).toMatchObject({ base: "mixed", range: true, pins: true, soft: true });
+    expect(over()!.marks).toHaveLength(2);
+    expect(splits()).toBe(true);
+    expect(screen.getByRole("list", { name: "지도 색" }).textContent).toBe("희망서를 쓰는 자리빈 층이 있는 건물빈 층이 추정뿐인 건물12그 둘레의 빈 층 수실측 범위");
+    fireEvent.click(screen.getByRole("button", { name: "그림 지도" }));
+    expect(over()).toMatchObject({ base: "plan", soft: true });
+    expect(screen.getByText(CREDIT)).toBeTruthy();
+  });
+
+  it("고른 건물이 없으면 상권 전체를 보이고, 없는 자리를 풀이하지 않는다", async () => {
+    open({ track: "proposal", prefer: "map" });
+    await waitFor(() => expect(over()?.marks).toHaveLength(2));
+    expect(screen.getByText("짚은 자리 상권 보임")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "지도 색" }).textContent).not.toContain("희망서를 쓰는 자리");
+  });
+
+  it("건물을 눌러도 자리를 바꾸지 않는다 — 몇 층이 비었는지 띄우고, 지도를 다시 만지면 걷는다. 숫자를 누르면 다가간다", async () => {
+    const el = document.createElement("div"), map = { getElement: () => el, getZoom: () => 16, setZoom: vi.fn(), setCenter: vi.fn() };
+    vi.stubGlobal("naver", { maps: { LatLng: class { constructor(public a: number, public b: number) {} } } });
+    const onPick = vi.fn(), { container } = open({ track: "proposal", buildingId: "b1", prefer: "map", onPick }, { map, ready: true, error: null } as never);
+    await waitFor(() => expect(over()?.marks).toHaveLength(2));
+    const marks = over()!.marks!, tip = container.querySelector<HTMLElement>(".stage-tip")!;
+    point([marks[1]], 100, 100, true);
+    expect(tip.hidden).toBe(false);
+    expect(tip.textContent).toBe("나빌딩3층 비어 있음");
+    fireEvent(el, new Event("pointerdown"));
+    expect(tip.hidden).toBe(true);
+    point(marks, 100, 100, true);
+    expect(tip.hidden).toBe(true);
+    expect(map.setZoom).toHaveBeenCalledExactlyOnceWith(17);
+    expect(onPick).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("네이버 지도를 못 띄우면 상권 그림 지도로 물러나고, 고를 수 없는 바탕은 걷는다", async () => {
+    saveStageView("map");
+    open({ track: "proposal", buildingId: "b1" }, { map: null, ready: false, error: "지도 SDK 를 받지 못했습니다" });
+    expect(await screen.findByText("물러난 그림 지도 보배빌딩")).toBeTruthy();
+    expect(screen.queryByText(/짚은 자리/)).toBeNull();
+    expect(screen.queryByRole("group", { name: "지도 바탕" })).toBeNull();
   });
 });
 

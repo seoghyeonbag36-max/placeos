@@ -90,7 +90,8 @@ PLAN_ON = plan_on_screen()
 ALL_TRACKS = ["Platform", "Page", "Proposal", "Plan"]
 TRACKS = [t for t in ALL_TRACKS if PLAN_ON or t != "Plan"]
 # 메뉴 탭 → 그 화면이 섰다는 표지(역할 · 접근성 이름). Page(MapShell)만 TrackMapFrame 패널이 아니라 레이어 묶음이다.
-# 2026-11-30 사용자 승인(화면설계서 6판 6-1): Proposal · Plan 은 지도 위 패널(complementary)이 아니라 **지도 없는 한 페이지씩 화면**(region · components/step/StepFlow)이다
+# 2026-11-30 사용자 승인(화면설계서 6판 6-1): Proposal · Plan 은 지도 위 패널(complementary)이 아니라 **한 페이지씩 화면**(region · components/step/StepFlow)이다.
+# 2026-12-25 부터 Proposal 은 그 옆 무대에 Platform · Page 와 같은 지도를 켠다 — 표지는 그대로다
 ALL_PANELS = [("Platform", "complementary", "상권 정체성"), ("Page", "group", "지도 데이터 레이어"),
               ("Proposal", "region", "입점 희망서"), ("Plan", "region", "입점 계산")]
 PANELS = [p for p in ALL_PANELS if p[0] in TRACKS]
