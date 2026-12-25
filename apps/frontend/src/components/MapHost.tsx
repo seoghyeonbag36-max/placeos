@@ -28,6 +28,7 @@ import type { NaverMap } from "@/lib/naverTypes";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { endTiming, startTiming } from "@/lib/clientTiming";
+import { watchInit } from "@/lib/mapInit";
 import { loadNaverMaps, describeNaverMapError } from "@/lib/naverMap";
 import { MapLayoutCtx, type MapLayout, type MapSlotName } from "./mapLayoutContext";
 import "./MapHost.css";
@@ -156,7 +157,7 @@ export default function MapHost({ active, children, onShape }: { active: boolean
   // 대신 한 번 만들면 앱이 닫힐 때까지 그대로 둔다 — 그게 이 컴포넌트의 존재 이유다.
   useEffect(() => {
     if (!everActive || mapRef.current) return;
-    let alive = true;
+    let alive = true, unwatch = () => {};
     // KPI② 계측 — "지도 탭을 연 시점"부터 잰다. 여기가 사용자가 기다리기 시작하는
     // 지점이고, SDK 내려받기까지 포함해야 체감 시간이 된다(→ lib/clientTiming.ts).
     startTiming("map_ready");
@@ -169,13 +170,14 @@ export default function MapHost({ active, children, onShape }: { active: boolean
           center: new naver.maps.LatLng(GAROSU.lat, GAROSU.lng),
           zoom: DEFAULT_ZOOM, scaleControl: false, mapDataControl: false,
         });
+        unwatch = watchInit(mapRef.current, naver.maps);
         elRef.current.tabIndex = -1;   // SDK 가 만들면서 0 으로 되돌린다 — 탭 순서에서 빼는 뜻(아래 캔버스)을 지킨다
         setMap(mapRef.current);
         setReady(true);
         endTiming("map_ready");
       })
       .catch((e) => alive && setError(describeNaverMapError(e)));
-    return () => { alive = false; };
+    return () => { alive = false; unwatch(); };
   }, [everActive]);
 
   // 글자를 치는 칸에 들어가면 시트를 다 올린다. 칸의 내용은 portal 이라 React 이벤트로는 여기까지 오지 않아 DOM 이벤트를 듣는다

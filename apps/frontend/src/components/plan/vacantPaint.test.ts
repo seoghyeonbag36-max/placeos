@@ -1,22 +1,23 @@
-/** 지도 위의 빈 층 — 건물 면과, 건물 모양 자료가 없는 점을 무슨 색으로 어떤 차례로 그리는가 */
+/** 지도 위의 빈 층 — 건물 면과 점, 숫자를 무슨 색으로 어떤 차례로 그리는가. 네이버의 이름 아래와 위로 나눠 그릴 때 무엇이 어디로 가는가 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VAC_LOOK } from "@/lib/vacancyLook";
 import { dotRadius, type VacancyMark } from "@/lib/vacancyMarks";
 import type { Pin } from "@/lib/vacancyPins";
-import { paintPins, paintVacant } from "./vacantPaint";
+import { sceneFixture } from "@/test/sceneFixture";
+import { paintPins, paintVacant, rangeSpot, vacantBox, type Pass } from "./vacantPaint";
 
 /** 어떤 길을 그렸는지 남기는 Path2D — jsdom 에는 없다 */
 class FakePath { log: (string | number)[][] = []; moveTo(x: number, y: number) { this.log.push(["m", x, y]); } lineTo(x: number, y: number) { this.log.push(["l", x, y]); } closePath() {} arc(x: number, y: number, r: number) { this.log.push(["arc", x, y, r]); } }
 const house = (sure: boolean): VacancyMark => ({ id: "b1", k: 0, x: 5, y: 5, ring: [[0, 0], [10, 0], [10, 10], [0, 10]], levels: [1], guess: sure ? [] : [1], sure });
 const dot = (id: string, x: number, y: number, sure = true): VacancyMark => ({ id, k: -1, x, y, ring: [], levels: [2], guess: sure ? [] : [2], sure });
 
-function paint(marks: VacancyMark[], kx = 2) {
+function paint(marks: VacancyMark[], kx = 2, pass?: Pass) {
   const did: { how: "fill" | "stroke"; style: unknown; width: number; path: FakePath }[] = [];
   const g = {
     fillStyle: "" as unknown, strokeStyle: "" as unknown, lineWidth: 0, lineJoin: "", save() {}, restore() {}, setTransform() {}, createPattern: () => null,
     fill(path: FakePath) { did.push({ how: "fill", style: g.fillStyle, width: 0, path }); }, stroke(path: FakePath) { did.push({ how: "stroke", style: g.strokeStyle, width: g.lineWidth, path }); },
   };
-  paintVacant(g as never, marks, { x: 0, y: 0, kx, ky: kx, w: 100, h: 100, dpr: 1 });
+  paintVacant(g as never, marks, { x: 0, y: 0, kx, ky: kx, w: 100, h: 100, dpr: 1 }, pass);
   return did.filter((d) => d.path.log.length);
 }
 const arcs = (did: ReturnType<typeof paint>) => did.filter((d) => d.path.log.some((l) => l[0] === "arc"));
@@ -42,35 +43,59 @@ describe("paintVacant", () => {
     expect(at.indexOf(true)).toBeGreaterThan(at.lastIndexOf(false));
     expect(arcs(paint([house(true), house(false)]))).toEqual([]);
   });
+  it("이름 아래와 위로 나누면 아래에는 흰색만, 위에는 흰색 없이 색만 간다 — 위는 곱해 겹치므로 흰색이 있으면 헛일이다", () => {
+    const marks = [house(true), house(false), dot("n1", 30, 40)], styles = (pass?: Pass) => new Set(paint(marks, 2, pass).map((d) => d.style));
+    expect(styles("body")).toEqual(new Set(["#fff"]));
+    expect(styles("ink").has("#fff")).toBe(false);
+    expect([...styles("body"), ...styles("ink")].sort()).toEqual([...styles()].sort());
+    // 건물을 멀리서 키우는 폭도 같다 — 아래의 흰 면이 위의 테두리 안에 숨는다
+    const widest = (pass: Pass) => Math.max(...paint(marks, 0.4, pass).filter((d) => d.style !== "#fff" || pass === "body").map((d) => d.width));
+    expect(widest("body")).toBeGreaterThan(widest("ink"));
+  });
 });
 
-describe("paintPins — 층 글자", () => {
-  /** 적은 글마다 굵기 · 색 · 한가운데 x, 그리고 그은 점선 */
-  function words(pin: Partial<Pin>) {
-    const did: { text: string; bold: boolean; color: unknown; x: number }[] = [], dashed: number[] = [];
-    let dash: number[] = [], line = 0;
+describe("paintPins — 묶음의 빈 층 수", () => {
+  function plates(pin: Partial<Pin>) {
+    const did = { fills: [] as unknown[], texts: [] as { text: string; color: unknown; x: number; y: number }[], dashed: 0 };
+    let dash: number[] = [], boxed = false;
     const g = {
       font: "", fillStyle: "" as unknown, strokeStyle: "" as unknown, lineWidth: 0, textAlign: "", textBaseline: "",
-      save() {}, restore() {}, setTransform() {}, beginPath() { line = NaN; }, roundRect() {}, fill() {}, setLineDash(d: number[]) { dash = d; },
-      moveTo(x: number) { line = x; }, lineTo() {}, stroke() { if (dash.length && Number.isFinite(line)) dashed.push(line); },
-      measureText: (t: string) => ({ width: t.length * 7 }),
-      fillText(text: string, x: number) { did.push({ text, bold: g.font.startsWith("700"), color: g.fillStyle, x }); },
+      save() {}, restore() {}, setTransform() {}, beginPath() { boxed = false; }, roundRect() { boxed = true; }, setLineDash(d: number[]) { dash = d; },
+      fill() { if (boxed) did.fills.push(g.fillStyle); }, stroke() { if (dash.length) did.dashed++; },
+      fillText(text: string, x: number, y: number) { did.texts.push({ text, color: g.fillStyle, x, y }); },
     };
-    paintPins(g as never, [{ kind: "floors", x: 0, y: 0, w: 100, h: 17, text: "", guess: "", size: 11.5, sure: true, marks: [], ...pin }], { x: 0, y: 0, kx: 1, ky: 1, w: 400, h: 400, dpr: 1 });
-    return { did, dashed };
+    paintPins(g as never, [{ x: 10, y: 10, w: 40, h: 24, text: "12", size: 13, sure: true, marks: [], ...pin }], { x: 0, y: 0, kx: 1, ky: 1, w: 400, h: 400, dpr: 1 });
+    return did;
   }
-  it("확정 층은 굵은 먹색, 추정 층은 옅은 올리브색으로 — 둘 사이를 점선으로 가른다", () => {
-    const { did, dashed } = words({ text: "3·9층", guess: "1·2층 추정" });
-    expect(did.map((d) => [d.text, d.bold])).toEqual([["3·9층", true], ["1·2층 추정", false]]);
-    expect(did[0].color).toBe(VAC_LOOK.confirmed.line);
-    expect(did[1].color).not.toBe(did[0].color);
-    expect(dashed).toHaveLength(1);
-    // 금은 확정 글의 끝과 추정 글의 시작 사이에 있다
-    expect(dashed[0]).toBeGreaterThan(did[0].x + (4 * 7) / 2);
-    expect(dashed[0]).toBeLessThan(did[1].x - (7 * 7) / 2);
+  it("확정이 있으면 흰 둘레의 먹색 딱지 한가운데에 적는다", () => {
+    const { fills, texts, dashed } = plates({});
+    expect(fills).toEqual(["#fff", VAC_LOOK.confirmed.line]);
+    expect(texts).toEqual([{ text: "12", color: expect.any(String), x: 20, y: expect.closeTo(12.8, 1) }]);
+    expect(texts[0].color).not.toBe(VAC_LOOK.confirmed.line);
+    expect(dashed).toBe(0);
   });
-  it("한쪽뿐이면 가르지 않는다. 추정뿐인 건물도 「추정」이라고 적는다", () => {
-    expect(words({ text: "3층" })).toMatchObject({ did: [{ text: "3층", bold: true, x: 50 }], dashed: [] });
-    expect(words({ guess: "2층 추정", sure: false })).toMatchObject({ did: [{ text: "2층 추정", bold: false, x: 50 }], dashed: [] });
+  it("모두 추정이면 종이색 딱지에 먹색 글자로 적고 점선을 두른다", () => {
+    const { fills, texts, dashed } = plates({ sure: false });
+    expect(fills[1]).not.toBe(VAC_LOOK.confirmed.line);
+    expect(texts[0].color).toBe(VAC_LOOK.confirmed.line);
+    expect(dashed).toBe(1);
+  });
+  it("화면 밖의 딱지는 그리지 않는다", () => {
+    expect(plates({ x: 500 }).texts).toEqual([]);
+    expect(plates({ x: -60 }).texts).toEqual([]);
+  });
+});
+
+describe("캔버스를 어디까지 잡는가", () => {
+  it("빈 건물과 점, 실측 범위가 다 드는 네모다 — 남쪽이 아래(+)다", () => {
+    const file = { ...sceneFixture(), H: [] };
+    expect(vacantBox(file, [house(true), dot("n1", 30, 40)]).map((v) => v + 0)).toEqual([0, -40, 30, 0]);
+    expect(vacantBox(sceneFixture(), [house(true)])).toEqual([-80, -80, 80, 80]);
+  });
+  it("「실측 범위」 이름은 가장 위쪽 긴 가로 변의 왼쪽 끝에 단다. 범위가 없으면 달지 않는다", () => {
+    // 0.1m 정수의 차이값 — (-50, -50) → (50, -50) → (50, 60) → (-50, 60)
+    const file = { ...sceneFixture(), H: [[-500, -500, 1000, 0, 0, 1100, -1000, 0]] };
+    expect(rangeSpot(file)).toMatchObject({ x: -50, y: -60 });
+    expect(rangeSpot({ ...file, H: [] })).toBeNull();
   });
 });

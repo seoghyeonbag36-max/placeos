@@ -1,18 +1,18 @@
-/** 그림 지도를 네이버 지도에 까는 층 — 언제 보이고, 언제 다시 그리고, 다 걷는가 */
+/** 우리 그림을 네이버 지도에 까는 층 — 언제 보이고, 언제 다시 그리고, 무엇을 네이버의 이름 아래와 위에 두고, 다 걷는가 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installNaverStub, removeNaverStub, type NaverStub } from "@/test/naverStub";
 import { sceneFixture } from "@/test/sceneFixture";
 import type { NaverMap, NaverMaps } from "@/lib/naverTypes";
 import { vacancyMarks } from "@/lib/vacancyMarks";
 import { sceneDistrict } from "@/lib/sceneGeo";
-import { paintPlan } from "./planPaint";
+import { paintPlan, paintShops } from "./planPaint";
 import { createPlanLayer, PLAN_MIN_ZOOM, VACANT_MIN_ZOOM, type PlanWhat } from "./planLayer";
-import { paintPins, paintRange, paintRangeName, paintVacant, vacantPins } from "./vacantPaint";
+import { paintPins, paintRange, paintRangeName, paintVacant, rangeSpot, vacantBox, vacantPins } from "./vacantPaint";
 
-vi.mock("./planPaint", async (load) => ({ ...(await load<typeof import("./planPaint")>()), paintPlan: vi.fn(), planModel: () => ({ box: [-100, -100, 100, 100] }) }));
-vi.mock("./vacantPaint", () => ({ paintPins: vi.fn(), paintRange: vi.fn(), paintRangeName: vi.fn(), paintVacant: vi.fn(), vacantPins: vi.fn() }));
+vi.mock("./planPaint", async (load) => ({ ...(await load<typeof import("./planPaint")>()), paintPlan: vi.fn(), paintShops: vi.fn(), planModel: () => ({ box: [-100, -100, 100, 100] }) }));
+vi.mock("./vacantPaint", () => ({ paintPins: vi.fn(), paintRange: vi.fn(), paintRangeName: vi.fn(), paintVacant: vi.fn(), vacantPins: vi.fn(), rangeSpot: vi.fn(), vacantBox: vi.fn() }));
 const paint = vi.mocked(paintPlan), file = sceneFixture();
-const plan = (over: Partial<PlanWhat> = {}): PlanWhat => ({ file, base: true, marks: null, pins: false, ...over });
+const plan = (over: Partial<PlanWhat> = {}): PlanWhat => ({ file, base: "plan", marks: null, range: !!over.marks, pins: false, ...over });
 /** 두 상가(b1 · b2)에 빈 층이 하나씩 */
 const marks = vacancyMarks(sceneDistrict(file, [
   { id: "vu-b1-1", building_id: "b1", n: "가", floor: 1, floor_label: "1층", certainty: "confirmed" },
@@ -47,17 +47,19 @@ beforeEach(() => {
   map = Object.assign(new (window.naver!.maps.Map as unknown as new (el: unknown, o: unknown) => NaverMap)(null, { zoom: 17 }), {
     at: [37.52, 127.02] as [number, number], getSize: () => ({ width: 800, height: 600 }), getCenter: () => new maps.LatLng(map.at[0], map.at[1]),
   }) as unknown as typeof map;
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ setTransform: vi.fn(), clearRect: vi.fn() } as never);
   vi.stubGlobal("requestAnimationFrame", (f: () => void) => { f(); return 0; });
-  for (const f of [paintPlan, paintPins, paintRange, paintRangeName, paintVacant]) vi.mocked(f as () => void).mockClear();
-  vi.mocked(vacantPins).mockReturnValue([]);
+  for (const f of [paintPlan, paintShops, paintPins, paintRange, paintRangeName, paintVacant]) vi.mocked(f as () => void).mockClear();
+  vi.mocked(vacantPins).mockReturnValue([]); vi.mocked(rangeSpot).mockReturnValue({ x: -40, y: -50 }); vi.mocked(vacantBox).mockReturnValue([-40, -50, 40, 50]);
   onShown.mockClear(); onVacant.mockClear();
 });
 afterEach(removeNaverStub);
 const layer = () => createPlanLayer(map, window.naver!.maps as NaverMaps, onShown, onVacant)!;
 /** 원점에서 동 · 북으로 잰 자리(m)의 지도 이벤트 */
 const at = (x: number, y: number) => ({ coord: new naver.LatLng(37.52 + y / 111_320, 127.02 + x / 88_000) });
-const pane = () => mapPane.querySelector<HTMLElement>("[data-plan]");
+const pane = (name = "ground") => mapPane.querySelector<HTMLElement>(`[data-plan="${name}"]`);
+/** 캔버스가 놓인 자리와 크기(px) */
+const sheet = (name: string) => { const c = pane(name)!.querySelector("canvas")!; return { x: parseFloat(c.style.left), y: parseFloat(c.style.top), w: c.width, h: c.height }; };
 
 describe("createPlanLayer", () => {
   it("SDK 가 직접 그리기를 못 하면 아무것도 하지 않는다 — 네이버 타일이 그대로 남는다", () => {
@@ -119,6 +121,7 @@ describe("createPlanLayer", () => {
   });
 
   it("빈 층을 얹으면 실측 범위 · 건물 · 이름 · 숫자를 그린다. 길 이름보다 먼저 그려 이름을 덮지 않는다", () => {
+    map.zoom = 16;
     layer().show(plan({ marks, pins: true }));
     expect(onShown).toHaveBeenLastCalledWith(true, true);
     expect(paintVacant).not.toHaveBeenCalled();          // 그림을 그리다가 길 이름 앞에서 부른다
@@ -127,22 +130,33 @@ describe("createPlanLayer", () => {
     expect(vi.mocked(paintVacant).mock.calls[0][1]).toBe(marks);
     expect(paintRangeName).toHaveBeenCalledTimes(1);
     expect(paintPins).toHaveBeenCalledTimes(1);
+    // 한 장에 다 그린다 — 이름 위에 낄 캔버스는 잡지 않는다
+    expect(pane("ink")!.style.display).toBe("none"); expect(sheet("ink").w).toBe(0);
+  });
+
+  it("건물이 한 채씩 보이는 배율부터는 지도에 숫자도 층도 적지 않는다(2026-12-25 사용자 요청)", () => {
+    for (const base of ["mixed", "naver", "plan"] as const) {
+      map.zoom = 17;
+      const l = layer();
+      l.show(plan({ base, marks, pins: true }));
+      expect(paintPins, base).not.toHaveBeenCalled();
+      map.zoom = 16; overlays[overlays.length - 1].drawNow();
+      expect(paintPins, base).toHaveBeenCalledTimes(1);
+      l.dispose(); vi.mocked(paintPins).mockClear();
+    }
   });
 
   it("네이버 지도가 바탕이면 그림은 깔지 않고 빈 층만 얹는다. 업종 칩이 서는 단계에는 숫자를 적지 않는다", () => {
-    const g = { setTransform: vi.fn(), clearRect: vi.fn() };
-    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(g as never);
-    layer().show(plan({ base: false, marks }));
+    map.zoom = 16;
+    layer().show(plan({ base: "naver", marks }));
     expect(onShown).toHaveBeenLastCalledWith(false, true);
     expect(paint).not.toHaveBeenCalled();
     expect((pane()!.firstElementChild as HTMLElement).style.opacity).toBe("0");
-    expect(g.clearRect).toHaveBeenCalled();
     expect(paintVacant).toHaveBeenCalledTimes(1);
     expect(paintPins).not.toHaveBeenCalled();
   });
 
   it("그림을 걷는 배율에서도 실측 범위와 숫자는 남는다 — 건물은 점보다 작아 그리지 않는다", () => {
-    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({ setTransform: vi.fn(), clearRect: vi.fn() } as never);
     map.zoom = PLAN_MIN_ZOOM - 1;
     layer().show(plan({ marks, pins: true }));
     expect(onShown).toHaveBeenLastCalledWith(false, true);
@@ -168,7 +182,7 @@ describe("createPlanLayer", () => {
   });
 
   it("누르면 숫자가 먼저, 다음이 건물이다. 빈 자리를 누른 것은 알리지 않는다", () => {
-    vi.mocked(vacantPins).mockReturnValue([{ kind: "count", x: -10, y: -40, w: 30, h: 23, text: "2", guess: "", size: 12, sure: true, marks }]);
+    vi.mocked(vacantPins).mockReturnValue([{ x: -10, y: -40, w: 30, h: 23, text: "2", size: 12, sure: true, marks }]);
     layer().show(plan({ marks, pins: true }));
     naver.emit(map, "click", at(0, 30));                 // 숫자 위
     expect(onVacant).toHaveBeenLastCalledWith(marks, expect.any(Number), expect.any(Number), true);
@@ -180,7 +194,7 @@ describe("createPlanLayer", () => {
 
   it("손가락으로 한 번 누르면 한 번만 알린다 — 뒤따라온 흉내 낸 마우스가 다가간 자리의 건물을 누르지 않는다", () => {
     const now = vi.spyOn(performance, "now").mockReturnValue(1000), finger = { x: 400, y: 270 };
-    vi.mocked(vacantPins).mockReturnValue([{ kind: "count", x: -10, y: -40, w: 30, h: 23, text: "2", guess: "", size: 12, sure: true, marks }]);
+    vi.mocked(vacantPins).mockReturnValue([{ x: -10, y: -40, w: 30, h: 23, text: "2", size: 12, sure: true, marks }]);
     layer().show(plan({ marks, pins: true }));
     naver.emit(map, "click", { ...at(0, 30), offset: finger });
     expect(onVacant).toHaveBeenCalledTimes(1);
@@ -197,11 +211,68 @@ describe("createPlanLayer", () => {
     now.mockRestore();
   });
 
+  describe("네이버의 이름이 따로 떠 있을 때(mixed)", () => {
+    it("흰 상가와 흰 면은 이름 아래에, 연두는 이름 위에 곱해 얹는다 — 이름도 건물도 끊기지 않는다", () => {
+      layer().show(plan({ base: "mixed", marks, pins: true }));
+      expect([..."ground ink words".split(" ")].map((n) => [n, pane(n)!.style.zIndex, pane(n)!.style.pointerEvents])).toEqual([["ground", "50", "none"], ["ink", "92", "none"], ["words", "95", "none"]]);
+      expect(pane("ink")!.style.mixBlendMode).toBe("multiply");
+      expect(paint).not.toHaveBeenCalled();
+      expect(paintShops).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(paintRange).mock.calls[0][3]).toBe(false);
+      expect(vi.mocked(paintVacant).mock.calls.map((c) => c[3])).toEqual(["body", "ink"]);
+      expect((pane()!.firstElementChild as HTMLElement).style.opacity).toBe("0");      // 네이버 타일을 덮는 안개는 없다
+      expect(onShown).toHaveBeenLastCalledWith(true, true);
+    });
+
+    it("연두와 숫자 캔버스는 빈 층이 있는 데까지만 잡는다 — 자리는 바탕 캔버스와 어긋나지 않는다", () => {
+      layer().show(plan({ base: "mixed", marks, pins: true }));
+      const ground = sheet("ground"), ink = sheet("ink"), tag = sheet("words");
+      expect(ink.w).toBeLessThan(ground.w / 5); expect(ink.h).toBeLessThan(ground.h / 5);
+      // 빈 층의 네모(±40 · ±50 m) 둘레로 조금 더 — 배율은 1 px/m
+      expect(ink.x).toBeLessThan(-40); expect(ink.x + ink.w).toBeGreaterThan(40);
+      expect(ink.y).toBeLessThan(-50); expect(ink.y + ink.h).toBeGreaterThan(50);
+      // 그릴 때 넘기는 왼쪽 위(m)가 캔버스 자리와 같아야 건물이 제자리에 앉는다
+      const [, , view] = vi.mocked(paintVacant).mock.calls[1];
+      expect(view.x * view.kx).toBeCloseTo(ink.x, 0); expect(view.y * view.ky).toBeCloseTo(ink.y, 0);
+      // 숫자가 없는 배율에서는 「실측 범위」 이름 하나 크기다
+      expect(tag.w).toBeLessThan(120); expect(tag.h).toBeLessThan(40);
+      map.zoom = 16; overlays[0].drawNow();
+      expect(sheet("words").w).toBeGreaterThan(tag.w);
+    });
+
+    it("Page 에서는 실측 범위와 숫자 없이 목록이 고른 건물만 칠한다. 아무것도 고르지 않으면 흰 상가만 남는다", () => {
+      const l = layer();
+      l.show(plan({ base: "mixed", marks, range: false }));
+      expect(paintRange).not.toHaveBeenCalled(); expect(paintRangeName).not.toHaveBeenCalled();
+      expect(paintVacant).toHaveBeenCalledTimes(2);
+      expect(sheet("words").w).toBe(0);
+      l.show(plan({ base: "mixed" }));
+      expect(onShown).toHaveBeenLastCalledWith(true, false);
+      expect(pane("ink")!.style.display).toBe("none"); expect(pane("words")!.style.display).toBe("none");
+      expect(paintShops).toHaveBeenCalledTimes(2);
+    });
+
+    it("확대하는 동안 세 장을 같은 자리를 붙잡고 함께 늘린다", () => {
+      layer().show(plan({ base: "mixed", marks, pins: true }));
+      naver.emit(map, "zoomstart", { _dstScale: 2 });
+      const held = ["ground", "ink", "words"].map((n) => { const s = pane(n)!.querySelector("canvas")!.style, [ox, oy] = s.transformOrigin.match(/-?[\d.]+/g)!.map(Number), at = sheet(n); return [s.transform, Math.round(ox + at.x), Math.round(oy + at.y)]; });
+      expect(held).toEqual([["scale(2)", 0, 0], ["scale(2)", 0, 0], ["scale(2)", 0, 0]]);
+    });
+
+    it("다른 바탕으로 바꾸면 이름 위의 두 장을 비우고 걷는다", () => {
+      const l = layer();
+      l.show(plan({ base: "mixed", marks, pins: true }));
+      l.show(plan({ base: "naver", marks, pins: true }));
+      for (const n of ["ink", "words"]) { expect(pane(n)!.style.display).toBe("none"); expect(sheet(n).w).toBe(0); }
+      expect(vi.mocked(paintVacant).mock.lastCall![3]).toBeUndefined();
+    });
+  });
+
   it("걷으면 그림도 리스너도 남기지 않는다", () => {
     const l = layer();
     l.show(plan());
     l.dispose();
-    expect(pane()).toBeNull();
+    expect(mapPane.querySelector("[data-plan]")).toBeNull();
     expect(naver.liveListeners()).toHaveLength(0);
     expect(onShown).toHaveBeenLastCalledWith(false, false);
   });

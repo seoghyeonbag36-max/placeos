@@ -1,7 +1,7 @@
 /**
  * 상권 3D 위의 빈 층 딱지 — 멀리서는 가까운 건물끼리 묶은 빈 층 수, 다가가면 건물마다 층(2026-12-24).
  *
- * 지도의 딱지(lib/vacancyPins)와 같은 약속이고 같은 묶기(`groupMarks`)를 쓴다. 다른 점은 자리다 — 지도는 빈 건물 옆으로 비켜 서지만,
+ * 숫자는 지도의 딱지(lib/vacancyPins)와 같은 약속이고 같은 묶기(`groupMarks`)를 쓴다. 층은 3D 에만 적는다. 자리도 다르다 — 지도는 빈 건물 옆으로 비켜 서지만,
  * 3D 는 지붕 위에 깃대를 세워 올린다. 그래야 정작 가리키는 건물을 덮지 않고, 돌려도 어느 건물의 숫자인지 헷갈리지 않는다.
  */
 import { dotRadius, floorWords, groupMarks, isDot, type VacancyMark } from "@/lib/vacancyMarks";

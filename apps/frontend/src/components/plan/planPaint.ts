@@ -18,6 +18,8 @@ export const PLAN_COLOR = {
   park: "#b9cfa5", wood: "#9db28a", pitch: "#c9b28c", water: "#a5c8dc",
   other: "#d8d2c6", flat: "#c9c3b7", otherLine: "#bdb6a8",
   shop: "#ffffff", wall: "#c9ccd1", joined: "#d23c3c", street: "#2f62d9", crossing: "#f5c518",
+  /** 네이버 지도 위에 얹을 때의 상가 테두리 — 네이버의 옅은 건물 선보다 한 단계 짙다 */
+  shopLine: "#8b95a3",
 } as const;
 
 type XY = [number, number];
@@ -50,6 +52,18 @@ const areaPath = (areas: readonly PackedArea[]): Path2D => {
   return path;
 };
 
+const shopPaths = new WeakMap<SceneFile, Path2D>();
+/** 조사한 상가 건물의 외곽선 — 네이버 지도가 바탕일 때는 그림 전체를 짓지 않고 이것만 쓴다 */
+function shopPath(file: SceneFile): Path2D {
+  let path = shopPaths.get(file);
+  if (!path) {
+    path = new Path2D();
+    for (const [line] of file.B) ring(path, line);
+    shopPaths.set(file, path);
+  }
+  return path;
+}
+
 const models = new WeakMap<SceneFile, PlanModel>();
 export function planModel(file: SceneFile): PlanModel {
   let m = models.get(file);
@@ -63,11 +77,10 @@ function build(file: SceneFile): PlanModel {
   for (const line of outline) {
     for (const [x, y] of line) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }
   }
-  const others = new Path2D(), flats = new Path2D(), shops = new Path2D();
+  const others = new Path2D(), flats = new Path2D(), shops = shopPath(file);
   for (const [line, h] of file.X) ring(h ? others : flats, line);
   const sides = { "0": new Path2D(), "1": new Path2D(), "2": new Path2D() } as Record<string, Path2D>;
   for (const [line, , walls] of file.B) {
-    ring(shops, line);
     const p = flip(line);
     p.forEach((a, i) => { const b = p[(i + 1) % p.length], side = sides[walls[i]] ?? sides["1"]; side.moveTo(...a); side.lineTo(...b); });
   }
@@ -170,6 +183,20 @@ export function paintPlan(g: CanvasRenderingContext2D, m: PlanModel, v: PlanView
   g.restore();
   over?.();
   paintNames(g, m, v);
+}
+
+/** 네이버 지도 위에 얹는 조사한 상가 — 흰 면과 가는 테두리만(2026-12-25). 파란 · 빨간 변은 네이버의 도로 · 가게 색과 섞여 뜻이 읽히지 않아 넣지 않는다 */
+export function paintShops(g: CanvasRenderingContext2D, file: SceneFile, v: PlanView): void {
+  const path = shopPath(file);
+  g.save();
+  g.setTransform(v.kx * v.dpr, 0, 0, v.ky * v.dpr, -v.x * v.kx * v.dpr, -v.y * v.ky * v.dpr);
+  g.fillStyle = PLAN_COLOR.shop;
+  g.fill(path);
+  g.lineJoin = "round";
+  g.strokeStyle = PLAN_COLOR.shopLine;
+  g.lineWidth = Math.min(1, 0.45 + v.kx * 0.65) / v.kx;
+  g.stroke(path);
+  g.restore();
 }
 
 /** 길 이름이 덮는 자리 — 빈 층 숫자가 비켜 선다(원점에서의 px) */

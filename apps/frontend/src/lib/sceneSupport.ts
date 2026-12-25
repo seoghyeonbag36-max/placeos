@@ -68,11 +68,19 @@ export function watchStageView(f: () => void): () => void {
   return () => { watchers.delete(f); };
 }
 
-/** 지도 바탕 — `plan` 상권 그림 자료로 그린 지도(기본) · `naver` 네이버 타일 */
-export type MapBase = "plan" | "naver";
-const BASE_KEY = "placeos.map.base";
+/**
+ * 지도 바탕
+ *   `mixed` 네이버 지도에 조사한 상가와 빈 층을 끼우고 이름을 맨 위에 얹은 지도(기본 · 2026-12-25)
+ *   `plan`  상권 그림 자료로 그린 지도 · `naver` 네이버 지도 그대로
+ */
+export type MapBase = "mixed" | "plan" | "naver";
+/** 옛 열쇠(`placeos.map.base`)는 읽지 않는다 — 기본이 그림 지도이던 때 고른 값이라, 그대로 두면 새 기본 지도를 못 본다 */
+const BASE_KEY = "placeos.map.base.2";
 export function savedMapBase(): MapBase {
-  try { return window.localStorage.getItem(BASE_KEY) === "naver" ? "naver" : "plan"; } catch { return "plan"; }
+  try {
+    const v = window.localStorage.getItem(BASE_KEY);
+    return v === "plan" || v === "naver" ? v : "mixed";
+  } catch { return "mixed"; }
 }
 export function saveMapBase(v: MapBase): void {
   try { window.localStorage.setItem(BASE_KEY, v); } catch { /* 저장 못 해도 이번 화면은 바뀐다 */ }

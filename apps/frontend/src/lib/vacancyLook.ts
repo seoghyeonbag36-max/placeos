@@ -56,15 +56,20 @@ export function drawVacSwatch(g: CanvasRenderingContext2D, { fill, line, dashed,
   g.restore();
 }
 
+/** 빈 건물로 칠하는 상태인가 */
+export const isVacantLook = (key: VacKey): boolean => key === "confirmed" || key === "probable" || key === "empty";
+
 /** 네이버 지도 다각형 옵션 — 빈 건물(확정 · 추정)만 꽉 채우고 굵은 윤곽을 두른다. 나머지는 지도가 비쳐 보이게 옅다.
- *  `onPlan` = 바탕이 그림 지도일 때. 나머지 건물은 그림에 이미 흰 면과 파란 · 빨간 변으로 있어 칠하지 않는다(누를 수는 있게 남긴다) */
-export function vacPolygonStyle(key: VacKey, onPlan = false) {
+ *  `onPlan` = 상가 건물을 그림(components/plan)이 그릴 때. 나머지 건물은 거기에 이미 흰 면으로 있어 칠하지 않는다(누를 수는 있게 남긴다).
+ *  `under` = 빈 건물의 면까지 그림이 그릴 때 — 네이버의 이름이 그 위에 떠 있어, 다각형으로 칠하면 가게 이름을 덮는다(2026-12-25) */
+export function vacPolygonStyle(key: VacKey, onPlan = false, under = false) {
   const { fill, line, dashed } = VAC_LOOK[key];
-  const vacant = key === "confirmed" || key === "probable" || key === "empty";
-  if (onPlan && (key === "full" || key === "unknown")) return { fillColor: fill, fillOpacity: 0.001, strokeColor: line, strokeWeight: 1, strokeOpacity: 0, strokeStyle: "solid" };
+  const vacant = isVacantLook(key);
+  // 비쳐 보이는 면도 추정은 점선이다 — 가리키거나 고르면 이 선 모양 그대로 굵어진다(MapShell `hot`)
+  const strokeStyle = dashed && vacant ? "shortdash" : "solid";
+  if (onPlan && (key === "full" || key === "unknown" || (under && vacant))) return { fillColor: fill, fillOpacity: 0.001, strokeColor: line, strokeWeight: 1, strokeOpacity: 0, strokeStyle };
   return {
     fillColor: fill, fillOpacity: vacant ? 1 : key === "unknown" ? 0.55 : 0.75,
-    strokeColor: line, strokeWeight: vacant ? 2 : 1, strokeOpacity: 1,
-    strokeStyle: dashed && vacant ? "shortdash" : "solid",
+    strokeColor: line, strokeWeight: vacant ? 2 : 1, strokeOpacity: 1, strokeStyle,
   };
 }

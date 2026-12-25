@@ -1,16 +1,20 @@
 /**
  * 지도 위의 빈 층 — 빈 층이 있는 건물의 면과 실측 범위선(2026-12-24 사용자 요청 「공실 위치 및 범위를 더 구분되고 선명하게」).
  *
- * 그림 지도 위에도 네이버 지도 위에도 같은 모양으로 그린다. 숫자와 층 이름의 자리는 lib/vacancyPins 가 정한다.
+ * 그림 지도 위에도 네이버 지도 위에도 같은 모양으로 그린다. 숫자의 자리는 lib/vacancyPins 가 정한다.
  *   꽉 찬 연두 + 먹색 테두리   빈 층이 확인된 건물
  *   연두 빗금 + 올리브색 테두리  추정뿐인 건물
  *   같은 색의 동그란 점          건물 모양 자료가 없는 건물. 크기는 화면에서 정한다(lib/vacancyMarks `dotRadius`)
  *   먹색 굵은 선               실측 범위(빈 층을 조사한 곳). 그 밖은 옅게 덮는다
+ *
+ * 네이버의 이름이 그 위에 따로 뜨는 지도에서는 두 번에 나눠 그린다(`Pass` · 2026-12-25) — 이름 아래에 흰 면, 이름 위에 연두.
+ * 연두를 곱하기로 겹치면 형광펜으로 그은 것처럼 건물도 이름도 끊기지 않는다. 이름 아래에만 칠하면 작은 건물이 가게 표시에 묻히고,
+ * 위에 그냥 칠하면 이름이 잘린다.
  */
 import { VAC_LOOK } from "@/lib/vacancyLook";
 import { SCENE_FONT, dec, type PackedLine, type SceneFile } from "@/lib/sceneGeo";
 import { dotRadius, isDot, type VacancyMark } from "@/lib/vacancyMarks";
-import { FLOORS_GAP, FLOORS_PAD, layoutPins, type Pin } from "@/lib/vacancyPins";
+import { layoutPins, type Pin } from "@/lib/vacancyPins";
 import { nameSpots, PLAN_COLOR, planModel, type PlanView } from "./planPaint";
 
 const INK = VAC_LOOK.confirmed.line;
@@ -67,8 +71,8 @@ export function paintRange(g: CanvasRenderingContext2D, file: SceneFile, v: Plan
   g.restore();
 }
 
-/** 범위선 왼쪽 위에 다는 이름 — 가장 위쪽 가로 변의 왼쪽 끝 */
-export function paintRangeName(g: CanvasRenderingContext2D, file: SceneFile, v: PlanView): void {
+/** 범위선 왼쪽 위에 다는 이름의 자리(m) — 가장 위쪽 가로 변의 왼쪽 끝 */
+export function rangeSpot(file: SceneFile): { x: number; y: number } | null {
   let best: { x: number; y: number; len: number } | null = null;
   for (const r of file.H.map(flip)) r.forEach((a, i) => {
     const b = r[(i + 1) % r.length], len = Math.abs(b[0] - a[0]);
@@ -76,8 +80,10 @@ export function paintRangeName(g: CanvasRenderingContext2D, file: SceneFile, v: 
     const y = (a[1] + b[1]) / 2;
     if (!best || y < best.y - 1) best = { x: Math.min(a[0], b[0]), y, len };
   });
-  if (!best) return;
-  const text = "실측 범위", { x, y } = best as { x: number; y: number };
+  return best;
+}
+export function paintRangeName(g: CanvasRenderingContext2D, { x, y }: { x: number; y: number }, v: PlanView): void {
+  const text = "실측 범위";
   g.save();
   g.setTransform(v.dpr, 0, 0, v.dpr, (x - v.x) * v.kx * v.dpr, (y - v.y) * v.ky * v.dpr);
   g.font = `600 12px ${SCENE_FONT}`;
@@ -116,14 +122,17 @@ const dots = (marks: readonly VacancyMark[], sure: boolean, r: number): Path2D =
   return p;
 };
 
+/** `body` 흰 둘레와 흰 면(이름 아래) · `ink` 테두리와 연두(이름 위에 곱해 겹친다) · `all` 한 장에 다 */
+export type Pass = "all" | "body" | "ink";
+
 /** 빈 층이 있는 건물 — 흰 둘레 → 먹색 테두리 → 연두 면 차례로 겹쳐, 어떤 바탕에서도 같은 세기로 보인다. 점은 그 위에 같은 차례로 한 번 더 */
-export function paintVacant(g: CanvasRenderingContext2D, marks: readonly VacancyMark[], v: PlanView): void {
+export function paintVacant(g: CanvasRenderingContext2D, marks: readonly VacancyMark[], v: PlanView, pass: Pass = "all"): void {
   const s = shapes(marks), k = v.kx, px = (n: number) => n / k;
   const rim = Math.min(2.2, 0.75 + k * 0.7), halo = Math.min(3, 0.85 + k * 0.9);
   g.save();
   metres(g, v);
   g.lineJoin = "round";
-  const pattern = stripes(g, v.dpr);
+  const pattern = pass === "body" ? "#fff" : stripes(g, v.dpr);
   if (typeof pattern !== "string") pattern.setTransform(new DOMMatrix().scale(1 / (k * v.dpr), 1 / (v.ky * v.dpr)));
   const ring = (path: Path2D, color: string, out: number) => { g.strokeStyle = color; g.lineWidth = px(out * 2); g.stroke(path); };
   /** `grow` 는 멀리서 바깥으로 키우는 폭(px) */
@@ -133,7 +142,8 @@ export function paintVacant(g: CanvasRenderingContext2D, marks: readonly Vacancy
       g.fillStyle = style;
       g.fill(path);
     };
-    for (const path of [sure, guess]) ring(path, "#fff", grow + rim + halo);
+    if (pass !== "ink") for (const path of [sure, guess]) ring(path, "#fff", grow + rim + halo);
+    if (pass === "body") { fill(guess, "#fff"); fill(sure, "#fff"); return; }
     ring(guess, VAC_LOOK.probable.line, grow + rim);
     ring(sure, INK, grow + rim);
     fill(guess, pattern);
@@ -148,7 +158,21 @@ export function paintVacant(g: CanvasRenderingContext2D, marks: readonly Vacancy
   g.restore();
 }
 
-/** 숫자 · 층 이름의 자리 — 배율마다 한 번 정한다. 누른 자리를 찾는 쪽(planLayer)도 같은 것을 읽는다 */
+/** 빈 층을 그리는 데 드는 네모 [왼쪽, 위, 오른쪽, 아래](m · 남쪽이 아래) — 캔버스를 여기까지만 잡는다 */
+const boxes = new WeakMap<readonly VacancyMark[], [number, number, number, number]>();
+export function vacantBox(file: SceneFile, marks: readonly VacancyMark[]): readonly [number, number, number, number] {
+  let box = boxes.get(marks);
+  if (!box) {
+    box = [Infinity, Infinity, -Infinity, -Infinity];
+    const take = (x: number, y: number) => { box = [Math.min(box![0], x), Math.min(box![1], y), Math.max(box![2], x), Math.max(box![3], y)]; };
+    for (const m of marks) { if (isDot(m)) take(m.x, -m.y); for (const [x, y] of m.ring) take(x, -y); }
+    for (const line of file.H.map(flip)) for (const [x, y] of line) take(x, y);
+    boxes.set(marks, box);
+  }
+  return box;
+}
+
+/** 숫자의 자리 — 배율마다 한 번 정한다. 누른 자리를 찾는 쪽(planLayer)도 같은 것을 읽는다 */
 const pinsOf = new WeakMap<readonly VacancyMark[], Map<string, Pin[]>>();
 export function vacantPins(g: CanvasRenderingContext2D, file: SceneFile, marks: readonly VacancyMark[], v: Pick<PlanView, "kx" | "ky">, named: boolean): Pin[] {
   let had = pinsOf.get(marks);
@@ -166,39 +190,28 @@ export function vacantPins(g: CanvasRenderingContext2D, file: SceneFile, marks: 
   return pins;
 }
 
-/** 묶음의 빈 층 수는 먹색 딱지에 연두 글자, 건물마다의 층은 종이색 딱지에 먹색 글자 — 둘을 섞어 읽지 않게. 추정뿐이면 점선을 두른다.
- *  한 건물에 확정 층과 추정 층이 섞이면 점선 하나로 가르고, 추정 쪽은 올리브색으로 옅게 적는다 — 3D 의 층 딱지(stage.css .sl-flag.is-near)와 같다 */
+/** 묶음의 빈 층 수 — 먹색 딱지에 연두 글자. 추정뿐이면 종이색 딱지에 먹색 글자로 적고 점선을 두른다 */
 export function paintPins(g: CanvasRenderingContext2D, pins: readonly Pin[], v: PlanView): void {
   g.save();
   g.textAlign = "center";
   g.textBaseline = "middle";
   for (const p of pins) {
-    const x = p.x - v.x * v.kx, y = p.y - v.y * v.ky, count = p.kind === "count", dark = count && p.sure;
+    const x = p.x - v.x * v.kx, y = p.y - v.y * v.ky;
     if (x > v.w || y > v.h || x + p.w < 0 || y + p.h < 0) continue;
     g.setTransform(v.dpr, 0, 0, v.dpr, x * v.dpr, y * v.dpr);
-    const box = (out: number, r: number) => { g.beginPath(); g.roundRect(-out, -out, p.w + out * 2, p.h + out * 2, r + out); };
-    box(count ? 1.5 : 0.9, 4);
-    g.fillStyle = count ? "#fff" : "rgba(22,39,29,.42)";
+    const box = (out: number) => { g.beginPath(); g.roundRect(-out, -out, p.w + out * 2, p.h + out * 2, 4 + out); };
+    box(1.5);
+    g.fillStyle = "#fff";
     g.fill();
-    box(0, 4);
-    g.fillStyle = dark ? INK : PAPER;
+    box(0);
+    g.fillStyle = p.sure ? INK : PAPER;
     g.fill();
     if (!p.sure) { g.setLineDash([3, 2]); g.lineWidth = 1.3; g.strokeStyle = VAC_LOOK.probable.line; g.stroke(); g.setLineDash([]); }
-    const mid = p.h / 2 + 0.8, bold = `700 ${p.size}px ${SCENE_FONT}`, light = `600 ${p.size}px ${SCENE_FONT}`;
-    const write = (text: string, x: number, font: string, color: string) => { g.font = font; g.fillStyle = color; g.fillText(text, x, mid); };
-    if (!p.guess) write(p.text, p.w / 2, bold, dark ? PIN_TEXT : INK);
-    else if (!p.text) write(p.guess, p.w / 2, light, GUESS_TEXT);
-    else {
-      g.font = bold;
-      const first = g.measureText(p.text).width, cut = FLOORS_PAD + first + FLOORS_GAP / 2;
-      write(p.text, FLOORS_PAD + first / 2, bold, INK);
-      write(p.guess, (cut + FLOORS_GAP / 2 + p.w - FLOORS_PAD) / 2, light, GUESS_TEXT);
-      g.setLineDash([2, 2]); g.lineWidth = 1; g.strokeStyle = VAC_LOOK.probable.line;
-      g.beginPath(); g.moveTo(cut, 2.5); g.lineTo(cut, p.h - 2.5); g.stroke();
-      g.setLineDash([]);
-    }
+    g.font = `700 ${p.size}px ${SCENE_FONT}`;
+    g.fillStyle = p.sure ? PIN_TEXT : INK;
+    g.fillText(p.text, p.w / 2, p.h / 2 + 0.8);
   }
   g.restore();
 }
-/** 먹색 위의 연두 글자 — 3D 이름표(.sl-building.is-vacant)와 같은 색. 종이색도 3D 층 이름표(.sl-floor)와 같다. 추정 층의 글자는 3D 층 딱지(.sl-flag i)와 같다 */
-const PIN_TEXT = "#d6f27a", PAPER = "#fcfcf9", GUESS_TEXT = "#55642f";
+/** 먹색 위의 연두 글자 — 3D 이름표(.sl-building.is-vacant)와 같은 색. 종이색도 3D 층 이름표(.sl-floor)와 같다 */
+const PIN_TEXT = "#d6f27a", PAPER = "#fcfcf9";
