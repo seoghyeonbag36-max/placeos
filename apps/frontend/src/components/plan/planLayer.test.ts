@@ -178,6 +178,25 @@ describe("createPlanLayer", () => {
     expect(onVacant).toHaveBeenCalledTimes(2);
   });
 
+  it("손가락으로 한 번 누르면 한 번만 알린다 — 뒤따라온 흉내 낸 마우스가 다가간 자리의 건물을 누르지 않는다", () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000), finger = { x: 400, y: 270 };
+    vi.mocked(vacantPins).mockReturnValue([{ kind: "count", x: -10, y: -40, w: 30, h: 23, text: "2", guess: "", size: 12, sure: true, marks }]);
+    layer().show(plan({ marks, pins: true }));
+    naver.emit(map, "click", { ...at(0, 30), offset: finger });
+    expect(onVacant).toHaveBeenCalledTimes(1);
+    vi.mocked(vacantPins).mockReturnValue([]);           // 다가가서 숫자는 걷히고, 손가락 밑에 b1 이 왔다
+    now.mockReturnValue(1040);
+    naver.emit(map, "mousemove", { ...at(6, 15), offset: finger });
+    naver.emit(map, "click", { ...at(6, 15), offset: finger });
+    expect(onVacant).toHaveBeenCalledTimes(1);
+    naver.emit(map, "click", { ...at(6, 15), offset: { x: 430, y: 270 } });   // 다른 자리를 이어서 눌렀다
+    expect(onVacant).toHaveBeenLastCalledWith([marks[0]], expect.any(Number), expect.any(Number), true);
+    now.mockReturnValue(2000);
+    naver.emit(map, "click", { ...at(6, 15), offset: { x: 430, y: 270 } });   // 같은 자리를 다시 눌렀다
+    expect(onVacant).toHaveBeenCalledTimes(3);
+    now.mockRestore();
+  });
+
   it("걷으면 그림도 리스너도 남기지 않는다", () => {
     const l = layer();
     l.show(plan());
