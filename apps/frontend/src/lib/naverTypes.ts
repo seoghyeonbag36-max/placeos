@@ -15,6 +15,8 @@ export interface NaverMap {
   getBounds(): NaverBounds | null;
   getCenter(): NaverLatLng;
   getSize?(): { width: number; height: number };
+  /** 지도가 들어앉은 칸 */
+  getElement?(): HTMLElement;
   getProjection?(): { fromCoordToOffset(point: NaverLatLng): NaverPoint };
   setOptions(options: Record<string, unknown>): void;
   getCursor?(): string;

@@ -50,6 +50,18 @@ describe("splitNames", () => {
     }
   });
 
+  it("화면에서 이미 걷힌 지도는 되돌리지 않는다 — 버릴 지도의 타일을 한 벌 더 받지 않게", () => {
+    const place = document.body.appendChild(document.createElement("div"));
+    map.getElement = () => place;
+    const undo = splitNames(map, sdk())!;
+    did = [];
+    place.remove(); undo();
+    expect(did).toEqual([]);
+    document.body.append(place); undo();
+    expect(did).toEqual(["층 걷기", "보통 지도로"]);
+    place.remove();
+  });
+
   it("SDK 가 지도를 걷은 뒤에 되돌려도 던지지 않는다", () => {
     const undo = splitNames(map, sdk())!;
     fail = "층 걷기";

@@ -18,6 +18,8 @@ export function splitNames(map: NaverMap, maps: NaverMaps): (() => void) | undef
   if (!tiles?.getNormalMap || !MapTypeRegistry || !Layer || !map.mapTypes || !map.setMapTypeId || !before) return;
   let names: NaverLayer | undefined;
   const undo = () => {
+    // 상권을 바꾸면 지도를 새로 만든다 — 화면에서 이미 걷힌 옛 지도를 되돌리면 네이버가 그 타일을 한 벌 더 받는다(420~750 KB)
+    if (map.getElement?.().isConnected === false) return;
     try { names?.setMap(null); map.setMapTypeId!(before); } catch { /* 인증이 풀려 SDK 가 지도를 걷은 뒤 — 되돌릴 것이 없다 */ }
   };
   try {
