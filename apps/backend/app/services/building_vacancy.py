@@ -16,6 +16,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from app.services import building_name
+
 # repo/data/gold  (services → app → backend → apps → repo)
 _GOLD_DIR = Path(__file__).resolve().parents[4] / "data" / "gold"
 _cache: dict[str, dict] = {}   # slug → {"mtime", "fc"}
@@ -66,6 +68,7 @@ def _load_gold(slug: str) -> dict | None:
     hit = _cache.get(slug)
     if not hit or hit["mtime"] != mtime:
         hit = {"mtime": mtime, "fc": json.loads(path.read_text(encoding="utf-8"))}
+        building_name.clean_features(hit["fc"].get("features") or [])
         _cache[slug] = hit
     return hit["fc"]
 
