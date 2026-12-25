@@ -33,6 +33,12 @@ export const VAC_LOOK: Record<VacKey, VacLook> = {
   unknown: { fill: s.unknown, line: s.unknownLine, dashed: true },
 };
 
+/** 흰색을 `by` 만큼 섞는다 */
+const paler = (hex: string, by: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - by) + 255 * by).toString(16).padStart(2, "0")).join("")}`;
+const soften = ({ fill, line, stripe, ...rest }: VacLook): VacLook => ({ ...rest, fill: paler(fill, 0.1), line: paler(line, 0.1), ...(stripe && { stripe: paler(stripe, 0.1) }) });
+/** Platform 지도의 빈 건물 — 다른 화면보다 10% 옅다(2026-12-25 사용자 요청). 지도의 면과 그 풀이(PlanTools)가 같이 읽는다 */
+export const SOFT_LOOK = { confirmed: soften(VAC_LOOK.confirmed), probable: soften(VAC_LOOK.probable) };
+
 /** 3D 라벨처럼 `data-vac` 을 못 다는 자리(::before)의 배경 — 추정이면 빗금째 */
 export const vacBackground = ({ fill, stripe }: VacLook) =>
   stripe ? `repeating-linear-gradient(135deg, ${stripe} 0 2px, ${fill} 2px 4px)` : fill;

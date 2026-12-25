@@ -67,6 +67,6 @@ export function usePlanMap(what: PlanWhat | null, onVacant?: OnVacant, coming = 
     layer.current = createPlanLayer(map, maps, (base, vacant) => setLaid({ base, vacant }), listens ? (...a) => now.current.onVacant?.(...a) : undefined);
     return () => { layer.current?.dispose(); layer.current = null; };
   }, [ready, map, wanted, listens]);
-  const { file, base, marks, range, pins } = what ?? {};
-  useEffect(() => { layer.current?.show(now.current.what); }, [ready, map, wanted, listens, file, base, marks, range, pins]);
+  const { file, base, marks, range, pins, soft } = what ?? {};
+  useEffect(() => { layer.current?.show(now.current.what); }, [ready, map, wanted, listens, file, base, marks, range, pins, soft]);
 }

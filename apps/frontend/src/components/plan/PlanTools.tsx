@@ -2,23 +2,31 @@
  * 지도의 색 풀이와 바탕 고르기(2026-12-24 · 바탕 셋은 2026-12-25). 색만 보고는 뜻을 알 수 없는 변(파랑 · 빨강)을 늘 풀어 적는다 — 휴대폰에서는 「읽는 법」 안에 있다.
  * Platform 은 빈 층이 주인공이라 빈 층 · 실측 범위 · 숫자를 늘 적고, 나머지 색은 「읽는 법」에 둔다. 바탕을 바꿔도 그 풀이는 남는다.
  *
- *   기본 지도    네이버 지도에 조사한 상가와 빈 층을 끼운 것 — 가게 · 아파트 · 시설 이름이 보인다
- *   그림 지도    상권 그림 자료로 그린 것 — 이름이 없는 대신 벽과 건물이 또렷하다
+ *   기본 지도    네이버 지도에 조사한 상가와 빈 층을 끼운 것 — 가게 · 아파트 · 시설 이름이 보인다. Platform 은 빈 층만 끼운다
+ *   그림 지도    상권 그림 자료로 그린 것 — 이름이 없는 대신 벽과 건물이 또렷하다. Platform 은 건물을 옅게 물린다
  *   네이버 지도  네이버 지도 그대로
  *
  * 고른 것은 이 브라우저에 남는다. 휴대폰은 자리가 좁아 「읽는 법」 하나만 두고, 다른 바탕으로 바꾸는 단추는 그 안에 있다(돌아오는 단추는 늘 보인다 — stage.css).
  */
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { MapBase } from "@/lib/sceneSupport";
+import { SOFT_LOOK } from "@/lib/vacancyLook";
 import { PLAN_COLOR } from "./planPaint";
 
 interface Key { text: string; shape: string; color?: string; sample?: ReactNode }
+const CROSSING: Key = { text: "횡단보도 추정", color: PLAN_COLOR.crossing, shape: "dot" };
 const KEYS: Key[] = [
   { text: "조사한 상가", color: PLAN_COLOR.shop, shape: "area" },
   { text: "길 쪽 벽", color: PLAN_COLOR.street, shape: "edge" },
   { text: "옆 건물과 붙은 벽", color: PLAN_COLOR.joined, shape: "edge" },
   { text: "그 밖의 건물", color: PLAN_COLOR.other, shape: "area" },
-  { text: "횡단보도 추정", color: PLAN_COLOR.crossing, shape: "dot" },
+  CROSSING,
+];
+/** 건물을 옅게 물린 그림 지도(Platform) — 벽의 파랑 · 빨강이 없다 */
+const SOFT_KEYS: Key[] = [
+  { text: "조사한 상가", color: PLAN_COLOR.softShop, shape: "area" },
+  { text: "그 밖의 건물", color: PLAN_COLOR.softOther, shape: "area" },
+  CROSSING,
 ];
 
 const VACANT_KEYS: Key[] = [
@@ -28,25 +36,28 @@ const VACANT_KEYS: Key[] = [
   { text: "그 둘레의 빈 층 수", shape: "count", sample: "12" },
   { text: "실측 범위", shape: "range" },
 ];
+/** 빈 층 견본의 색 — 지도의 면과 같은 것을 stage.css 에 넘긴다 */
+const MARK = { "--mark": SOFT_LOOK.confirmed.fill, "--mark-line": SOFT_LOOK.confirmed.line, "--mark-guess-line": SOFT_LOOK.probable.line } as CSSProperties;
 const BASES: { base: MapBase; name: string }[] = [{ base: "mixed", name: "기본 지도" }, { base: "plan", name: "그림 지도" }, { base: "naver", name: "네이버 지도" }];
 const listed = (keys: readonly Key[]) => keys.map((k) => <li key={k.text}><i data-shape={k.shape} style={k.color ? { background: k.color } : undefined}>{k.sample}</i>{k.text}</li>);
 
 /** `base` 는 고른 바탕, `drawn` 은 실제로 깔린 바탕(이름을 따로 띄우지 못하면 네이버 지도 그대로다), `vacant` 는 지도에 빈 층을 얹었는가(Platform),
- *  `dots` 는 그 가운데 점으로 찍은 건물이 있는가, `chips` 는 숫자 자리에 업종 칩이 서 있는가 — 지도에 없는 것은 풀이에서도 뺀다 */
-export function PlanTools({ base, drawn = base, onBase, vacant = false, dots = false, chips = false }: {
-  base: MapBase; drawn?: MapBase; onBase: (next: MapBase) => void; vacant?: boolean; dots?: boolean; chips?: boolean;
+ *  `soft` 는 빈 층이 없는 건물을 옅게 물렸는가(Platform), `dots` 는 점으로 찍은 건물이 있는가, `chips` 는 숫자 자리에 업종 칩이 서 있는가 —
+ *  지도에 없는 것은 풀이에서도 뺀다 */
+export function PlanTools({ base, drawn = base, onBase, vacant = false, soft = false, dots = false, chips = false }: {
+  base: MapBase; drawn?: MapBase; onBase: (next: MapBase) => void; vacant?: boolean; soft?: boolean; dots?: boolean; chips?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
-  // 섞은 지도에서 우리가 칠한 것은 흰 상가뿐이다 — 흰 견본 하나만 서면 빈 체크박스로 보여, 빈 층 풀이 뒤에 붙을 때만 쓴다
-  const ours = drawn !== "naver", keys = drawn === "plan" ? KEYS : vacant ? KEYS.slice(0, 1) : [];
+  // 섞은 지도에서 우리가 칠한 바탕은 Page 의 흰 상가뿐이다 — 흰 견본 하나만 서면 빈 체크박스로 보여 세우지 않는다
+  const ours = drawn !== "naver", keys = drawn !== "plan" ? [] : soft ? SOFT_KEYS : KEYS;
   const vacantKeys = VACANT_KEYS.filter((k) => (k.shape !== "count" || !chips) && (k.shape !== "spot" || dots));
   const close = () => { setOpen(false); button.current?.focus(); };
   const go = (to: MapBase, text: string) => <button type="button" className="plan-link" onClick={() => { setOpen(false); onBase(to); }}>{text}</button>;
-  const white = <>흰 건물은 빈 층을 조사한 상가 건물이{vacant ? "에요" : "고, 연두는 그 가운데 빈 층이 나온 건물이에요"}.</>;
+  const white = "흰 건물은 빈 층을 조사한 상가 건물이고, 연두는 그 가운데 빈 층이 나온 건물이에요.";
   return (
-    <div className="plan-tools" data-base={base} data-vacant={vacant || undefined}>
+    <div className="plan-tools" data-base={base} data-vacant={vacant || undefined} style={vacant ? MARK : undefined}>
       {(ours || vacant) && <section id={id} className="plan-help" hidden={!open} aria-label="지도 읽는 법"
         onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}>
         <h2>지도 읽는 법</h2>
@@ -59,13 +70,15 @@ export function PlanTools({ base, drawn = base, onBase, vacant = false, dots = f
         </>}
         {ours && keys.length > 0 && <ul className={vacant ? "plan-keys is-more" : "plan-keys"}>{listed(keys)}</ul>}
         {drawn === "mixed" && <>
-          <p>{white} 외곽선은 V-World 자료예요.</p>
-          <p>도로와 나머지 건물, 가게와 아파트, 시설, 역 이름은 네이버 지도예요. 이름은 네이버가 고른 곳만 나오고, 가까이 갈수록 많아져요. 우리 목록과 출처가 달라 가게 이름이 다를 수 있어요.</p>
-          <p>이름 없이 건물만 또렷하게 볼 수도 있어요. {go("plan", "그림 지도로 보기")} {go("naver", "네이버 지도로 보기")}</p>
+          {soft ? vacant && <p>연두가 아닌 건물은 빈 층이 안 나왔거나 조사하지 않은 곳이에요. 연두 건물의 외곽선은 V-World 자료라 그 둘레의 건물과 조금 어긋나기도 해요.</p>
+            : <p>{white} 외곽선은 V-World 자료예요.</p>}
+          <p>도로와 {soft ? "옅은" : "나머지"} 건물, 가게와 아파트, 시설, 역 이름은 네이버 지도예요. 이름은 네이버가 고른 곳만 나오고, 가까이 갈수록 많아져요. 우리 목록과 출처가 달라 가게 이름이 다를 수 있어요.</p>
+          <p>{soft ? "다른 바탕으로도 볼 수 있어요." : "이름 없이 건물만 또렷하게 볼 수도 있어요."} {go("plan", "그림 지도로 보기")} {go("naver", "네이버 지도로 보기")}</p>
         </>}
         {drawn === "plan" && <>
-          <p>{white} 베이지 건물은 조사하지 않은 그 밖의 건물이고, 더 짙은 쪽은 높이를 모르는 건물이에요.</p>
-          <p>건물 외곽선은 V-World, 도로와 공원, 물, 주변 건물은 © OpenStreetMap 기여자(ODbL)와 East Asian Buildings(CC BY 4.0)이고 Overture Maps로 받았어요. 길 폭, 길 쪽 벽, 횡단보도 자리는 추정이에요. 횡단보도는 자료에 없어 큰길이 만나는 곳마다 그려 넣었어요.</p>
+          <p>{soft ? "연두가 아닌 건물은 옅게 그렸어요. 조금 더 밝은 쪽이 빈 층을 조사한 상가이고, 나머지는 조사하지 않은 건물이에요."
+            : `${white} 베이지 건물은 조사하지 않은 그 밖의 건물이고, 더 짙은 쪽은 높이를 모르는 건물이에요.`}</p>
+          <p>건물 외곽선은 V-World, 도로와 공원, 물, 주변 건물은 © OpenStreetMap 기여자(ODbL)와 East Asian Buildings(CC BY 4.0)이고 Overture Maps로 받았어요. {soft ? "길 폭과" : "길 폭, 길 쪽 벽,"} 횡단보도 자리는 추정이에요. 횡단보도는 자료에 없어 큰길이 만나는 곳마다 그려 넣었어요.</p>
           <p>역과 가게, 아파트 이름은 기본 지도에 있어요. {go("mixed", "기본 지도로 보기")}</p>
         </>}
         <button type="button" className="plan-close" onClick={close}>닫기</button>

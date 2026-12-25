@@ -210,7 +210,7 @@ describe("그림 지도와 네이버 지도", () => {
     expect(mark.ring).toHaveLength(3);
     // [경도, 위도] 를 상권 원점에서 잰 미터로 옮긴다 — 동쪽으로 약 9m, 북쪽으로 약 11m
     expect(mark.ring[1][0] - mark.ring[0][0]).toBeCloseTo(8.8, 0); expect(mark.ring[2][1] - mark.ring[1][1]).toBeCloseTo(11.1, 0);
-    expect(over()).toMatchObject({ base: "mixed", range: false, pins: false });
+    expect(over()).toMatchObject({ base: "mixed", range: false, pins: false, soft: false });      // 옅게 물리는 것은 Platform 뿐이다
     expect(m.plan.mock.calls[m.plan.mock.calls.length - 1][1]).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "그림 지도" }));
     expect(over()!.marks).toBeNull();
@@ -262,7 +262,7 @@ describe("Platform 지도의 빈 층", () => {
   it("바탕이 무엇이든 빈 층이 있는 건물과 숫자를 얹고, 풀이를 늘 적는다", async () => {
     open({ track: "platform", prefer: "map" });
     await waitFor(() => expect(over()?.marks).toHaveLength(2));
-    expect(over()).toMatchObject({ base: "mixed", range: true, pins: true });
+    expect(over()).toMatchObject({ base: "mixed", range: true, pins: true, soft: true });
     expect(list()).toBe("빈 층이 있는 건물빈 층이 추정뿐인 건물12그 둘레의 빈 층 수실측 범위");
     fireEvent.click(screen.getByRole("button", { name: "읽는 법" }));
     expect(screen.getByRole("region", { name: "지도 읽는 법" }).textContent).toContain("상권의 경계는 아니에요");

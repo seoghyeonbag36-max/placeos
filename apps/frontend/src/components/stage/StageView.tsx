@@ -118,7 +118,7 @@ export default function StageView({ track, districtId, districtName, buildingId,
   const listed = useListed();
   const painted = useMemo(() => (track === "page" && split && file && listed
     ? listed.map((b): VacancyMark => ({ id: b.id, k: 0, x: 0, y: 0, ring: b.ring.map(([lng, lat]) => toLocal(file.o, lat, lng)), levels: [], guess: [], sure: b.sure })) : null), [track, split, file, listed]);
-  usePlanMap(!form && plan && (under !== "naver" || over) ? { file: plan, base: under, marks: over ?? painted, range: !!over, pins: !!over && !chips } : null, marking ? onVacant : undefined,
+  usePlanMap(!form && plan && (under !== "naver" || over) ? { file: plan, base: under, marks: over ?? painted, range: !!over, pins: !!over && !chips, soft: track === "platform" } : null, marking ? onVacant : undefined,
     marking && view === "map" && (file === undefined || (!!file && units === undefined)));
 
   const nameFound = form && !buildingName ? twin?.name : null;
@@ -151,7 +151,7 @@ export default function StageView({ track, districtId, districtName, buildingId,
       {split && <NameEdges />}
       {plan && form && <PlanStill file={plan} twin={next} name={called} floor={lv} />}
       {/* 네이버 지도를 못 띄웠으면 풀이할 그림도 없다 — 안내(MapHost)만 남긴다 */}
-      {!form && view === "map" && canPaint && file !== null && !error && <PlanTools base={base} drawn={under} vacant={!!over} dots={!!over?.some(isDot)} chips={chips} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
+      {!form && view === "map" && canPaint && file !== null && !error && <PlanTools base={base} drawn={under} vacant={!!over} soft={track === "platform"} dots={!!over?.some(isDot)} chips={chips} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
       {/* 그림을 깐 동안에는 자료 출처를 늘 적는다(이용 조건) — 「읽는 법」을 눌러야만 보이면 안 된다 */}
       {!form && plan && base === "plan" && !error && <p className="stage-credit is-map">{CREDIT}</p>}
       {over && <div ref={tipRef} className="stage-tip" hidden />}

@@ -40,6 +40,12 @@ describe("usePlanMap", () => {
     expect(m.create).toHaveBeenCalledTimes(1);
   });
 
+  it("건물을 옅게 그릴지만 바뀌어도 다시 그린다", () => {
+    const r = render(page(WHAT)), pale = { ...WHAT, soft: true };
+    r.rerender(page(pale));
+    expect(m.show).toHaveBeenLastCalledWith(pale);
+  });
+
   it("지도가 준비되기 전에는 깔지 않고, 화면을 떠나면 걷고 알린다", () => {
     const r = render(page(WHAT, false, false));
     expect(m.create).not.toHaveBeenCalled();

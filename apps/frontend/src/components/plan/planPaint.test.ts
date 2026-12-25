@@ -64,6 +64,16 @@ describe("paintPlan", () => {
     expect(at(0.3)).toEqual([]);
   });
 
+  it("Platform 에서는 건물을 땅보다 조금 밝은 면과 옅은 선으로 물리고, 벽의 파랑 · 빨강을 뺀다(2026-12-25 사용자 요청)", () => {
+    const m = planModel(sceneFixture()), full = canvasLog(), soft = canvasLog(), lines = ({ of }: typeof full) => of("stroke").map((o) => (o[o.length - 1] as { stroke: string }).stroke);
+    paintPlan(full.g, m, view(1));
+    paintPlan(soft.g, m, view(1), undefined, true);
+    expect(lines(full)).toEqual(expect.arrayContaining([PLAN_COLOR.street, PLAN_COLOR.joined, PLAN_COLOR.wall]));
+    expect(new Set(lines(soft).slice(0, 3))).toEqual(new Set([PLAN_COLOR.softLine]));
+    for (const strong of [PLAN_COLOR.street, PLAN_COLOR.joined, PLAN_COLOR.wall, PLAN_COLOR.otherLine]) expect(lines(soft)).not.toContain(strong);
+    expect([m.shops, m.others, m.flats].map((p) => soft.painted(p)?.fill)).toEqual([PLAN_COLOR.softShop, PLAN_COLOR.softOther, PLAN_COLOR.softOther]);
+  });
+
   it("범위 밖을 칠하지 않게 둥근 테두리로 자른다", () => {
     const { g, of } = canvasLog(), m = planModel(sceneFixture());
     paintPlan(g, m, view(1));

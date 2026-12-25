@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installNaverStub, removeNaverStub, type NaverStub } from "@/test/naverStub";
 import { sceneFixture } from "@/test/sceneFixture";
 import type { NaverMap, NaverMaps } from "@/lib/naverTypes";
+import { SOFT_LOOK, VAC_LOOK } from "@/lib/vacancyLook";
 import { vacancyMarks } from "@/lib/vacancyMarks";
 import { sceneDistrict } from "@/lib/sceneGeo";
 import { paintPlan, paintShops } from "./planPaint";
@@ -12,7 +13,7 @@ import { paintPins, paintRange, paintRangeName, paintVacant, rangeSpot, vacantBo
 vi.mock("./planPaint", async (load) => ({ ...(await load<typeof import("./planPaint")>()), paintPlan: vi.fn(), paintShops: vi.fn(), planModel: () => ({ box: [-100, -100, 100, 100] }) }));
 vi.mock("./vacantPaint", () => ({ paintPins: vi.fn(), paintRange: vi.fn(), paintRangeName: vi.fn(), paintVacant: vi.fn(), vacantPins: vi.fn(), rangeSpot: vi.fn(), vacantBox: vi.fn() }));
 const paint = vi.mocked(paintPlan), file = sceneFixture();
-const plan = (over: Partial<PlanWhat> = {}): PlanWhat => ({ file, base: "plan", marks: null, range: !!over.marks, pins: false, ...over });
+const plan = (over: Partial<PlanWhat> = {}): PlanWhat => ({ file, base: "plan", marks: null, range: !!over.marks, pins: false, soft: false, ...over });
 /** 두 상가(b1 · b2)에 빈 층이 하나씩 */
 const marks = vacancyMarks(sceneDistrict(file, [
   { id: "vu-b1-1", building_id: "b1", n: "가", floor: 1, floor_label: "1층", certainty: "confirmed" },
@@ -156,6 +157,19 @@ describe("createPlanLayer", () => {
     expect(paintPins).not.toHaveBeenCalled();
   });
 
+  it("어느 바탕에서든 Platform 의 빈 건물은 10% 옅은 색이고, 그림 지도에는 건물을 옅게 그리라고 넘긴다", () => {
+    for (const soft of [true, false]) {
+      paint.mockClear(); vi.mocked(paintVacant).mockClear();
+      const l = layer();
+      l.show(plan({ base: "naver", marks, soft }));
+      l.show(plan({ base: "plan", marks, soft }));
+      expect(paint.mock.calls[0][4]).toBe(soft);
+      (paint.mock.calls[0][3] as () => void)();
+      expect(vi.mocked(paintVacant).mock.calls.map((c) => c[4])).toEqual(soft ? [SOFT_LOOK, SOFT_LOOK] : [VAC_LOOK, VAC_LOOK]);
+      l.dispose();
+    }
+  });
+
   it("그림을 걷는 배율에서도 실측 범위와 숫자는 남는다 — 건물은 점보다 작아 그리지 않는다", () => {
     map.zoom = PLAN_MIN_ZOOM - 1;
     layer().show(plan({ marks, pins: true }));
@@ -252,6 +266,13 @@ describe("createPlanLayer", () => {
       expect(paintShops).toHaveBeenCalledTimes(2);
     });
 
+    it("Platform 에서는 흰 상가를 얹지 않는다 — 빈 층이 없는 건물은 네이버가 그린 그대로 옅다(2026-12-25 사용자 요청)", () => {
+      layer().show(plan({ base: "mixed", marks, soft: true }));
+      expect(paintShops).not.toHaveBeenCalled();
+      expect(vi.mocked(paintVacant).mock.calls.map((c) => [c[3], c[4]])).toEqual([["body", SOFT_LOOK], ["ink", SOFT_LOOK]]);
+      expect(onShown).toHaveBeenLastCalledWith(true, true);
+    });
+
     it("확대하는 동안 세 장을 같은 자리를 붙잡고 함께 늘린다", () => {
       layer().show(plan({ base: "mixed", marks, pins: true }));
       naver.emit(map, "zoomstart", { _dstScale: 2 });
@@ -264,7 +285,7 @@ describe("createPlanLayer", () => {
       l.show(plan({ base: "mixed", marks, pins: true }));
       l.show(plan({ base: "naver", marks, pins: true }));
       for (const n of ["ink", "words"]) { expect(pane(n)!.style.display).toBe("none"); expect(sheet(n).w).toBe(0); }
-      expect(vi.mocked(paintVacant).mock.lastCall![3]).toBeUndefined();
+      expect(vi.mocked(paintVacant).mock.lastCall![3]).toBe("all");
     });
   });
 

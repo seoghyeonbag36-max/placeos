@@ -11,7 +11,7 @@
  * 연두를 곱하기로 겹치면 형광펜으로 그은 것처럼 건물도 이름도 끊기지 않는다. 이름 아래에만 칠하면 작은 건물이 가게 표시에 묻히고,
  * 위에 그냥 칠하면 이름이 잘린다.
  */
-import { VAC_LOOK } from "@/lib/vacancyLook";
+import { VAC_LOOK, type VacLook } from "@/lib/vacancyLook";
 import { SCENE_FONT, dec, type PackedLine, type SceneFile } from "@/lib/sceneGeo";
 import { dotRadius, isDot, type VacancyMark } from "@/lib/vacancyMarks";
 import { layoutPins, type Pin } from "@/lib/vacancyPins";
@@ -100,8 +100,8 @@ export function paintRangeName(g: CanvasRenderingContext2D, { x, y }: { x: numbe
 }
 
 let hatch: { key: string; pattern: CanvasPattern | null } | null = null;
-function stripes(g: CanvasRenderingContext2D, dpr: number): CanvasPattern | string {
-  const look = VAC_LOOK.probable, key = `${dpr}`;
+function stripes(g: CanvasRenderingContext2D, dpr: number, look: VacLook): CanvasPattern | string {
+  const key = `${dpr} ${look.stripe}`;
   if (hatch?.key !== key) {
     const c = document.createElement("canvas"), n = Math.round(6 * dpr), t = c.getContext("2d");
     c.width = c.height = n;
@@ -125,14 +125,15 @@ const dots = (marks: readonly VacancyMark[], sure: boolean, r: number): Path2D =
 /** `body` 흰 둘레와 흰 면(이름 아래) · `ink` 테두리와 연두(이름 위에 곱해 겹친다) · `all` 한 장에 다 */
 export type Pass = "all" | "body" | "ink";
 
-/** 빈 층이 있는 건물 — 흰 둘레 → 먹색 테두리 → 연두 면 차례로 겹쳐, 어떤 바탕에서도 같은 세기로 보인다. 점은 그 위에 같은 차례로 한 번 더 */
-export function paintVacant(g: CanvasRenderingContext2D, marks: readonly VacancyMark[], v: PlanView, pass: Pass = "all"): void {
+/** 빈 층이 있는 건물 — 흰 둘레 → 먹색 테두리 → 연두 면 차례로 겹쳐, 어떤 바탕에서도 같은 세기로 보인다. 점은 그 위에 같은 차례로 한 번 더.
+ *  `look` 은 색 — Platform 은 10% 옅은 `SOFT_LOOK` 을 넘긴다 */
+export function paintVacant(g: CanvasRenderingContext2D, marks: readonly VacancyMark[], v: PlanView, pass: Pass = "all", look: Record<"confirmed" | "probable", VacLook> = VAC_LOOK): void {
   const s = shapes(marks), k = v.kx, px = (n: number) => n / k;
   const rim = Math.min(2.2, 0.75 + k * 0.7), halo = Math.min(3, 0.85 + k * 0.9);
   g.save();
   metres(g, v);
   g.lineJoin = "round";
-  const pattern = pass === "body" ? "#fff" : stripes(g, v.dpr);
+  const pattern = pass === "body" ? "#fff" : stripes(g, v.dpr, look.probable);
   if (typeof pattern !== "string") pattern.setTransform(new DOMMatrix().scale(1 / (k * v.dpr), 1 / (v.ky * v.dpr)));
   const ring = (path: Path2D, color: string, out: number) => { g.strokeStyle = color; g.lineWidth = px(out * 2); g.stroke(path); };
   /** `grow` 는 멀리서 바깥으로 키우는 폭(px) */
@@ -144,12 +145,12 @@ export function paintVacant(g: CanvasRenderingContext2D, marks: readonly Vacancy
     };
     if (pass !== "ink") for (const path of [sure, guess]) ring(path, "#fff", grow + rim + halo);
     if (pass === "body") { fill(guess, "#fff"); fill(sure, "#fff"); return; }
-    ring(guess, VAC_LOOK.probable.line, grow + rim);
-    ring(sure, INK, grow + rim);
+    ring(guess, look.probable.line, grow + rim);
+    ring(sure, look.confirmed.line, grow + rim);
     fill(guess, pattern);
-    fill(sure, VAC_LOOK.confirmed.fill);
+    fill(sure, look.confirmed.fill);
     // 벽을 맞댄 두 건물이 한 채로 보이지 않게
-    g.strokeStyle = INK;
+    g.strokeStyle = look.confirmed.line;
     g.lineWidth = px(Math.min(1.2, 0.5 + k * 0.35));
     g.stroke(sure);
   };

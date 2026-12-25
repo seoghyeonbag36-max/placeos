@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { MapBase } from "@/lib/sceneSupport";
+import { SOFT_LOOK } from "@/lib/vacancyLook";
 import { PlanTools } from "./PlanTools";
 
 const open = (props: Partial<Parameters<typeof PlanTools>[0]> = {}) => {
@@ -31,12 +32,36 @@ describe("PlanTools", () => {
   });
 
   it("Platform 의 기본 지도는 빈 층 풀이를 늘 세우고, 숫자가 가까이서는 사라진다고 적는다", () => {
-    open({ vacant: true });
+    open({ vacant: true, soft: true });
     expect(key()).toBe("빈 층이 있는 건물빈 층이 추정뿐인 건물12그 둘레의 빈 층 수실측 범위");
     const help = read();
     expect(help.textContent).toContain("가까이 가면 숫자 없이 건물만 보여요");
-    expect(help.textContent).toContain("조사한 상가");
-    expect(help.textContent).not.toContain("길 쪽 벽");      // 그림 지도에만 있는 색
+    // 빈 층이 없는 건물은 네이버가 그린 그대로다 — 우리가 칠한 흰 상가가 없으니 풀이에도 없다
+    expect(help.textContent).toContain("연두가 아닌 건물은 빈 층이 안 나왔거나 조사하지 않은 곳이에요");
+    expect(help.textContent).toContain("도로와 옅은 건물, 가게와 아파트, 시설, 역 이름은 네이버 지도예요");
+    for (const gone of ["흰 건물", "조사한 상가", "길 쪽 벽"]) expect(help.textContent, gone).not.toContain(gone);
+  });
+
+  it("빈 층 자료를 못 받았으면 연두를 말하지 않는다 — 빈 건물도 옅게 보인다", () => {
+    open({ soft: true });
+    expect(screen.queryByRole("list", { name: "지도 색" })).toBeNull();
+    const help = read();
+    expect(help.textContent).not.toContain("연두");
+    expect(help.textContent).toContain("도로와 옅은 건물");
+  });
+
+  it("Platform 의 그림 지도는 옅게 물린 건물을 풀이한다 — 벽의 파랑 · 빨강은 지도에 없다", () => {
+    open({ base: "plan", vacant: true, soft: true });
+    const help = read();
+    expect(within(help).getAllByRole("list").map((l) => l.textContent)).toEqual(["빈 층이 있는 건물빈 층이 추정뿐인 건물12그 둘레의 빈 층 수실측 범위", "조사한 상가그 밖의 건물횡단보도 추정"]);
+    expect(help.textContent).toContain("연두가 아닌 건물은 옅게 그렸어요");
+    for (const gone of ["흰 건물", "길 쪽 벽"]) expect(help.textContent, gone).not.toContain(gone);
+  });
+
+  it("빈 층 견본은 지도의 면과 같은 색이다", () => {
+    open({ vacant: true, soft: true });
+    const tools = screen.getByRole("list", { name: "지도 색" }).closest<HTMLElement>(".plan-tools")!;
+    expect(["--mark", "--mark-line", "--mark-guess-line"].map((k) => tools.style.getPropertyValue(k))).toEqual([SOFT_LOOK.confirmed.fill, SOFT_LOOK.confirmed.line, SOFT_LOOK.probable.line]);
   });
 
   it("「읽는 법」 안에서 다른 바탕으로 가고, 그림 지도에서는 이름이 있는 기본 지도로 돌아온다", () => {

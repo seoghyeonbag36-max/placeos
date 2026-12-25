@@ -134,9 +134,9 @@
 .plan-keys i[data-shape="dot"] { width: 7px; height: 7px; margin: 0 4px; border-radius: 50%; box-shadow: none; }
 /* Platform — 빈 층 · 숫자 · 실측 범위. 지도에 그린 것과 같은 모양이다(vacantPaint.ts) */
 .plan-tools[data-vacant] :is(.plan-legend, .plan-help) .plan-keys:not(.is-more) i { box-sizing: border-box; width: 22px; height: 15px; box-shadow: none; }
-.plan-keys i[data-shape="vacant"] { border: 2px solid #16271d; background: var(--vacant); }
-.plan-keys i[data-shape="guess"] { border: 1.5px solid #66763a; background: repeating-linear-gradient(135deg, var(--vacant) 0 2.5px, #f7faea 2.5px 5px); }
-.plan-tools[data-vacant] :is(.plan-legend, .plan-help) .plan-keys i[data-shape="spot"] { width: 14px; height: 14px; margin: 0 4px; border: 2px solid #16271d; border-radius: 50%; background: var(--vacant); }
+.plan-keys i[data-shape="vacant"] { border: 2px solid var(--mark-line); background: var(--mark); }     /* --mark* 는 지도의 면과 같은 색(PlanTools) */
+.plan-keys i[data-shape="guess"] { border: 1.5px solid var(--mark-guess-line); background: repeating-linear-gradient(135deg, var(--mark) 0 2.5px, #f7faea 2.5px 5px); }
+.plan-tools[data-vacant] :is(.plan-legend, .plan-help) .plan-keys i[data-shape="spot"] { width: 14px; height: 14px; margin: 0 4px; border: 2px solid var(--mark-line); border-radius: 50%; background: var(--mark); }
 .plan-keys i[data-shape="count"] { border-radius: 3px; background: #16271d; color: #d6f27a; font-size: 11px; font-style: normal; font-weight: 700; line-height: 15px; text-align: center; }
 .plan-keys i[data-shape="range"] { border: 2px solid #16271d; border-right-color: transparent; border-bottom-color: transparent; border-radius: 0; }
 .plan-help .plan-keys.is-more { margin-top: 14px; padding-top: 12px; border-top: 1px solid #dde3da; }

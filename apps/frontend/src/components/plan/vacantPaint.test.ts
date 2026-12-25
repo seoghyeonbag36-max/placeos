@@ -1,6 +1,6 @@
 /** 지도 위의 빈 층 — 건물 면과 점, 숫자를 무슨 색으로 어떤 차례로 그리는가. 네이버의 이름 아래와 위로 나눠 그릴 때 무엇이 어디로 가는가 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VAC_LOOK } from "@/lib/vacancyLook";
+import { SOFT_LOOK, VAC_LOOK } from "@/lib/vacancyLook";
 import { dotRadius, type VacancyMark } from "@/lib/vacancyMarks";
 import type { Pin } from "@/lib/vacancyPins";
 import { sceneFixture } from "@/test/sceneFixture";
@@ -11,13 +11,13 @@ class FakePath { log: (string | number)[][] = []; moveTo(x: number, y: number) {
 const house = (sure: boolean): VacancyMark => ({ id: "b1", k: 0, x: 5, y: 5, ring: [[0, 0], [10, 0], [10, 10], [0, 10]], levels: [1], guess: sure ? [] : [1], sure });
 const dot = (id: string, x: number, y: number, sure = true): VacancyMark => ({ id, k: -1, x, y, ring: [], levels: [2], guess: sure ? [] : [2], sure });
 
-function paint(marks: VacancyMark[], kx = 2, pass?: Pass) {
+function paint(marks: VacancyMark[], kx = 2, pass?: Pass, look?: typeof SOFT_LOOK) {
   const did: { how: "fill" | "stroke"; style: unknown; width: number; path: FakePath }[] = [];
   const g = {
     fillStyle: "" as unknown, strokeStyle: "" as unknown, lineWidth: 0, lineJoin: "", save() {}, restore() {}, setTransform() {}, createPattern: () => null,
     fill(path: FakePath) { did.push({ how: "fill", style: g.fillStyle, width: 0, path }); }, stroke(path: FakePath) { did.push({ how: "stroke", style: g.strokeStyle, width: g.lineWidth, path }); },
   };
-  paintVacant(g as never, marks, { x: 0, y: 0, kx, ky: kx, w: 100, h: 100, dpr: 1 }, pass);
+  paintVacant(g as never, marks, { x: 0, y: 0, kx, ky: kx, w: 100, h: 100, dpr: 1 }, pass, look);
   return did.filter((d) => d.path.log.length);
 }
 const arcs = (did: ReturnType<typeof paint>) => did.filter((d) => d.path.log.some((l) => l[0] === "arc"));
@@ -51,6 +51,19 @@ describe("paintVacant", () => {
     // 건물을 멀리서 키우는 폭도 같다 — 아래의 흰 면이 위의 테두리 안에 숨는다
     const widest = (pass: Pass) => Math.max(...paint(marks, 0.4, pass).filter((d) => d.style !== "#fff" || pass === "body").map((d) => d.width));
     expect(widest("body")).toBeGreaterThan(widest("ink"));
+  });
+});
+
+describe("Platform 의 빈 건물은 10% 옅다(2026-12-25 사용자 요청)", () => {
+  it("면과 테두리에 흰색을 10% 섞은 색이다", () => {
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), pale = (hex: string) => rgb(hex).map((c) => Math.round(c * 0.9 + 25.5));
+    expect([SOFT_LOOK.confirmed.fill, SOFT_LOOK.confirmed.line, SOFT_LOOK.probable.stripe!, SOFT_LOOK.probable.line].map(rgb))
+      .toEqual([VAC_LOOK.confirmed.fill, VAC_LOOK.confirmed.line, VAC_LOOK.probable.stripe!, VAC_LOOK.probable.line].map(pale));
+    expect([SOFT_LOOK.confirmed.dashed, SOFT_LOOK.probable.dashed]).toEqual([undefined, true]);
+  });
+  it("넘긴 색으로만 칠한다 — 면 · 테두리 · 점 어디에도 짙은 색이 남지 않는다", () => {
+    const styles = paint([house(true), house(false), dot("n1", 30, 40), dot("n2", 60, 40, false)], 2, "all", SOFT_LOOK).map((d) => d.style);
+    expect(new Set(styles)).toEqual(new Set(["#fff", SOFT_LOOK.confirmed.fill, SOFT_LOOK.confirmed.line, SOFT_LOOK.probable.fill, SOFT_LOOK.probable.line]));
   });
 });
 

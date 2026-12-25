@@ -4,7 +4,8 @@
  *
  * 무엇을 까는가(`PlanWhat.base`)
  *   mixed  네이버 지도에 조사한 상가를 얹고, 네이버의 이름(`splitNames`)은 그 위에 남긴다. 세 장으로 나눠 이름 층의 아래와 위에 낀다 —
- *          아래에 흰 상가 · 실측 범위 · 빈 건물의 흰 면, 위에 연두(곱하기)와 숫자.
+ *          아래에 흰 상가 · 실측 범위 · 빈 건물의 흰 면, 위에 연두(곱하기)와 숫자. Platform(`soft`)에서는 흰 상가를 얹지 않는다 —
+ *          빈 층이 없는 건물은 네이버가 그린 그대로 옅게 보인다.
  *   plan   상권 그림 지도 한 장이 타일을 덮는다.
  *   naver  네이버 지도 그대로. 빈 층만 얹는다.
  *
@@ -20,6 +21,7 @@ import { M_PER_LAT } from "@/lib/twinGeometry";
 import type { NaverListener, NaverMap, NaverMaps, NaverOverlayView, NaverPoint } from "@/lib/naverTypes";
 import type { MapBase } from "@/lib/sceneSupport";
 import type { SceneFile } from "@/lib/sceneGeo";
+import { SOFT_LOOK, VAC_LOOK } from "@/lib/vacancyLook";
 import type { VacancyMark } from "@/lib/vacancyMarks";
 import { COUNTS_TO, vacantAt } from "@/lib/vacancyPins";
 import { PLAN_COLOR, paintPlan, paintShops, planModel, type PlanView } from "./planPaint";
@@ -53,6 +55,8 @@ export interface PlanWhat {
   range: boolean;
   /** 빈 층 숫자도 적는다 */
   pins: boolean;
+  /** Platform — 빈 층이 없는 건물은 네이버 지도만큼 옅게, 빈 건물은 10% 옅게(2026-12-25 사용자 요청) */
+  soft: boolean;
 }
 /** 빈 층을 누르거나(`tapped`) 마우스를 올렸다. 자리에 아무것도 없으면 `marks` 가 빈다. x · y 는 지도 왼쪽 위에서의 px */
 export type OnVacant = (marks: readonly VacancyMark[], x: number, y: number, tapped: boolean) => void;
@@ -166,7 +170,7 @@ export function createPlanLayer(map: NaverMap, maps: NaverMaps, onShown: (base: 
     setShown(base, vacant);
     fog(s);
     if (drawn?.what === what && drawn.zoom === zoom && inside(s.rect, drawn.rect)) return;
-    const { file, marks, range, pins } = what, { rect } = s, o = scaleOf(file, s), split = what.base === "mixed", dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const { file, marks, range, pins } = what, { rect } = s, o = scaleOf(file, s), split = what.base === "mixed", look = what.soft ? SOFT_LOOK : VAC_LOOK, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (!(o.kx > 0) || !(o.ky > 0)) return;
     const spare = Math.max(0, Math.min(MARGIN, (Math.sqrt((split ? SPLIT_PIXELS : MAX_PIXELS) / (rect.w * rect.h * dpr * dpr)) - 1) / 2));
     const area: Rect = { x: Math.floor(rect.x - rect.w * spare), y: Math.floor(rect.y - rect.h * spare),
@@ -177,19 +181,19 @@ export function createPlanLayer(map: NaverMap, maps: NaverMaps, onShown: (base: 
       if (counts) paintPins(g, vacantPins(g, file, marks!, v, lined()), v);
     };
     if (split) {
-      if (near) paintShops(g, file, v);
+      if (near && !what.soft) paintShops(g, file, v);
       if (vacant) {
         if (range) paintRange(g, file, v, false);
         if (near) {
-          paintVacant(g, marks!, v, "body");
-          paintVacant(ink!.g, marks!, lay(ink!, cut(area, what, o, INK_PAD), o, dpr), "ink");
+          paintVacant(g, marks!, v, "body", look);
+          paintVacant(ink!.g, marks!, lay(ink!, cut(area, what, o, INK_PAD), o, dpr), "ink", look);
         }
         const box = counts ? cut(area, what, o, WORDS_PAD) : { x: Math.round(o.x + (spot?.x ?? 0) * o.kx) - TAG.left, y: Math.round(o.y + (spot?.y ?? 0) * o.ky) - TAG.up, w: spot ? TAG.w : 0, h: spot ? TAG.h : 0 };
         write(words!, lay(words!, box, o, dpr));
       }
     } else {
-      const over = vacant ? () => { if (range) paintRange(g, file, v, base); if (near) paintVacant(g, marks!, v); } : undefined;
-      if (base) paintPlan(g, planModel(file), v, over); else over?.();
+      const over = vacant ? () => { if (range) paintRange(g, file, v, base); if (near) paintVacant(g, marks!, v, "all", look); } : undefined;
+      if (base) paintPlan(g, planModel(file), v, over, what.soft); else over?.();
       if (vacant) write(ground!, v);
       for (const { canvas } of [ink!, words!]) if (canvas.width) canvas.width = canvas.height = 0;
     }
