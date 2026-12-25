@@ -4,11 +4,12 @@
  * 그림 지도 위에도 네이버 지도 위에도 같은 모양으로 그린다. 숫자와 층 이름의 자리는 lib/vacancyPins 가 정한다.
  *   꽉 찬 연두 + 먹색 테두리   빈 층이 확인된 건물
  *   연두 빗금 + 올리브색 테두리  추정뿐인 건물
+ *   같은 색의 동그란 점          건물 모양 자료가 없는 건물. 크기는 화면에서 정한다(lib/vacancyMarks `dotRadius`)
  *   먹색 굵은 선               실측 범위(빈 층을 조사한 곳). 그 밖은 옅게 덮는다
  */
 import { VAC_LOOK } from "@/lib/vacancyLook";
 import { SCENE_FONT, dec, type PackedLine, type SceneFile } from "@/lib/sceneGeo";
-import type { VacancyMark } from "@/lib/vacancyMarks";
+import { dotRadius, isDot, type VacancyMark } from "@/lib/vacancyMarks";
 import { layoutPins, type Pin } from "@/lib/vacancyPins";
 import { nameSpots, PLAN_COLOR, planModel, type PlanView } from "./planPaint";
 
@@ -29,7 +30,7 @@ function shapes(marks: readonly VacancyMark[]): Shapes {
   if (!s) {
     s = { sure: new Path2D(), guess: new Path2D(), size: 0 };
     const sizes: number[] = [];
-    for (const m of marks) {
+    for (const m of marks) if (!isDot(m)) {
       trace(m.sure ? s.sure : s.guess, m.ring.map(([x, y]) => [x, -y] as const));
       const xs = m.ring.map((p) => p[0]), ys = m.ring.map((p) => p[1]);
       sizes.push(Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)));
@@ -108,30 +109,42 @@ function stripes(g: CanvasRenderingContext2D, dpr: number): CanvasPattern | stri
   return hatch.pattern ?? look.fill;
 }
 
-/** 빈 층이 있는 건물 — 흰 둘레 → 먹색 테두리 → 연두 면 차례로 겹쳐, 어떤 바탕에서도 같은 세기로 보인다 */
+/** 건물 모양 자료가 없는 건물 — 화면에서 같은 크기로 보이게 `r`(m)을 배율마다 다시 잰다 */
+const dots = (marks: readonly VacancyMark[], sure: boolean, r: number): Path2D => {
+  const p = new Path2D();
+  for (const m of marks) if (isDot(m) && m.sure === sure) { p.moveTo(m.x + r, -m.y); p.arc(m.x, -m.y, r, 0, Math.PI * 2); }
+  return p;
+};
+
+/** 빈 층이 있는 건물 — 흰 둘레 → 먹색 테두리 → 연두 면 차례로 겹쳐, 어떤 바탕에서도 같은 세기로 보인다. 점은 그 위에 같은 차례로 한 번 더 */
 export function paintVacant(g: CanvasRenderingContext2D, marks: readonly VacancyMark[], v: PlanView): void {
   const s = shapes(marks), k = v.kx, px = (n: number) => n / k;
-  const grow = Math.max(0, Math.min(2.4, (SEEN - s.size * k) / 2)), rim = Math.min(2.2, 0.75 + k * 0.7), halo = Math.min(3, 0.85 + k * 0.9);
+  const rim = Math.min(2.2, 0.75 + k * 0.7), halo = Math.min(3, 0.85 + k * 0.9);
   g.save();
   metres(g, v);
   g.lineJoin = "round";
-  const ring = (path: Path2D, color: string, out: number) => { g.strokeStyle = color; g.lineWidth = px(out * 2); g.stroke(path); };
-  for (const path of [s.sure, s.guess]) ring(path, "#fff", grow + rim + halo);
-  ring(s.guess, VAC_LOOK.probable.line, grow + rim);
-  ring(s.sure, INK, grow + rim);
-  const fill = (path: Path2D, style: string | CanvasPattern) => {
-    if (grow > 0) { g.strokeStyle = style; g.lineWidth = px(grow * 2); g.stroke(path); }
-    g.fillStyle = style;
-    g.fill(path);
-  };
   const pattern = stripes(g, v.dpr);
   if (typeof pattern !== "string") pattern.setTransform(new DOMMatrix().scale(1 / (k * v.dpr), 1 / (v.ky * v.dpr)));
-  fill(s.guess, pattern);
-  fill(s.sure, VAC_LOOK.confirmed.fill);
-  // 벽을 맞댄 두 건물이 한 채로 보이지 않게
-  g.strokeStyle = INK;
-  g.lineWidth = px(Math.min(1.2, 0.5 + k * 0.35));
-  g.stroke(s.sure);
+  const ring = (path: Path2D, color: string, out: number) => { g.strokeStyle = color; g.lineWidth = px(out * 2); g.stroke(path); };
+  /** `grow` 는 멀리서 바깥으로 키우는 폭(px) */
+  const draw = (sure: Path2D, guess: Path2D, grow: number) => {
+    const fill = (path: Path2D, style: string | CanvasPattern) => {
+      if (grow > 0) { g.strokeStyle = style; g.lineWidth = px(grow * 2); g.stroke(path); }
+      g.fillStyle = style;
+      g.fill(path);
+    };
+    for (const path of [sure, guess]) ring(path, "#fff", grow + rim + halo);
+    ring(guess, VAC_LOOK.probable.line, grow + rim);
+    ring(sure, INK, grow + rim);
+    fill(guess, pattern);
+    fill(sure, VAC_LOOK.confirmed.fill);
+    // 벽을 맞댄 두 건물이 한 채로 보이지 않게
+    g.strokeStyle = INK;
+    g.lineWidth = px(Math.min(1.2, 0.5 + k * 0.35));
+    g.stroke(sure);
+  };
+  draw(s.sure, s.guess, Math.max(0, Math.min(2.4, (SEEN - s.size * k) / 2)));
+  if (marks.some(isDot)) { const r = px(dotRadius(k)); draw(dots(marks, true, r), dots(marks, false, r), 0); }
   g.restore();
 }
 

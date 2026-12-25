@@ -72,7 +72,10 @@ export interface SceneBuilding {
   lifts: number;
   floors: SceneFloor[];
 }
-export interface SceneDistrict { name: string; file: SceneFile; vac: SceneBuilding[] }
+/** 빈 층이 있는데 건물 모양 자료가 없는 건물 — 외곽선이 없거나 1㎡ 남짓이라 그림 자료에 빠져 있다(2026-12-25 기준 서울 57동 · 125개 층).
+ *  자리와 층만 아니까 지도와 3D 가 점으로 찍는다. x · y 는 원점에서 동 · 북(m) */
+export interface SceneDot { id: string; x: number; y: number; above: number; floors: SceneFloor[] }
+export interface SceneDistrict { name: string; file: SceneFile; vac: SceneBuilding[]; dots: SceneDot[] }
 
 /** 층 상태의 차례 — 앞의 둘(0 확정 · 1 추정)만 빈 층으로 칠한다 */
 export const FLOOR_STATES: readonly TwinFloorStatus[] = ["vacant_confirmed", "vacant_probable", "occupied", "uncertain", "noncom", "unknown"];
@@ -141,21 +144,36 @@ export function vacantBuildings(file: SceneFile, units: readonly FloorVacancyUni
     if (k < 0) continue;
     let b = by.get(k);
     if (!b) by.set(k, (b = { k, above: Math.max(1, u.bld_floors), below: 0, h: null, year: 0, road: null, front: null, lifts: 0, floors: [] }));
-    b.above = Math.max(b.above, u.floor);
-    const st = u.certainty === "confirmed" ? 0 : 1, had = b.floors.find((f) => f.lv === u.floor);
-    if (had) had.st = Math.min(had.st, st);
-    else b.floors.push({ lv: u.floor, st, area: u.area_m2, purps: u.purps ?? "", units: [], excl: null });
+    addFloor(b, u);
   }
   return [...by.values()].sort((a, b) => a.k - b.k);
 }
-
-/** 빈 층 매물을 건물 자리마다 모은다 — 말풍선이 이름과 층을 적는다 */
-export function unitsByBuilding(file: SceneFile, units: readonly FloorVacancyUnit[]): Map<number, FloorVacancyUnit[]> {
-  const by = new Map<number, FloorVacancyUnit[]>();
+/** 그 목록에서 그림 자료에 없는 건물만 — 도시 모형에 칠할 벽이 없으니 점으로 찍는다 */
+export function vacantDots(file: SceneFile, units: readonly FloorVacancyUnit[]): SceneDot[] {
+  const by = new Map<string, SceneDot>();
   for (const u of units) {
-    const k = sceneIndex(file, u.building_id);
-    if (k >= 0) by.set(k, [...(by.get(k) ?? []), u]);
+    const id = u.building_id;
+    if (!id || sceneIndex(file, id) >= 0 || !Number.isFinite(u.lat) || !Number.isFinite(u.lng)) continue;
+    let b = by.get(id);
+    if (!b) {
+      const [x, y] = toLocal(file.o, u.lat, u.lng);
+      by.set(id, (b = { id, x, y, above: Math.max(1, u.bld_floors), floors: [] }));
+    }
+    addFloor(b, u);
   }
+  return [...by.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+function addFloor(b: Pick<SceneBuilding, "above" | "floors">, u: FloorVacancyUnit): void {
+  b.above = Math.max(b.above, u.floor);
+  const st = u.certainty === "confirmed" ? 0 : 1, had = b.floors.find((f) => f.lv === u.floor);
+  if (had) had.st = Math.min(had.st, st);
+  else b.floors.push({ lv: u.floor, st, area: u.area_m2, purps: u.purps ?? "", units: [], excl: null });
+}
+
+/** 빈 층 매물을 건물마다 모은다(건물 id) — 말풍선이 이름과 층을 적는다 */
+export function unitsByBuilding(units: readonly FloorVacancyUnit[]): Map<string, FloorVacancyUnit[]> {
+  const by = new Map<string, FloorVacancyUnit[]>();
+  for (const u of units) if (u.building_id) by.set(u.building_id, [...(by.get(u.building_id) ?? []), u]);
   return by;
 }
 
@@ -199,7 +217,7 @@ const districts = new WeakMap<SceneFile, { units: readonly FloorVacancyUnit[]; s
 export function sceneDistrict(file: SceneFile, units: readonly FloorVacancyUnit[], name: string): SceneDistrict {
   const had = districts.get(file);
   if (had?.units === units) return had.scene;
-  const scene = { name, file, vac: vacantBuildings(file, units) };
+  const scene = { name, file, vac: vacantBuildings(file, units), dots: vacantDots(file, units) };
   districts.set(file, { units, scene });
   return scene;
 }

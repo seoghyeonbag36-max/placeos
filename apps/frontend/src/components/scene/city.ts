@@ -2,7 +2,7 @@
 import { SCENE_FONT, type SceneBuilding, type SceneDistrict } from "@/lib/sceneGeo";
 import { THREE, mat, Geo, VD, VD_F, VV, dec, rng, U, sarea } from "./core";
 import { offsetRing, ringArea, pointInRing } from "@/lib/twinGeometry";
-import { vacancyMarks } from "@/lib/vacancyMarks";
+import { isDot, vacancyMarks, type VacancyMark } from "@/lib/vacancyMarks";
 import { buildMarks, rangeMask } from "./marks";
 export const WALLS = /* glsl */ `
 /* 벽 무늬: 0 벽돌 1 석재 2 도장 3 금속 4 유리 5 콘크리트 */
@@ -187,8 +187,10 @@ export interface City {
   rename(name: string): void;
   dispose(): void;
   vac: THREE.Mesh;
-  /** 상권을 볼 때만 보이는 먹선 — 빈 층이 있는 건물의 지붕 테두리와 실측 범위 */
+  /** 상권을 볼 때만 보이는 먹선 — 빈 층이 있는 건물의 지붕 테두리와 실측 범위, 건물 모양 자료가 없는 곳의 점 */
   marks: THREE.Group;
+  /** 빈 층 딱지가 서는 높이(m) — 그 건물의 지붕. 점이면 점의 머리 */
+  roof(m: VacancyMark): number;
   /** 실측 범위 그림 */
   mask: THREE.Texture;
   /** `own` 을 주면 그 건물은 목록 대신 그 자료로 칠한다 */
@@ -236,7 +238,7 @@ export function buildCity(h: SceneDistrict): City {
     if (v.year) years[v.k] = v.year;
   });
   const vacant = vacancyMarks(h),
-    sure = new Map(vacant.map((m) => [m.k, m.sure]));
+    sure = new Map(vacant.filter((m) => !isDot(m)).map((m) => [m.k, m.sure]));
   /** 난간 높이 */
   const parOf = (H: number, area: number, cls: number) => (H > 5 && area > 30 ? (cls === 0 ? 0.9 : 0.62) : 0);
   /** `va` 0 빈 층 없음 · 1 확정 · 2 추정뿐 — 외벽 번호의 열 자리에 싣는다 */
@@ -846,10 +848,16 @@ export function buildCity(h: SceneDistrict): City {
   };
   setVac(() => true);
   // ── 상권을 볼 때의 먹선 ── 맨 위층이 비면 난간 위에 연두 뚜껑이 있다(setVac) — 그 위에 긋는다
-  const marks = buildMarks(vacant, g.H.map(dec), (k) => {
-    const b = B[k], H = b.h || 9.9;
+  // 점(건물 모양 자료가 없는 곳)은 건축물대장 층수만큼 높이 세운다. 그 자리에 다른 건물이 그려져 있으면 그 지붕 위로 나온다
+  const stand = new Map(h.dots.map((d) => {
+    const foot = [...B, ...X].reduce((top: number, b: any) => (pointInRing(b.r, [d.x, d.y]) ? Math.max(top, b.h || 9.9) : top), 0);
+    return [d.id, { foot, top: Math.max(foot + 3, d.above * 3.3) }];
+  }));
+  const marks = buildMarks(vacant, g.H.map(dec), (m) => {
+    if (isDot(m)) return stand.get(m.id)!.top;
+    const b = B[m.k], H = b.h || 9.9;
     return H + Math.max(0.93, parOf(H, Math.abs(ringArea(b.r)), b.h ? 0 : 2)) + 0.12;
-  });
+  }, (m) => stand.get(m.id)?.foot ?? 0);
   const group = new THREE.Group();
   group.add(solid, cut, ground, vac, marks, plate);
   const rings = B.map((b: any) => b.r),
@@ -875,6 +883,7 @@ export function buildCity(h: SceneDistrict): City {
     cut,
     vac,
     marks,
+    roof: (m) => (isDot(m) ? stand.get(m.id)!.top : hs[m.k]),
     mask,
     outl,
     nB: B.length,

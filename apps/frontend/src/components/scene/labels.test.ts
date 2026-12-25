@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { Engine } from "./engine";
 import type { FloorVacancyUnit } from "@/lib/api";
 import { sceneDistrict } from "@/lib/sceneGeo";
-import type { VacancyMark } from "@/lib/vacancyMarks";
+import { dotRadius, vacancyMarks, type VacancyMark } from "@/lib/vacancyMarks";
 import { sceneFixture } from "@/test/sceneFixture";
 import { POLES } from "./flags";
-import { cityLabels, drawLabels, flagAt, placeLabels, roadLabels, sizeLabels, type SceneLabel } from "./labels";
+import { cityLabels, dotAt, drawLabels, flagAt, placeLabels, roadLabels, sizeLabels, type SceneLabel } from "./labels";
 
 /** 화면 좌표 = (x, -y - 높이) — 위에서 내려다본 셈이다 */
 const engine = (over: object = {}) => ({
@@ -44,18 +44,19 @@ describe("길 이름", () => {
 });
 
 describe("빈 층 딱지", () => {
-  const mark = (k: number): VacancyMark => ({ k, x: 0, y: 0, ring: [], levels: [1], sure: true });
-  const flag = (x: number, y: number, over: object = {}): SceneLabel => ({ kind: "flag", near: false, text: "12", sure: true, marks: [mark(1)], foot: [x, -y, 0], ...over });
+  const mark = (k: number): VacancyMark => ({ id: `b${k}`, k, x: 0, y: 0, ring: [], levels: [1], sure: true });
+  const flag = (x: number, y: number, over: object = {}): SceneLabel => ({ kind: "flag", near: false, text: "12", sure: true, marks: [mark(1)], foot: [x, -y, 0], up: 0, ...over });
+  const roof = (m: VacancyMark) => [13.2, 6.6][m.k] ?? 20;
   /** 발치에서 딱지 아래 끝까지 — 깃대 길이와 같다 */
   const poleOf = (n: HTMLElement) => n.style.getPropertyValue("--pole");
 
   it("길 이름 다음에, 상권 자료의 빈 층을 그 건물 지붕 높이에 — 멀리서는 묶어 세고 다가가면 층을 적는다", () => {
     const unit = (building: string, floor: number) => ({ id: `vu-${building}-${floor}`, building_id: building, n: building, floor, floor_label: `${floor}층`, certainty: "confirmed" }) as FloorVacancyUnit;
     const district = sceneDistrict(sceneFixture(), [unit("b1", 1), unit("b1", 2), unit("b2", 3)], "시험");
-    const at = (scale: number) => cityLabels(engine({ city: { roads: [], hs: [13.2, 6.6] }, district, scale, cur: { az: 180, el: 45 } }), false);
+    const at = (scale: number) => cityLabels(engine({ city: { roads: [], roof }, district, scale, cur: { az: 180, el: 45 } }), false);
     expect(at(0.7)).toMatchObject([{ kind: "flag", text: "3", near: false, foot: [6, 15, 13.2] }]);
     expect(at(4)).toMatchObject([{ text: "1·2층", near: true, foot: [6, 15, 13.2] }, { text: "3층", near: true, foot: [17, 15, 6.6] }]);
-    const roads = cityLabels(engine({ city: { ...(engine().city as object), hs: [13.2, 6.6] }, district, scale: 0.7, cur: { az: 180, el: 45 } }), false);
+    const roads = cityLabels(engine({ city: { ...(engine().city as object), roof }, district, scale: 0.7, cur: { az: 180, el: 45 } }), false);
     expect(roads.map((l) => l.kind)).toEqual(["road", "road", "flag"]);
   });
   it("숫자와 층, 확인과 추정이 다른 모양이다. 상권을 볼 때만 선다", () => {
@@ -69,6 +70,19 @@ describe("빈 층 딱지", () => {
     expect([poleOf(a), poleOf(b)]).toEqual([`${POLES[0]}px`, `${POLES[1]}px`]);
     expect(a.style.transform.replace(/\s/g, "")).toBe(`translate(100px,${100 - POLES[0]}px)translate(-50%,-100%)`);
     expect(Number(a.style.zIndex)).toBeGreaterThan(Number(b.style.zIndex));
+  });
+  it("점 위에 설 때는 점의 크기만큼 더 올라간다 — 깃대가 점 위에서 시작한다", () => {
+    const [n] = layer(engine({ view: "city" }), [flag(100, 100, { up: 6 })]);
+    expect(poleOf(n)).toBe(`${POLES[0]}px`);
+    expect(n.style.transform.replace(/\s/g, "")).toBe(`translate(100px,${100 - 6 - POLES[0]}px)translate(-50%,-100%)`);
+  });
+  it("앞 건물의 딱지가 뒤에 선 점을 덮으면 깃대를 높여 비킨다 — 제 점은 비킬 일이 없다", () => {
+    const dot: VacancyMark = { id: "none", k: -1, x: 109, y: -82, ring: [], levels: [1], sure: true };
+    const city = (marks: VacancyMark[]) => layer(engine({ view: "city", scale: 1, city: { roads: [], roof: () => 0 } }), [flag(100, 100), flag(400, 100, { marks })]).map(poleOf);
+    expect(city([mark(2)])).toEqual([`${POLES[0]}px`, `${POLES[0]}px`]);
+    expect(city([dot])).toEqual([`${POLES[1]}px`, `${POLES[0]}px`]);
+    const [own] = layer(engine({ view: "city", scale: 1, city: { roads: [], roof: () => 0 } }), [flag(109, 82, { marks: [dot], up: dotRadius(1) })]);
+    expect(poleOf(own)).toBe(`${POLES[0]}px`);
   });
   it("건물마다 층을 적을 때는 앞에 선 건물부터 자리를 준다", () => {
     const [back, front] = layer(engine({ view: "city" }), [flag(100, 100, { near: true }), flag(100, 108, { near: true })]);
@@ -85,6 +99,26 @@ describe("빈 층 딱지", () => {
     expect(flagAt(box, items, 60, 50)).toBe(items[1]);
     expect(flagAt(box, items, 80, 50)).toBeNull();
     expect(flagAt(box, items, 80, 50, 8)).toBe(items[1]);
+  });
+});
+
+describe("건물 모양 자료가 없는 점", () => {
+  const unit = (building: string, lng: number) => ({ id: `vu-${building}`, building_id: building, n: building, floor: 1, floor_label: "1층", certainty: "confirmed", lat: 37.52, lng }) as FloorVacancyUnit;
+  const district = sceneDistrict(sceneFixture(), [unit("b1", 127.02), unit("none", 127.02), unit("far", 127.03)], "시험"), [, far, none] = vacancyMarks(district);
+  const city = (over: object = {}) => engine({ view: "city", scale: 1, district, city: { roads: [], roof: () => 20 }, ...over });
+  it("눌러야 할 자리는 점이 보이는 자리다 — 머리 높이에서, 보이는 크기에 여유를 더해", () => {
+    const r = dotRadius(1);     // 점은 원점에 있고 머리는 20m 위라 화면의 (0, −20)에 보인다
+    expect(dotAt(city(), 0, -20)).toBe(none);
+    expect(dotAt(city(), r + 1, -20)).toBe(none);
+    expect(dotAt(city(), r + 6, -20)).toBeNull();
+    expect(dotAt(city(), r + 6, -20, 8)).toBe(none);
+    expect(dotAt(city(), 0, 0)).toBeNull();
+    expect(dotAt(city(), Math.round(far.x), -20)).toBe(far);
+  });
+  it("모양이 있는 건물은 여기서 찾지 않고, 화면 밖의 점은 눌리지 않는다", () => {
+    const b1 = vacancyMarks(district)[0];
+    expect(dotAt(city(), b1.x, -b1.y - 20)).toBeNull();
+    expect(dotAt(city({ project: () => ({ x: 0, y: -20, ok: false }) }), 0, -20)).toBeNull();
   });
 });
 

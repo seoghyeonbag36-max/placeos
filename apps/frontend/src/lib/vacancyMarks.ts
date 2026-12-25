@@ -2,16 +2,19 @@
  * 빈 층이 **어디에 · 어디까지** 있는가 — Platform 의 지도와 3D 가 같은 값으로 표시한다(2026-12-24 사용자 요청).
  *
  *   자리   빈 층이 있는 건물의 외곽선. 지도는 면을, 3D 는 벽 띠와 지붕을 칠한다.
+ *          건물 모양 자료가 없으면 점으로 찍는다(`isDot` · 2026-12-25 사용자 요청) — 그래야 목록의 빈 층이 하나도 빠지지 않는다.
  *   숫자   그 둘레의 빈 층 수. 멀리서는 가까운 건물끼리 묶고, 다가가면 건물마다 층을 적는다.
  *
  * 화면을 모르는 순수 함수만 둔다. 출처는 층 공실 목록(`loadVacant`) 하나다 — 층을 모르는 「공실 의심」 건물은 여기 없다(Page 지도에만 있다).
  * 좌표는 3D 와 같은 미터(동 · 북)다. 지도는 북을 뒤집어 쓴다(components/plan).
  */
-import { dec, type SceneDistrict } from "@/lib/sceneGeo";
+import { dec, type SceneDistrict, type SceneFloor } from "@/lib/sceneGeo";
 
 type XY = [number, number];
 export interface VacancyMark {
-  /** 그림 자료에서의 자리 */
+  /** 건물 id */
+  id: string;
+  /** 그림 자료에서의 자리. 건물 모양 자료가 없으면 −1 이고 `ring` 이 빈다 — 점으로 찍는다(`isDot`) */
   k: number;
   /** 건물 한가운데(m) */
   x: number; y: number;
@@ -23,14 +26,23 @@ export interface VacancyMark {
 }
 export interface VacancyGroup { x: number; y: number; marks: VacancyMark[]; floors: number; sure: boolean }
 
+/** 건물 모양 자료가 없어 점으로 찍는 건물인가 */
+export const isDot = (m: Pick<VacancyMark, "k">): boolean => m.k < 0;
+/** 점의 크기 — 반지름(px) = `base` + 배율(px/m) × `grow`, `min` ~ `max`. 멀리서도 보이고, 다가가도 건물처럼 커지지 않는다. 3D 셰이더(scene/marks)도 이 값을 읽는다 */
+export const DOT = { base: 3.4, grow: 1.9, min: 4, max: 8 } as const;
+export const dotRadius = (scale: number): number => Math.max(DOT.min, Math.min(DOT.max, DOT.base + scale * DOT.grow));
+
 const marksOf = new WeakMap<SceneDistrict, VacancyMark[]>();
 export function vacancyMarks(scene: SceneDistrict): VacancyMark[] {
   let out = marksOf.get(scene);
   if (!out) {
-    out = scene.vac.map(({ k, floors }) => {
+    const read = (floors: readonly SceneFloor[]) => ({ levels: floors.map((f) => f.lv).sort((a, b) => a - b), sure: floors.some((f) => f.st === 0) });
+    out = scene.vac.map(({ k, floors }): VacancyMark => {
       const ring = dec(scene.file.B[k][0]), [x, y] = middle(ring);
-      return { k, x, y, ring, levels: floors.map((f) => f.lv).sort((a, b) => a - b), sure: floors.some((f) => f.st === 0) };
+      return { id: scene.file.ids[k], k, x, y, ring, ...read(floors) };
     });
+    // 점은 뒤에 둔다 — 지도가 이 차례로 그려, 이웃 건물 위에 겹쳐도 점이 보인다
+    out.push(...scene.dots.map(({ id, x, y, floors }): VacancyMark => ({ id, k: -1, x, y, ring: [], ...read(floors) })));
     marksOf.set(scene, out);
   }
   return out;

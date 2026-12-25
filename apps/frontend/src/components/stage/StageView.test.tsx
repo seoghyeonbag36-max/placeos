@@ -188,6 +188,20 @@ describe("Platform 지도의 빈 층", () => {
   const list = () => screen.getByRole("list", { name: "지도 색" }).textContent;
   beforeEach(() => { m.vacant.mockResolvedValue([unit("b1", 1, "가빌딩"), unit("b1", 2, "가빌딩"), unit("b2", 3, "나빌딩")]); });
 
+  it("건물 모양 자료가 없는 건물은 점으로 얹고 그 뜻을 풀어 적는다. 점을 누르면 그 건물이 열린다", async () => {
+    m.vacant.mockResolvedValue([unit("b1", 1, "보배빌딩"), { ...unit("none", 2, "모양없는빌딩"), lat: 37.52, lng: 127.02 }]);
+    const onPick = vi.fn(), { container } = open({ track: "platform", prefer: "map", onPick });
+    await waitFor(() => expect(over()?.marks).toHaveLength(2));
+    expect(list()).toBe("빈 층이 있는 건물빈 층이 추정뿐인 건물모양 자료가 없는 건물12그 둘레의 빈 층 수실측 범위");
+    fireEvent.click(screen.getByRole("button", { name: "읽는 법" }));
+    expect(screen.getByRole("region", { name: "지도 읽는 법" }).textContent).toContain("동그란 점은 빈 층이 있는데 건물 모양 자료가 없는 곳이에요");
+    const dot = over()!.marks![1];
+    point([dot], 100, 100, false);
+    expect(container.querySelector(".stage-tip")!.textContent).toBe("모양없는빌딩2층 비어 있음");
+    point([dot], 100, 100, true);
+    expect(onPick).toHaveBeenCalledWith("none");
+  });
+
   it("바탕이 무엇이든 빈 층이 있는 건물과 숫자를 얹고, 풀이를 늘 적는다", async () => {
     open({ track: "platform", prefer: "map" });
     await waitFor(() => expect(over()?.marks).toHaveLength(2));

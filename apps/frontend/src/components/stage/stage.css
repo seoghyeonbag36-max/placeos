@@ -68,9 +68,10 @@
 .stage-legend button { height: 32px; padding: 0 9px; border-radius: 8px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #9aa79d; white-space: nowrap; }
 .stage-legend button:hover { background: var(--stage-hover); }
 .stage-key { width: 15px; height: 15px; border-radius: 3px; flex: none; box-shadow: inset 0 0 0 1px rgba(22, 39, 29, .18); }
-.stage-key.is-vacant { background: var(--vacant); }
+.stage-key:is(.is-vacant, .is-dot) { background: var(--vacant); }
 .stage-key.is-probable { background: repeating-linear-gradient(135deg, var(--vacant) 0 3px, #f4f7e9 3px 6px); }
 .stage-key.is-house { box-sizing: border-box; width: 20px; border: 2px solid #16271d; box-shadow: none; background: #dcebaa; }
+.stage-key.is-dot { box-sizing: border-box; width: 14px; height: 14px; border: 2px solid #16271d; border-radius: 50%; box-shadow: none; }
 .stage-key.is-count { width: 20px; background: #16271d; color: #d6f27a; box-shadow: none; font-size: 11px; font-style: normal; font-weight: 700; line-height: 15px; text-align: center; }
 .stage-key.is-range { box-sizing: border-box; width: 20px; border: 2px solid #16271d; border-right: 0; border-bottom: 0; border-radius: 0; box-shadow: none; }
 .stage-source {
@@ -132,6 +133,7 @@
 .plan-tools[data-vacant] :is(.plan-legend, .plan-help) .plan-keys:not(.is-more) i { box-sizing: border-box; width: 22px; height: 15px; box-shadow: none; }
 .plan-keys i[data-shape="vacant"] { border: 2px solid #16271d; background: var(--vacant); }
 .plan-keys i[data-shape="guess"] { border: 1.5px solid #66763a; background: repeating-linear-gradient(135deg, var(--vacant) 0 2.5px, #f7faea 2.5px 5px); }
+.plan-tools[data-vacant] :is(.plan-legend, .plan-help) .plan-keys i[data-shape="spot"] { width: 14px; height: 14px; margin: 0 4px; border: 2px solid #16271d; border-radius: 50%; background: var(--vacant); }
 .plan-keys i[data-shape="count"] { border-radius: 3px; background: #16271d; color: #d6f27a; font-size: 11px; font-style: normal; font-weight: 700; line-height: 15px; text-align: center; }
 .plan-keys i[data-shape="range"] { border: 2px solid #16271d; border-right-color: transparent; border-bottom-color: transparent; border-radius: 0; }
 .plan-help .plan-keys.is-more { margin-top: 14px; padding-top: 12px; border-top: 1px solid #dde3da; }
@@ -166,6 +168,18 @@
 @media (min-width: 1241px) and (max-width: 1480px) {
   .appshell:has(.biz-chip.is-set) .stage[data-track="platform"] .stage-legend { left: var(--stage-side); top: calc(var(--stage-top) + 50px); }
   .appshell:has(.biz-chip.is-set) .stage[data-track="platform"] .stage-source { top: calc(var(--stage-top) + 100px); max-height: calc(100% - var(--stage-top) - 180px); }
+}
+
+/* 건물 모양 자료가 없는 곳(점)이 있는 상권은 범례가 한 칸 더 길다 — 「내 사업」 칩과 나침반 줄에 닿는 폭에서는 두 줄로 접고, 업종을 정했으면 더 넓은 창에서도 아랫줄로 비켜 선다 */
+@media (min-width: 1241px) and (max-width: 1620px) {
+  .appshell:has(.biz-chip.is-set) .stage[data-track="platform"] .stage-legend:has(.is-dot) { left: var(--stage-side); top: calc(var(--stage-top) + 50px); }
+  .appshell:has(.biz-chip.is-set) .stage[data-track="platform"]:has(.stage-legend .is-dot) .stage-source { top: calc(var(--stage-top) + 100px); max-height: calc(100% - var(--stage-top) - 180px); }
+}
+@media (min-width: 1241px) and (max-width: 1420px) {
+  .stage-legend:has(.is-dot) { flex-wrap: wrap; gap: 0 13px; height: auto; min-height: 42px; box-sizing: border-box; padding-block: 4px; line-height: 30px; max-width: calc(100% - var(--stage-side) - 312px); }
+  .stage:has(.stage-legend .is-dot) .stage-source { top: calc(var(--stage-top) + 78px); max-height: calc(100% - var(--stage-top) - 158px); }
+  :is(.stage[data-track="page"], .appshell:has(.biz-chip.is-set) .stage[data-track="platform"]) .stage-legend:has(.is-dot) { max-width: calc(100% - var(--stage-side) - 190px); }
+  :is(.stage[data-track="page"], .appshell:has(.biz-chip.is-set) .stage[data-track="platform"]):has(.stage-legend .is-dot) .stage-source { top: calc(var(--stage-top) + 128px); max-height: calc(100% - var(--stage-top) - 208px); }
 }
 
 /* 접으면 도크가 왼쪽 위에 카드로 남는다(App.css) — 그 오른쪽에서 시작한다 */

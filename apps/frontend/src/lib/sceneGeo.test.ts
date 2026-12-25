@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
 import { sceneFixture } from "@/test/sceneFixture";
-import { dec, firstFloor, ringM2, roadOfAddress, sceneBuilding, sceneDistrict, sceneIndex, splitStep, splitTilt, toLatLng, toLocal, vacantBuildings, WALL_CUT } from "./sceneGeo";
+import { dec, firstFloor, ringM2, roadOfAddress, sceneBuilding, sceneDistrict, sceneIndex, splitStep, splitTilt, toLatLng, toLocal, unitsByBuilding, vacantBuildings, vacantDots, WALL_CUT } from "./sceneGeo";
 
 const unit = (building_id: string, floor: number, certainty: "confirmed" | "probable", bld_floors = 3) =>
   ({ building_id, floor, certainty, bld_floors, area_m2: 80, purps: "소매점" }) as unknown as FloorVacancyUnit;
@@ -29,6 +29,27 @@ describe("빈 층을 도시 모형에 옮기기", () => {
     expect(got.map((b) => b.k)).toEqual([0, 1]);
     expect(got[0].floors.map((f) => [f.lv, f.st])).toEqual([[2, 0], [5, 1]]);
     expect(got[0].above).toBe(5);     // 대장 층수(3)보다 높은 빈 층이 있으면 그만큼 세운다
+  });
+  it("그림 자료에 없는 건물의 빈 층은 자리와 층만 따로 모은다 — 지도와 3D 가 점으로 찍는다", () => {
+    const [lat, lng] = toLatLng([37.52, 127.02], 30, -20), at = (u: FloorVacancyUnit) => ({ ...u, lat, lng });
+    const units = [at(unit("none", 4, "probable")), unit("b1", 1, "confirmed"), at(unit("none", 1, "probable")), at(unit("none", 1, "confirmed"))];
+    const [dot, ...rest] = vacantDots(sceneFixture(), units);
+    expect(rest).toEqual([]);
+    expect(dot).toMatchObject({ id: "none", above: 4 });
+    expect(dot.floors.map((f) => [f.lv, f.st])).toEqual([[4, 1], [1, 0]]);
+    expect(dot.x).toBeCloseTo(30, 6); expect(dot.y).toBeCloseTo(-20, 6);
+  });
+  it("자리를 모르거나 어느 건물인지 모르면 찍지 않는다. 같은 자료면 늘 같은 차례다", () => {
+    const at = (u: FloorVacancyUnit) => ({ ...u, lat: 37.52, lng: 127.02 });
+    expect(vacantDots(sceneFixture(), [unit("none", 1, "confirmed"), at({ ...unit("none", 1, "confirmed"), building_id: null })])).toEqual([]);
+    const two = [at(unit("n2", 1, "confirmed")), at(unit("n1", 1, "confirmed"))];
+    expect(vacantDots(sceneFixture(), two).map((d) => d.id)).toEqual(["n1", "n2"]);
+    expect(vacantDots(sceneFixture(), [...two].reverse()).map((d) => d.id)).toEqual(["n1", "n2"]);
+  });
+  it("말풍선이 쓰는 목록은 건물 id 로 찾는다 — 그림 자료에 없는 건물도 나온다", () => {
+    const units = [unit("b1", 1, "confirmed"), unit("none", 2, "confirmed"), unit("b1", 3, "probable")], by = unitsByBuilding(units);
+    expect([...by.keys()]).toEqual(["b1", "none"]);
+    expect(by.get("b1")).toEqual([units[0], units[2]]);
   });
   it("같은 자료면 같은 객체를 준다 — 3D 가 도시를 다시 짓지 않게", () => {
     const file = sceneFixture(), units = [unit("b1", 1, "confirmed")];
