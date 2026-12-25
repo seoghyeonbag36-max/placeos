@@ -37,7 +37,7 @@ export interface PlanModel {
   /** 확대마다 한 번 정하는 길 이름 자리 */
   names: Map<string, RoadName[]>;
 }
-interface RoadName { text: string; x: number; y: number; turn: number; size: number; inside: boolean }
+interface RoadName { text: string; x: number; y: number; turn: number; size: number; inside: boolean; /** 글자가 덮는 자리(원점에서의 px) */ spots: { x: number; y: number }[] }
 
 const flip = (line: PackedLine): XY[] => dec(line).map(([x, y]) => [x, -y]);
 function ring(to: Path2D, line: PackedLine): void {
@@ -122,11 +122,17 @@ function laneLines(file: SceneFile, roads: readonly Road[]): PlanModel["lanes"] 
 /** 캔버스에 놓을 자리 — 왼쪽 위 모서리의 미터 좌표(동 · 남)와 1m 의 화면 px. 네이버 지도는 가로와 세로 배율이 0.3% 쯤 다르다 */
 export interface PlanView { x: number; y: number; kx: number; ky: number; w: number; h: number; dpr: number }
 
+/** 이 배율(px/m)부터 길 이름을 적는다 */
+const NAMED = 0.4;
 /** 이 배율(px/m)부터 노란 점 대신 얼룩말 무늬와 차선을 그린다 — 네이버 지도 18 */
 const CLOSE = 1.6;
 
-export function paintPlan(g: CanvasRenderingContext2D, m: PlanModel, v: PlanView): void {
-  const k = v.kx, line = (px: number) => px / k;
+/**
+ * `over` 는 그림 위 · 길 이름 아래에 얹는 것(빈 층). 있으면 길 쪽 · 붙은 벽과 횡단보도 점을 옅게 물린다 — 파랑 · 빨강 · 노랑이 그대로면
+ * 정작 찾는 연두가 그 사이에 묻힌다(Platform · 2026-12-24)
+ */
+export function paintPlan(g: CanvasRenderingContext2D, m: PlanModel, v: PlanView, over?: () => void): void {
+  const k = v.kx, line = (px: number) => px / k, quiet = !!over;
   const metres = () => g.setTransform(v.kx * v.dpr, 0, 0, v.ky * v.dpr, -v.x * v.kx * v.dpr, -v.y * v.ky * v.dpr);
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, v.w * v.dpr, v.h * v.dpr);
@@ -150,18 +156,24 @@ export function paintPlan(g: CanvasRenderingContext2D, m: PlanModel, v: PlanView
   block(m.shops, PLAN_COLOR.shop);
   const wide = Math.max(0.9, Math.min(3.2, 1.05 + k * 0.62));
   stroke(m.wall, PLAN_COLOR.wall, Math.min(1.2, wide));
+  g.globalAlpha = quiet ? 0.42 : 1;
   stroke(m.joined, PLAN_COLOR.joined, wide * 0.85);
   stroke(m.street, PLAN_COLOR.street, wide);
+  g.globalAlpha = quiet ? 0.7 : 1;
   if (k < CLOSE) {
-    const r = line(Math.max(1.3, 1.5 + k * 1.3));
+    const r = line(Math.max(1.3, 1.5 + k * 1.3) * (quiet ? 0.8 : 1));
     g.fillStyle = PLAN_COLOR.crossing;
     g.beginPath();
     for (const c of m.crossings) { g.moveTo(c.x + r, c.y); g.arc(c.x, c.y, r, 0, Math.PI * 2); }
     g.fill();
   }
   g.restore();
+  over?.();
   paintNames(g, m, v);
 }
+
+/** 길 이름이 덮는 자리 — 빈 층 숫자가 비켜 선다(원점에서의 px) */
+export const nameSpots = (g: CanvasRenderingContext2D, m: PlanModel, kx: number, ky: number) => (kx < NAMED ? [] : roadNames(g, m, kx, ky).flatMap((n) => n.spots));
 
 /** 가까이서만 — 차선과 횡단보도. 실제 폭(m)으로 그린다 */
 function paintMarks(g: CanvasRenderingContext2D, m: PlanModel): void {
@@ -229,7 +241,7 @@ function roadNames(g: CanvasRenderingContext2D, m: PlanModel, kx: number, ky: nu
       if (!spots.every((s) => m.within(s.x / kx, s.y / ky))) continue;     // 그림 밖으로 나간 길에는 적지 않는다
       if (dots.some((d) => (d.text === r.name && Math.hypot(d.x - x, d.y - y) < 300) || spots.some((s) => Math.hypot(d.x - s.x, d.y - s.y) < 17))) continue;
       for (const s of spots) dots.push({ ...s, text: r.name });
-      out.push({ text: r.name, x: x / kx, y: y / ky, turn, size, inside });
+      out.push({ text: r.name, x: x / kx, y: y / ky, turn, size, inside, spots });
     }
   }
   if (m.names.size > 8) m.names.clear();
@@ -238,7 +250,7 @@ function roadNames(g: CanvasRenderingContext2D, m: PlanModel, kx: number, ky: nu
 }
 
 function paintNames(g: CanvasRenderingContext2D, m: PlanModel, v: PlanView): void {
-  if (v.kx < 0.4) return;
+  if (v.kx < NAMED) return;
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.lineJoin = "round";

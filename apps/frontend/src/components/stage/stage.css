@@ -27,7 +27,7 @@
 .stage.is-3d .stage-note { bottom: 132px; }   /* 좁은 무대에서는 아래 단추가 두 줄이다 */
 
 /* ── 이름표 ── */
-.stage-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.stage-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }   /* 딱지끼리의 앞뒤(labels.ts z-index)가 단추 위로 올라오지 않게 */
 .stage-labels > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
 .sl-road { font-size: 12px; font-weight: 700; color: #34453b; -webkit-text-stroke: 3.5px rgba(252, 252, 249, .9); paint-order: stroke fill; letter-spacing: .02em; }
 .sl-building { margin-top: -16px; padding: 7px 12px 8px; border-radius: 9px; background: #16271d; color: #fff; font-size: 14px; line-height: 1.3; }
@@ -43,6 +43,11 @@
 .sl-size::before { left: 0; }
 .sl-size::after { right: 0; }
 .sl-size > span { position: absolute; left: 50%; top: -1px; transform: translate(-50%, -50%); padding: 1px 7px 2px; border-radius: 5px; background: #fcfcf9; color: #16271d; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+/* 빈 층 딱지 — 지도의 딱지(vacantPaint.ts paintPins)와 같은 모양을 깃대 위에 올린다. 깃대 길이는 labels.ts 가 정한다 */
+.sl-flag { padding: 2px 6px 3px; border-radius: 4px; background: #16271d; color: #d6f27a; box-shadow: 0 0 0 1.5px #fff; font-size: 13px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.sl-flag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: var(--pole, 9px); margin-left: -.75px; background: #16271d; }
+.sl-flag.is-near { padding: 1px 5px 2px; background: #fcfcf9; color: #16271d; box-shadow: 0 0 0 1px rgba(22, 39, 29, .55); font-size: 11.5px; }
+.sl-flag.is-guess { background: #fcfcf9; color: #16271d; box-shadow: 0 0 0 1.5px #fcfcf9; outline: 1.3px dashed #66763a; }
 .stage-tip { position: absolute; left: 0; top: 0; z-index: 3; padding: 8px 12px; border-radius: 9px; background: var(--stage-card); box-shadow: 0 3px 14px rgba(22, 39, 29, .22); font-size: 13.5px; white-space: nowrap; pointer-events: none; }
 .stage-tip :is(b, span) { display: block; }
 .stage-tip span { color: var(--stage-mute); font-size: 13px; }
@@ -65,8 +70,9 @@
 .stage-key { width: 15px; height: 15px; border-radius: 3px; flex: none; box-shadow: inset 0 0 0 1px rgba(22, 39, 29, .18); }
 .stage-key.is-vacant { background: var(--vacant); }
 .stage-key.is-probable { background: repeating-linear-gradient(135deg, var(--vacant) 0 3px, #f4f7e9 3px 6px); }
-.stage-key.is-shop { background: #fff; }
-.stage-key.is-other { background: #bfc6be; }
+.stage-key.is-house { box-sizing: border-box; width: 20px; border: 2px solid #16271d; box-shadow: none; background: #dcebaa; }
+.stage-key.is-count { width: 20px; background: #16271d; color: #d6f27a; box-shadow: none; font-size: 11px; font-style: normal; font-weight: 700; line-height: 15px; text-align: center; }
+.stage-key.is-range { box-sizing: border-box; width: 20px; border: 2px solid #16271d; border-right: 0; border-bottom: 0; border-radius: 0; box-shadow: none; }
 .stage-source {
   position: absolute; z-index: 4; left: var(--stage-side); top: calc(var(--stage-top) + 50px); box-sizing: border-box;
   width: min(380px, calc(100% - 2 * var(--stage-side))); max-height: calc(100% - var(--stage-top) - 130px); overflow: auto;
@@ -122,9 +128,19 @@
 .plan-keys i { flex: none; width: 15px; height: 13px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(22, 39, 29, .28); }
 .plan-keys i[data-shape="edge"] { height: 3.5px; border-radius: 0; box-shadow: none; }
 .plan-keys i[data-shape="dot"] { width: 7px; height: 7px; margin: 0 4px; border-radius: 50%; box-shadow: none; }
+/* Platform — 빈 층 · 숫자 · 실측 범위. 지도에 그린 것과 같은 모양이다(vacantPaint.ts) */
+.plan-tools[data-vacant] :is(.plan-legend, .plan-help) .plan-keys:not(.is-more) i { box-sizing: border-box; width: 22px; height: 15px; box-shadow: none; }
+.plan-keys i[data-shape="vacant"] { border: 2px solid #16271d; background: var(--vacant); }
+.plan-keys i[data-shape="guess"] { border: 1.5px solid #66763a; background: repeating-linear-gradient(135deg, var(--vacant) 0 2.5px, #f7faea 2.5px 5px); }
+.plan-keys i[data-shape="count"] { border-radius: 3px; background: #16271d; color: #d6f27a; font-size: 11px; font-style: normal; font-weight: 700; line-height: 15px; text-align: center; }
+.plan-keys i[data-shape="range"] { border: 2px solid #16271d; border-right-color: transparent; border-bottom-color: transparent; border-radius: 0; }
+.plan-help .plan-keys.is-more { margin-top: 14px; padding-top: 12px; border-top: 1px solid #dde3da; }
+.plan-help .plan-keys.is-more { display: grid; grid-template-columns: 1fr 1fr; }
 .plan-legend button { height: 30px; margin: 3px 0 0 -7px; padding: 0 8px; border-radius: 7px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #9aa79d; }
 .plan-legend button:hover, .plan-close:hover { background: var(--stage-hover); }
 .plan-help { position: relative; box-sizing: border-box; width: min(340px, calc(100vw - var(--dock-w) - 28px)); padding: 15px 18px 16px; border-radius: 12px; background: var(--stage-card); box-shadow: 0 8px 30px -6px rgba(22, 39, 29, .34); font-size: 13.5px; line-height: 1.55; }
+/* 낮은 화면에서는 범례 위로 남는 높이 안에서 넘겨 읽는다 */
+@media (min-width: 769px) { .plan-help { max-height: calc(100dvh - 330px); overflow-y: auto; overscroll-behavior: contain; } }
 .plan-help h2 { margin: 0; font-size: 15.5px; font-weight: 700; }
 .plan-help p { margin: 8px 0 0; color: #33433a; }
 .plan-help .plan-keys { display: none; margin-top: 10px; }
@@ -146,6 +162,11 @@
 /* 그래서 Page 의 3D 범례는 그 아랫줄에 선다 */
 .stage[data-track="page"] .stage-legend { left: var(--stage-side); top: calc(var(--stage-top) + 50px); }
 .stage[data-track="page"] .stage-source { top: calc(var(--stage-top) + 100px); max-height: calc(100% - var(--stage-top) - 180px); }
+/* 업종을 정하면 「내 사업」 칩이 300px 까지 길어진다 — 넓지 않은 창에서는 Platform 범례도 같은 아랫줄로 비켜 선다 */
+@media (min-width: 1241px) and (max-width: 1480px) {
+  .appshell:has(.biz-chip.is-set) .stage[data-track="platform"] .stage-legend { left: var(--stage-side); top: calc(var(--stage-top) + 50px); }
+  .appshell:has(.biz-chip.is-set) .stage[data-track="platform"] .stage-source { top: calc(var(--stage-top) + 100px); max-height: calc(100% - var(--stage-top) - 180px); }
+}
 
 /* 접으면 도크가 왼쪽 위에 카드로 남는다(App.css) — 그 오른쪽에서 시작한다 */
 .appshell.is-folded .stage { --stage-side: calc(var(--dock-w) + 24px); }
@@ -156,6 +177,7 @@
 @media (max-width: 1240px) {
   .plan-tools { bottom: 72px; }   /* 무대가 좁아 지도 범례와 나란히 설 수 없다 — 그 위로 */
   .stage .stage-legend .is-wide { display: none; }
+  .stage-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }   /* 범례에서 뺀 것까지 「자료와 그림」 안에 모두 적는다 */
   .stage-time input { width: 140px; }
   .stage-lit { width: 122px; }
 }
@@ -166,10 +188,9 @@
   .stage-gl, .plan-still { bottom: -16px; }
   .plan-still .stage-credit { bottom: 16px; }
   .stage-seg button { height: 32px; padding: 0 12px; font-size: 13.5px; }
+  .sl-flag { padding: 1px 5px 2px; font-size: 11.5px; }
   .stage-legend { left: calc(var(--stage-side) + 106px); height: 40px; padding: 0 4px; }
   .stage .stage-legend span { display: none; }
-  .stage-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
-  .stage-keys .is-wide { display: flex; }
   .stage-nav, .stage[data-track="proposal"] .stage-nav, .appshell.is-folded .stage .stage-nav { top: var(--stage-top); right: 8px; flex-direction: column; }
   .stage-nav .is-zoom { display: none; }
   .stage-nav .is-sun { display: grid; }

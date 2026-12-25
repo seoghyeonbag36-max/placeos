@@ -1,12 +1,17 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import PlatformConsole from "./PlatformConsole";
 import type { OpeningSite, PlatformProfile } from "@/lib/api";
 import type { BusinessProfile } from "@/lib/businessProfile";
-import { district } from "@/test/fixtures";
+import { cell, district } from "@/test/fixtures";
 import { installFetchStub } from "@/test/fetchStub";
 import { goToStep } from "@/test/planSteps";
+import { installNaverStub, removeNaverStub, type NaverStub } from "@/test/naverStub";
 import { MapHostCtx, type MapHostValue } from "@/components/mapHostContext";
+
+const stage = vi.hoisted(() => ({ vacant: false }));
+/** 무대가 빈 층을 그리고 있는가 — 단독 렌더에는 무대가 없다 */
+vi.mock("@/components/plan/usePlanMap", () => ({ usePlanShown: () => false, useVacantShown: () => stage.vacant }));
 
 // 테스트 전용 합성 응답이다. TODO: 실제 연동은 getPlatformProfile의 /platform 응답을 사용한다.
 const SOURCE = "테스트 fixture · Gold 공실 + GNN 노드 · 출처 원문";
@@ -118,6 +123,40 @@ describe("PlatformConsole — 지도 카메라", () => {
     render(<MapHostCtx.Provider value={host}><PlatformConsole districtId="yeonnam" /></MapHostCtx.Provider>);
     await waitFor(() => expect(setCenter).toHaveBeenCalledTimes(1));
     expect(setCenter.mock.calls[0][0]).toMatchObject({ at: 37.56, to: 126.92 });
+  });
+});
+
+describe("PlatformConsole — 지도의 실측 범위선과 업종 칩(2026-12-24)", () => {
+  let naver: NaverStub, host: MapHostValue;
+  beforeEach(() => {
+    naver = installNaverStub();
+    host = { map: new (window.naver!.maps.Map as unknown as new (el: unknown, o: unknown) => MapHostValue["map"])(null, { zoom: 16 }), ready: true, error: null };
+    installFetchStub([
+      { match: /\/commercial-districts$/, body: [district("garosugil")] },
+      { match: /\/commercial-districts\/outlines$/, body: { note: null, hubs: [] } },
+      { match: /\/heatmap\/vacancy/, body: { cells: [cell(0, 0), cell(0, 1)] } },
+      { match: /\/platform$/, body: profile("garosugil", [site(1, { lat: 37.52, lng: 127.02 }), site(2, { lat: 37.53, lng: 127.03 })]) },
+    ]);
+  });
+  afterEach(() => { stage.vacant = false; removeNaverStub(); });
+  const open = () => render(<MapHostCtx.Provider value={host}><PlatformConsole guided onNext={() => {}} /></MapHostCtx.Provider>);
+  const live = (kind: string) => naver.live().filter((o) => o.kind === kind).length;
+
+  it("무대가 빈 층을 그리면 같은 선을 두 번 긋지 않고, 칩은 업종을 견주는 단계에서만 선다. 카메라는 그대로 맞춘다", async () => {
+    stage.vacant = true;
+    open();
+    await waitFor(() => expect(naver.map()!.moves.some((m) => m.kind === "fitBounds")).toBe(true));
+    expect(live("Polygon")).toBe(0);
+    expect(live("Marker")).toBe(0);
+    await goToStep("어울리는 업종과 근거는요?");
+    await waitFor(() => expect(live("Marker")).toBe(2));
+    expect(live("Polygon")).toBe(0);
+  });
+
+  it("무대가 못 그리면 점선과 칩이 처음부터 선다 — 빈 자리를 알 길이 그것뿐이다", async () => {
+    open();
+    await waitFor(() => expect(live("Polygon")).toBe(1));
+    await waitFor(() => expect(live("Marker")).toBe(2));
   });
 });
 

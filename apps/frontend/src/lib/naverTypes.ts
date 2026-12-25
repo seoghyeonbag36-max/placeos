@@ -17,6 +17,8 @@ export interface NaverMap {
   getSize?(): { width: number; height: number };
   getProjection?(): { fromCoordToOffset(point: NaverLatLng): NaverPoint };
   setOptions(options: Record<string, unknown>): void;
+  getCursor?(): string;
+  setCursor?(cursor: string): void;
   refresh(): void;
   destroy(): void;
 }

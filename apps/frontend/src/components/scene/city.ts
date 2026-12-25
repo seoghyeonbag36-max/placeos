@@ -2,6 +2,8 @@
 import { SCENE_FONT, type SceneBuilding, type SceneDistrict } from "@/lib/sceneGeo";
 import { THREE, mat, Geo, VD, VD_F, VV, dec, rng, U, sarea } from "./core";
 import { offsetRing, ringArea, pointInRing } from "@/lib/twinGeometry";
+import { vacancyMarks } from "@/lib/vacancyMarks";
+import { buildMarks, rangeMask } from "./marks";
 export const WALLS = /* glsl */ `
 /* 벽 무늬: 0 벽돌 1 석재 2 도장 3 금속 4 유리 5 콘크리트 */
 vec3 wallTex(int st,vec2 p,vec2 fw,float sd,vec3 base,inout float ro,inout vec2 bm){
@@ -38,15 +40,19 @@ vec3 room(vec2 q,vec3 V,float rm,float x,float fh,float sd,float lit,vec3 lampC,
  if(t==ty&&sl.y>0.){float s=step(abs(fract(pz.y/1.6)-.5),.12)*step(abs(fract((q.x+sl.x*t)/1.5)-.5),.36);return c*L+lampC*lit*s*2.6;}
  return c*L;}
 `;
+/** 빈 층이 있는 건물의 바탕에 곱하는 색 — 빈 층 띠(#BCE04F)보다 옅어야 어느 층인지 읽힌다 */
+const TINT = "const vec3 VAC_ON=vec3(.80,.95,.44),VAC_MAY=vec3(.90,.96,.72);\n";
 const FAC = /* glsl */ `
  float cls=floor(vB.y*.1),kd=vB.y-cls*10.;float sd=vB.x;
+ /* 빈 층이 있는 건물 — 상권을 볼 때만 통째로 옅은 연두다(1 확정 · 2 추정뿐) */
+ float va=floor(vB.w*.1+.01);vec3 tint=va<.5?vec3(1.):mix(vec3(1.),va<1.5?VAC_ON:VAC_MAY,1.-uEdge);
  if(cls>7.5){ if(cls>8.5){ /* 지붕 */
    vec2 p=vWP.xz;float h=h11(sd*77.1),n=fbm(p*.35+sd*40.),g=vn(p*3.1);vec3 c=kd>.5?vec3(.60,.585,.56):h<.42?mix(vec3(.30,.42,.35),vec3(.42,.50,.44),n):h<.72?vec3(.52,.52,.50):h<.9?vec3(.66,.65,.62):vec3(.40,.39,.38);
-   c*=.84+.3*n;c*=.95+.1*g;c=mix(c,c*.62,smoothstep(.66,.8,fbm(p*.9+sd*11.))*.5);ro=.92;alb=mix(uClay*(kd>.5?.93:1.)*(vB.z>.5?vec3(.795,.805,.80):vec3(1.)),c,uReal);
-  } else {alb=mix(uClay*(vB.z>.5?.78:.96),vA.rgb,uReal);ro=.7;} }
+   c*=.84+.3*n;c*=.95+.1*g;c=mix(c,c*.62,smoothstep(.66,.8,fbm(p*.9+sd*11.))*.5);ro=.92;alb=mix(uClay*tint*(kd>.5?.93:1.)*(vB.z>.5?vec3(.795,.805,.80):vec3(1.)),c,uReal);
+  } else {alb=mix(uClay*tint*(vB.z>.5?.78:.96),vA.rgb,uReal);ro=.7;} }
  else{
   vec3 T=normalize(cross(vec3(0,1,0),wN));vec3 Vt=vec3(dot(wV,T),wV.y,max(dot(wV,wN),.04)),St=vec3(dot(uSun,T),uSun.y,dot(uSun,wN));
-  vec2 p=vA.xy,fw=max(fwidth(p),vec2(1e-4));float L=vA.z,H=vA.w,fh=vB.z;int st=int(vB.w+.5);
+  vec2 p=vA.xy,fw=max(fwidth(p),vec2(1e-4));float L=vA.z,H=vA.w,fh=vB.z;int st=int(vB.w-va*10.+.5);
   vec3 base=wallCol(st,sd);vec2 bm=vec2(0.);float wr=.9;vec3 c=wallTex(st,p,fw,sd,base,wr,bm);
   float NF=max(1.,floor(H/fh+.5)),fi=clamp(floor(p.y/fh),0.,NF-1.),y=p.y-fi*fh;bool gf=fi<.5&&kd>1.5&&cls<.5;
   float tb=st==0?3.:st==1?3.2:st==2?2.9:st==3?2.6:st==4?1.55:3.5,rw=st==0?.54:st==1?.74:st==2?.6:st==3?.95:st==4?.95:.82,y0=st==0?.95:st==1?.85:st==2?.95:st==3?.8:st==4?.12:.45,y1=st==0?2.4:st==1?2.65:st==2?2.45:st==3?2.65:st==4?fh-.12:2.75;
@@ -88,7 +94,7 @@ const FAC = /* glsl */ `
    c=mix(c,mix(sc,tc,tx*.85),sb);wr=mix(wr,.5,sb);ex+=mix(sc,tc,tx)*sb*uNight*1.4;}
   c=mix(c,gl,win);
   /* 흰 모형: 층 선만 남긴다 */
-  float ln=(1.-smoothstep(.05,.05+max(fw.y,.02),abs(p.y-floor(p.y/fh+.5)*fh)))*step(.6,p.y)*step(p.y,H-.6)*(1.-smoothstep(.25,1.2,fw.y));vec3 cl=uClay*(cls<.5||cls>1.5?vec3(1.-.13*ln-.05*win*uDet):vec3(.795,.805,.80));
+  float ln=(1.-smoothstep(.05,.05+max(fw.y,.02),abs(p.y-floor(p.y/fh+.5)*fh)))*step(.6,p.y)*step(p.y,H-.6)*(1.-smoothstep(.25,1.2,fw.y));vec3 cl=uClay*tint*(cls<.5||cls>1.5?vec3(1.-.13*ln-.05*win*uDet):vec3(.795,.805,.80));
   alb=mix(cl,c,uReal);ro=mix(.92,mix(wr,.07,ge),uReal);spec=mix(.04,.085,ge*uReal);em=ex*uReal*win+ (gf?ex*uReal*(1.-win):vec3(0.));
   bm*=(1.-win);vec2 wb=(h32(vec2(bi+fi*13.,sd*17.)).xy-.5)*.022*ge;bump=(T*(bm.x+wb.x)+vec3(0,1,0)*(bm.y+wb.y))*uReal;
  }`;
@@ -108,7 +114,7 @@ const plainDepth = () => {
 };
 export const facadeMat = (ghost = false) => {
   const m = mat({
-    lib: WALLS,
+    lib: WALLS + TINT,
     vdecl: VD + "uniform float uDet;",
     fdecl: VD_F,
     vert: VV + PLN,
@@ -149,7 +155,10 @@ const GND = /* glsl */ `
 export const groundMat = () => mat({ vdecl: VD, fdecl: VD_F, vert: VV, surf: GND });
 const VAC = /* glsl */ `
  float y=vA.y,H=vA.w,fr=fract((vA.x+y)*.55);vec2 fw=vec2(fwidth(vA.x),fwidth(y));float hat=vB.y>.5?smoothstep(.5-.02,.5+.02+fw.x,abs(fr-.5)*2.):1.;
- float keep=vA.z<.01?step(uReal,.4):mix(1.,step(y,.34),smoothstep(.35,.65,uReal));if(keep<.5)discard;vec3 c=mix(uVac*.98,uClay,(1.-hat)*.78);alb=c*.82;em=c*.42*uVacI;ro=.6;`;
+ float keep=vA.z<.01?step(uReal,.4):mix(1.,step(y,.34),smoothstep(.35,.65,uReal));if(keep<.5)discard;vec3 c=mix(uVac*.98,uClay,(1.-hat)*.78);
+ /* 상권을 볼 때 띠가 충분히 크게 보이면 둘레에 먹선 — 층과 층 사이가 갈린다 */
+ float rim=vA.z<.01?0.:(1.-smoothstep(.55,1.35,min(min(y,H-y)/fw.y,min(vA.x,vA.z-vA.x)/fw.x)))*smoothstep(9.,16.,H/fw.y)*(1.-max(uReal,uEdge));
+ c*=1.-.93*rim;alb=c*.82;em=c*.42*uVacI;ro=.6;`;
 export const vacMat = () => mat({ vdecl: VD, fdecl: VD_F, vert: VV, surf: VAC, params: { side: THREE.DoubleSide } });
 
 export interface City {
@@ -178,6 +187,10 @@ export interface City {
   rename(name: string): void;
   dispose(): void;
   vac: THREE.Mesh;
+  /** 상권을 볼 때만 보이는 먹선 — 빈 층이 있는 건물의 지붕 테두리와 실측 범위 */
+  marks: THREE.Group;
+  /** 실측 범위 그림 */
+  mask: THREE.Texture;
   /** `own` 을 주면 그 건물은 목록 대신 그 자료로 칠한다 */
   setVac(f: (k: number) => boolean, own?: SceneBuilding | null): void;
   ctx: { r: number[][]; h: number }[];
@@ -222,11 +235,16 @@ export function buildCity(h: SceneDistrict): City {
   h.vac.forEach((v) => {
     if (v.year) years[v.k] = v.year;
   });
-  const add = (r: number[][], H: number, code: string, cls: number, seed: number, st: number) => {
+  const vacant = vacancyMarks(h),
+    sure = new Map(vacant.map((m) => [m.k, m.sure]));
+  /** 난간 높이 */
+  const parOf = (H: number, area: number, cls: number) => (H > 5 && area > 30 ? (cls === 0 ? 0.9 : 0.62) : 0);
+  /** `va` 0 빈 층 없음 · 1 확정 · 2 추정뿐 — 외벽 번호의 열 자리에 싣는다 */
+  const add = (r: number[][], H: number, code: string, cls: number, seed: number, st: number, va = 0) => {
     const fh = FH(H),
       n = r.length,
       area = Math.abs(ringArea(r as any)),
-      par = H > 5 && area > 30 ? (cls === 0 ? 0.9 : 0.62) : 0,
+      par = parOf(H, area, cls),
       R = rng(Math.floor(seed * 1e9));
     for (let i = 0; i < n; i++) {
       const a = r[i],
@@ -237,7 +255,7 @@ export function buildCity(h: SceneDistrict): City {
         ny = -(b[0] - a[0]) / L,
         top = H + par;
       geo.A = [0, 0, L, H];
-      geo.B = [seed, cls * 10 + (+code[i] || 0), fh, st];
+      geo.B = [seed, cls * 10 + (+code[i] || 0), fh, st + va * 10];
       geo.quad(
         [
           [a[0], 0, -a[1]],
@@ -261,10 +279,10 @@ export function buildCity(h: SceneDistrict): City {
       if (o.length === n && ao > area * 0.55 && ao < area) inn = o;
     }
     geo.A = [0, 0, 0, H];
-    geo.B = [seed, 90, cls, 0];
+    geo.B = [seed, 90, cls, va * 10];
     if (inn) {
       geo.flat(inn, [], H);
-      geo.B = [seed, 91, cls, 0];
+      geo.B = [seed, 91, cls, va * 10];
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n,
           a = r[i],
@@ -327,7 +345,7 @@ export function buildCity(h: SceneDistrict): City {
       };
       const bx = (x: number, y: number, w: number, d: number, y0: number, y1: number, c: number[]) => {
         geo.A = [c[0], c[1], c[2], 0];
-        geo.B = [seed, 80, cls, 0];
+        geo.B = [seed, 80, cls, va * 10];
         geo.box(x, -y, w, d, y0, y1, t);
       };
       if (cls && area > 1400) {
@@ -364,7 +382,7 @@ export function buildCity(h: SceneDistrict): City {
             y1 = H + 1.95;
           bx(p[0], p[1], 1.6, 1.6, H, H + 0.42, [0.55, 0.55, 0.53]);
           geo.A = [c[0], c[1], c[2], 0];
-          geo.B = [seed, 80, cls, 0];
+          geo.B = [seed, 80, cls, va * 10];
           for (let i = 0; i < m; i++) {
             const a0 = (i / m) * 6.2832,
               a1 = ((i + 1) / m) * 6.2832,
@@ -398,7 +416,7 @@ export function buildCity(h: SceneDistrict): City {
       area = Math.abs(ringArea(b.r)),
       seed = rng(k * 7919 + 13)(),
       H = b.h || 9.9;
-    add(b.r, H, b.c, b.h ? 0 : 2, seed, styleOf(seed, H, years[k] || 0, area));
+    add(b.r, H, b.c, b.h ? 0 : 2, seed, styleOf(seed, H, years[k] || 0, area), sure.has(k) ? (sure.get(k) ? 1 : 2) : 0);
     range.push([ci, s0, geo.ix.length]);
   });
   const onRd = new Set<number>(),
@@ -827,8 +845,13 @@ export function buildCity(h: SceneDistrict): City {
     vac.visible = !v.empty;
   };
   setVac(() => true);
+  // ── 상권을 볼 때의 먹선 ── 맨 위층이 비면 난간 위에 연두 뚜껑이 있다(setVac) — 그 위에 긋는다
+  const marks = buildMarks(vacant, g.H.map(dec), (k) => {
+    const b = B[k], H = b.h || 9.9;
+    return H + Math.max(0.93, parOf(H, Math.abs(ringArea(b.r)), b.h ? 0 : 2)) + 0.12;
+  });
   const group = new THREE.Group();
-  group.add(solid, cut, ground, vac, plate);
+  group.add(solid, cut, ground, vac, marks, plate);
   const rings = B.map((b: any) => b.r),
     hs = B.map((b: any) => b.h || 9.9),
     cel = new Map<string, any[]>(),
@@ -843,12 +866,16 @@ export function buildCity(h: SceneDistrict): City {
       }
   });
   const xs = G.map((p) => p[0]),
-    ys = G.map((p) => p[1]);
+    ys = G.map((p) => p[1]),
+    box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    mask = rangeMask(g.H.map(dec), box);
   return {
     group,
     solid,
     cut,
     vac,
+    marks,
+    mask,
     outl,
     nB: B.length,
     full: [...B.map((b: any) => b.r), ...X.map((b: any) => b.r)],
@@ -862,7 +889,7 @@ export function buildCity(h: SceneDistrict): City {
     G,
     H: g.H.map(dec),
     plate: [bx0 - MG, by0 - MG, bx1 + MG, by1 + MG],
-    box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    box,
     roads,
     ctx: X.map((b: any) => ({ r: b.r, h: b.h || 9.9 })),
     g,
@@ -907,6 +934,7 @@ export function buildCity(h: SceneDistrict): City {
     },
     dispose() {
       tx.dispose();
+      mask.dispose();
       group.traverse((o: any) => {
         o.geometry?.dispose?.();
         o.material?.dispose?.();

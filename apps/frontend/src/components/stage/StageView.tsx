@@ -5,16 +5,18 @@
  * - 처음 보기는 기기와 화면이 정한다(`prefer`). 왼쪽 위 「지도 | 3D」를 누르면 그 뒤로는 누른 쪽을 지킨다(이 브라우저).
  * - 3D 를 못 그리는 기기 · 그림 자료가 없는 상권 · 자료에 없는 건물은 지도로 물러난다. 네이버 지도(MapHost)는 늘 그 아래에 살아 있다.
  */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useMapHost } from "@/components/mapHostContext";
 import { PlanStill } from "@/components/plan/PlanStill";
 import { PlanTools } from "@/components/plan/PlanTools";
 import { usePlanMap } from "@/components/plan/usePlanMap";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
-import { loadScene, loadStageTwin, loadVacant, sceneBuilding } from "@/lib/sceneGeo";
+import type { NaverMap } from "@/lib/naverTypes";
+import { loadScene, loadStageTwin, loadVacant, sceneBuilding, sceneDistrict, toLatLng, unitsByBuilding, type SceneFile } from "@/lib/sceneGeo";
 import { savedMapBase, savedStageView, saveMapBase, saveStageView, sceneSupport, watchStageView, type StageView as View } from "@/lib/sceneSupport";
+import { vacancyMarks, type VacancyMark } from "@/lib/vacancyMarks";
 import StageScene from "./StageScene";
-import { CREDIT } from "./stageText";
+import { CREDIT, placeTip, vacancyTip, writeTip } from "./stageText";
 import "./stage.css";
 
 export interface StageViewProps {
@@ -29,6 +31,8 @@ export interface StageViewProps {
   floor: number | null;
   /** 「지도 | 3D」를 누른 적이 없을 때의 보기 */
   prefer: View;
+  /** 지도에 업종 칩이 서는 단계인가(Platform 「어울리는 업종」) — 그동안은 빈 층 숫자를 적지 않는다. 면과 범위선은 그대로다 */
+  chips?: boolean;
   onPick?: (buildingId: string) => void;
   onFloor?: (lv: number) => void;
   /** 고른 건물의 이름을 알았다 — 희망서를 링크로 바로 열면 이름을 아는 화면이 무대뿐이다(탭 아래 글이 쓴다) */
@@ -66,18 +70,18 @@ function useMapSettled(skip: boolean, ready: boolean, error: string | null): boo
 /** 지도를 캔버스에 그릴 수 있는가 — jsdom 과 아주 옛 브라우저에는 Path2D 가 없다 */
 const paints = () => typeof Path2D !== "undefined";
 
-export default function StageView({ track, districtId, districtName, buildingId, buildingName, floor, prefer, onPick, onFloor, onNamed, onView }: StageViewProps) {
+export default function StageView({ track, districtId, districtName, buildingId, buildingName, floor, prefer, chips = false, onPick, onFloor, onNamed, onView }: StageViewProps) {
   const [support] = useState(sceneSupport);
   const choice = useSyncExternalStore(watchStageView, savedStageView);
   const [base, setBase] = useState(savedMapBase);
   const [failed, setFailed] = useState<"create" | "lost" | null>(null);
-  const form = track === "proposal", canPaint = paints();
+  const form = track === "proposal", canPaint = paints(), marking = track === "platform" && canPaint;
   const can = support !== "none" && failed !== "create";
-  const file = useLoaded(can || (canPaint && (form || base === "plan")) ? districtId : null, () => loadScene(districtId));
-  const units = useLoaded(can ? districtId : null, () => loadVacant(districtId));
+  const file = useLoaded(can || marking || (canPaint && (form || base === "plan")) ? districtId : null, () => loadScene(districtId));
+  const units = useLoaded(can || marking ? districtId : null, () => loadVacant(districtId));
   const loaded = useLoaded(buildingId && (can || form) ? `${districtId}/${buildingId}` : null, () => loadStageTwin(districtId, buildingId!));
   const twin = buildingId ? loaded : null;
-  const { ready, error } = useMapHost();
+  const { map, ready, error } = useMapHost();
   const settled = useMapSettled(form, ready, error);
   const drawable = can && file !== null;
   const missing = !!file && !!buildingId && (twin === null || (!!twin && !sceneBuilding(file, twin)));
@@ -86,7 +90,26 @@ export default function StageView({ track, districtId, districtName, buildingId,
   const choose = (next: View) => { setFailed((f) => (f === "lost" ? null : f)); saveStageView(next); };
   useEffect(() => { onView?.(view); }, [onView, view]);
   const plan = view === "map" && canPaint && file ? file : null;
-  usePlanMap(!form && base === "plan" ? plan : null);
+  // 빈 층은 Platform 지도에만 얹는다 — Page 는 검색 · 조건을 따라야 해서 제 목록으로 그린다(MapShell)
+  const marks = useMemo(() => (marking && file && units ? vacancyMarks(sceneDistrict(file, units, districtName ?? "")) : null), [marking, file, units, districtName]);
+  const names = useMemo(() => (marking && file && units ? unitsByBuilding(file, units) : null), [marking, file, units]);
+  const root = useRef<HTMLDivElement>(null), tipRef = useRef<HTMLDivElement>(null);
+  const onVacant = (hit: readonly VacancyMark[], x: number, y: number, tapped: boolean) => {
+    const tip = tipRef.current, host = root.current;
+    if (!tip || !host || !file) return;
+    tip.hidden = !hit.length || tapped;
+    if (tapped) {
+      // 업종 칩이 서 있는 동안에는 칩을 고르는 중이다 — 옆 건물을 잘못 눌러 Page 로 넘어가지 않게 한다
+      if (hit.length > 1) { if (map) closeIn(map, file, hit); } else if (hit.length && !chips) onPick?.(file.ids[hit[0].k]);
+      return;
+    }
+    if (!hit.length) return;
+    writeTip(tip, vacancyTip(hit, names?.get(hit[0].k)));
+    placeTip(tip, host, x, y);
+  };
+  const over = view === "map" ? marks : null;
+  usePlanMap(!form && plan && (base === "plan" || over) ? { file: plan, base: base === "plan", marks: over, pins: !chips } : null, marking ? onVacant : undefined,
+    marking && view === "map" && (file === undefined || (!!file && units === undefined)));
 
   const nameFound = form && !buildingName ? twin?.name : null;
   useEffect(() => { if (nameFound && buildingId) onNamed?.("building", buildingId, nameFound); }, [nameFound, buildingId, onNamed]);
@@ -104,7 +127,7 @@ export default function StageView({ track, districtId, districtName, buildingId,
     : wants && missing ? "이 건물은 3D 자료가 없어 지도로 보여 드려요."
       : view === "3d" && file && units === null ? "빈 층 자료를 받지 못했어요. 새로 고치면 다시 받아요." : null;
   return (
-    <div className={"stage" + (view === "3d" ? " is-3d" : "")} data-track={track}>
+    <div ref={root} className={"stage" + (view === "3d" ? " is-3d" : "")} data-track={track}>
       {drawable && (
         <div className="stage-seg stage-switch" role="group" aria-label="오른쪽 화면에서 볼 것">
           <button type="button" aria-pressed={view === "map"} onClick={() => choose("map")}>지도</button>
@@ -117,11 +140,22 @@ export default function StageView({ track, districtId, districtName, buildingId,
         : <p className="stage-wait" role="status">3D 모형을 받고 있어요</p>)}
       {plan && form && <PlanStill file={plan} twin={next} name={called} floor={lv} />}
       {/* 네이버 지도를 못 띄웠으면 풀이할 그림도 없다 — 안내(MapHost)만 남긴다 */}
-      {!form && view === "map" && canPaint && file !== null && !error && <PlanTools base={base} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
+      {!form && view === "map" && canPaint && file !== null && !error && <PlanTools base={base} vacant={!!over} chips={chips} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
       {/* 그림을 깐 동안에는 자료 출처를 늘 적는다(이용 조건) — 「읽는 법」을 눌러야만 보이면 안 된다 */}
       {!form && plan && base === "plan" && !error && <p className="stage-credit is-map">{CREDIT}</p>}
+      {over && <div ref={tipRef} className="stage-tip" hidden />}
       {note && <p className="stage-note" role="status">{note}</p>}
     </div>
   );
 }
 const NO_UNITS: FloorVacancyUnit[] = [];
+
+/** 숫자를 누르면 그 묶음이 화면에 차게 다가간다 — 건물마다 층이 적히는 배율(17)보다 멀지는 않게 */
+function closeIn(map: NaverMap, file: SceneFile, marks: readonly VacancyMark[]): void {
+  const maps = window.naver?.maps;
+  if (!maps) return;
+  const xs = marks.map((m) => m.x), ys = marks.map((m) => m.y), at = (x: number, y: number) => new maps.LatLng(...toLatLng(file.o, x, y));
+  const zoom = Math.max(17, map.getZoom() + 1);
+  map.setCenter(at((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2));
+  map.setZoom(zoom);
+}

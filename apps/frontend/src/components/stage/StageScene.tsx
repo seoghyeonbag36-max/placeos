@@ -8,13 +8,14 @@
  *   → docs/decision-panel-tabs-stage-2026-12-24.md · docs/decision-twin-mockup-parity-2026-12-04.md
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { drawLabels, placeLabels, roadLabels, sizeLabels, type SceneLabel } from "@/components/scene/labels";
+import { flagStep, NAMES_FROM } from "@/components/scene/flags";
+import { cityLabels, drawLabels, flagAt, placeLabels, sizeLabels, type SceneLabel } from "@/components/scene/labels";
 import { borrowScene, type Engine } from "@/components/scene/session";
 import type { Mode } from "@/components/scene/engine";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
 import { isEditableTarget } from "@/lib/keyboard";
-import { firstFloor, sceneBuilding, sceneDistrict, sceneIndex, type SceneFile } from "@/lib/sceneGeo";
-import { clockText, CREDIT, floorText, SEASONS, vacantText } from "./stageText";
+import { firstFloor, sceneBuilding, sceneDistrict, unitsByBuilding, type SceneFile } from "@/lib/sceneGeo";
+import { clockText, CREDIT, floorText, placeTip, SEASONS, vacancyTip, vacantText, writeTip } from "./stageText";
 
 const MODES: { mode: Mode; label: string }[] = [
   { mode: "out", label: "겉모습" }, { mode: "apart", label: "층별" }, { mode: "in", label: "실내" }, { mode: "eye", label: "눈높이" },
@@ -48,6 +49,8 @@ export default function StageScene({ track, file, units, districtName, twin, nam
   const sourceButton = useRef<HTMLButtonElement>(null);
   const engineRef = useRef<Engine | null>(null);
   const labels = useRef<SceneLabel[]>([]);
+  /** 빈 층 딱지를 묶은 배율 단계 — 바뀌면 이름표를 다시 만든다 */
+  const step = useRef("");
   const later = useRef(0);
   const sourceId = useId();
 
@@ -114,7 +117,8 @@ export default function StageScene({ track, file, units, districtName, twin, nam
   const relabel = () => {
     const engine = engineRef.current, layer = labelsRef.current;
     if (!engine || !layer) return;
-    labels.current = !building ? roadLabels(engine, phone() ? 3 : 5) : [
+    step.current = building ? "" : flagStep(engine.scale, engine.cur.el).key;
+    labels.current = !building ? cityLabels(engine, phone()) : [
       { kind: "building", title: name ?? twin?.name ?? "고른 건물", sub: status ? floorText(level, status) : "", vacant },
       ...(twin?.floors ?? []).map((f): SceneLabel => ({
         kind: "floor", lv: f.lv, text: f.lv < 0 ? `B${-f.lv}` : `${f.lv}F`, vacant: f.status === "vacant_confirmed" || f.status === "vacant_probable", chosen: f.lv === level,
@@ -127,33 +131,39 @@ export default function StageScene({ track, file, units, districtName, twin, nam
   const follow = () => {
     const engine = engineRef.current;
     if (!engine?.city) return;
+    if (!building && step.current !== flagStep(engine.scale, engine.cur.el).key) { relabel(); return; }
     const box = labelsRef.current;
     if (box) placeLabels(engine, box, labels.current, (phone() ? COVER.top : 66) + 68, box.clientHeight - COVER.bottom);
     if (needleRef.current) needleRef.current.style.transform = `rotate(${engine.north()}deg)`;
   };
-  const vacantNames = useMemo(() => {
-    const by = new Map<number, FloorVacancyUnit[]>();
-    for (const u of units) {
-      const k = sceneIndex(file, u.building_id);
-      if (k >= 0) by.set(k, [...(by.get(k) ?? []), u]);
-    }
-    return by;
-  }, [file, units]);
+  const vacantNames = useMemo(() => unitsByBuilding(file, units), [file, units]);
+  const flag = (x: number, y: number) => (building || !labelsRef.current ? null : flagAt(labelsRef.current, labels.current, x, y, phone() ? 8 : 2));
   const tip = (k: number, x: number, y: number) => {
-    const box = tipRef.current, host = hostRef.current;
+    const box = tipRef.current, host = hostRef.current, on = k < 0 && !x && !y ? null : flag(x, y);
     if (!box || !host) return;
-    box.hidden = k < 0 || k === building?.k || !onPick;
+    box.hidden = !onPick || (!on && (k < 0 || k === building?.k));
     if (box.hidden) return;
-    const list = vacantNames.get(k), [title, text] = [document.createElement("b"), document.createElement("span")];
-    title.textContent = list ? list[0].n : "조사한 상가";
-    text.textContent = list ? vacantText(list) : "누르면 이 건물을 볼 수 있어요";
-    box.replaceChildren(title, text);
-    box.style.transform = `translate(${Math.max(8, Math.min(x + 14, host.clientWidth - box.offsetWidth - 8))}px,${Math.max(8, Math.min(y + 16, host.clientHeight - box.offsetHeight - 8))}px)`;
+    if (on && engineRef.current) engineRef.current.canvas.style.cursor = "pointer";
+    const list = vacantNames.get(k);
+    writeTip(box, on ? vacancyTip(on.marks, vacantNames.get(on.marks[0].k)) : list ? [list[0].n, vacantText(list)] : ["조사한 상가", "누르면 이 건물을 볼 수 있어요"]);
+    placeTip(box, host, x, y);
+  };
+  /** 딱지를 눌렀다 — 숫자면 그 둘레로 다가가고, 건물의 층이면 그 건물을 고른다 */
+  const tap = (x: number, y: number) => {
+    const engine = engineRef.current, on = flag(x, y);
+    if (!engine || !on) return false;
+    if (tipRef.current) tipRef.current.hidden = true;
+    if (on.near) onPick?.(file.ids[on.marks[0].k]);
+    else {
+      const xs = on.marks.map((m) => m.x), ys = on.marks.map((m) => m.y);
+      engine.closeIn((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(NAMES_FROM * 1.2, engine.scale * 1.7), !still());
+    }
+    return true;
   };
 
   // 엔진은 처음 한 번만 빌리고, 부를 때마다 지금 화면의 함수를 부른다
-  const now = useRef({ sync, relabel, follow, tip, onPick, onFloor, onFail, k: building?.k ?? -1 });
-  useLayoutEffect(() => { now.current = { sync, relabel, follow, tip, onPick, onFloor, onFail, k: building?.k ?? -1 }; });
+  const now = useRef({ sync, relabel, follow, tip, tap, onPick, onFloor, onFail, k: building?.k ?? -1 });
+  useLayoutEffect(() => { now.current = { sync, relabel, follow, tip, tap, onPick, onFloor, onFail, k: building?.k ?? -1 }; });
   useEffect(() => {
     const host = hostRef.current!;
     let seen = false;
@@ -162,6 +172,7 @@ export default function StageScene({ track, file, units, districtName, twin, nam
       events: {
         frame: () => { now.current.follow(); if (!seen) { seen = true; setDrawn(true); } },
         hover: (hit, x, y) => now.current.tip(hit?.k ?? -1, x, y),
+        tap: (x, y) => now.current.tap(x, y),
         pick: (hit) => {
           const { k, onPick: pick, onFloor: pickFloor } = now.current;
           if (hit.k === k) { if (hit.lv != null) pickFloor?.(hit.lv); return; }
@@ -206,8 +217,9 @@ export default function StageScene({ track, file, units, districtName, twin, nam
   const keys = <>
     <span><i className="stage-key is-vacant" />빈 층</span>
     <span><i className="stage-key is-probable" />빈 층 추정</span>
-    {!building && <span className="is-wide"><i className="stage-key is-shop" />조사한 상가</span>}
-    {!building && <span className="is-wide"><i className="stage-key is-other" />그 밖의 건물</span>}
+    {!building && <span className="is-wide"><i className="stage-key is-house" />빈 층이 있는 건물</span>}
+    {!building && <span className="is-wide"><i className="stage-key is-count">12</i>그 둘레의 빈 층 수</span>}
+    {!building && <span className="is-wide"><i className="stage-key is-range" />실측 범위</span>}
     {building && <span className="is-wide is-quiet">창 · 외벽 · 실내는 표현용</span>}
   </>;
   return (
@@ -224,6 +236,8 @@ export default function StageScene({ track, file, units, districtName, twin, nam
       <section id={sourceId} className="stage-source" hidden={!source} aria-label="자료에 있는 것과 그린 것">
         <h2>자료에 있는 것과 그린 것</h2>
         <div className="stage-keys">{keys}</div>
+        {!building && <p>연두로 물든 건물에 빈 층이 있고, 그 가운데 짙은 띠가 빈 층이에요. 앞 건물에 가린 곳은 비쳐 보이게 했어요. 숫자는 그 둘레의 빈 층을 더한 수예요. 가까이 가면 건물마다 몇 층이 비었는지 적혀요.</p>}
+        {!building && <p>굵은 선 안쪽이 실측 범위, 곧 빈 층을 조사한 곳이에요. 상권의 경계는 아니에요. 흰 건물은 조사한 상가이고, 회색 건물은 조사하지 않은 그 밖의 건물이에요.</p>}
         <p>건물 외곽선은 V-World, 높이는 V-World 이고 없으면 층수 × 3.3m 로 추정했어요. 층수와 쓰임새는 건축물대장, 빈 층은 점포 기록 대조예요. 현장은 아직 확인하지 않았어요.</p>
         <p><b>표현용 · 실측 아님</b> 창, 외벽, 간판, 옥상 설비, 실내 칸막이와 가구, 차선과 횡단보도, 나무, 차, 사람은 보기 좋게 그린 것이에요. 상가가 아닌 건물 가운데 높이를 모르는 것은 모두 10m로 그렸고, 땅의 높낮이는 그리지 않았어요.</p>
         <p>도로, 공원, 물, 주변 건물은 © OpenStreetMap 기여자(ODbL)와 East Asian Buildings(CC BY 4.0)이고 Overture Maps로 받았어요. 길 폭은 추정이에요. 해의 위치와 그림자는 그날 그 시각으로 계산해요. 시각 막대의 주황색은 가게 앞에 해가 드는 때예요.</p>
