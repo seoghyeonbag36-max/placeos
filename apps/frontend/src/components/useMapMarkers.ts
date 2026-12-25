@@ -98,7 +98,7 @@ const CHIP_CLEARANCE = 72;
  * 상수를 더하지 않고 **그려진 상자를 잰다**. 2026-12-24 부터 지도 캔버스는 왼쪽 패널 오른쪽 전부(무대)라 평소에는
  * 덮는 것이 없고 칩 반폭만 남는다. 패널을 접으면 도크(로고 · 탭 카드)가 캔버스 왼쪽 위에 남고, 휴대폰에서는 시트가
  * 캔버스 아래쪽을 조금 덮는다(MapHost.css) — 둘 다 겹친 만큼만 비킨다. 좌표는 **지도 캔버스 기준**이다.
- * 지도 셸 밖에서 뜨는 패널(.trackmap-panel 단독 렌더)도 같은 식으로 잰다. DOM 이 없으면(단위 테스트) 0 으로 본다.
+ * 지도 셸 밖에서 뜨는 패널(Proposal 의 .steppage · .trackmap-panel 단독 렌더)도 같은 식으로 잰다. DOM 이 없으면(단위 테스트) 0 으로 본다.
  */
 export function mapFitPadding(): FitPadding {
   const canvas = document.querySelector(".maphost .map-canvas")?.getBoundingClientRect();
@@ -108,7 +108,7 @@ export function mapFitPadding(): FitPadding {
     const r = document.querySelector(selector)?.getBoundingClientRect();
     return r && r.width > 0 && r.height > 0 ? r : null;
   };
-  const panel = box(".maphost .mh-panel") ?? box(".trackmap-panel:not([hidden])");
+  const panel = box(".maphost .mh-panel") ?? box(".steppage") ?? box(".trackmap-panel:not([hidden])");
   if (window.innerWidth <= 768) {
     // 모바일: 패널은 하단 시트다 — 시트 윗변부터 아래가 가려진다. 위에는 로고 · 레이어 단추가 한 줄 선다
     const covered = panel ? Math.max(0, view.bottom - Math.max(view.top, panel.top)) : 0;
@@ -141,11 +141,12 @@ function shiftIntoView(map: NaverMap, naver: NaverSDK, target: NaverLatLng, pad:
   if (dx || dy) map.panBy?.(new naver.maps.Point(dx, dy));
 }
 
-/** 점 하나 — `setCenter` 만 하면 점이 뷰포트 한가운데(1440px 에서 x=720)라 패널 끝(x≈638) 바로 옆에 붙는다. */
-function centerInView(map: NaverMap, naver: NaverSDK, lat: number, lng: number): void {
-  const at = new naver.maps.LatLng(lat, lng);
+/** 점 하나 — `setCenter` 만 하면 점이 뷰포트 한가운데(1440px 에서 x=720)라 패널 끝(x≈638) 바로 옆에 붙는다.
+ *  `above` 는 그 위에 이름표가 서는 높이(px) — 이름표까지 합쳐 가운데로 온다. */
+export function centerInView(map: NaverMap, naver: NaverSDK, lat: number, lng: number, above = 0): void {
+  const at = new naver.maps.LatLng(lat, lng), pad = mapFitPadding();
   map.setCenter?.(at);
-  shiftIntoView(map, naver, at, mapFitPadding());
+  shiftIntoView(map, naver, at, { ...pad, top: pad.top + above });
 }
 
 /**

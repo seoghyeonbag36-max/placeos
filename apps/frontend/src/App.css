@@ -156,7 +156,6 @@
   background: var(--dock-bg); box-shadow: 1px 0 0 #dfe3dc; overflow: hidden;
 }
 .steppage > .fitcard { max-width: 560px; margin: 48px auto; padding: 0 20px; display: grid; gap: var(--sp-3); }
-.formstage { position: fixed; left: var(--dock-w); top: 0; right: 0; bottom: 0; z-index: 4; overflow: hidden; background: #ccd4c9; }
 @media (max-width: 768px) {
   .steppage {
     top: auto; width: auto; right: 0; height: var(--sheet-h); display: flex; flex-direction: column;
@@ -164,7 +163,6 @@
   }
   .steppage > .mh-grab { margin-bottom: var(--dock-tabs-h); }   /* 탭(도크)이 손잡이 바로 아래에 겹쳐 선다 */
   .steppage > .proposal-console { flex: 1; min-height: 0; height: auto; }
-  .formstage { left: 0; bottom: calc(var(--sheet-h) - 16px); }
   .appshell.is-wide { --sheet-h: calc(100dvh - 58px); }
   .appshell.is-wide .steppage { padding-top: calc(var(--dock-grab-h) + var(--dock-tabs-h)); }
 }

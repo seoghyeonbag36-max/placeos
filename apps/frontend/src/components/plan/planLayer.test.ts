@@ -23,14 +23,15 @@ const marks = vacancyMarks(sceneDistrict(file, [
 let naver: NaverStub, map: NaverMap & { zoom: number; at: [number, number] }, mapPane: HTMLElement, overlays: { drawNow(): void }[];
 const onShown = vi.fn(), onVacant = vi.fn();
 
-/** 한 확대 단계에 두 배가 되는 투영. 지도 판의 원점은 (37.52, 127.02) */
+/** 한 확대 단계에 두 배가 되는 투영. 지도 판의 원점은 (37.52, 127.02) — SDK 는 지도 칸의 크기가 바뀌면 이 원점을 옮긴다(`origin`) */
+let origin: [number, number];
 const project = (c: { lat(): number; lng(): number }) => {
   const k = 2 ** (map.zoom - 17);
-  return { x: (c.lng() - 127.02) * 88_000 * k, y: -(c.lat() - 37.52) * 111_320 * k };
+  return { x: (c.lng() - 127.02) * 88_000 * k + origin[0], y: -(c.lat() - 37.52) * 111_320 * k + origin[1] };
 };
 beforeEach(() => {
   naver = installNaverStub();
-  overlays = [];
+  overlays = []; origin = [0, 0];
   mapPane = document.createElement("div");
   const middle = document.createElement("div"), layer = document.createElement("div");
   middle.append(layer); mapPane.append(middle);
@@ -102,6 +103,18 @@ describe("createPlanLayer", () => {
     expect(cover.style.opacity).toBe("0");
   });
 
+  it("지도 칸의 크기가 바뀌어 원점이 옮겨지면 그려 둔 자리 안이어도 다시 그린다 — 그대로 두면 빈 층이 옆 건물 위에 선다", () => {
+    layer().show(plan({ base: "mixed", marks }));
+    const before = [sheet("ground").x, sheet("ink").x];
+    Object.assign(map, { getSize: () => ({ width: 600, height: 600 }) });
+    origin = [100, 0]; naver.emit(map, "bounds_changed");
+    expect(paintShops).toHaveBeenCalledTimes(2);
+    expect(sheet("ink").x - before[1]).toBeCloseTo(100, 0);      // 빈 층은 원점을 따라간다
+    expect(sheet("ground").x - before[0]).toBeCloseTo(300, 0);   // 바탕은 좁아진 칸에 맞춰 다시 잡는다(왼쪽 여백도 100px 줄어든다)
+    naver.emit(map, "bounds_changed"); overlays[0].drawNow();
+    expect(paintShops).toHaveBeenCalledTimes(2);
+  });
+
   it("확대하는 동안 그림을 늘려 두고, 끝나면 되돌려 새로 그린다", () => {
     layer().show(plan());
     const canvas = pane()!.querySelector("canvas")!;
@@ -168,6 +181,15 @@ describe("createPlanLayer", () => {
       expect(vi.mocked(paintVacant).mock.calls.map((c) => c[4])).toEqual(soft ? [SOFT_LOOK, SOFT_LOOK] : [VAC_LOOK, VAC_LOOK]);
       l.dispose();
     }
+  });
+
+  it("옅게 물릴지만 달라져도 다시 그린다 — Page 와 Proposal 을 오갈 때", () => {
+    const l = layer();
+    l.show(plan({ marks, soft: true }));
+    l.show(plan({ marks, soft: true }));
+    expect(paint).toHaveBeenCalledTimes(1);
+    l.show(plan({ marks, soft: false }));
+    expect(paint).toHaveBeenCalledTimes(2);
   });
 
   it("그림을 걷는 배율에서도 실측 범위와 숫자는 남는다 — 건물은 점보다 작아 그리지 않는다", () => {

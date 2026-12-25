@@ -9,11 +9,13 @@ import MapSlot from "@/components/MapSlot";
 import TrackMapFrame from "@/components/TrackMapFrame";
 import ConsolePages from "@/components/ConsolePages";
 import { useMapLayout } from "@/components/mapLayoutContext";
-import { installNaverStub, removeNaverStub } from "@/test/naverStub";
+import { installNaverStub, removeNaverStub, type NaverStub } from "@/test/naverStub";
 
-vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: () => Promise.resolve(), describeNaverMapError: String }));
+const sdk = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: sdk.load, describeNaverMapError: String }));
 
-beforeEach(() => { installNaverStub(); });
+let naver: NaverStub;
+beforeEach(() => { naver = installNaverStub(); sdk.load.mockReset().mockResolvedValue(undefined); });
 afterEach(() => { cleanup(); removeNaverStub(); });
 
 const host = () => document.querySelector<HTMLElement>(".maphost")!;
@@ -36,6 +38,40 @@ describe("지도 캔버스", () => {
     render(<MapHost active><p>화면</p></MapHost>);
     await waitFor(() => expect(made).toBe(true));
     expect(document.querySelector<HTMLElement>(".map-canvas")!.tabIndex).toBe(-1);
+  });
+});
+
+describe("Proposal — 왼쪽 패널 없이 무대만 쓴다(2026-12-25)", () => {
+  it("3D 로만 보는 동안에는 지도를 받지 않고, 한 번 본 지도는 그대로 둔다", async () => {
+    const ui = (idle: boolean) => <MapHost active bare idle={idle}><p>무대</p></MapHost>, r = render(ui(true));
+    await screen.findByText("무대");
+    expect(sdk.load).not.toHaveBeenCalled();
+    r.rerender(ui(false));
+    await waitFor(() => expect(naver.maps).toHaveLength(1));
+    r.rerender(ui(true)); r.rerender(ui(false));
+    expect(sdk.load).toHaveBeenCalledTimes(1);
+    expect(naver.maps).toHaveLength(1);
+  });
+
+  it("패널을 걷고, Platform 을 접어 둔 채 넘어와도 접힌 배치를 이어받지 않는다. 돌아가면 패널이 다시 선다", async () => {
+    const panel = <TrackMapFrame track="platform" label="상권 정체성"><p>상권 요약</p></TrackMapFrame>;
+    const r = render(<MapHost active>{panel}</MapHost>);
+    fireEvent.click(await screen.findByRole("button", { name: "상권 정체성 접기" }));
+    const side = () => document.querySelector<HTMLElement>(".mh-panel")!;
+    expect([host().classList.contains("is-collapsed"), side().hidden]).toEqual([true, false]);
+    r.rerender(<MapHost active bare><p>무대</p></MapHost>);
+    expect([host().classList.contains("is-collapsed"), side().hidden]).toEqual([false, true]);
+    r.rerender(<MapHost active>{panel}</MapHost>);
+    expect([host().classList.contains("is-collapsed"), side().hidden]).toEqual([false, false]);
+  });
+
+  it("지도를 못 받으면 그 화면에서 할 수 있는 일을 말한다", async () => {
+    sdk.load.mockRejectedValue(new Error("등록되지 않은 주소"));
+    const r = render(<MapHost active><p>화면</p></MapHost>);
+    expect((await screen.findByRole("status")).textContent).toContain("목록과 수치는 그대로 볼 수 있습니다");
+    r.rerender(<MapHost active bare><p>화면</p></MapHost>);
+    expect(screen.getByRole("status").textContent).toContain("희망서는 그대로 쓸 수 있습니다");
+    expect(screen.getByRole("status").textContent).not.toContain("목록과 수치");
   });
 });
 

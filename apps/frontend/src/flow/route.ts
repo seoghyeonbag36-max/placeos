@@ -112,7 +112,7 @@ export function parseExplore(hash: string): ExploreTarget | null {
 
 export const isExploreHash = (hash: string) => parseExplore(hash) !== null;
 
-/** 지도 없는 단계 화면(Proposal · Plan — 2026-11-30)의 단계. 주소 쿼리 `step`(1부터) — 없거나 이상하면 null */
+/** 한 페이지씩 적는 화면(Proposal · Plan — 2026-11-30)의 단계. 주소 쿼리 `step`(1부터) — 없거나 이상하면 null */
 export function stepOf(hash: string): number | null {
   const query = hash.split("?")[1];
   if (!query) return null;

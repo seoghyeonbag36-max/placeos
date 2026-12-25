@@ -4,17 +4,18 @@
  *
  * 무엇을 까는가(`PlanWhat.base`)
  *   mixed  네이버 지도에 조사한 상가를 얹고, 네이버의 이름(`splitNames`)은 그 위에 남긴다. 세 장으로 나눠 이름 층의 아래와 위에 낀다 —
- *          아래에 흰 상가 · 실측 범위 · 빈 건물의 흰 면, 위에 연두(곱하기)와 숫자. Platform(`soft`)에서는 흰 상가를 얹지 않는다 —
+ *          아래에 흰 상가 · 실측 범위 · 빈 건물의 흰 면, 위에 연두(곱하기)와 숫자. Platform · Proposal(`soft`)에서는 흰 상가를 얹지 않는다 —
  *          빈 층이 없는 건물은 네이버가 그린 그대로 옅게 보인다.
  *   plan   상권 그림 지도 한 장이 타일을 덮는다.
  *   naver  네이버 지도 그대로. 빈 층만 얹는다.
  *
  * 언제 그리나
  *   끌기 — 화면보다 넓게 그려 두고(`MARGIN`) 지도 판과 함께 밀린다. 그려 둔 자리를 벗어날 때만 다시 그린다.
+ *   칸 크기 — 창 · 패널 폭 · 휴대폰 시트가 바뀌면 SDK 가 지도 판의 원점을 옮긴다. 그려 둔 자리 안이어도 다시 그린다(`fits`).
  *   확대 — SDK 는 확대하는 0.3초 동안 오버레이를 감춘다. 그러면 그림이 깜빡여 타일이 비치므로, 그림은 오버레이 칸이 아니라 지도 판에
  *          직접 달고 확대하는 동안 CSS 로 늘려 둔다. 끝나면(`draw`) 새 배율로 다시 그린다.
  *
- * Platform 은 빈 층도 여기서 그린다(`marks`). 마커로 세우면 확대할 때마다 수백 개를 지웠다 세우느라 번쩍이고, 숫자가 건물보다
+ * Platform · Proposal 은 빈 층도 여기서 그린다(`marks`). 마커로 세우면 확대할 때마다 수백 개를 지웠다 세우느라 번쩍이고, 숫자가 건물보다
  * 한 박자 늦게 따라온다. 누르기 · 마우스 올리기는 지도 이벤트에서 자리를 되짚는다.
  */
 import { M_PER_LAT } from "@/lib/twinGeometry";
@@ -55,7 +56,7 @@ export interface PlanWhat {
   range: boolean;
   /** 빈 층 숫자도 적는다 */
   pins: boolean;
-  /** Platform — 빈 층이 없는 건물은 네이버 지도만큼 옅게, 빈 건물은 10% 옅게(2026-12-25 사용자 요청) */
+  /** Platform · Proposal — 빈 층이 없는 건물은 네이버 지도만큼 옅게, 빈 건물은 10% 옅게(2026-12-25 사용자 요청) */
   soft: boolean;
 }
 /** 빈 층을 누르거나(`tapped`) 마우스를 올렸다. 자리에 아무것도 없으면 `marks` 가 빈다. x · y 는 지도 왼쪽 위에서의 px */
@@ -98,7 +99,7 @@ export function createPlanLayer(map: NaverMap, maps: NaverMaps, onShown: (base: 
   let what: PlanWhat | null = null, raf = 0;
   /** 지금 보이는 것 */
   const shown = { base: false, vacant: false };
-  let drawn: { what: PlanWhat; zoom: number; rect: Rect } | null = null;
+  let drawn: { what: PlanWhat; zoom: number; rect: Rect; o: { x: number; y: number } } | null = null;
   /** 마지막으로 휠 · 두 번 누르기를 한 자리(지도 판 좌표) — 확대가 그 자리를 붙잡고 커진다 */
   let grip: { at: number; x: number; y: number } | null = null;
 
@@ -145,6 +146,9 @@ export function createPlanLayer(map: NaverMap, maps: NaverMaps, onShown: (base: 
     cover.style.opacity = share < FOG_KEEP ? "0" : FOG;
   };
   const inside = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
+  /** 그려 둔 것이 그대로 맞는가. 지도 칸의 크기가 바뀌면 SDK 가 판의 원점을 옮겨 같은 곳의 px 가 달라진다 — 다시 그리지 않으면 빈 층이 100px 넘게
+   *  밀려 다른 건물 위에 선다(2026-12-25 확인: 패널을 접거나 창 크기를 바꿨을 때) */
+  const fits = (s: Seen, o: Scale) => !!drawn && drawn.what === what && drawn.zoom === map.getZoom() && Math.abs(drawn.o.x - o.x) < 0.5 && Math.abs(drawn.o.y - o.y) < 0.5 && inside(s.rect, drawn.rect);
   /** 캔버스를 `rect` 에 놓고 비운 뒤, 거기에 그릴 때의 자리를 준다 */
   const lay = (s: Sheet, rect: Rect, o: Scale, dpr: number): PlanView => {
     const { canvas, g } = s, W = Math.round(rect.w * dpr), H = Math.round(rect.h * dpr);
@@ -169,8 +173,9 @@ export function createPlanLayer(map: NaverMap, maps: NaverMaps, onShown: (base: 
     for (const { canvas } of sheets) Object.assign(canvas.style, { transition: "none", transform: "" });
     setShown(base, vacant);
     fog(s);
-    if (drawn?.what === what && drawn.zoom === zoom && inside(s.rect, drawn.rect)) return;
-    const { file, marks, range, pins } = what, { rect } = s, o = scaleOf(file, s), split = what.base === "mixed", look = what.soft ? SOFT_LOOK : VAC_LOOK, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const { file, marks, range, pins } = what, { rect } = s, o = scaleOf(file, s);
+    if (fits(s, o)) return;
+    const split = what.base === "mixed", look = what.soft ? SOFT_LOOK : VAC_LOOK, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (!(o.kx > 0) || !(o.ky > 0)) return;
     const spare = Math.max(0, Math.min(MARGIN, (Math.sqrt((split ? SPLIT_PIXELS : MAX_PIXELS) / (rect.w * rect.h * dpr * dpr)) - 1) / 2));
     const area: Rect = { x: Math.floor(rect.x - rect.w * spare), y: Math.floor(rect.y - rect.h * spare),
@@ -197,16 +202,16 @@ export function createPlanLayer(map: NaverMap, maps: NaverMaps, onShown: (base: 
       if (vacant) write(ground!, v);
       for (const { canvas } of [ink!, words!]) if (canvas.width) canvas.width = canvas.height = 0;
     }
-    drawn = { what, zoom, rect: area };
+    drawn = { what, zoom, rect: area, o };
   }
-  /** 끄는 동안 — 그려 둔 자리를 벗어났을 때만 한 프레임에 한 번 */
+  /** 끄거나 지도 칸이 바뀌는 동안 — 그려 둔 것이 맞지 않을 때만 한 프레임에 한 번 */
   const follow = () => {
     if (!(shown.base || shown.vacant) || raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
       const s = seen();
-      if (!s || !drawn || drawn.zoom !== map.getZoom()) return;
-      if (inside(s.rect, drawn.rect)) fog(s); else render();
+      if (!s || !what || !drawn || drawn.zoom !== map.getZoom()) return;
+      if (fits(s, scaleOf(what.file, s))) fog(s); else render();
     });
   };
   const stretch = (scale: number, x: number, y: number, ms: number) => {
@@ -276,7 +281,7 @@ export function createPlanLayer(map: NaverMap, maps: NaverMaps, onShown: (base: 
 
   return {
     show(next) {
-      if (next && what && next.file === what.file && next.base === what.base && next.marks === what.marks && next.range === what.range && next.pins === what.pins) return;
+      if (next && what && next.file === what.file && next.base === what.base && next.marks === what.marks && next.range === what.range && next.pins === what.pins && next.soft === what.soft) return;
       what = next;
       render();
     },

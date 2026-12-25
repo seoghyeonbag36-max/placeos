@@ -58,6 +58,8 @@
 
 > 사용자 「6-1 승인」: Proposal · Plan 은 지도 오버레이 없이 한 페이지씩. 위 「지킨 규칙」의 「지도는 남겼다」 단락은 **더 이상 맞지 않다** — 지도는 Platform · Page 에서만 켜고 Proposal · Plan 은 지도 없는 전체 화면이다
 > → docs/decision-step-pages-proposal-plan-2026-11-30.md
+>
+> ⚠ 2026-12-25 — Proposal 은 왼쪽 양식 + 오른쪽 무대이고, 무대의 지도는 다시 Platform · Page 와 같은 지도다 → docs/decision-proposal-map-2026-12-25.md
 
 ## 같은 날 뒤 — Plan 끝의 Proposal 버튼 삭제
 

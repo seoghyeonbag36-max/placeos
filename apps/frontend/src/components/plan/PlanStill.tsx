@@ -1,6 +1,7 @@
 /**
- * Proposal 의 「지도」 — 네이버 지도를 켜지 않고(2026-11-30 규칙: 지도는 Platform · Page 에서만) 상권 그림 지도에 고른 자리를 짚는다(2026-12-24).
- * 3D 를 못 그리는 기기에서도 이 화면이 빈 칸으로 남지 않는다. 끌어서 옮기고 휠 · 두 손가락 · 단추로 확대한다.
+ * Proposal 에서 네이버 지도를 못 띄웠을 때 대신 서는 지도 — 상권 그림 지도에 고른 자리를 짚는다(2026-12-24).
+ * 2026-12-25 부터 Proposal 도 Platform · Page 와 같은 지도를 쓴다(`PickedPlace`). 이것은 SDK 를 못 받았을 때만 나와, 화면이 빈 칸으로 남지 않게 한다.
+ * 끌어서 옮기고 휠 · 두 손가락 · 단추로 확대한다.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import type { BuildingTwin } from "@/lib/api";

@@ -76,7 +76,7 @@
   display: flex; flex-direction: column;
   background: var(--dock-bg, var(--bg)); box-shadow: 1px 0 0 var(--line);
 }
-.maphost.is-collapsed .mh-panel { display: none; }
+.maphost.is-collapsed .mh-panel, .maphost .mh-panel[hidden] { display: none; }   /* hidden — Proposal 은 제 패널(.steppage)을 쓴다 */
 .maphost.is-collapsed .map-frame { left: 0; }
 .maphost .mh-head:empty, .maphost .mh-left:empty, .maphost .mh-right:empty { display: none; }
 .maphost .mh-head, .maphost .mh-left { flex: none; min-width: 0; }

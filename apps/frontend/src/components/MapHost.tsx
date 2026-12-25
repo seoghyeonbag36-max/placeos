@@ -91,7 +91,15 @@ const GAROSU = { lat: 37.5205, lng: 127.023 };
  */
 export const DEFAULT_ZOOM = 16;
 
-export default function MapHost({ active, children, onShape }: { active: boolean; children: ReactNode; onShape?: (shape: StageShape) => void }) {
+export default function MapHost({ active, bare = false, idle = false, children, onShape }: {
+  active: boolean;
+  /** 왼쪽 패널 없이 무대만 쓴다 — Proposal 은 제 패널(.steppage)을 따로 갖는다(2026-12-25) */
+  bare?: boolean;
+  /** 아직 지도를 보지 않는다 — SDK 를 받지 않는다. Proposal 을 3D 로만 보는 사람은 지도를 받을 일이 없다 */
+  idle?: boolean;
+  children: ReactNode;
+  onShape?: (shape: StageShape) => void;
+}) {
   const elRef = useRef<HTMLDivElement>(null);
   // ⚠ 지도 인스턴스를 **두 곳**에 둔다. 하나로 줄이지 말 것.
   //   mapRef  — 동기 중복생성 가드. StrictMode 는 이펙트를 두 번 부르는데,
@@ -103,9 +111,10 @@ export default function MapHost({ active, children, onShape }: { active: boolean
   const [map, setMap] = useState<NaverMap | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 지도 탭을 **한 번이라도** 열었는가. 한 번 켜지면 다시 꺼지지 않는다.
-  const [everActive, setEverActive] = useState(active);
-  if (active && !everActive) setEverActive(true);
+  // 지도를 **한 번이라도** 보았는가. 한 번 켜지면 다시 꺼지지 않는다.
+  const seen = active && !idle;
+  const [everActive, setEverActive] = useState(seen);
+  if (seen && !everActive) setEverActive(true);
 
   // ── 칸 배치(2026-11-08) ── 머리 · 왼쪽 · 오른쪽 칸 요소를 세운 뒤에야 오버레이(트랙 화면)를 그린다.
   //   먼저 그리면 MapSlot 이 첫 렌더에는 제자리에, 다음 렌더에는 칸으로 옮겨 그려 트랙 화면이 한 번 새로 마운트된다.
@@ -152,8 +161,8 @@ export default function MapHost({ active, children, onShape }: { active: boolean
 
   // 지도 1회 초기화.
   //
-  // 앱이 뜨자마자 만들지 않는다 — 지도 SDK 는 무거운데, 서울·Platform·Posting·Program
-  // 탭만 보는 사용자는 그 비용을 낼 이유가 없다(종전 lazy(MapShell) 이 지키던 성질이다).
+  // 앱이 뜨자마자 만들지 않는다 — 지도 SDK 는 무거운데, 지도를 보지 않는 사용자(Plan · Proposal 의 3D)는
+  // 그 비용을 낼 이유가 없다(종전 lazy(MapShell) 이 지키던 성질이다).
   // 대신 한 번 만들면 앱이 닫힐 때까지 그대로 둔다 — 그게 이 컴포넌트의 존재 이유다.
   useEffect(() => {
     if (!everActive || mapRef.current) return;
@@ -189,9 +198,9 @@ export default function MapHost({ active, children, onShape }: { active: boolean
     return () => el?.removeEventListener("focusin", on);
   }, []);
 
-  // ref-theme(2026-12-21 사용자 결정): 지도 위 Platform · Page 화면의 칩 · 패널 · 버튼만 참고 시안 토큰을 받는다.
+  // ref-theme(2026-12-21 사용자 결정): 지도 위 화면(Platform · Page, 2026-12-25 부터 Proposal 의 무대도)의 칩 · 패널 · 버튼만 참고 시안 토큰을 받는다.
   // 도크(로고 · 탭)는 이 안에 없어 그대로다. 지도 캔버스 · 공실 색(--source-* · 공실 축)은 그 토큰을 건드리지 않는다.
-  const cls = ["maphost", "ref-theme", active ? "" : "is-hidden", collapsed ? "is-collapsed" : "", `is-sheet-${sheet}`,
+  const cls = ["maphost", "ref-theme", active ? "" : "is-hidden", collapsed && !bare ? "is-collapsed" : "", `is-sheet-${sheet}`,
     ...SLOT_NAMES.map((k) => (filled[k] ? "" : `mh-no-${k}`))].filter(Boolean).join(" ");
   return (
     <MapHostCtx.Provider value={{ map, ready, error }}>
@@ -199,7 +208,7 @@ export default function MapHost({ active, children, onShape }: { active: boolean
       <div className={cls} aria-hidden={!active}>
         {/* 칸 — 2026-12-24 부터 어느 폭에서나 왼쪽 패널 하나에 차례로 쌓인다(휴대폰은 하단 시트 · MapHost.css). 오른쪽은 전부 무대다.
             트랙 화면이 MapSlot 으로 채운다. React 는 이 세 div 에 자식을 그리지 않는다 — 안은 portal 몫이다. */}
-        <div className="mh-panel" ref={panelRef}>
+        <div className="mh-panel" ref={panelRef} hidden={bare}>
           <SheetGrab sheet={sheet} onChange={setSheet} />
           <div ref={headRef} className="mh-head" />
           <div ref={leftRef} className="mh-left" />
@@ -217,7 +226,7 @@ export default function MapHost({ active, children, onShape }: { active: boolean
           <div className="map-note" role="status">
             <strong>지도를 불러오지 못했습니다</strong>
             <div>
-              목록과 수치는 그대로 볼 수 있습니다. 건물을 고르면 그 자리를 카카오맵에서 열 수 있습니다.
+              {bare ? "희망서는 그대로 쓸 수 있습니다." : "목록과 수치는 그대로 볼 수 있습니다. 건물을 고르면 그 자리를 카카오맵에서 열 수 있습니다."}
             </div>
             <details className="map-note-cause">
               <summary>원인(운영자용)</summary>
