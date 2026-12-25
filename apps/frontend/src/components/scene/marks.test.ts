@@ -4,7 +4,7 @@ import type { VacancyMark } from "@/lib/vacancyMarks";
 import { buildMarks, miters, rangeMask } from "./marks";
 
 const square = [[0, 0], [10, 0], [10, 10], [0, 10]];
-const mark = (k: number, sure: boolean): VacancyMark => ({ id: `b${k}`, k, x: 5, y: 5, ring: square as [number, number][], levels: [1], sure });
+const mark = (k: number, sure: boolean): VacancyMark => ({ id: `b${k}`, k, x: 5, y: 5, ring: square as [number, number][], levels: [1], guess: sure ? [] : [1], sure });
 
 describe("miters", () => {
   it("모서리는 두 변을 함께 1만큼 밀어낸다 — 선 굵기가 모서리에서도 같다", () => {
@@ -32,7 +32,7 @@ describe("buildMarks", () => {
     expect([...heights(seen)].sort((a, b) => a - b)).toEqual([0.5, 12]);
   });
   it("건물 모양 자료가 없는 곳에는 테두리 대신 점을 세운다 — 선 자리에서 머리까지 대가 서고, 가리면 비친다", () => {
-    const dot: VacancyMark = { id: "none", k: -1, x: 30, y: -20, ring: [], levels: [1], sure: true };
+    const dot: VacancyMark = { id: "none", k: -1, x: 30, y: -20, ring: [], levels: [1], guess: [], sure: true };
     const g = buildMarks([dot], [], () => 16.5, () => 4);
     expect(g.children).toHaveLength(2);
     for (const c of g.children) {

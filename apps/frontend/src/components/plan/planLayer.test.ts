@@ -168,7 +168,7 @@ describe("createPlanLayer", () => {
   });
 
   it("누르면 숫자가 먼저, 다음이 건물이다. 빈 자리를 누른 것은 알리지 않는다", () => {
-    vi.mocked(vacantPins).mockReturnValue([{ kind: "count", x: -10, y: -40, w: 30, h: 23, text: "2", size: 12, sure: true, marks }]);
+    vi.mocked(vacantPins).mockReturnValue([{ kind: "count", x: -10, y: -40, w: 30, h: 23, text: "2", guess: "", size: 12, sure: true, marks }]);
     layer().show(plan({ marks, pins: true }));
     naver.emit(map, "click", at(0, 30));                 // 숫자 위
     expect(onVacant).toHaveBeenLastCalledWith(marks, expect.any(Number), expect.any(Number), true);

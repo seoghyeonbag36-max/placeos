@@ -44,8 +44,8 @@ describe("길 이름", () => {
 });
 
 describe("빈 층 딱지", () => {
-  const mark = (k: number): VacancyMark => ({ id: `b${k}`, k, x: 0, y: 0, ring: [], levels: [1], sure: true });
-  const flag = (x: number, y: number, over: object = {}): SceneLabel => ({ kind: "flag", near: false, text: "12", sure: true, marks: [mark(1)], foot: [x, -y, 0], up: 0, ...over });
+  const mark = (k: number): VacancyMark => ({ id: `b${k}`, k, x: 0, y: 0, ring: [], levels: [1], guess: [], sure: true });
+  const flag = (x: number, y: number, over: object = {}): SceneLabel => ({ kind: "flag", near: false, text: "12", guess: "", sure: true, marks: [mark(1)], foot: [x, -y, 0], up: 0, ...over });
   const roof = (m: VacancyMark) => [13.2, 6.6][m.k] ?? 20;
   /** 발치에서 딱지 아래 끝까지 — 깃대 길이와 같다 */
   const poleOf = (n: HTMLElement) => n.style.getPropertyValue("--pole");
@@ -60,10 +60,14 @@ describe("빈 층 딱지", () => {
     expect(roads.map((l) => l.kind)).toEqual(["road", "road", "flag"]);
   });
   it("숫자와 층, 확인과 추정이 다른 모양이다. 상권을 볼 때만 선다", () => {
-    const items = [flag(100, 100), flag(300, 100, { near: true, text: "1·2층", sure: false })];
+    const items = [flag(100, 100), flag(300, 100, { near: true, text: "", guess: "1·2층 추정", sure: false })];
     const nodes = layer(engine({ view: "city" }), items);
-    expect(nodes.map((n) => [n.className, n.textContent, n.style.visibility])).toEqual([["sl-flag", "12", ""], ["sl-flag is-near is-guess", "1·2층", ""]]);
+    expect(nodes.map((n) => [n.className, n.textContent, n.style.visibility])).toEqual([["sl-flag", "12", ""], ["sl-flag is-near is-guess", "1·2층 추정", ""]]);
     expect(layer(engine(), items).every((n) => n.style.visibility === "hidden")).toBe(true);
+  });
+  it("한 건물의 확정 층과 추정 층은 서로 다른 칸에 적는다", () => {
+    const [n] = layer(engine({ view: "city" }), [flag(100, 100, { near: true, text: "3·9층", guess: "1·2층 추정" })]);
+    expect([...n.children].map((c) => [c.tagName, c.textContent])).toEqual([["B", "3·9층"], ["I", "1·2층 추정"]]);
   });
   it("지붕 위에 깃대를 세워 올린다. 겹치면 뒤에 온 것이 높이 서고, 긴 깃대는 남의 숫자 뒤로 지나간다", () => {
     const [a, b] = layer(engine({ view: "city" }), [flag(100, 100), flag(104, 92)]);
@@ -71,13 +75,18 @@ describe("빈 층 딱지", () => {
     expect(a.style.transform.replace(/\s/g, "")).toBe(`translate(100px,${100 - POLES[0]}px)translate(-50%,-100%)`);
     expect(Number(a.style.zIndex)).toBeGreaterThan(Number(b.style.zIndex));
   });
+  it("깃대는 아래에 선 딱지의 글자를 가르지 않는다 — 아래 딱지의 깃대가 더 길어도 뒤로 지나간다", () => {
+    const [, below, above] = layer(engine({ view: "city" }), [flag(100, 140), flag(110, 141), flag(104, 100)]);
+    expect([poleOf(below), poleOf(above)]).toEqual([`${POLES[2]}px`, `${POLES[1]}px`]);
+    expect(Number(below.style.zIndex)).toBeGreaterThan(Number(above.style.zIndex));
+  });
   it("점 위에 설 때는 점의 크기만큼 더 올라간다 — 깃대가 점 위에서 시작한다", () => {
     const [n] = layer(engine({ view: "city" }), [flag(100, 100, { up: 6 })]);
     expect(poleOf(n)).toBe(`${POLES[0]}px`);
     expect(n.style.transform.replace(/\s/g, "")).toBe(`translate(100px,${100 - 6 - POLES[0]}px)translate(-50%,-100%)`);
   });
   it("앞 건물의 딱지가 뒤에 선 점을 덮으면 깃대를 높여 비킨다 — 제 점은 비킬 일이 없다", () => {
-    const dot: VacancyMark = { id: "none", k: -1, x: 109, y: -82, ring: [], levels: [1], sure: true };
+    const dot: VacancyMark = { id: "none", k: -1, x: 109, y: -82, ring: [], levels: [1], guess: [], sure: true };
     const city = (marks: VacancyMark[]) => layer(engine({ view: "city", scale: 1, city: { roads: [], roof: () => 0 } }), [flag(100, 100), flag(400, 100, { marks })]).map(poleOf);
     expect(city([mark(2)])).toEqual([`${POLES[0]}px`, `${POLES[0]}px`]);
     expect(city([dot])).toEqual([`${POLES[1]}px`, `${POLES[0]}px`]);

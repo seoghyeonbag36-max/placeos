@@ -20,25 +20,31 @@ export function clockText(h: number): string {
   return `${H < 12 ? "오전" : "오후"} ${H % 12 || 12}시${m ? ` ${m}분` : ""}`;
 }
 
-/** 「1층, 3층 비어 있음(추정)」 — 확정이 하나라도 있으면 (추정)을 붙이지 않고, 넷이 넘으면 층수로 줄인다 */
-export function vacantText(units: readonly Pick<FloorVacancyUnit, "floor" | "certainty">[]): string {
-  const levels = [...new Set(units.map((u) => u.floor))].sort((a, b) => a - b);
-  const guess = units.every((u) => u.certainty !== "confirmed") ? "(추정)" : "";
-  return `${levels.length > 4 ? `${levels.length}개 층` : levels.map(floorName).join(", ")} 비어 있음${guess}`;
+/** 건물 한 채의 빈 층 — 확정 층과 추정 층을 한 줄씩 나눠 적는다(「3층, 9층 비어 있음」 · 「1층, 2층 비어 있음(추정)」). 한 줄에 넷이 넘으면 층수로 줄인다 */
+export function vacantText(units: readonly Pick<FloorVacancyUnit, "floor" | "certainty">[]): string[] {
+  const sure = new Set(units.filter((u) => u.certainty === "confirmed").map((u) => u.floor));
+  const guess = new Set(units.map((u) => u.floor).filter((lv) => !sure.has(lv)));
+  const line = (levels: ReadonlySet<number>, tail: string) => (levels.size
+    ? [`${levels.size > 4 ? `${levels.size}개 층` : [...levels].sort((a, b) => a - b).map(floorName).join(", ")} ${tail}`] : []);
+  return [...line(sure, "비어 있음"), ...line(guess, "비어 있음(추정)")];
 }
 
-/** 빈 층을 가리킬 때의 말 — 숫자 딱지면 묶음의 빈 층 수, 건물이면 이름과 층. 지도와 3D 가 같이 쓴다 */
-export function vacancyTip(marks: readonly VacancyMark[], units: readonly FloorVacancyUnit[] | undefined): [title: string, text: string] {
-  if (marks.length > 1) return [`빈 층 ${marks.reduce((n, m) => n + m.levels.length, 0)}곳`, `건물 ${marks.length}동, 누르면 가까이 봐요`];
-  return [units?.[0]?.n ?? "", vacantText(units ?? [])];
+/** 말풍선 한 장 — 제목과, 그 아래 한 줄씩 */
+export type Tip = readonly [title: string, ...lines: string[]];
+/** 빈 층을 가리킬 때의 말 — 숫자 딱지면 묶음의 빈 층 수(확정과 추정을 나눠), 건물이면 이름과 층. 지도와 3D 가 같이 쓴다 */
+export function vacancyTip(marks: readonly VacancyMark[], units: readonly FloorVacancyUnit[] | undefined): Tip {
+  if (marks.length > 1) {
+    const all = marks.reduce((n, m) => n + m.levels.length, 0), guess = marks.reduce((n, m) => n + m.guess.length, 0);
+    const parts = guess === all ? ["모두 추정"] : guess ? [`확정 ${all - guess}곳, 추정 ${guess}곳`] : [];
+    return [`빈 층 ${all}곳`, ...parts, `건물 ${marks.length}동, 누르면 가까이 봐요`];
+  }
+  return [units?.[0]?.n ?? "", ...vacantText(units ?? [])];
 }
 
 /** 말풍선에 적는다 — 건물 이름은 대장에서 온 남의 글이라 글로만 넣는다 */
-export function writeTip(tip: HTMLElement, [title, text]: readonly [string, string]): void {
-  const b = document.createElement("b"), s = document.createElement("span");
-  b.textContent = title;
-  s.textContent = text;
-  tip.replaceChildren(b, s);
+export function writeTip(tip: HTMLElement, [title, ...lines]: Tip): void {
+  const row = (tag: "b" | "span", text: string) => { const n = document.createElement(tag); n.textContent = text; return n; };
+  tip.replaceChildren(row("b", title), ...lines.map((text) => row("span", text)));
 }
 
 /** 말풍선을 가리킨 자리 오른쪽 아래에 — 무대 밖으로 나가지 않게 */

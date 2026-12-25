@@ -153,7 +153,7 @@ export default function StageScene({ track, file, units, districtName, twin, nam
     if (box.hidden) return;
     if (on && engineRef.current) engineRef.current.canvas.style.cursor = "pointer";
     const list = vacantNames.get(file.ids[k]);
-    writeTip(box, on ? vacancyTip(on.marks, vacantNames.get(on.marks[0].id)) : list ? [list[0].n, vacantText(list)] : ["조사한 상가", "누르면 이 건물을 볼 수 있어요"]);
+    writeTip(box, on ? vacancyTip(on.marks, vacantNames.get(on.marks[0].id)) : list ? [list[0].n, ...vacantText(list)] : ["조사한 상가", "누르면 이 건물을 볼 수 있어요"]);
     placeTip(box, host, x, y);
   };
   /** 딱지를 눌렀다 — 숫자면 그 둘레로 다가가고, 건물의 층이면 그 건물을 고른다 */
@@ -246,7 +246,7 @@ export default function StageScene({ track, file, units, districtName, twin, nam
       <section id={sourceId} className="stage-source" hidden={!source} aria-label="자료에 있는 것과 그린 것">
         <h2>자료에 있는 것과 그린 것</h2>
         <div className="stage-keys">{keys}</div>
-        {!building && <p>연두로 물든 건물에 빈 층이 있고, 그 가운데 짙은 띠가 빈 층이에요. 앞 건물에 가린 곳은 비쳐 보이게 했어요. 숫자는 그 둘레의 빈 층을 더한 수예요. 가까이 가면 건물마다 몇 층이 비었는지 적혀요.</p>}
+        {!building && <p>연두로 물든 건물에 빈 층이 있고, 그 가운데 짙은 띠가 빈 층이에요. 앞 건물에 가린 곳은 비쳐 보이게 했어요. 숫자는 그 둘레의 빈 층을 더한 수예요. 가까이 가면 건물마다 몇 층이 비었는지 적혀요. 「추정」이라고 적힌 층은 층을 모르는 점포가 다른 층이면 비어 있는 자리예요.</p>}
         {dots && <p>동그란 점은 빈 층이 있는데 건물 모양 자료가 없는 곳이에요. 자리만 알아서 건물은 그리지 않고 점만 세웠어요.</p>}
         {!building && <p>굵은 선 안쪽이 실측 범위, 곧 빈 층을 조사한 곳이에요. 상권의 경계는 아니에요. 흰 건물은 조사한 상가이고, 회색 건물은 조사하지 않은 그 밖의 건물이에요.</p>}
         <p>건물 외곽선은 V-World, 높이는 V-World 이고 없으면 층수 × 3.3m 로 추정했어요. 층수와 쓰임새는 건축물대장, 빈 층은 점포 기록 대조예요. 현장은 아직 확인하지 않았어요.</p>

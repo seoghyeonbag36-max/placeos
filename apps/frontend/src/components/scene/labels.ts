@@ -7,7 +7,7 @@
 import { settleRows } from "@/lib/labelRows";
 import { isDot, vacancyMarks, type VacancyMark } from "@/lib/vacancyMarks";
 import type { Engine } from "./engine";
-import { headRadius, POLES, raiseFlags, vacancyFlags, type Flag } from "./flags";
+import { headRadius, raiseFlags, vacancyFlags, type Flag } from "./flags";
 
 type Point = readonly number[];
 export type SceneLabel =
@@ -68,7 +68,7 @@ const el = (cls: string, ...kids: (Node | string)[]) => {
   d.append(...kids);
   return d;
 };
-const inline = (tag: "b" | "span", text: string) => {
+const inline = (tag: "b" | "i" | "span", text: string) => {
   const s = document.createElement(tag);
   s.textContent = text;
   return s;
@@ -78,7 +78,7 @@ export function drawLabels(layer: HTMLElement, items: readonly SceneLabel[]): vo
   layer.replaceChildren(...items.map((it) => {
     if (it.kind === "road") return el("sl-road", it.text);
     if (it.kind === "size") return el("sl-size", inline("span", it.text));
-    if (it.kind === "flag") return el(`sl-flag${it.near ? " is-near" : ""}${it.sure ? "" : " is-guess"}`, it.text);
+    if (it.kind === "flag") return el(`sl-flag${it.near ? " is-near" : ""}${it.sure ? "" : " is-guess"}`, ...(it.text ? [inline("b", it.text)] : []), ...(it.guess ? [inline("i", it.guess)] : []));
     if (it.kind === "floor") return el(`sl-floor${it.vacant ? " is-vacant" : ""}${it.chosen ? " is-chosen" : ""}`, it.text);
     return el(`sl-building${it.vacant ? " is-vacant" : ""}`, inline("b", it.title), ...(it.sub ? [inline("span", it.sub)] : []));
   }));
@@ -162,8 +162,8 @@ export function placeLabels(engine: Engine, layer: HTMLElement, items: readonly 
       if (poles[i] < 0) return;
       node.style.transform = `translate(${p.x}px,${p.y - poles[i]}px) translate(-50%,-100%)`;
       node.style.setProperty("--pole", `${poles[i]}px`);
-      // 긴 깃대는 짧은 깃대의 딱지 뒤로 지나간다 — 숫자를 가르지 않게
-      node.style.zIndex = String(POLES[POLES.length - 1] - poles[i]);
+      // 깃대는 제 딱지보다 아래에 선 딱지만 지난다 — 아래에 선 것을 앞에 두면 글자가 갈리지 않는다
+      node.style.zIndex = String(Math.max(0, Math.round(p.y - poles[i])));
     });
   }
 

@@ -419,7 +419,7 @@ describe("PlatformConsole — 상권 ↔ 상권 비교(2026-10-24)", () => {
 describe("PlatformConsole — 내 업종 자리 순서(site-ranking)", () => {
   const ranked = (n: number, score: number | null) => site(n, {
     selected: { industry: "cafe", label: "카페·디저트", score, rank_note: score == null ? "상위 3개 밖" : "이 자리 업종 1위", district_mean: 0.2, delta_pp: score == null ? null : 5 },
-    floor_units: n === 2 ? [{ id: "vfu-1", floor_label: "2F", certainty: "confirmed", area: 10, area_m2: 33, purps: null }] : [],
+    floor_units: n === 2 ? [{ id: "vfu-1", floor_label: "2F", certainty: "confirmed", area: 10, area_m2: 33, purps: null }, { id: "vfu-2", floor_label: "1F", certainty: "probable", area: 10, area_m2: 33, purps: null }] : [],
   });
   function mountRanked(body: unknown) {
     installFetchStub([
@@ -437,7 +437,7 @@ describe("PlatformConsole — 내 업종 자리 순서(site-ranking)", () => {
   it("서버 순서대로 세우고 점수 없는 자리는 상위 3개 밖이라 적으며 비교표에 선택 업종 줄이 더해진다", async () => {
     mountRanked({ district_id: "garosugil", industry: "cafe", model_covered: true, unavailable_reason: null,
       sites: [ranked(2, 0.3), ranked(1, null)], unit_count: 2, matched_count: 2, match_radius_m: 400, note: "자리 간 비교용" });
-    await screen.findByText("이 건물 빈 층 후보", { exact: false });
+    expect((await screen.findByText("이 건물 빈 층 후보", { exact: false })).textContent).toBe("이 건물 빈 층 후보 2F · 1F 추정");   // 추정 층은 추정이라고 적는다
     const names = [...document.querySelectorAll(".site .sname")].map((n) => n.textContent);
     expect(names).toEqual(["테스트 자리 2", "테스트 자리 1"]);
     expect(screen.getByText("상위 3개 밖")).toBeTruthy();

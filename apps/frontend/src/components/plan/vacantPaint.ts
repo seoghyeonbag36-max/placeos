@@ -10,7 +10,7 @@
 import { VAC_LOOK } from "@/lib/vacancyLook";
 import { SCENE_FONT, dec, type PackedLine, type SceneFile } from "@/lib/sceneGeo";
 import { dotRadius, isDot, type VacancyMark } from "@/lib/vacancyMarks";
-import { layoutPins, type Pin } from "@/lib/vacancyPins";
+import { FLOORS_GAP, FLOORS_PAD, layoutPins, type Pin } from "@/lib/vacancyPins";
 import { nameSpots, PLAN_COLOR, planModel, type PlanView } from "./planPaint";
 
 const INK = VAC_LOOK.confirmed.line;
@@ -166,7 +166,8 @@ export function vacantPins(g: CanvasRenderingContext2D, file: SceneFile, marks: 
   return pins;
 }
 
-/** 묶음의 빈 층 수는 먹색 딱지에 연두 글자, 건물마다의 층은 종이색 딱지에 먹색 글자 — 둘을 섞어 읽지 않게. 추정뿐이면 점선을 두른다 */
+/** 묶음의 빈 층 수는 먹색 딱지에 연두 글자, 건물마다의 층은 종이색 딱지에 먹색 글자 — 둘을 섞어 읽지 않게. 추정뿐이면 점선을 두른다.
+ *  한 건물에 확정 층과 추정 층이 섞이면 점선 하나로 가르고, 추정 쪽은 올리브색으로 옅게 적는다 — 3D 의 층 딱지(stage.css .sl-flag.is-near)와 같다 */
 export function paintPins(g: CanvasRenderingContext2D, pins: readonly Pin[], v: PlanView): void {
   g.save();
   g.textAlign = "center";
@@ -183,11 +184,21 @@ export function paintPins(g: CanvasRenderingContext2D, pins: readonly Pin[], v: 
     g.fillStyle = dark ? INK : PAPER;
     g.fill();
     if (!p.sure) { g.setLineDash([3, 2]); g.lineWidth = 1.3; g.strokeStyle = VAC_LOOK.probable.line; g.stroke(); g.setLineDash([]); }
-    g.font = `700 ${p.size}px ${SCENE_FONT}`;
-    g.fillStyle = dark ? PIN_TEXT : INK;
-    g.fillText(p.text, p.w / 2, p.h / 2 + 0.8);
+    const mid = p.h / 2 + 0.8, bold = `700 ${p.size}px ${SCENE_FONT}`, light = `600 ${p.size}px ${SCENE_FONT}`;
+    const write = (text: string, x: number, font: string, color: string) => { g.font = font; g.fillStyle = color; g.fillText(text, x, mid); };
+    if (!p.guess) write(p.text, p.w / 2, bold, dark ? PIN_TEXT : INK);
+    else if (!p.text) write(p.guess, p.w / 2, light, GUESS_TEXT);
+    else {
+      g.font = bold;
+      const first = g.measureText(p.text).width, cut = FLOORS_PAD + first + FLOORS_GAP / 2;
+      write(p.text, FLOORS_PAD + first / 2, bold, INK);
+      write(p.guess, (cut + FLOORS_GAP / 2 + p.w - FLOORS_PAD) / 2, light, GUESS_TEXT);
+      g.setLineDash([2, 2]); g.lineWidth = 1; g.strokeStyle = VAC_LOOK.probable.line;
+      g.beginPath(); g.moveTo(cut, 2.5); g.lineTo(cut, p.h - 2.5); g.stroke();
+      g.setLineDash([]);
+    }
   }
   g.restore();
 }
-/** 먹색 위의 연두 글자 — 3D 이름표(.sl-building.is-vacant)와 같은 색. 종이색도 3D 층 이름표(.sl-floor)와 같다 */
-const PIN_TEXT = "#d6f27a", PAPER = "#fcfcf9";
+/** 먹색 위의 연두 글자 — 3D 이름표(.sl-building.is-vacant)와 같은 색. 종이색도 3D 층 이름표(.sl-floor)와 같다. 추정 층의 글자는 3D 층 딱지(.sl-flag i)와 같다 */
+const PIN_TEXT = "#d6f27a", PAPER = "#fcfcf9", GUESS_TEXT = "#55642f";
