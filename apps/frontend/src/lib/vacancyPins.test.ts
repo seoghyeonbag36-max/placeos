@@ -1,12 +1,12 @@
 /** 지도 위 빈 층 숫자 · 층 이름 — 겹치지 않고, 정작 빈 건물을 덮지 않고, 누른 자리를 맞게 찾는가 */
 import { describe, expect, it } from "vitest";
 import { dotRadius, type VacancyMark } from "./vacancyMarks";
-import { FLOORS_FROM, layoutPins, vacantAt, type Pin } from "./vacancyPins";
+import { FLOORS_FROM, FLOORS_GAP, FLOORS_PAD, layoutPins, vacantAt, type Pin } from "./vacancyPins";
 
 const mark = (k: number, x: number, y: number, size = 10, levels = [1], sure = true): VacancyMark =>
-  ({ id: `b${k}`, k, x, y, ring: [[x - size / 2, y - size / 2], [x + size / 2, y - size / 2], [x + size / 2, y + size / 2], [x - size / 2, y + size / 2]], levels, sure });
+  ({ id: `b${k}`, k, x, y, ring: [[x - size / 2, y - size / 2], [x + size / 2, y - size / 2], [x + size / 2, y + size / 2], [x - size / 2, y + size / 2]], levels, guess: sure ? [] : levels, sure });
 /** 건물 모양 자료가 없는 건물 */
-const dot = (x: number, y: number, levels = [1]): VacancyMark => ({ id: `none${x}`, k: -1, x, y, ring: [], levels, sure: true });
+const dot = (x: number, y: number, levels = [1]): VacancyMark => ({ id: `none${x}`, k: -1, x, y, ring: [], levels, guess: [], sure: true });
 const measure = (text: string, size: number) => text.length * size * 0.6;
 const meet = (a: Pin, b: Pin) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const covers = (p: Pin, m: VacancyMark, k: number) => p.x < (m.x + 5) * k && (m.x - 5) * k < p.x + p.w && p.y < -(m.y - 5) * k && -(m.y + 5) * k < p.y + p.h;
@@ -36,6 +36,16 @@ describe("layoutPins", () => {
     const [pin] = layoutPins([mark(0, 50, 50, 60)], 2, measure);
     expect(pin.x).toBeGreaterThan(20 * 2); expect(pin.x + pin.w).toBeLessThan(80 * 2);
     expect(pin.y).toBeGreaterThan(-80 * 2); expect(pin.y + pin.h).toBeLessThan(-20 * 2);
+  });
+
+  it("다가가면 확정 층과 추정 층을 나눠 적고, 둘 다 들어갈 만큼 넓다. 멀리서 세는 수에는 둘 다 든다", () => {
+    const mixed: VacancyMark = { ...mark(0, 0, 0, 10, [1, 2, 3, 9]), guess: [1, 2] };
+    const [pin] = layoutPins([mixed], 2, measure);
+    expect(pin).toMatchObject({ kind: "floors", text: "3·9층", guess: "1·2층 추정", sure: true });
+    expect(pin.w).toBeCloseTo(measure("3·9층", pin.size) + measure("1·2층 추정", pin.size) + FLOORS_GAP + FLOORS_PAD * 2);
+    // 한쪽뿐이면 사이를 벌리지 않는다
+    expect(layoutPins([mark(0, 0, 0, 10, [2], false)], 2, measure)[0]).toMatchObject({ text: "", guess: "2층 추정", w: measure("2층 추정", pin.size) + FLOORS_PAD * 2 });
+    expect(layoutPins([mixed], 0.5, measure)).toMatchObject([{ kind: "count", text: "4", guess: "" }]);
   });
 
   it("빈 층이 많이 모인 곳의 숫자가 더 크다", () => {
@@ -80,7 +90,7 @@ describe("layoutPins", () => {
 });
 
 describe("vacantAt", () => {
-  const marks = [mark(0, 0, 0), mark(1, 40, 0)], pin: Pin = { kind: "count", x: 60, y: -10, w: 30, h: 20, text: "2", size: 12, sure: true, marks };
+  const marks = [mark(0, 0, 0), mark(1, 40, 0)], pin: Pin = { kind: "count", x: 60, y: -10, w: 30, h: 20, text: "2", guess: "", size: 12, sure: true, marks };
   it("딱지 → 건물 면 → 아주 가까운 건물 차례로 찾는다", () => {
     expect(vacantAt(marks, [pin], 2, 75, 0)).toEqual({ pin, marks });       // b 의 면 위에 딱지가 얹혀 있다
     expect(vacantAt(marks, [], 2, 75, 0)?.marks).toEqual([marks[1]]);

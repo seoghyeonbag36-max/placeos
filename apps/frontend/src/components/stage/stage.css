@@ -45,6 +45,9 @@
 .sl-size > span { position: absolute; left: 50%; top: -1px; transform: translate(-50%, -50%); padding: 1px 7px 2px; border-radius: 5px; background: #fcfcf9; color: #16271d; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
 /* 빈 층 딱지 — 지도의 딱지(vacantPaint.ts paintPins)와 같은 모양을 깃대 위에 올린다. 깃대 길이는 labels.ts 가 정한다 */
 .sl-flag { padding: 2px 6px 3px; border-radius: 4px; background: #16271d; color: #d6f27a; box-shadow: 0 0 0 1.5px #fff; font-size: 13px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.sl-flag :is(b, i) { font-style: normal; font-weight: 700; }
+.sl-flag i { color: #55642f; font-weight: 600; }   /* 추정 층 — 확정 층과 점선 하나로 가르고 옅게(지도의 층 글자와 같다 · plan/vacantPaint) */
+.sl-flag b + i { margin-left: 4px; padding-left: 4px; border-left: 1px dashed #66763a; }
 .sl-flag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: var(--pole, 9px); margin-left: -.75px; background: #16271d; }
 .sl-flag.is-near { padding: 1px 5px 2px; background: #fcfcf9; color: #16271d; box-shadow: 0 0 0 1px rgba(22, 39, 29, .55); font-size: 11.5px; }
 .sl-flag.is-guess { background: #fcfcf9; color: #16271d; box-shadow: 0 0 0 1.5px #fcfcf9; outline: 1.3px dashed #66763a; }

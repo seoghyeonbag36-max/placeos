@@ -1195,7 +1195,7 @@ function SiteCard({ site, seq, selected, disabled, onToggle, onOpenInPage }: {
         </div>
       )}
       {site.floor_units && site.floor_units.length > 0 && (
-        <div className="swas">이 건물 빈 층 후보 <b>{site.floor_units.map((u) => u.floor_label ?? "층 미상").slice(0, 4).join(" · ")}</b>
+        <div className="swas">이 건물 빈 층 후보 <b>{site.floor_units.map((u) => `${u.floor_label ?? "층 미상"}${u.certainty === "probable" ? " 추정" : ""}`).slice(0, 4).join(" · ")}</b>
           {site.floor_units.length > 4 && ` 외 ${site.floor_units.length - 4}`}</div>
       )}
       {site.was && <div className="swas">건물 대표 업종 <b>{site.was}</b></div>}

@@ -3,34 +3,39 @@ import { describe, expect, it } from "vitest";
 import type { FloorVacancyUnit } from "@/lib/api";
 import { sceneDistrict } from "@/lib/sceneGeo";
 import { box, sceneFixture } from "@/test/sceneFixture";
-import { dotRadius, groupMarks, isDot, levelsText, vacancyMarks, type VacancyMark } from "./vacancyMarks";
+import { dotRadius, floorWords, groupMarks, isDot, levelsText, vacancyMarks, type VacancyMark } from "./vacancyMarks";
 
 const unit = (building: string, floor: number, certainty: "confirmed" | "probable" = "confirmed") =>
   ({ id: `vu-${building}-${floor}`, building_id: building, n: building, floor, floor_label: `${floor}층`, certainty }) as FloorVacancyUnit;
-const mark = (k: number, x: number, y: number, levels = [1], sure = true): VacancyMark => ({ id: `b${k}`, k, x, y, ring: [[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], levels, sure });
+const mark = (k: number, x: number, y: number, levels = [1], sure = true): VacancyMark => ({ id: `b${k}`, k, x, y, ring: [[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], levels, guess: sure ? [] : levels, sure });
 
 describe("vacancyMarks", () => {
   it("빈 층이 있는 건물만, 넓이 한가운데와 아래에서 위로 선 층을 준다", () => {
     const file = sceneFixture({ B: [[[...box(0, 10, 12, 10).slice(0, 4), 0, 50, 0, 50, -120, 0], 132, "20111"], [box(12, 10, 10, 10), 0, "2110"]] });
     const marks = vacancyMarks(sceneDistrict(file, [unit("b1", 3), unit("b1", 1, "probable")], "시험"));
     expect(marks).toHaveLength(1);
-    expect(marks[0]).toMatchObject({ id: "b1", k: 0, levels: [1, 3], sure: true });
+    expect(marks[0]).toMatchObject({ id: "b1", k: 0, levels: [1, 3], guess: [1], sure: true });
     expect(isDot(marks[0])).toBe(false);
     // 동쪽 변에 점이 하나 더 있어도 가운데가 그쪽으로 쏠리지 않는다
     expect(marks[0].x).toBeCloseTo(6); expect(marks[0].y).toBeCloseTo(15);
   });
 
   it("모두 추정이면 확정으로 치지 않는다", () => {
-    expect(vacancyMarks(sceneDistrict(sceneFixture(), [unit("b2", 2, "probable")], "시험"))[0]).toMatchObject({ k: 1, levels: [2], sure: false });
+    expect(vacancyMarks(sceneDistrict(sceneFixture(), [unit("b2", 2, "probable")], "시험"))[0]).toMatchObject({ k: 1, levels: [2], guess: [2], sure: false });
+  });
+
+  it("같은 층이 확정과 추정으로 두 번 오면 확정 한 번이다", () => {
+    for (const units of [[unit("b1", 3), unit("b1", 3, "probable")], [unit("b1", 3, "probable"), unit("b1", 3)]])
+      expect(vacancyMarks(sceneDistrict(sceneFixture(), units, "시험"))[0]).toMatchObject({ levels: [3], guess: [], sure: true });
   });
 });
 
 describe("건물 모양 자료가 없는 건물", () => {
   const away = (building: string, floor: number, certainty: "confirmed" | "probable" = "confirmed") => ({ ...unit(building, floor, certainty), lat: 37.52, lng: 127.02 });
   it("점으로 남아, 목록의 빈 층이 하나도 빠지지 않는다", () => {
-    const units = [unit("b1", 1), away("none", 3), away("none", 1), unit("b2", 2)];
+    const units = [unit("b1", 1), away("none", 3), away("none", 1, "probable"), unit("b2", 2)];
     const marks = vacancyMarks(sceneDistrict(sceneFixture(), units, "시험")), dot = marks.find(isDot)!;
-    expect(dot).toMatchObject({ id: "none", levels: [1, 3], sure: true, ring: [] });
+    expect(dot).toMatchObject({ id: "none", levels: [1, 3], guess: [1], sure: true, ring: [] });
     expect([dot.x, dot.y]).toEqual([0, 0]);
     expect(groupMarks(marks, 500).reduce((s, g) => s + g.floors, 0)).toBe(units.length);
   });
@@ -77,4 +82,13 @@ describe("levelsText", () => {
     [[1], "1층"], [[2, 1], "1·2층"], [[1, 2, 3], "1~3층"], [[1, 2, 3, 5], "1~3·5층"], [[-1], "지하 1층"], [[-1, 1], "B1·1층"],
     [[2, 4, 6], "2·4·6층"], [[1, 3, 5, 7], "4개 층"], [[3, 3], "3층"],
   ])("%j → %s", (levels, text) => { expect(levelsText(levels)).toBe(text); });
+});
+
+describe("floorWords", () => {
+  it.each([
+    [[1, 2, 3, 9], [1, 2], "3·9층", "1·2층 추정"], [[1, 3], [], "1·3층", ""], [[2], [2], "", "2층 추정"],
+    [[-1, 1, 2, 3], [-1], "1~3층", "지하 1층 추정"], [[1, 3, 5, 7, 9], [9], "4개 층", "9층 추정"],
+  ])("빈 층 %j 가운데 추정 %j → 「%s」 「%s」", (levels, guess, text, maybe) => {
+    expect(floorWords({ levels, guess })).toEqual({ text, guess: maybe });
+  });
 });

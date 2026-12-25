@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dotRadius, type VacancyMark } from "@/lib/vacancyMarks";
 import { flagStep, headRadius, NAMES_FROM, POLES, raiseFlags, vacancyFlags } from "./flags";
 
-const at = (k: number, x: number, y: number, levels = [1], sure = true): VacancyMark => ({ id: `b${k}`, k, x, y, ring: [[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], levels, sure });
+const at = (k: number, x: number, y: number, levels = [1], sure = true): VacancyMark => ({ id: `b${k}`, k, x, y, ring: [[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], levels, guess: sure ? [] : levels, sure });
 
 describe("빈 층 딱지", () => {
   it("멀리서는 가까운 건물끼리 묶어 빈 층 수를, 다가가면 건물마다 층을 적는다", () => {
@@ -11,7 +11,12 @@ describe("빈 층 딱지", () => {
     const far = vacancyFlags(marks, () => 10, 0.7, 45);
     expect(far.map((f) => [f.text, f.near, f.sure, f.marks.length])).toEqual([["3", false, true, 2], ["4", false, false, 1]]);
     const near = vacancyFlags(marks, () => 10, NAMES_FROM, 45);
-    expect(near.map((f) => [f.text, f.near, f.sure])).toEqual([["1·2층", true, true], ["3층", true, true], ["1~4층", true, false]]);
+    expect(near.map((f) => [f.text, f.guess, f.near, f.sure])).toEqual([["1·2층", "", true, true], ["3층", "", true, true], ["", "1~4층 추정", true, false]]);
+  });
+  it("다가가면 확정 층과 추정 층을 나눠 적는다. 멀리서 세는 수에는 둘 다 든다", () => {
+    const mixed: VacancyMark = { ...at(0, 0, 0, [1, 2, 3, 9]), guess: [1, 2] };
+    expect(vacancyFlags([mixed], () => 10, NAMES_FROM, 45)).toMatchObject([{ text: "3·9층", guess: "1·2층 추정", sure: true }]);
+    expect(vacancyFlags([mixed], () => 10, 0.7, 45)).toMatchObject([{ text: "4", guess: "", sure: true }]);
   });
   it("숫자는 묶음 한가운데 둘레의 빈 건물 가운데 가장 높은 지붕 위에 선다 — 앞 건물에 덜 가린다", () => {
     const roofs = [9, 30, 80], marks = [at(0, 0, 0), at(1, 6, 0), at(2, 96, 0)];
@@ -20,7 +25,7 @@ describe("빈 층 딱지", () => {
     expect(flags.map((f) => [f.text, f.foot])).toEqual([["3", [6, 0, 30]]]);
   });
   it("건물 모양 자료가 없는 점도 숫자에 더하고, 점 위에 설 때는 점을 덮지 않게 점의 크기만큼 올려 세운다", () => {
-    const dot: VacancyMark = { id: "none", k: -1, x: 8, y: 0, ring: [], levels: [2, 3], sure: true }, roof = (m: VacancyMark) => (m.k < 0 ? 20 : 9);
+    const dot: VacancyMark = { id: "none", k: -1, x: 8, y: 0, ring: [], levels: [2, 3], guess: [], sure: true }, roof = (m: VacancyMark) => (m.k < 0 ? 20 : 9);
     expect(vacancyFlags([at(0, 0, 0), dot], roof, 0.7, 45)).toMatchObject([{ text: "3", foot: [8, 0, 20], up: headRadius(0.7) }]);
     expect(vacancyFlags([at(0, 0, 0), dot], roof, NAMES_FROM, 45)).toMatchObject([{ text: "1층", up: 0 }, { text: "2·3층", foot: [8, 0, 20], up: headRadius(NAMES_FROM) }]);
   });

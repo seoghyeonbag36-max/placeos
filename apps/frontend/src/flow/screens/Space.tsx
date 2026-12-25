@@ -54,8 +54,9 @@ export function FloorStack({ item, siblings, big }: { item: SpaceItem; siblings:
   const bottom = Math.max(1, top - MAX_FLOORS + 1);
   const floors = Array.from({ length: top - bottom + 1 }, (_, i) => top - i);
   const kind = (f: number): VacKey => vacant.get(f) ?? (occ.has(f) ? "full" : com.has(f) ? "unknown" : "noncom");
-  const vacantList = [...vacant.keys()].filter((f) => f >= 1).sort((a, b) => a - b).map((f) => `${f}층`).join("·");
-  const label = `${total}층 건물 · 빈 층 ${vacantList || "없음"}${occ.size ? ` · 영업 중 ${occ.size}개 층` : ""}`;
+  const named = (want: "confirmed" | "probable") => [...vacant].filter(([f, c]) => f >= 1 && c === want).map(([f]) => f).sort((a, b) => a - b).map((f) => `${f}층`).join("·");
+  const sure = named("confirmed"), guess = named("probable");
+  const label = `${total}층 건물 · 빈 층 ${sure || (guess ? "" : "없음")}${guess && `${sure && " · "}${guess} 추정`}${occ.size ? ` · 영업 중 ${occ.size}개 층` : ""}`;
   return (
     <div className={"fl-stack" + (big ? " is-big" : "")} role="img" aria-label={label}>
       {top < total && <span className="fl-stack-more">+{total - top}층</span>}

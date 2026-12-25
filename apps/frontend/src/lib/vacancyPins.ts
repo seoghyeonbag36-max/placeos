@@ -6,10 +6,18 @@
  * 화면이 아니라 상권 전체에서 정하므로 끌어도 숫자가 뛰지 않는다. 좌표는 그림 자료의 원점에서 잰 px(동 · 남)다.
  */
 import { pointInRing } from "@/lib/twinGeometry";
-import { dotRadius, groupMarks, isDot, levelsText, type VacancyMark } from "@/lib/vacancyMarks";
+import { dotRadius, floorWords, groupMarks, isDot, type VacancyMark } from "@/lib/vacancyMarks";
 
 /** `count` 묶음의 빈 층 수 · `floors` 건물 한 채의 층 */
-export interface Pin { kind: "count" | "floors"; x: number; y: number; w: number; h: number; text: string; /** 글자 크기(px) */ size: number; sure: boolean; marks: readonly VacancyMark[] }
+export interface Pin {
+  kind: "count" | "floors"; x: number; y: number; w: number; h: number;
+  /** 숫자, 또는 확정 층(없으면 빈 글) */
+  text: string;
+  /** 추정 층 — 「1·2층 추정」. 숫자이거나 추정 층이 없으면 빈 글 */
+  guess: string;
+  /** 글자 크기(px) */
+  size: number; sure: boolean; marks: readonly VacancyMark[];
+}
 interface Box { x: number; y: number; w: number; h: number }
 
 /** 이 배율(px/m)부터 건물마다 층을 적는다 — 네이버 지도 17 */
@@ -18,6 +26,8 @@ export const FLOORS_FROM = 0.8;
 const REACH = 62;
 /** 글자 크기(px) — 숫자는 빈 층이 많이 모인 곳일수록 크다 */
 const FLOORS_SIZE = 11.5, countSize = (floors: number) => Math.min(16, 11.6 + Math.sqrt(floors) * 0.66);
+/** 층 글자의 좌우 여백과, 확정 층과 추정 층 사이(px) — 한가운데에 금을 긋는다 */
+export const FLOORS_PAD = 4.5, FLOORS_GAP = 9;
 
 const over = (a: Box, b: Box, gap = 0) => {
   const w = Math.min(a.x + a.w, b.x + b.w + gap) - Math.max(a.x, b.x - gap), h = Math.min(a.y + a.h, b.y + b.h + gap) - Math.max(a.y, b.y - gap);
@@ -33,20 +43,21 @@ const spanOf = (m: VacancyMark, k: number): Box => {
 export function layoutPins(marks: readonly VacancyMark[], k: number, measure: (text: string, size: number) => number, names: readonly { x: number; y: number }[] = []): Pin[] {
   const near = k >= FLOORS_FROM, spans = marks.map((m) => spanOf(m, k)), spanAt = new Map(marks.map((m, i) => [m, spans[i]]));
   const dots = spans.filter((_, i) => isDot(marks[i])), words = names.map((n) => ({ x: n.x - 8, y: n.y - 8, w: 16, h: 16 })), out: Pin[] = [];
-  const wanted = near ? marks.map((m, i) => ({ text: levelsText(m.levels), sure: m.sure, marks: [m], at: spans[i], n: m.levels.length }))
-    : groupMarks(marks, REACH / k).map((g) => ({ text: String(g.floors), sure: g.sure, marks: g.marks, at: { x: g.x * k, y: -g.y * k, w: 0, h: 0 }, n: g.floors }));
+  const wanted = near ? marks.map((m, i) => ({ ...floorWords(m), sure: m.sure, marks: [m], at: spans[i], n: m.levels.length }))
+    : groupMarks(marks, REACH / k).map((g) => ({ text: String(g.floors), guess: "", sure: g.sure, marks: g.marks, at: { x: g.x * k, y: -g.y * k, w: 0, h: 0 }, n: g.floors }));
   const free = (box: Box) => !out.some((p) => over(box, p, 3)) && !dots.some((r) => over(box, r, 1));
   wanted.sort((a, b) => Number(b.sure) - Number(a.sure) || b.n - a.n);
-  for (const { text, sure, marks: held, at, n } of wanted) {
+  for (const { text, guess, sure, marks: held, at, n } of wanted) {
     const kind = near ? "floors" : "count", size = near ? FLOORS_SIZE : countSize(n);
-    const h = near ? 17 : Math.round(size + 9.5), w = near ? measure(text, size) + 9 : Math.max(h + 3, measure(text, size) + size);
+    const h = near ? 17 : Math.round(size + 9.5);
+    const w = near ? measure(text, size) + measure(guess, size) + (text && guess ? FLOORS_GAP : 0) + FLOORS_PAD * 2 : Math.max(h + 3, measure(text, size) + size);
     let best: { box: Box; cost: number } | null = null;
     const own = held.map((m) => spanAt.get(m)!), ground = own.reduce((s, r) => s + r.w * r.h, 0) || 1;
     // 면 안에 다 들어가면 거기가 제일 분명하다 — 어느 건물의 층인지 헷갈리지 않는다
     if (near && !isDot(held[0])) {
       const m = held[0], box = { x: m.x * k - w / 2, y: -m.y * k - h / 2, w, h }, edge = 2.5;
       const inside = [[-edge, -edge], [w + edge, -edge], [w + edge, h + edge], [-edge, h + edge]].every(([dx, dy]) => pointInRing(m.ring, [(box.x + dx) / k, -(box.y + dy) / k]));
-      if (inside && free(box)) { out.push({ ...box, kind, text, size, sure, marks: held }); continue; }
+      if (inside && free(box)) { out.push({ ...box, kind, text, guess, size, sure, marks: held }); continue; }
     }
     for (const [dx, dy] of near ? beside(at, w, h) : around(w, h)) {
       const box = { x: at.x + dx, y: at.y + dy, w, h };
@@ -58,7 +69,7 @@ export function layoutPins(marks: readonly VacancyMark[], k: number, measure: (t
       if (!best || cost < best.cost) best = { box, cost };
     }
     // 층 이름은 이웃 건물을 덮느니 적지 않는다 — 면은 그대로 있고, 누르거나 올리면 나온다
-    if (best && (!near || best.cost < 0.5)) out.push({ ...best.box, kind, text, size, sure, marks: held });
+    if (best && (!near || best.cost < 0.5)) out.push({ ...best.box, kind, text, guess, size, sure, marks: held });
   }
   return out;
 }

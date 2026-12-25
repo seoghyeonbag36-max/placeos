@@ -25,6 +25,8 @@ const MARGIN = 0.5;
 /** 캔버스 하나의 픽셀 한도 — 넘으면 여유부터 줄인다(휴대폰 메모리) */
 const MAX_PIXELS = 12e6;
 const ZOOM_MS = 290;
+/** 누른 뒤 이만큼(ms) 안에 같은 자리(px)로 온 마우스는 그 누름의 메아리로 본다 */
+const ECHO_MS = 500, ECHO_PX = 6;
 /** 그림 밖의 타일을 덮는 안개 — 강 · 역 · 큰길이 어렴풋이 비쳐 상권이 어디쯤인지 안다. 상권에서 멀리 벗어나면 걷는다 */
 const FOG = ".86", FOG_KEEP = 0.12;
 
@@ -48,7 +50,7 @@ export interface PlanLayer {
 
 interface Rect { x: number; y: number; w: number; h: number }
 /** 지도 이벤트의 자리는 좌표(`coord`)로만 읽는다 — `offset` 은 지도를 끈 만큼 어긋난 값이 온다(2026-12-24 확인) */
-interface MapEvent { coord?: { lat(): number; lng(): number } }
+interface MapEvent { coord?: { lat(): number; lng(): number }; /** 지도 왼쪽 위에서 잰 화면 자리(px) */ offset?: { x: number; y: number } }
 
 /** SDK 에 직접 그리기(OverlayView)가 없으면 null. `onShown` 은 그림(`base`) · 빈 층(`vacant`)이 보이는지가 바뀔 때만 부른다 */
 export function createPlanLayer(map: NaverMap, maps: NaverMaps, onShown: (base: boolean, vacant: boolean) => void, onVacant?: OnVacant): PlanLayer | null {
@@ -168,6 +170,15 @@ export function createPlanLayer(map: NaverMap, maps: NaverMaps, onShown: (base: 
     if (pointing !== !!hit.length) { pointing = !!hit.length; map.setCursor?.(pointing ? "pointer" : cursor); }
     onVacant?.(hit, left, top, false);
   };
+  /** 손가락으로 한 번 누르면 SDK 가 두 번 알린다 — 터치 하나, 브라우저가 뒤이어 흉내 낸 마우스 하나.
+   *  숫자를 눌러 지도가 다가간 뒤라 두 번째는 그 자리에 새로 놓인 건물을 누른 셈이 된다. 버린다 */
+  let struck: { at: number; x: number; y: number } | null = null;
+  const echo = (o: MapEvent["offset"]) => !!o && !!struck && performance.now() - struck.at < ECHO_MS && Math.hypot(o.x - struck.x, o.y - struck.y) < ECHO_PX;
+  const press = (e?: MapEvent) => {
+    if (echo(e?.offset)) return;
+    point(e, true);
+    struck = e?.offset ? { at: performance.now(), x: e.offset.x, y: e.offset.y } : null;
+  };
 
   const el = (map as NaverMap & { getElement?: () => HTMLElement }).getElement?.();
   const hold = (e: MouseEvent) => {
@@ -192,8 +203,8 @@ export function createPlanLayer(map: NaverMap, maps: NaverMaps, onShown: (base: 
       if (at && scale) stretch(scale, at.x, at.y, 0);
     }),
     ...(onVacant ? [
-      maps.Event.addListener(map, "click", (e?: MapEvent) => point(e, true)),
-      maps.Event.addListener(map, "mousemove", (e?: MapEvent) => point(e, false)),
+      maps.Event.addListener(map, "click", press),
+      maps.Event.addListener(map, "mousemove", (e?: MapEvent) => { if (!echo(e?.offset)) point(e, false); }),
       maps.Event.addListener(map, "mouseout", () => point(undefined, false)),
     ] : []),
   ];

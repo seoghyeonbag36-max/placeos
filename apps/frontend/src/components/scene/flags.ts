@@ -4,13 +4,16 @@
  * 지도의 딱지(lib/vacancyPins)와 같은 약속이고 같은 묶기(`groupMarks`)를 쓴다. 다른 점은 자리다 — 지도는 빈 건물 옆으로 비켜 서지만,
  * 3D 는 지붕 위에 깃대를 세워 올린다. 그래야 정작 가리키는 건물을 덮지 않고, 돌려도 어느 건물의 숫자인지 헷갈리지 않는다.
  */
-import { dotRadius, groupMarks, isDot, levelsText, type VacancyMark } from "@/lib/vacancyMarks";
+import { dotRadius, floorWords, groupMarks, isDot, type VacancyMark } from "@/lib/vacancyMarks";
 
 export interface Flag {
   kind: "flag";
   /** 건물 한 채의 층인가. 아니면 묶음의 빈 층 수다 */
   near: boolean;
+  /** 숫자, 또는 확정 층(없으면 빈 글) */
   text: string;
+  /** 추정 층 — 「1·2층 추정」. 숫자이거나 추정 층이 없으면 빈 글 */
+  guess: string;
   sure: boolean;
   marks: readonly VacancyMark[];
   /** 깃대가 서는 자리 — 동 · 북 · 지붕 높이(m) */
@@ -39,7 +42,7 @@ export function flagStep(scale: number, tilt: number): { key: string; scale: num
 /** `roof` 는 그 건물의 지붕 높이(m). 점이면 점의 머리가 선 높이다 */
 export function vacancyFlags(marks: readonly VacancyMark[], roof: (m: VacancyMark) => number, scale: number, tilt: number, small = false): Flag[] {
   const step = flagStep(scale, tilt), stand = (m: VacancyMark) => ({ foot: [m.x, m.y, roof(m)] as const, up: isDot(m) ? headRadius(scale) : 0 });
-  if (scale >= NAMES_FROM) return marks.map((m) => ({ kind: "flag", near: true, text: levelsText(m.levels), sure: m.sure, marks: [m], ...stand(m) }));
+  if (scale >= NAMES_FROM) return marks.map((m) => ({ kind: "flag", near: true, ...floorWords(m), sure: m.sure, marks: [m], ...stand(m) }));
   const reach = (small ? REACH_SMALL : REACH) / (step.scale * Math.sqrt(step.lean));
   return groupMarks(marks, reach)
     .sort((a, b) => Number(b.sure) - Number(a.sure) || b.floors - a.floors)
@@ -47,7 +50,7 @@ export function vacancyFlags(marks: readonly VacancyMark[], roof: (m: VacancyMar
       // 묶음 한가운데 둘레에서 가장 높은 빈 건물 위에 세운다 — 앞 건물에 덜 가리고, 빈 땅이나 남의 지붕을 가리키지 않는다
       const away = (m: VacancyMark) => Math.hypot(m.x - g.x, m.y - g.y), near = Math.min(...g.marks.map(away)) + reach * 0.2;
       const at = g.marks.filter((m) => away(m) <= near).reduce((a, b) => (roof(b) > roof(a) ? b : a));
-      return { kind: "flag", near: false, text: String(g.floors), sure: g.sure, marks: g.marks, ...stand(at) };
+      return { kind: "flag", near: false, text: String(g.floors), guess: "", sure: g.sure, marks: g.marks, ...stand(at) };
     });
 }
 
