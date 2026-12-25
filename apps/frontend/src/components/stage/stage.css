@@ -46,7 +46,7 @@
 /* 빈 층 딱지 — 지도의 딱지(vacantPaint.ts paintPins)와 같은 모양을 깃대 위에 올린다. 깃대 길이는 labels.ts 가 정한다 */
 .sl-flag { padding: 2px 6px 3px; border-radius: 4px; background: #16271d; color: #d6f27a; box-shadow: 0 0 0 1.5px #fff; font-size: 13px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .sl-flag :is(b, i) { font-style: normal; font-weight: 700; }
-.sl-flag i { color: #55642f; font-weight: 600; }   /* 추정 층 — 확정 층과 점선 하나로 가르고 옅게(지도의 층 글자와 같다 · plan/vacantPaint) */
+.sl-flag i { color: #55642f; font-weight: 600; }   /* 추정 층 — 확정 층과 점선 하나로 가르고 옅게 */
 .sl-flag b + i { margin-left: 4px; padding-left: 4px; border-left: 1px dashed #66763a; }
 .sl-flag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: var(--pole, 9px); margin-left: -.75px; background: #16271d; }
 .sl-flag.is-near { padding: 1px 5px 2px; background: #fcfcf9; color: #16271d; box-shadow: 0 0 0 1px rgba(22, 39, 29, .55); font-size: 11.5px; }
@@ -134,9 +134,9 @@
 .plan-keys i[data-shape="dot"] { width: 7px; height: 7px; margin: 0 4px; border-radius: 50%; box-shadow: none; }
 /* Platform — 빈 층 · 숫자 · 실측 범위. 지도에 그린 것과 같은 모양이다(vacantPaint.ts) */
 .plan-tools[data-vacant] :is(.plan-legend, .plan-help) .plan-keys:not(.is-more) i { box-sizing: border-box; width: 22px; height: 15px; box-shadow: none; }
-.plan-keys i[data-shape="vacant"] { border: 2px solid #16271d; background: var(--vacant); }
-.plan-keys i[data-shape="guess"] { border: 1.5px solid #66763a; background: repeating-linear-gradient(135deg, var(--vacant) 0 2.5px, #f7faea 2.5px 5px); }
-.plan-tools[data-vacant] :is(.plan-legend, .plan-help) .plan-keys i[data-shape="spot"] { width: 14px; height: 14px; margin: 0 4px; border: 2px solid #16271d; border-radius: 50%; background: var(--vacant); }
+.plan-keys i[data-shape="vacant"] { border: 2px solid var(--mark-line); background: var(--mark); }     /* --mark* 는 지도의 면과 같은 색(PlanTools) */
+.plan-keys i[data-shape="guess"] { border: 1.5px solid var(--mark-guess-line); background: repeating-linear-gradient(135deg, var(--mark) 0 2.5px, #f7faea 2.5px 5px); }
+.plan-tools[data-vacant] :is(.plan-legend, .plan-help) .plan-keys i[data-shape="spot"] { width: 14px; height: 14px; margin: 0 4px; border: 2px solid var(--mark-line); border-radius: 50%; background: var(--mark); }
 .plan-keys i[data-shape="count"] { border-radius: 3px; background: #16271d; color: #d6f27a; font-size: 11px; font-style: normal; font-weight: 700; line-height: 15px; text-align: center; }
 .plan-keys i[data-shape="range"] { border: 2px solid #16271d; border-right-color: transparent; border-bottom-color: transparent; border-radius: 0; }
 .plan-help .plan-keys.is-more { margin-top: 14px; padding-top: 12px; border-top: 1px solid #dde3da; }
@@ -152,6 +152,12 @@
 .plan-link { padding: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .plan-close { position: absolute; right: 8px; top: 8px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
 .plan-base button { height: 32px; padding: 0 11px; font-size: 13.5px; }
+
+/* 네이버의 이름을 따로 띄울 때 — 글자마다 끼는 회색 테를 걷고 아이콘 색을 가라앉힌다(plan/NameEdges). 사파리 · 파이어폭스는 확인하지 못해 네이버가 주는 그대로 둔다 */
+.name-edges { position: absolute; }
+@supports not ((font: -apple-system-body) or (-moz-appearance: none)) {
+  [data-names] img { filter: url(#plan-name-edges); }
+}
 
 /* Proposal 의 지도 — 네이버 지도 없이 그림만 */
 .plan-still { position: absolute; inset: 0; background: #cdd3db; pointer-events: auto; cursor: grab; touch-action: none; overflow: hidden; }
@@ -218,14 +224,14 @@
   .stage-note, .stage.is-3d .stage-note { bottom: 74px; }
   /* 아래에는 지도 범례가 있다 — 위 단추 줄 바로 아래 오른쪽에 하나만 둔다 */
   .plan-tools, .appshell.is-folded .stage .plan-tools { right: 8px; top: calc(var(--stage-top) + 48px); bottom: auto; }
-  .plan-tools[data-base="plan"] .plan-base { display: none; }
+  .plan-tools[data-base="mixed"] .plan-base { display: none; }
   .plan-legend { padding: 0; }
   .plan-legend .plan-keys { display: none; }
   .plan-legend button { height: 34px; margin: 0; padding: 0 12px; }
   /* 설명은 무대 안에만 펼친다(시트 뒤로 들어가면 읽을 수 없다). 열려 있는 동안 레이어 단추 · 범례 위에 선다 */
   .plan-help { position: fixed; left: 8px; right: 8px; top: 58px; width: auto; max-height: calc(100dvh - var(--sheet-h, 60dvh) - 64px); overflow-y: auto; overscroll-behavior: contain; }
   .stage:has(.plan-help:not([hidden]), .stage-source:not([hidden])) { z-index: 6; }
-  .plan-help .plan-keys { display: grid; grid-template-columns: 1fr 1fr; }
+  .plan-help .plan-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); }   /* 아주 좁으면(345px 아래) 한 줄에 하나 */
   .plan-base button { height: 30px; padding: 0 10px; font-size: 13px; }
   /* 해 시각은 오른쪽 해 단추로 연다. 자리가 하나뿐이라 열면 보는 방식과 바꿔 선다 */
   .stage-sun { display: none; gap: 2px; }

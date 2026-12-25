@@ -44,11 +44,11 @@ import { addStop, removeStop } from "@/lib/journeyState";
 import { colors } from "@/design/tokens/colors";
 import { topic } from "@/lib/businessProfile";
 import { mapLabelHTML, shortManwon, vacancyDotAnchor, vacancyDotHTML } from "@/design/components/mapMarkerHtml";
-import { usePlanShown } from "@/components/plan/usePlanMap";
+import { showListed, useNamesOver, usePlanShown } from "@/components/plan/usePlanMap";
 import FloorTable, { MiniFloors } from "@/components/FloorStack";
 import { floorCode, floorStates } from "@/components/floorStates";
 import { floorName } from "@/components/stage/stageText";
-import { VAC_LOOK, vacPolygonStyle, type VacKey } from "@/lib/vacancyLook";
+import { VAC_LOOK, isVacantLook, vacPolygonStyle, type VacKey } from "@/lib/vacancyLook";
 import "@/styles/tokens.css";
 import "./MapShell.css";
 
@@ -230,6 +230,14 @@ function rampColor(v: number, min: number, max: number, ramp: string[]) {
 const RENT_CLUSTER_RADIUS_M = 160;
 const metersBetween = (aLat: number, aLng: number, bLat: number, bLng: number) =>
   Math.hypot((aLat - bLat) * 111_000, (aLng - bLng) * 88_300);   // 서울 위도 기준 근사
+/** 건물 모양 자료가 없는 건물인가 — 자리만 아는 건물은 0.4m 네모나 지름 1m 동그라미로 온다. 그림 자료(data/pipelines/build_scene_geo.py)도 1㎡ 아래는 버린다 */
+const isSpeck = (ring: Building["ring"]): boolean => {
+  const twice = ring.reduce((sum, [x, y], i) => {
+    const [nx, ny] = ring[(i + 1) % ring.length], [ox, oy] = ring[0];
+    return sum + ((x - ox) * (ny - oy) - (nx - ox) * (y - oy)) * 111_000 * 88_300;
+  }, 0);
+  return Math.abs(twice) / 2 < 1;
+};
 const RENT_CHIP_COLOR = colors.action.base;   // 금액은 추정이다 — 실측 출처 초록을 쓰면 「실측」으로 읽힌다(2026-12-24)
 
 /** 층 라벨 정렬 키 — B1 < 1F < 2F … */
@@ -683,6 +691,13 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   // 바탕이 그림 지도면 빈 곳이 아닌 건물은 칠하지 않는다 — 점 모드(멀리)에서는 원래 그리지 않으므로 바탕이 바뀌어도 다시 그릴 것이 없다
   const planShown = usePlanShown();
   const onPlan = planShown && !pinMode;
+  // 네이버의 이름이 따로 떠 있으면 빈 건물의 면도 무대에 맡긴다 — 다각형은 이름 위에만 그려져 가게 이름을 덮는다. 다각형은 누르기와 강조만 한다
+  const under = useNamesOver() && onPlan;
+  useEffect(() => {
+    if (!under || layer !== "vacancy") return;
+    showListed(filtered.flatMap((b) => { const look = lookOf(b); return isVacantLook(look) && !isSpeck(b.ring) ? [{ id: b.id, ring: b.ring, sure: look !== "probable" }] : []; }));
+    return () => showListed(null);
+  }, [under, layer, filtered]);
   // 레이어 전환/데이터 변경 → 오버레이 다시 그림 (form follows data)
   useEffect(() => {
     if (!ready || !map) return;
@@ -690,40 +705,43 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     if (!naver?.maps) return;
     clearOverlays();
 
+    const size = 13, anchor = vacancyDotAnchor(size);
+    /** 빈 건물 하나를 점으로 — 멀리서 볼 때 모두, 가까이서는 건물 모양 자료가 없는 것만 */
+    const addDot = (b: Building) => {
+      const icon = (hot: boolean) => ({
+        content: vacancyDotHTML(VAC_LOOK[lookOf(b)], size, hot),
+        anchor: new naver.maps.Point(anchor, anchor),
+      });
+      const dot = new naver.maps.Marker({
+        map, position: new naver.maps.LatLng(b.center.lat, b.center.lng), zIndex: 60,
+        icon: icon(false),
+      });
+      listenersRef.current.push(naver.maps.Event.addListener(dot, "click", () => focus(b)));
+      // 지도 → 목록 방향(R1). 점 위에 마우스를 올리면 목록의 같은 줄이 뜬다.
+      listenersRef.current.push(naver.maps.Event.addListener(dot, "mouseover", () => setHoveredId(b.id)));
+      listenersRef.current.push(naver.maps.Event.addListener(dot, "mouseout", () => setHoveredId((h) => (h === b.id ? null : h))));
+      shapesRef.current.set(b.id, {
+        ov: dot,
+        base: { icon: icon(false), zIndex: 60 },
+        hot: { icon: icon(true), zIndex: 200 },
+      });
+      overlaysRef.current.push(dot);
+    };
     if (layer === "vacancy" && pinMode) {
       // 멀리서 볼 때: **공실확정·공실의심만**(3분류가 없으면 공실의심 empty 만) 점으로. 나머지는 숨긴다 —
       // 이 축척에서 답해야 하는 질문은 "어디가 비었나" 하나이고, 840~1,443동을 전부
       // 칠하면 그 답이 색에 묻힌다. 점 클릭은 폴리곤과 같은 상세를 연다.
-      const size = 13;
-      const anchor = vacancyDotAnchor(size);
-      filtered.forEach((b) => {
-        if (b.vacClass ? b.vacClass !== "confirmed" && b.vacClass !== "probable" : b.status !== "empty") return;
-        const icon = (hot: boolean) => ({
-          content: vacancyDotHTML(VAC_LOOK[lookOf(b)], size, hot),
-          anchor: new naver.maps.Point(anchor, anchor),
-        });
-        const dot = new naver.maps.Marker({
-          map, position: new naver.maps.LatLng(b.center.lat, b.center.lng), zIndex: 60,
-          icon: icon(false),
-        });
-        listenersRef.current.push(naver.maps.Event.addListener(dot, "click", () => focus(b)));
-        // 지도 → 목록 방향(R1). 점 위에 마우스를 올리면 목록의 같은 줄이 뜬다.
-        listenersRef.current.push(naver.maps.Event.addListener(dot, "mouseover", () => setHoveredId(b.id)));
-        listenersRef.current.push(naver.maps.Event.addListener(dot, "mouseout", () => setHoveredId((h) => (h === b.id ? null : h))));
-        shapesRef.current.set(b.id, {
-          ov: dot,
-          base: { icon: icon(false), zIndex: 60 },
-          hot: { icon: icon(true), zIndex: 200 },
-        });
-        overlaysRef.current.push(dot);
-      });
+      filtered.forEach((b) => { if (isVacantLook(lookOf(b))) addDot(b); });
     } else if (layer === "vacancy") {
       // 가까이서 볼 때: 건물 footprint 폴리곤을 상태의 생김새로 채움 + 클릭 상세.
       // 여기서는 4상태를 다 그린다 — 건물 형상이 보이는 축척이라 색이 서로를 덮지 않는다.
       filtered.forEach((b) => {
+        const look = lookOf(b);
+        // 자리만 아는 빈 건물을 외곽선대로 칠하면 까만 티끌로만 보이고 누르기도 어렵다 — 여기서도 점으로 둔다(2026-12-25)
+        if (isVacantLook(look) && isSpeck(b.ring)) { addDot(b); return; }
         // 평상시 / 강조 옵션을 **여기서 한 번** 짜 둔다. 호버 useEffect 는 이 둘을
         // 바꿔 끼우기만 한다 — 그래야 마우스가 움직여도 도형을 다시 만들지 않는다.
-        const look = lookOf(b), base = { ...vacPolygonStyle(look, onPlan), zIndex: 50 };
+        const base = { ...vacPolygonStyle(look, onPlan, under), zIndex: 50 };
         // 강조는 **색을 바꾸지 않는다** — 색은 공실 상태를 뜻하므로 건드리면 거짓말이 된다.
         // 대신 먹색 외곽선을 두껍게 올려 위로 띄운다. 점선(추정)은 점선 그대로다 — 가리켰다고 확정이 되지 않는다.
         const hot = {
@@ -766,7 +784,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     prevHotRef.current = new Set();
     applyHot(hotIds());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layer, pinMode, onPlan, ready, map, filtered, footHm, densHm, center.lat, center.lng]);
+  }, [layer, pinMode, onPlan, under, ready, map, filtered, footHm, densHm, center.lat, center.lng]);
 
   // ── 임대시세 칩 ──────────────────────────────────────────────────────────────
   const rentOverlaysRef = useRef<{ ov: NaverOverlay[]; ls: NaverListener[] }>({ ov: [], ls: [] });

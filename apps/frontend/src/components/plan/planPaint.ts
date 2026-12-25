@@ -18,6 +18,10 @@ export const PLAN_COLOR = {
   park: "#b9cfa5", wood: "#9db28a", pitch: "#c9b28c", water: "#a5c8dc",
   other: "#d8d2c6", flat: "#c9c3b7", otherLine: "#bdb6a8",
   shop: "#ffffff", wall: "#c9ccd1", joined: "#d23c3c", street: "#2f62d9", crossing: "#f5c518",
+  /** 네이버 지도 위에 얹을 때의 상가 테두리 — 네이버의 옅은 건물 선보다 한 단계 짙다 */
+  shopLine: "#8b95a3",
+  /** Platform 에서 물린 건물 — 땅보다 조금 밝은 면과 옅은 선. 네이버 지도의 건물이 땅에서 뜨는 만큼만 뜬다 */
+  softShop: "#f8f5f0", softOther: "#f1ede5", softLine: "#d9d3c8",
 } as const;
 
 type XY = [number, number];
@@ -50,6 +54,18 @@ const areaPath = (areas: readonly PackedArea[]): Path2D => {
   return path;
 };
 
+const shopPaths = new WeakMap<SceneFile, Path2D>();
+/** 조사한 상가 건물의 외곽선 — 네이버 지도가 바탕일 때는 그림 전체를 짓지 않고 이것만 쓴다 */
+function shopPath(file: SceneFile): Path2D {
+  let path = shopPaths.get(file);
+  if (!path) {
+    path = new Path2D();
+    for (const [line] of file.B) ring(path, line);
+    shopPaths.set(file, path);
+  }
+  return path;
+}
+
 const models = new WeakMap<SceneFile, PlanModel>();
 export function planModel(file: SceneFile): PlanModel {
   let m = models.get(file);
@@ -63,11 +79,10 @@ function build(file: SceneFile): PlanModel {
   for (const line of outline) {
     for (const [x, y] of line) { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }
   }
-  const others = new Path2D(), flats = new Path2D(), shops = new Path2D();
+  const others = new Path2D(), flats = new Path2D(), shops = shopPath(file);
   for (const [line, h] of file.X) ring(h ? others : flats, line);
   const sides = { "0": new Path2D(), "1": new Path2D(), "2": new Path2D() } as Record<string, Path2D>;
   for (const [line, , walls] of file.B) {
-    ring(shops, line);
     const p = flip(line);
     p.forEach((a, i) => { const b = p[(i + 1) % p.length], side = sides[walls[i]] ?? sides["1"]; side.moveTo(...a); side.lineTo(...b); });
   }
@@ -128,11 +143,11 @@ const NAMED = 0.4;
 const CLOSE = 1.6;
 
 /**
- * `over` 는 그림 위 · 길 이름 아래에 얹는 것(빈 층). 있으면 길 쪽 · 붙은 벽과 횡단보도 점을 옅게 물린다 — 파랑 · 빨강 · 노랑이 그대로면
- * 정작 찾는 연두가 그 사이에 묻힌다(Platform · 2026-12-24)
+ * `over` 는 그림 위 · 길 이름 아래에 얹는 것(빈 층). `soft` 는 Platform — 건물을 네이버 지도처럼 옅게 칠하고 벽의 파랑 · 빨강을 뺀다
+ * (2026-12-25 사용자 요청). 그대로면 정작 찾는 연두가 그 사이에 묻힌다. 횡단보도 점도 조금 물린다.
  */
-export function paintPlan(g: CanvasRenderingContext2D, m: PlanModel, v: PlanView, over?: () => void): void {
-  const k = v.kx, line = (px: number) => px / k, quiet = !!over;
+export function paintPlan(g: CanvasRenderingContext2D, m: PlanModel, v: PlanView, over?: () => void, soft = false): void {
+  const k = v.kx, line = (px: number) => px / k, edge = soft ? PLAN_COLOR.softLine : PLAN_COLOR.otherLine;
   const metres = () => g.setTransform(v.kx * v.dpr, 0, 0, v.ky * v.dpr, -v.x * v.kx * v.dpr, -v.y * v.ky * v.dpr);
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, v.w * v.dpr, v.h * v.dpr);
@@ -150,18 +165,20 @@ export function paintPlan(g: CanvasRenderingContext2D, m: PlanModel, v: PlanView
   g.lineCap = "round";
   // 건물끼리 닿은 자리가 비지 않게 nonzero 로 채운다(외곽선에는 구멍이 없다)
   const block = (path: Path2D, color: string) => { g.fillStyle = color; g.fill(path); };
-  block(m.others, PLAN_COLOR.other);
-  block(m.flats, PLAN_COLOR.flat);
-  if (k > 0.4) { stroke(m.others, PLAN_COLOR.otherLine, 0.8); stroke(m.flats, PLAN_COLOR.otherLine, 0.8); }
-  block(m.shops, PLAN_COLOR.shop);
-  const wide = Math.max(0.9, Math.min(3.2, 1.05 + k * 0.62));
-  stroke(m.wall, PLAN_COLOR.wall, Math.min(1.2, wide));
-  g.globalAlpha = quiet ? 0.42 : 1;
-  stroke(m.joined, PLAN_COLOR.joined, wide * 0.85);
-  stroke(m.street, PLAN_COLOR.street, wide);
-  g.globalAlpha = quiet ? 0.7 : 1;
+  block(m.others, soft ? PLAN_COLOR.softOther : PLAN_COLOR.other);
+  block(m.flats, soft ? PLAN_COLOR.softOther : PLAN_COLOR.flat);
+  if (k > 0.4) { stroke(m.others, edge, 0.8); stroke(m.flats, edge, 0.8); }
+  block(m.shops, soft ? PLAN_COLOR.softShop : PLAN_COLOR.shop);
+  if (soft) stroke(m.shops, edge, Math.min(1, 0.45 + k * 0.65));
+  else {
+    const wide = Math.max(0.9, Math.min(3.2, 1.05 + k * 0.62));
+    stroke(m.wall, PLAN_COLOR.wall, Math.min(1.2, wide));
+    stroke(m.joined, PLAN_COLOR.joined, wide * 0.85);
+    stroke(m.street, PLAN_COLOR.street, wide);
+  }
   if (k < CLOSE) {
-    const r = line(Math.max(1.3, 1.5 + k * 1.3) * (quiet ? 0.8 : 1));
+    const r = line(Math.max(1.3, 1.5 + k * 1.3) * (soft ? 0.8 : 1));
+    g.globalAlpha = soft ? 0.7 : 1;
     g.fillStyle = PLAN_COLOR.crossing;
     g.beginPath();
     for (const c of m.crossings) { g.moveTo(c.x + r, c.y); g.arc(c.x, c.y, r, 0, Math.PI * 2); }
@@ -170,6 +187,20 @@ export function paintPlan(g: CanvasRenderingContext2D, m: PlanModel, v: PlanView
   g.restore();
   over?.();
   paintNames(g, m, v);
+}
+
+/** 네이버 지도 위에 얹는 조사한 상가 — 흰 면과 가는 테두리만(2026-12-25). 파란 · 빨간 변은 네이버의 도로 · 가게 색과 섞여 뜻이 읽히지 않아 넣지 않는다 */
+export function paintShops(g: CanvasRenderingContext2D, file: SceneFile, v: PlanView): void {
+  const path = shopPath(file);
+  g.save();
+  g.setTransform(v.kx * v.dpr, 0, 0, v.ky * v.dpr, -v.x * v.kx * v.dpr, -v.y * v.ky * v.dpr);
+  g.fillStyle = PLAN_COLOR.shop;
+  g.fill(path);
+  g.lineJoin = "round";
+  g.strokeStyle = PLAN_COLOR.shopLine;
+  g.lineWidth = Math.min(1, 0.45 + v.kx * 0.65) / v.kx;
+  g.stroke(path);
+  g.restore();
 }
 
 /** 길 이름이 덮는 자리 — 빈 층 숫자가 비켜 선다(원점에서의 px) */

@@ -9,10 +9,10 @@ import { sceneFixture } from "@/test/sceneFixture";
 import StageView, { type StageViewProps } from "./StageView";
 import { CREDIT } from "./stageText";
 
-const m = vi.hoisted(() => ({ support: vi.fn(), scene: vi.fn(), vacant: vi.fn(), twin: vi.fn(), plan: vi.fn(), fail: null as null | ((why: "create" | "lost") => void) }));
+const m = vi.hoisted(() => ({ support: vi.fn(), scene: vi.fn(), vacant: vi.fn(), twin: vi.fn(), plan: vi.fn(), split: vi.fn(), listed: vi.fn(), fail: null as null | ((why: "create" | "lost") => void) }));
 vi.mock("@/lib/sceneSupport", async (load) => ({ ...(await load<typeof import("@/lib/sceneSupport")>()), sceneSupport: m.support }));
 vi.mock("@/lib/sceneGeo", async (load) => ({ ...(await load<typeof import("@/lib/sceneGeo")>()), loadScene: m.scene, loadVacant: m.vacant, loadStageTwin: m.twin }));
-vi.mock("@/components/plan/usePlanMap", () => ({ usePlanMap: m.plan }));
+vi.mock("@/components/plan/usePlanMap", () => ({ usePlanMap: m.plan, useSplitNames: m.split, useListed: m.listed }));
 vi.mock("./StageScene", () => ({ default: ({ twin, name, floor, onFail }: { twin: BuildingTwin | null; name?: string; floor: number | null; onFail: (why: "create" | "lost") => void }) => {
   m.fail = onFail;
   return <p>3D 장면 {name ?? twin?.name ?? "상권"} {floor ?? "-"}</p>;
@@ -29,18 +29,21 @@ function open(props: Partial<StageViewProps> = {}, host: MapHostValue = { map: n
 const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
 /** 지금 네이버 지도에 얹는 것 — 그림 지도 · 빈 층 */
 const over = (): PlanWhat | null => m.plan.mock.calls[m.plan.mock.calls.length - 1][0];
-/** 바탕으로 까는 그림 자료(없으면 null) */
-const laid = () => (over()?.base ? over()!.file : null);
+/** 상가 건물을 그리는 자료(네이버 지도 그대로면 null) */
+const laid = () => (over() && over()!.base !== "naver" ? over()!.file : null);
+/** 이름을 따로 띄워 달라고 했는가 */
+const splits = () => m.split.mock.calls[m.split.mock.calls.length - 1][0] as boolean;
 /** 지도가 빈 층을 누르거나 마우스를 올렸다고 알린다 */
 const point: OnVacant = (...a) => act(() => (m.plan.mock.calls[m.plan.mock.calls.length - 1][1] as OnVacant)(...a));
 const unit = (building: string, floor: number, n: string) => ({ id: `vu-${building}-${floor}`, building_id: building, n, floor, floor_label: `${floor}층`, certainty: "confirmed" }) as FloorVacancyUnit;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  localStorage.removeItem("placeos.stage.view"); localStorage.removeItem("placeos.map.base");
+  localStorage.clear();
   vi.stubGlobal("Path2D", class {});
   m.support.mockReturnValue("full");
   m.scene.mockResolvedValue(sceneFixture()); m.vacant.mockResolvedValue([]);
+  m.split.mockImplementation((wanted: boolean) => wanted); m.listed.mockReturnValue(null);
   m.twin.mockImplementation(async (_d: string, id: string) => twin(id, id === "b1" ? "보배빌딩" : "자료 밖 건물"));
 });
 
@@ -143,20 +146,74 @@ describe("그림 지도와 네이버 지도", () => {
     expect(await screen.findByText("3D 장면 상권 -")).toBeTruthy();
   });
 
-  it("바탕을 바꾸면 그림을 걷고, 고른 것을 기억한다. 색 풀이와 자료 출처는 그림 지도에서만 보인다", async () => {
+  it("처음에는 네이버의 이름이 보이는 기본 지도다. 바탕을 바꾸면 고른 것을 기억하고, 그림 지도의 출처는 늘 적는다", async () => {
     open({ prefer: "map" });
-    await waitFor(() => expect(laid()).toMatchObject({ id: "demo" }));
+    await waitFor(() => expect(over()).toMatchObject({ base: "mixed", marks: null, range: false, pins: false }));
+    expect(pressed("기본 지도")).toBe("true");
+    expect(screen.queryByRole("list", { name: "지도 색" })).toBeNull();        // 견본이 흰 네모 하나뿐이면 빈 체크박스로 보인다
+    expect(screen.queryByText(CREDIT)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "그림 지도" }));
+    expect(over()).toMatchObject({ base: "plan" });
+    expect(splits()).toBe(false);
     expect(screen.getByRole("list", { name: "지도 색" }).textContent).toBe("조사한 상가길 쪽 벽옆 건물과 붙은 벽그 밖의 건물횡단보도 추정");
     expect(screen.getByText(CREDIT)).toBeTruthy();   // 「읽는 법」을 열지 않아도 — 자료 이용 조건이다
-    fireEvent.click(screen.getByRole("button", { name: "읽는 법" }));
-    expect(screen.getByRole("region", { name: "지도 읽는 법" }).textContent).toContain("길 폭, 길 쪽 벽, 횡단보도 자리는 추정이에요");
+    expect(localStorage.getItem("placeos.map.base.2")).toBe("plan");
     fireEvent.click(screen.getByRole("button", { name: "네이버 지도" }));
-    expect(laid()).toBeNull();
+    expect(over()).toBeNull();
     expect(screen.queryByRole("list", { name: "지도 색" })).toBeNull();
     expect(screen.queryByText(CREDIT)).toBeNull();
-    expect(localStorage.getItem("placeos.map.base")).toBe("naver");
+    fireEvent.click(screen.getByRole("button", { name: "기본 지도" }));
+    expect(over()).toMatchObject({ base: "mixed" });
+    expect(localStorage.getItem("placeos.map.base.2")).toBe("mixed");
+  });
+
+  it("기본이 그림 지도이던 때 고른 바탕은 이어받지 않는다 — 새 기본 지도를 못 보게 된다", async () => {
+    localStorage.setItem("placeos.map.base", "naver");
+    open({ prefer: "map" });
+    await waitFor(() => expect(over()).toMatchObject({ base: "mixed" }));
+  });
+
+  it("이름을 따로 띄우지 못하면 흰 상가를 얹지 않는다 — 네이버의 이름을 덮는다. 네이버 지도 그대로에 빈 층만 얹는다", async () => {
+    m.split.mockReturnValue(false);
+    m.vacant.mockResolvedValue([unit("b1", 1, "가빌딩")]);
+    open({ track: "platform", prefer: "map" });
+    await waitFor(() => expect(over()?.marks).toHaveLength(1));
+    expect(splits()).toBe(true);
+    expect(over()).toMatchObject({ base: "naver", range: true, pins: true });
+    expect(pressed("기본 지도")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "읽는 법" }));
+    expect(screen.getByRole("region", { name: "지도 읽는 법" }).textContent).not.toContain("흰 건물");
+  });
+
+  it("지도를 처음 볼 때 이름을 띄우고, 3D 를 오가는 동안에는 그대로 둔다 — 타일을 다시 받지 않는다. 희망서와 자료 없는 상권에서는 하지 않는다", async () => {
+    const r = open();
+    await screen.findByText("3D 장면 상권 -");
+    expect(splits()).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "지도" }));
+    expect(splits()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "3D" }));
+    expect(splits()).toBe(true);
+    r.again({ track: "proposal" });
+    expect(splits()).toBe(false);
+    r.unmount();
+    m.scene.mockResolvedValue(null);
+    open({ prefer: "map" });
+    await waitFor(() => expect(splits()).toBe(false));
+  });
+
+  it("Page 의 빈 건물은 목록이 넘긴 대로 이름 아래에 칠한다 — 숫자와 실측 범위는 없고, 누르기는 목록의 도형이 맡는다", async () => {
+    m.listed.mockReturnValue([{ id: "b1", ring: [[127.02, 37.52], [127.0201, 37.52], [127.0201, 37.5201]], sure: false }]);
+    open({ prefer: "map" });
+    await waitFor(() => expect(over()?.marks).toHaveLength(1));
+    const [mark] = over()!.marks!;
+    expect(mark).toMatchObject({ id: "b1", sure: false, k: 0 });
+    expect(mark.ring).toHaveLength(3);
+    // [경도, 위도] 를 상권 원점에서 잰 미터로 옮긴다 — 동쪽으로 약 9m, 북쪽으로 약 11m
+    expect(mark.ring[1][0] - mark.ring[0][0]).toBeCloseTo(8.8, 0); expect(mark.ring[2][1] - mark.ring[1][1]).toBeCloseTo(11.1, 0);
+    expect(over()).toMatchObject({ base: "mixed", range: false, pins: false, soft: false });      // 옅게 물리는 것은 Platform 뿐이다
+    expect(m.plan.mock.calls[m.plan.mock.calls.length - 1][1]).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "그림 지도" }));
-    expect(laid()).toMatchObject({ id: "demo" });
+    expect(over()!.marks).toBeNull();
   });
 
   it("이름표는 패널이 부르는 이름을 쓴다 — 목록은 지번, 3D 는 대장 이름이라 같은 건물이 둘로 보였다", async () => {
@@ -205,12 +262,12 @@ describe("Platform 지도의 빈 층", () => {
   it("바탕이 무엇이든 빈 층이 있는 건물과 숫자를 얹고, 풀이를 늘 적는다", async () => {
     open({ track: "platform", prefer: "map" });
     await waitFor(() => expect(over()?.marks).toHaveLength(2));
-    expect(over()).toMatchObject({ base: true, pins: true });
+    expect(over()).toMatchObject({ base: "mixed", range: true, pins: true, soft: true });
     expect(list()).toBe("빈 층이 있는 건물빈 층이 추정뿐인 건물12그 둘레의 빈 층 수실측 범위");
     fireEvent.click(screen.getByRole("button", { name: "읽는 법" }));
     expect(screen.getByRole("region", { name: "지도 읽는 법" }).textContent).toContain("상권의 경계는 아니에요");
     fireEvent.click(screen.getByRole("button", { name: "네이버 지도" }));
-    expect(over()).toMatchObject({ base: false, pins: true });
+    expect(over()).toMatchObject({ base: "naver", range: true, pins: true });
     expect(over()!.marks).toHaveLength(2);
     expect(list()).toContain("빈 층이 있는 건물");
   });

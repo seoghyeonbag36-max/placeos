@@ -1,7 +1,7 @@
 /** 그림 지도 — 자료를 어느 색의 어느 도형으로 옮기는가. 캔버스는 부른 것만 적는 모형이다 */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sceneFixture } from "@/test/sceneFixture";
-import { PLAN_COLOR, paintPlan, planModel, type PlanView } from "./planPaint";
+import { PLAN_COLOR, paintPlan, paintShops, planModel, type PlanView } from "./planPaint";
 
 type Op = [string, ...unknown[]];
 class PathLog { ops: Op[] = []; moveTo(x: number, y: number) { this.ops.push(["M", x, y]); } lineTo(x: number, y: number) { this.ops.push(["L", x, y]); } closePath() { this.ops.push(["Z"]); } }
@@ -64,9 +64,39 @@ describe("paintPlan", () => {
     expect(at(0.3)).toEqual([]);
   });
 
+  it("Platform 에서는 건물을 땅보다 조금 밝은 면과 옅은 선으로 물리고, 벽의 파랑 · 빨강을 뺀다(2026-12-25 사용자 요청)", () => {
+    const m = planModel(sceneFixture()), full = canvasLog(), soft = canvasLog(), lines = ({ of }: typeof full) => of("stroke").map((o) => (o[o.length - 1] as { stroke: string }).stroke);
+    paintPlan(full.g, m, view(1));
+    paintPlan(soft.g, m, view(1), undefined, true);
+    expect(lines(full)).toEqual(expect.arrayContaining([PLAN_COLOR.street, PLAN_COLOR.joined, PLAN_COLOR.wall]));
+    expect(new Set(lines(soft).slice(0, 3))).toEqual(new Set([PLAN_COLOR.softLine]));
+    for (const strong of [PLAN_COLOR.street, PLAN_COLOR.joined, PLAN_COLOR.wall, PLAN_COLOR.otherLine]) expect(lines(soft)).not.toContain(strong);
+    expect([m.shops, m.others, m.flats].map((p) => soft.painted(p)?.fill)).toEqual([PLAN_COLOR.softShop, PLAN_COLOR.softOther, PLAN_COLOR.softOther]);
+  });
+
   it("범위 밖을 칠하지 않게 둥근 테두리로 자른다", () => {
     const { g, of } = canvasLog(), m = planModel(sceneFixture());
     paintPlan(g, m, view(1));
     expect(of("clip")[0][1]).toBe(m.edge);
+  });
+});
+
+describe("paintShops — 네이버 지도 위에 얹는 조사한 상가", () => {
+  it("상가만 흰 면과 가는 테두리로 그린다 — 도로 · 주변 건물 · 길 이름은 네이버의 것을 비워 둔다", () => {
+    const file = sceneFixture(), { g, of, painted } = canvasLog();
+    paintShops(g, file, view(1));
+    expect(of("fill")).toHaveLength(1); expect(of("stroke")).toHaveLength(1);
+    const path = of("fill")[0][1];
+    expect(painted(path)?.fill).toBe(PLAN_COLOR.shop);
+    expect(ops(path)).toHaveLength(file.B.reduce((n, [line]) => n + line.length / 2 + 1, 0));   // 꼭짓점마다 하나, 닫기 하나
+    expect(of("stroke")[0][of("stroke")[0].length - 1]).toMatchObject({ stroke: PLAN_COLOR.shopLine });
+    for (const none of ["fillText", "clip", "fillRect"]) expect(of(none)).toEqual([]);
+  });
+
+  it("테두리는 멀수록 가늘고 가까워도 1px 을 넘지 않는다", () => {
+    const width = (k: number) => { const c = canvasLog(); paintShops(c.g, sceneFixture(), view(k)); return (c.g.lineWidth as number) * k; };
+    expect(width(0.2)).toBeLessThan(0.6);
+    expect(width(0.2)).toBeLessThan(width(0.6));
+    expect(width(5)).toBeCloseTo(1);
   });
 });

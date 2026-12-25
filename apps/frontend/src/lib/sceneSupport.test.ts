@@ -63,9 +63,11 @@ describe("고른 보기", () => {
     lib.saveStageView("3d");
     expect(lib.savedStageView()).toBe("3d");
   });
-  it("지도 바탕은 네이버를 고른 때만 네이버다", () => {
-    expect(lib.savedMapBase()).toBe("plan");
-    lib.saveMapBase("naver");
-    expect(lib.savedMapBase()).toBe("naver");
+  it("지도 바탕은 고르기 전에는 이름이 보이는 기본 지도다 — 옛 화면에서 고른 값은 읽지 않고, 모르는 값이면 기본으로 돌아간다", () => {
+    localStorage.setItem("placeos.map.base", "naver");
+    expect(lib.savedMapBase()).toBe("mixed");
+    for (const v of ["plan", "naver", "mixed"] as const) { lib.saveMapBase(v); expect(lib.savedMapBase()).toBe(v); }
+    localStorage.setItem("placeos.map.base.2", "없는 바탕");
+    expect(lib.savedMapBase()).toBe("mixed");
   });
 });

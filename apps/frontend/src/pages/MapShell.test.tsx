@@ -24,12 +24,18 @@ import { goToStep } from "@/test/planSteps";
 const STEP = { list: "어느 건물을 볼까요?", floors: "이 건물의 어느 층이 비었어요?", look: "눈으로 확인해 볼까요?", compare: "후보를 나란히 볼까요?", done: "이 자리로 정할까요?" } as const;
 import { buildings, district, rentHeatmap, rentListing } from "@/test/fixtures";
 import type { RentHeatmap } from "@/lib/api";
+import { useListed } from "@/components/plan/usePlanMap";
 import { createPageWorkspace } from "@/lib/workspaceState";
 import { FLOW_KEY, loadFlow } from "@/flow/state";
 
 vi.mock("@/lib/naverMap", () => ({
   loadNaverMaps: () => Promise.resolve(),
   describeNaverMapError: (e: unknown) => String(e),
+}));
+/** 무대가 상가 건물을 그리는가 · 네이버의 이름이 그 위에 따로 떠 있는가 — 이 화면은 듣기만 한다 */
+const stage = vi.hoisted(() => ({ shown: false, over: false }));
+vi.mock("@/components/plan/usePlanMap", async (load) => ({
+  ...(await load<typeof import("@/components/plan/usePlanMap")>()), usePlanShown: () => stage.shown, useNamesOver: () => stage.over,
 }));
 
 const HUBS = [
@@ -99,7 +105,7 @@ function mount(opts: { withBuildings?: boolean; onShowMap?: () => void; rent?: R
   return renderOnMap(<MapShell onReview={opts.onReview} onShowMap={opts.onShowMap} {...(opts.workspace && { workspace: opts.workspace, onWorkspaceChange: () => {} })} />);
 }
 
-beforeEach(() => { naver = installNaverStub(); });
+beforeEach(() => { naver = installNaverStub(); stage.shown = stage.over = false; });
 // ⚠ 순서가 중요하다 — 남아 있던 패시브 이펙트를 cleanup 으로 먼저 흘려보낸 **뒤에** SDK 를
 //   걷는다. 반대로 하면 언마운트 도중 화면 코드가 `window.naver` 를 못 찾고 죽는다.
 afterEach(() => { cleanup(); removeNaverStub(); window.history.replaceState(null, "", "#/explore?track=page"); });
@@ -806,6 +812,66 @@ describe("MapShell — 거점 전환 시 정리", () => {
     // (걷힌 폴리곤에 붙어 있던 click 리스너는 오버레이와 함께 버려지므로 세지 않는다.)
     const onMap = naver.liveListeners().filter((l) => l.target === naver.map());
     expect(onMap).toEqual([]);
+  });
+});
+
+describe("MapShell — 가까이서 보는 빈 건물", () => {
+  /** 무대에 넘긴 빈 건물 — 무대(StageView)는 이 테스트에 없다 */
+  function Handed() { return <output aria-label="무대에 넘긴 건물">{useListed()?.map((b) => `${b.id} ${b.sure ? "확정" : "추정"}`).join(", ") ?? "없음"}</output>; }
+  const handed = () => screen.getByLabelText("무대에 넘긴 건물").textContent;
+  const shapes = (kind: string) => naver.live().filter((o) => o.kind === kind);
+  /** 확정 · 추정 · 만실이 한 동씩, 그리고 자리만 아는 확정 건물(0.4m 네모) */
+  async function near(over: Partial<typeof stage> = {}) {
+    Object.assign(stage, over);
+    const fc = buildings([{ id: "c1", name: "확정", status: "partial" }, { id: "c2", name: "의심", status: "high" }, { id: "c3", name: "만실", status: "full" }, { id: "c4", name: "자리만", status: "partial" }]);
+    fc.features.forEach((f, i) => { f.properties.vac_class = (["confirmed", "probable", "full", "confirmed"] as const)[i]; });
+    const [x, y] = fc.features[3].geometry.coordinates[0][0], e = 0.4 / 88_300, n = 0.4 / 111_000;
+    fc.features[3].geometry.coordinates = [[[x, y], [x + e, y], [x + e, y + n], [x, y + n], [x, y]]];
+    installFetchStub([{ match: /\/api\/v1\/commercial-districts$/, body: HUBS }, { match: /\/api\/v1\/heatmap\/rent\?district=/, body: rentHeatmap("garosugil") }, { match: /\/api\/v1\/heatmap\/buildings\?district=/, body: fc }]);
+    openAtList();
+    const view = renderOnMap(<><MapShell /><Handed /></>);
+    await polygonMode();
+    await waitFor(() => expect(naver.live()).toHaveLength(4));
+    return view;
+  }
+
+  it("자리만 아는 빈 건물은 까만 티끌 대신 점으로 두고, 누르면 그 건물이 열린다", async () => {
+    await near();
+    expect(shapes("Polygon")).toHaveLength(3);
+    const [dot] = shapes("Marker");
+    naver.emit(dot, "click");
+    expect(await screen.findByRole("heading", { level: 2, name: STEP.floors })).toBeTruthy();
+    expect(screen.getAllByText("자리만").length).toBeGreaterThan(0);
+  });
+
+  it("네이버의 이름이 위에 떠 있으면 빈 건물의 면을 무대에 넘기고, 여기 도형은 비워 누르기와 강조만 한다 — 가게 이름을 덮지 않는다", async () => {
+    const view = await near({ shown: true, over: true });
+    expect(handed()).toBe("c1 확정, c2 추정");       // 자리만 아는 건물은 점으로 남는다
+    const [sure, guess] = shapes("Polygon");
+    for (const p of shapes("Polygon")) expect(p.options).toMatchObject({ fillOpacity: 0.001, strokeOpacity: 0 });
+    naver.emit(guess, "mouseover");
+    await waitFor(() => expect(guess.options).toMatchObject({ strokeOpacity: 1, strokeWeight: 4, strokeStyle: "shortdash", fillOpacity: 0.001 }));
+    naver.emit(guess, "mouseout");
+    await waitFor(() => expect(guess.options.strokeOpacity).toBe(0));
+    naver.emit(sure, "mouseover");
+    await waitFor(() => expect(sure.options).toMatchObject({ strokeOpacity: 1, strokeStyle: "solid" }));
+    // 목록의 조건을 바꾸면 넘긴 것도 따라 바뀐다
+    fireEvent.change(screen.getByRole("combobox", { name: "공실 상태 필터" }), { target: { value: "probable" } });
+    await waitFor(() => expect(handed()).toBe("c2 추정"));
+    view.unmount();
+  });
+
+  it("그림 지도나 네이버 지도 그대로일 때는 여기서 빈 건물을 칠하고 아무것도 넘기지 않는다. 멀리서도 넘기지 않는다", async () => {
+    await near({ shown: true, over: false });
+    expect(handed()).toBe("없음");
+    expect(shapes("Polygon").map((p) => p.options.fillOpacity)).toEqual([1, 1, 0.001]);
+    cleanup();
+    await near({ shown: true, over: true });
+    const map = naver.map()!;
+    map.setZoom(PIN_MAX_ZOOM); naver.emit(map, "zoom_changed");
+    await waitFor(() => expect(handed()).toBe("없음"));
+    expect(shapes("Polygon")).toHaveLength(0);
+    expect(shapes("Marker")).toHaveLength(3);         // 멀리서는 빈 건물을 모두 점으로
   });
 });
 

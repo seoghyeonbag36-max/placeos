@@ -15,10 +15,16 @@ export interface NaverMap {
   getBounds(): NaverBounds | null;
   getCenter(): NaverLatLng;
   getSize?(): { width: number; height: number };
+  /** 지도가 들어앉은 칸 */
+  getElement?(): HTMLElement;
   getProjection?(): { fromCoordToOffset(point: NaverLatLng): NaverPoint };
   setOptions(options: Record<string, unknown>): void;
   getCursor?(): string;
   setCursor?(cursor: string): void;
+  /** 지도 유형(타일 한 벌)의 목록과 지금 쓰는 것 — `components/plan/splitNames.ts` 가 바탕을 바꿔 끼운다 */
+  mapTypes?: NaverMapTypes;
+  getMapTypeId?(): string;
+  setMapTypeId?(id: string): void;
   refresh(): void;
   destroy(): void;
 }
@@ -32,6 +38,11 @@ export interface NaverOverlayView {
   getPanes(): { overlayLayer: HTMLElement };
   getProjection(): { fromCoordToOffset(point: NaverLatLng): NaverPoint };
 }
+/** 타일 한 벌 — 안을 들여다보지 않고 SDK 에 그대로 넘긴다 */
+export type NaverMapType = object;
+export interface NaverMapTypes { set(id: string, type: NaverMapType): void }
+/** 지도 위에 얹는 타일 한 벌 */
+export interface NaverLayer { setMap(map: NaverMap | null): void; /** 타일이 놓이는 칸 */ getPaneElement?(): HTMLElement | null }
 /** SDK가 반환하고 removeListener에 그대로 전달하는 불투명 핸들. */
 export type NaverListener = object;
 export interface NaverInfoWindow {
@@ -64,6 +75,10 @@ export interface NaverMaps {
   Rectangle: OverlayConstructor;
   InfoWindow: new (options: Record<string, unknown>) => NaverInfoWindow;
   OverlayView?: new () => NaverOverlayView;
+  MapTypeRegistry?: new (types: Record<string, NaverMapType>, first: string) => NaverMapTypes;
+  Layer?: new (name: string, types: NaverMapTypes) => NaverLayer;
+  /** 네이버 타일을 겹(배경 · 도로 · 노선 · 이름 …)으로 골라 받는다 */
+  NaverStyleMapTypeOptions?: { getNormalMap(options: { overlayType: string }): NaverMapType };
   Panorama?: new (element: HTMLElement, options: Record<string, unknown>) => NaverPanorama;
   Event: {
     addListener<T extends unknown[]>(target: object, event: string, handler: (...args: T) => void): NaverListener;
