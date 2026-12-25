@@ -150,6 +150,8 @@ describe("랜딩 — 말하는 것", () => {
     expect(screen.getByRole("heading", { level: 2, name: /고른 자리를\s*건물주에게 직접 전합니다/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: "빈 자리 지도에서 보기" }).getAttribute("href")).toBe("#/explore?track=page");
     expect(screen.getByRole("link", { name: "입점 희망서 작성하기" }).getAttribute("href")).toBe("#/explore?track=proposal");
+    // 셋째 질문은 앱의 Proposal 3단계와 같은 글이다(2026-12-25 사용자 지시)
+    expect(within(document.getElementById("proposal")!).getByText("원하시는 임대조건을 작성해주세요.")).toBeTruthy();
     // 입점 점검은 허가 판정이 아니라고 함께 적는다 — 「입점 가능」 「허가됨」이라 쓰지 않는다(flow/useCheckLabels 와 같은 규칙)
     expect(document.getElementById("vacancy")!.textContent).toContain("허가 판정이 아니에요");
     expect(text()).not.toMatch(/입점 가능|허가됨/);
@@ -226,10 +228,7 @@ describe("랜딩 — 말하지 않는 것", () => {
     // Plan 소개(#how 의 넷째 질문)만은 설정으로 켜면 「비용과 회수 기간」을 말해야 하므로 그 항목을 빼고 본다.
     const shown = document.body.cloneNode(true) as HTMLElement;
     shown.querySelectorAll('[data-track="posting"]').forEach((el) => el.remove());
-    // Proposal 3단계 질문 하나만 뺀다 — 2026-12-24 사용자가 정한 글이고, 옛 계산이 아니라 창업자가 바라는 월세 · 관리비를 적는 칸이다
-    const said = shown.textContent!.split("원하시는 월세, 관리비 등 비용을 작성해주세요.");
-    expect(said).toHaveLength(2);
-    expect(said.join(" ")).not.toMatch(/손익|사업성|비용|회수|객단가|권리금|본전|판매량|시뮬레이|계산기|입점 계산|\bPosting\b/);
+    expect(shown.textContent).not.toMatch(/손익|사업성|비용|회수|객단가|권리금|본전|판매량|시뮬레이|계산기|입점 계산|\bPosting\b/);
     expect(document.getElementById("cost")).toBeNull();
     expect(document.getElementById("feasibility")).toBeNull();
     // 예시 희망서에도 PlaceOS 가 계산 · 추정한 값을 넣지 않는다(L16 — components/proposal/BriefForm)
