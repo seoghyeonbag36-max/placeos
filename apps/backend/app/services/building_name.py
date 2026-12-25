@@ -2,7 +2,8 @@
 
 「층」·「외」·「일부」·「좌측호」·「1~2층」·「.」 같은 값이 건물 이름으로 화면에 나왔다(서빙 거점 건물 5천여 동).
 조각이면 이름이 없는 것으로 보고 지번 이름(「창천동 29-88」)을 낸다. 동 이름을 못 찾아 코드로 적힌 지번
-(「11900 1-57」)도 같은 모양으로 바꾼다. Gold 파일은 고치지 않고 읽을 때 바꾼다.
+(「11900 1-57」)과 **이웃 구의 동이 붙은 지번**(관악구 건물의 「구로동 432-12」)도 바로잡는다 — 빌더가 법정동코드
+뒤 5자리만 봤다(2,736동 · build_page_master 는 같은 날 고침). Gold 파일은 고치지 않고 읽을 때 바꾼다.
 """
 from __future__ import annotations
 
@@ -34,13 +35,21 @@ def is_fragment(name: str) -> bool:
     return len(s) <= 1 or s in _GENERIC or _FRAGMENT.fullmatch(s) is not None
 
 
-def _unnamed(name: str, pnu: str) -> bool:
-    """지번 이름으로 바꿀 것인가. 코드 지번은 동 이름을 아는 때만 바꾼다(모르면 번지라도 남긴다)."""
-    return is_fragment(name) or (_CODE_JIBUN.fullmatch(name.strip()) is not None and pnu[:10] in _BDONG)
-
-
 def _lot(pnu: str) -> tuple[int, int] | None:
     return (int(pnu[11:15]), int(pnu[15:19])) if len(pnu) == 19 and pnu.isdigit() else None
+
+
+def _wrong_dong(name: str, pnu: str) -> bool:
+    """이 건물의 번지를 적은 지번 이름인데 동이 다른가. 번지까지 다르면 건물이 실제로 쓰는 이름으로 본다."""
+    m = _JIBUN.fullmatch(name.strip())
+    return (m is not None and _lot(pnu) == (int(m[2]), int(m[3] or 0))
+            and _BDONG.get(pnu[:10], m[1]) != m[1])
+
+
+def _needs_lot_name(name: str, pnu: str) -> bool:
+    """지번 이름으로 바꿀 것인가. 코드 지번은 동 이름을 아는 때만 바꾼다(모르면 번지라도 남긴다)."""
+    return (is_fragment(name) or _wrong_dong(name, pnu)
+            or (_CODE_JIBUN.fullmatch(name.strip()) is not None and pnu[:10] in _BDONG))
 
 
 def _dongs(features: list[dict]) -> dict[str, str]:
@@ -68,7 +77,7 @@ def clean_features(features: list[dict]) -> None:
     for f in features:
         p = f.get("properties") or {}
         pnu = str(p.get("pnu") or "")
-        if _unnamed(str(p.get("name") or ""), pnu):
+        if _needs_lot_name(str(p.get("name") or ""), pnu):
             p["name"] = _jibun(pnu, dongs)
 
 
@@ -77,5 +86,5 @@ def clean_units(units: list[dict], features: list[dict]) -> None:
     dongs = _dongs(features)
     for u in units:
         pnu = str(u.get("pnu") or building_floors.pnu_of(str(u.get("id") or "")))
-        if _unnamed(str(u.get("n") or ""), pnu):
+        if _needs_lot_name(str(u.get("n") or ""), pnu):
             u["n"] = _jibun(pnu, dongs)
