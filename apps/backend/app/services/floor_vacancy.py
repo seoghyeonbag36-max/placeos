@@ -38,7 +38,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from app.services import industry_fit, spot_facts, vacant_inventory
+from app.services import building_name, building_vacancy, industry_fit, spot_facts, vacant_inventory
 
 _GOLD_DIR = Path(__file__).resolve().parents[4] / "data" / "gold"
 
@@ -93,6 +93,7 @@ def load(district_id: str | None) -> dict | None:
         loaded = json.loads(path(slug).read_text(encoding="utf-8"))
         if isinstance(loaded, dict) and isinstance(loaded.get("units"), list):
             data = loaded
+            building_name.clean_units(data["units"], (building_vacancy.load_master(slug) or {}).get("features") or [])
     except (OSError, ValueError):
         data = None
     _cache[slug] = {"mtime": mtime, "data": data}

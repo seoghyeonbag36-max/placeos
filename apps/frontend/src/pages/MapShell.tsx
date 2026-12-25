@@ -1389,7 +1389,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     compare: <>{tray}{candidates.length < 2 && <p className="page-step-empty" role="note">후보를 2곳 이상 저장하면 나란히 비교할 수 있어요.</p>}</>,
     done: <div className="page-step-done">
       {selected
-        ? <p>{selected.name}{chosenFloor ? ` · ${chosenFloor.floor_label}(월 ${chosenFloor.monthly_rent.toLocaleString("ko-KR")}만원 · ${chosenFloor.area_py.toLocaleString("ko-KR")}평)` : ""}을(를) 건물주에게 전할 입점 희망서로 이어가요. 층을 고르지 않았으면 건물 기준이에요.</p>
+        ? <p>고른 자리: {selected.name}{chosenFloor ? ` · ${chosenFloor.floor_label}(월 ${chosenFloor.monthly_rent.toLocaleString("ko-KR")}만원 · ${chosenFloor.area_py.toLocaleString("ko-KR")}평)` : ""}. 이 자리를 건물주에게 전할 입점 희망서로 이어가요. 층을 고르지 않았으면 건물 기준이에요.</p>
         : needBuilding}
       {src !== "api" && <p className="building-hint">샘플 자료는 후보 저장과 입점 희망서에 사용할 수 없습니다.</p>}
     </div>,

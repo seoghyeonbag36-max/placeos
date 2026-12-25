@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import math
 
-from app.services import (building_floors, building_history, exclusive_estimate, building_vacancy, floor_vacancy, posting_inputs,
+from app.services import (building_floors, building_history, building_name, exclusive_estimate, building_vacancy, floor_vacancy, posting_inputs,
                           rent_layer, vacancy_class, vacant_inventory)
 
 _FLOOR_HEIGHT_M = 3.3
@@ -299,7 +299,7 @@ def twin(district_id: str, building_id: str) -> dict | None:
 
     return {
         "id": props.get("id"),
-        "name": (lot or {}).get("bld_nm") or props.get("name"),
+        "name": (nm if (nm := (lot or {}).get("bld_nm")) and not building_name.is_fragment(nm) else props.get("name")),
         "road_addr": props.get("road_addr") or (lot or {}).get("road"),
         "lat": round(lat, 6), "lng": round(lng, 6),
         "ring": ring,
