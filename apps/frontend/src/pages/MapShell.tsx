@@ -1373,7 +1373,9 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
       reason: src !== "api" ? "샘플 자료는 입점 희망서로 이어갈 수 없어요" : "건물을 먼저 골라 주세요",
       hint: selected ? `${selected.name}${chosenFloor ? ` · ${chosenFloor.floor_label}` : ""}` : undefined },
   ];
-  const needBuilding = <p className="page-step-empty" role="note">먼저 건물을 골라 주세요. 목록이나 지도의 점을 누르면 이어서 볼 수 있어요.</p>;
+  // 건물을 고른 채로 건너오면(Platform 의 지도 · 3D 에서 누름, 주소로 열기) 목록을 받는 동안에는 고르라고 하지 않는다(2026-12-25)
+  const needBuilding = <p className="page-step-empty" role="note">{!currentInventory && workspace.selectedId ? "고른 건물을 불러오는 중이에요."
+    : "먼저 건물을 골라 주세요. 목록이나 지도의 점을 누르면 이어서 볼 수 있어요."}</p>;
   const asDetail = (node: ReactNode) => (selected ? <div className="b-detail">{node}</div> : needBuilding);
   const pageBodies = {
     list: <><div className="b-find">{districtTools}</div>{buildingFilters}{buildingItems}{tray}{layerPanels}

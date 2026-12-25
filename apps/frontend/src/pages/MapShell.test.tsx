@@ -150,6 +150,21 @@ describe("MapShell — 한 페이지씩(2026-11-30 · 화면설계서 6판 6-2)"
     expect(screen.getByRole("button", { name: /^가로수 A 카페/ }).getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("건물을 고른 채로 건너오면 목록을 받는 동안 건물부터 고르라고 하지 않는다 — Platform 의 지도 · 3D 에서 건물을 눌렀을 때", async () => {
+    let arrive!: (list: unknown) => void;
+    api = installFetchStub([
+      { match: /\/api\/v1\/commercial-districts$/, body: HUBS },
+      { match: /\/api\/v1\/heatmap\/buildings\?district=/, body: () => new Promise((done) => { arrive = done; }) },
+    ]);
+    window.history.replaceState(null, "", "#/explore?track=page&district=garosugil&step=2");
+    renderOnMap(<MapShell workspace={{ ...createPageWorkspace(), selectedId: "g1" }} onWorkspaceChange={() => {}} />);
+    expect(await screen.findByText("고른 건물을 불러오는 중이에요.")).toBeTruthy();
+    expect(screen.queryByText(/먼저 건물을 골라 주세요/)).toBeNull();
+    arrive(GAROSU_BUILDINGS);
+    expect(await screen.findByRole("button", { name: "← 건물 목록" })).toBeTruthy();
+    expect(screen.queryByText("고른 건물을 불러오는 중이에요.")).toBeNull();
+  });
+
   it("한 페이지씩 화면은 지도를 가운데 두고 단계 패널 한 칸만 오른쪽에 세운다 — 왼쪽 칸은 비어 지도가 그 폭을 쓴다", async () => {
     mount();
     await screen.findByRole("button", { name: "가로수 A 후보 저장" });
