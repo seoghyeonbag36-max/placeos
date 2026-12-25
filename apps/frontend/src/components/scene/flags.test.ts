@@ -1,9 +1,9 @@
 /** 상권 3D 의 빈 층 딱지 — 무엇을 적고, 어느 지붕에 세우고, 겹치면 어떻게 하는가 */
 import { describe, expect, it } from "vitest";
-import type { VacancyMark } from "@/lib/vacancyMarks";
-import { flagStep, NAMES_FROM, POLES, raiseFlags, vacancyFlags } from "./flags";
+import { dotRadius, type VacancyMark } from "@/lib/vacancyMarks";
+import { flagStep, headRadius, NAMES_FROM, POLES, raiseFlags, vacancyFlags } from "./flags";
 
-const at = (k: number, x: number, y: number, levels = [1], sure = true): VacancyMark => ({ k, x, y, ring: [[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], levels, sure });
+const at = (k: number, x: number, y: number, levels = [1], sure = true): VacancyMark => ({ id: `b${k}`, k, x, y, ring: [[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], levels, sure });
 
 describe("빈 층 딱지", () => {
   it("멀리서는 가까운 건물끼리 묶어 빈 층 수를, 다가가면 건물마다 층을 적는다", () => {
@@ -15,9 +15,19 @@ describe("빈 층 딱지", () => {
   });
   it("숫자는 묶음 한가운데 둘레의 빈 건물 가운데 가장 높은 지붕 위에 선다 — 앞 건물에 덜 가린다", () => {
     const roofs = [9, 30, 80], marks = [at(0, 0, 0), at(1, 6, 0), at(2, 96, 0)];
-    const flags = vacancyFlags(marks, (k) => roofs[k], 0.7, 45);
+    const flags = vacancyFlags(marks, (m) => roofs[m.k], 0.7, 45);
     // 셋이 한 묶음이다. 2번이 가장 높아도 가운데에서 멀면 그 위에 서지 않는다
     expect(flags.map((f) => [f.text, f.foot])).toEqual([["3", [6, 0, 30]]]);
+  });
+  it("건물 모양 자료가 없는 점도 숫자에 더하고, 점 위에 설 때는 점을 덮지 않게 점의 크기만큼 올려 세운다", () => {
+    const dot: VacancyMark = { id: "none", k: -1, x: 8, y: 0, ring: [], levels: [2, 3], sure: true }, roof = (m: VacancyMark) => (m.k < 0 ? 20 : 9);
+    expect(vacancyFlags([at(0, 0, 0), dot], roof, 0.7, 45)).toMatchObject([{ text: "3", foot: [8, 0, 20], up: headRadius(0.7) }]);
+    expect(vacancyFlags([at(0, 0, 0), dot], roof, NAMES_FROM, 45)).toMatchObject([{ text: "1층", up: 0 }, { text: "2·3층", foot: [8, 0, 20], up: headRadius(NAMES_FROM) }]);
+  });
+  it("모형이 작게 보이면 점도 작다 — 휴대폰의 처음 화면에서 점만 커 보이지 않게. 다가가면 지도의 점과 같다", () => {
+    expect(headRadius(0.25)).toBeLessThan(dotRadius(0.25) * 0.7);
+    expect(headRadius(0.25)).toBeGreaterThan(2);
+    for (const scale of [1, NAMES_FROM, 6]) expect(headRadius(scale)).toBe(dotRadius(scale));
   });
   it("휴대폰에서는 더 촘촘히 묶는다", () => {
     const marks = Array.from({ length: 12 }, (_, i) => at(i, i * 45, 0));

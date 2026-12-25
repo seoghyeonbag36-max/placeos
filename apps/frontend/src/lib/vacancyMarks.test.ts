@@ -3,24 +3,45 @@ import { describe, expect, it } from "vitest";
 import type { FloorVacancyUnit } from "@/lib/api";
 import { sceneDistrict } from "@/lib/sceneGeo";
 import { box, sceneFixture } from "@/test/sceneFixture";
-import { groupMarks, levelsText, vacancyMarks, type VacancyMark } from "./vacancyMarks";
+import { dotRadius, groupMarks, isDot, levelsText, vacancyMarks, type VacancyMark } from "./vacancyMarks";
 
 const unit = (building: string, floor: number, certainty: "confirmed" | "probable" = "confirmed") =>
   ({ id: `vu-${building}-${floor}`, building_id: building, n: building, floor, floor_label: `${floor}층`, certainty }) as FloorVacancyUnit;
-const mark = (k: number, x: number, y: number, levels = [1], sure = true): VacancyMark => ({ k, x, y, ring: [[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], levels, sure });
+const mark = (k: number, x: number, y: number, levels = [1], sure = true): VacancyMark => ({ id: `b${k}`, k, x, y, ring: [[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], levels, sure });
 
 describe("vacancyMarks", () => {
   it("빈 층이 있는 건물만, 넓이 한가운데와 아래에서 위로 선 층을 준다", () => {
     const file = sceneFixture({ B: [[[...box(0, 10, 12, 10).slice(0, 4), 0, 50, 0, 50, -120, 0], 132, "20111"], [box(12, 10, 10, 10), 0, "2110"]] });
     const marks = vacancyMarks(sceneDistrict(file, [unit("b1", 3), unit("b1", 1, "probable")], "시험"));
     expect(marks).toHaveLength(1);
-    expect(marks[0]).toMatchObject({ k: 0, levels: [1, 3], sure: true });
+    expect(marks[0]).toMatchObject({ id: "b1", k: 0, levels: [1, 3], sure: true });
+    expect(isDot(marks[0])).toBe(false);
     // 동쪽 변에 점이 하나 더 있어도 가운데가 그쪽으로 쏠리지 않는다
     expect(marks[0].x).toBeCloseTo(6); expect(marks[0].y).toBeCloseTo(15);
   });
 
   it("모두 추정이면 확정으로 치지 않는다", () => {
     expect(vacancyMarks(sceneDistrict(sceneFixture(), [unit("b2", 2, "probable")], "시험"))[0]).toMatchObject({ k: 1, levels: [2], sure: false });
+  });
+});
+
+describe("건물 모양 자료가 없는 건물", () => {
+  const away = (building: string, floor: number, certainty: "confirmed" | "probable" = "confirmed") => ({ ...unit(building, floor, certainty), lat: 37.52, lng: 127.02 });
+  it("점으로 남아, 목록의 빈 층이 하나도 빠지지 않는다", () => {
+    const units = [unit("b1", 1), away("none", 3), away("none", 1), unit("b2", 2)];
+    const marks = vacancyMarks(sceneDistrict(sceneFixture(), units, "시험")), dot = marks.find(isDot)!;
+    expect(dot).toMatchObject({ id: "none", levels: [1, 3], sure: true, ring: [] });
+    expect([dot.x, dot.y]).toEqual([0, 0]);
+    expect(groupMarks(marks, 500).reduce((s, g) => s + g.floors, 0)).toBe(units.length);
+  });
+  it("모두 추정이면 점도 추정이다", () => {
+    expect(vacancyMarks(sceneDistrict(sceneFixture(), [away("none", 2, "probable")], "시험"))).toMatchObject([{ id: "none", sure: false }]);
+  });
+  it("멀리서도 보이고, 다가가도 건물처럼 커지지 않는다", () => {
+    const at = [0.26, 0.53, 1.06, 2.1, 4.2, 20].map(dotRadius);
+    expect(at[0]).toBeGreaterThanOrEqual(4);
+    expect(at[5]).toBeLessThanOrEqual(9);
+    at.slice(1).forEach((r, i) => expect(r).toBeGreaterThanOrEqual(at[i]));
   });
 });
 

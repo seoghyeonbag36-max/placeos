@@ -14,7 +14,7 @@ import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
 import type { NaverMap } from "@/lib/naverTypes";
 import { loadScene, loadStageTwin, loadVacant, sceneBuilding, sceneDistrict, toLatLng, unitsByBuilding, type SceneFile } from "@/lib/sceneGeo";
 import { savedMapBase, savedStageView, saveMapBase, saveStageView, sceneSupport, watchStageView, type StageView as View } from "@/lib/sceneSupport";
-import { vacancyMarks, type VacancyMark } from "@/lib/vacancyMarks";
+import { isDot, vacancyMarks, type VacancyMark } from "@/lib/vacancyMarks";
 import StageScene from "./StageScene";
 import { CREDIT, placeTip, vacancyTip, writeTip } from "./stageText";
 import "./stage.css";
@@ -92,7 +92,7 @@ export default function StageView({ track, districtId, districtName, buildingId,
   const plan = view === "map" && canPaint && file ? file : null;
   // 빈 층은 Platform 지도에만 얹는다 — Page 는 검색 · 조건을 따라야 해서 제 목록으로 그린다(MapShell)
   const marks = useMemo(() => (marking && file && units ? vacancyMarks(sceneDistrict(file, units, districtName ?? "")) : null), [marking, file, units, districtName]);
-  const names = useMemo(() => (marking && file && units ? unitsByBuilding(file, units) : null), [marking, file, units]);
+  const names = useMemo(() => (marking && units ? unitsByBuilding(units) : null), [marking, units]);
   const root = useRef<HTMLDivElement>(null), tipRef = useRef<HTMLDivElement>(null);
   const onVacant = (hit: readonly VacancyMark[], x: number, y: number, tapped: boolean) => {
     const tip = tipRef.current, host = root.current;
@@ -100,11 +100,11 @@ export default function StageView({ track, districtId, districtName, buildingId,
     tip.hidden = !hit.length || tapped;
     if (tapped) {
       // 업종 칩이 서 있는 동안에는 칩을 고르는 중이다 — 옆 건물을 잘못 눌러 Page 로 넘어가지 않게 한다
-      if (hit.length > 1) { if (map) closeIn(map, file, hit); } else if (hit.length && !chips) onPick?.(file.ids[hit[0].k]);
+      if (hit.length > 1) { if (map) closeIn(map, file, hit); } else if (hit.length && !chips) onPick?.(hit[0].id);
       return;
     }
     if (!hit.length) return;
-    writeTip(tip, vacancyTip(hit, names?.get(hit[0].k)));
+    writeTip(tip, vacancyTip(hit, names?.get(hit[0].id)));
     placeTip(tip, host, x, y);
   };
   const over = view === "map" ? marks : null;
@@ -140,7 +140,7 @@ export default function StageView({ track, districtId, districtName, buildingId,
         : <p className="stage-wait" role="status">3D 모형을 받고 있어요</p>)}
       {plan && form && <PlanStill file={plan} twin={next} name={called} floor={lv} />}
       {/* 네이버 지도를 못 띄웠으면 풀이할 그림도 없다 — 안내(MapHost)만 남긴다 */}
-      {!form && view === "map" && canPaint && file !== null && !error && <PlanTools base={base} vacant={!!over} chips={chips} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
+      {!form && view === "map" && canPaint && file !== null && !error && <PlanTools base={base} vacant={!!over} dots={!!over?.some(isDot)} chips={chips} onBase={(b) => { setBase(b); saveMapBase(b); }} />}
       {/* 그림을 깐 동안에는 자료 출처를 늘 적는다(이용 조건) — 「읽는 법」을 눌러야만 보이면 안 된다 */}
       {!form && plan && base === "plan" && !error && <p className="stage-credit is-map">{CREDIT}</p>}
       {over && <div ref={tipRef} className="stage-tip" hidden />}

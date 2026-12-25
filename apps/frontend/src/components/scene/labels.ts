@@ -5,9 +5,9 @@
  * 무대(StageScene)와 「3D 트윈으로 보기」 창이 같이 쓴다. 글자는 textContent 로만 넣는다 — 건물 이름은 대장에서 온 남의 글이다.
  */
 import { settleRows } from "@/lib/labelRows";
-import { vacancyMarks } from "@/lib/vacancyMarks";
+import { isDot, vacancyMarks, type VacancyMark } from "@/lib/vacancyMarks";
 import type { Engine } from "./engine";
-import { POLES, raiseFlags, vacancyFlags, type Flag } from "./flags";
+import { headRadius, POLES, raiseFlags, vacancyFlags, type Flag } from "./flags";
 
 type Point = readonly number[];
 export type SceneLabel =
@@ -40,7 +40,7 @@ export function roadLabels(engine: Engine, count: number): SceneLabel[] {
 /** 상권을 볼 때의 이름표 — 길 이름을 먼저 두고 빈 층 딱지가 비켜 선다. 배율이 한 단계 바뀌면(`flagStep`) 다시 만든다. `small` 은 휴대폰 */
 export const cityLabels = (engine: Engine, small: boolean): SceneLabel[] => [
   ...roadLabels(engine, small ? 3 : 5),
-  ...vacancyFlags(vacancyMarks(engine.district), (k) => engine.city.hs[k], engine.scale, engine.cur.el, small),
+  ...vacancyFlags(vacancyMarks(engine.district), engine.city.roof, engine.scale, engine.cur.el, small),
 ];
 
 /** 고른 건물의 앞면 가로와 옆면 세로 — 바닥에서 1.5m 떨어진 치수선 */
@@ -104,6 +104,17 @@ export function flagAt(layer: HTMLElement, items: readonly SceneLabel[], x: numb
   return null;
 }
 
+/** 그 자리에 선 점(건물 모양 자료가 없는 빈 건물). 앞 건물에 가려 비쳐 보이는 점도 찾는다 */
+export function dotAt(engine: Engine, x: number, y: number, slack = 2): VacancyMark | null {
+  let best: VacancyMark | null = null, least = headRadius(engine.scale) + slack;
+  for (const m of vacancyMarks(engine.district)) {
+    if (!isDot(m)) continue;
+    const p = engine.project(m.x, m.y, engine.city.roof(m)), d = Math.hypot(p.x - x, p.y - y);
+    if (p.ok && d <= least) { least = d; best = m; }
+  }
+  return best;
+}
+
 /** 층 이름 한 줄(px) — 글 20px(stage.css `.sl-floor`)에 사이 2px */
 const FLOOR_ROW = 22;
 
@@ -139,10 +150,13 @@ export function placeLabels(engine: Engine, layer: HTMLElement, items: readonly 
   }
 
   function setFlags(): void {
-    const all = items.flatMap((it, i) => (it.kind === "flag" && nodes[i] ? [{ it, node: nodes[i], p: engine.project(...it.foot) }] : []));
+    const all = items.flatMap((it, i) => (it.kind === "flag" && nodes[i] ? [{ it, node: nodes[i], p: lift(engine.project(...it.foot), it.up) }] : []));
     // 층을 적을 때는 앞에 선 건물부터 자리를 준다
     if (all[0]?.it.near) all.sort((a, b) => b.p.y - a.p.y);
-    const poles = raiseFlags(all.map(({ node, p }) => (view === "city" && p.ok ? { x: p.x, y: p.y, ...sizeOf(node) } : null)), words);
+    // 점은 작아서 딱지에 덮이면 사라진다 — 길 이름처럼 비켜 선다
+    const r = headRadius(engine.scale) - 1, dots = view === "city" ? all.flatMap(({ it }) => it.marks.filter(isDot)).map((m) => engine.project(m.x, m.y, engine.city.roof(m))) : [];
+    const poles = raiseFlags(all.map(({ node, p }) => (view === "city" && p.ok ? { x: p.x, y: p.y, ...sizeOf(node) } : null)),
+      [...words, ...dots.filter((p) => p.ok).map((p) => ({ x: p.x - r, y: p.y - r, w: r * 2, h: r * 2 }))]);
     all.forEach(({ node, p }, i) => {
       node.style.visibility = poles[i] < 0 ? "hidden" : "";
       if (poles[i] < 0) return;
@@ -152,6 +166,8 @@ export function placeLabels(engine: Engine, layer: HTMLElement, items: readonly 
       node.style.zIndex = String(POLES[POLES.length - 1] - poles[i]);
     });
   }
+
+  function lift<P extends { y: number }>(p: P, up: number): P { return up ? { ...p, y: p.y - up } : p; }
 
   function transformOf(it: SceneLabel): Partial<CSSStyleDeclaration> | null {
     if (it.kind === "road") {

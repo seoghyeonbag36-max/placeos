@@ -1,13 +1,17 @@
 /** 지도 위 빈 층 숫자 · 층 이름 — 겹치지 않고, 정작 빈 건물을 덮지 않고, 누른 자리를 맞게 찾는가 */
 import { describe, expect, it } from "vitest";
-import type { VacancyMark } from "./vacancyMarks";
+import { dotRadius, type VacancyMark } from "./vacancyMarks";
 import { FLOORS_FROM, layoutPins, vacantAt, type Pin } from "./vacancyPins";
 
 const mark = (k: number, x: number, y: number, size = 10, levels = [1], sure = true): VacancyMark =>
-  ({ k, x, y, ring: [[x - size / 2, y - size / 2], [x + size / 2, y - size / 2], [x + size / 2, y + size / 2], [x - size / 2, y + size / 2]], levels, sure });
+  ({ id: `b${k}`, k, x, y, ring: [[x - size / 2, y - size / 2], [x + size / 2, y - size / 2], [x + size / 2, y + size / 2], [x - size / 2, y + size / 2]], levels, sure });
+/** 건물 모양 자료가 없는 건물 */
+const dot = (x: number, y: number, levels = [1]): VacancyMark => ({ id: `none${x}`, k: -1, x, y, ring: [], levels, sure: true });
 const measure = (text: string, size: number) => text.length * size * 0.6;
 const meet = (a: Pin, b: Pin) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const covers = (p: Pin, m: VacancyMark, k: number) => p.x < (m.x + 5) * k && (m.x - 5) * k < p.x + p.w && p.y < -(m.y - 5) * k && -(m.y + 5) * k < p.y + p.h;
+/** 딱지가 (from, −to) ~ (to, −from) 네모 안에 다 들어 있는가 */
+const pinInside = (p: Pin, from: number, to: number) => p.x >= from && p.x + p.w <= to && p.y >= -to && p.y + p.h <= -from;
 const town = Array.from({ length: 80 }, (_, i) => mark(i, (i * 53) % 500, (i * 97) % 420, 10, [1, 2].slice(0, 1 + (i % 2))));
 
 describe("layoutPins", () => {
@@ -40,6 +44,33 @@ describe("layoutPins", () => {
     expect(many.size).toBeGreaterThan(few.size); expect(many.h).toBeGreaterThan(few.h);
   });
 
+  it("건물 모양 자료가 없는 점도 숫자에 더하고, 다가가면 점을 덮지 않고 옆에 층을 적는다", () => {
+    expect(layoutPins([mark(0, 0, 0), dot(20, 0, [1, 3])], 0.5, measure).map((p) => p.text)).toEqual(["3"]);
+    for (const k of [FLOORS_FROM, 2, 5]) {
+      const [pin] = layoutPins([dot(20, 0, [1, 3])], k, measure), r = dotRadius(k);
+      expect(pin).toMatchObject({ kind: "floors", text: "1·3층" });
+      const clear = pin.x >= 20 * k + r || pin.x + pin.w <= 20 * k - r || pin.y >= r || pin.y + pin.h <= -r;
+      expect(clear).toBe(true);
+    }
+  });
+
+  it("어느 딱지도 점을 덮지 않는다 — 점은 작아서 조금만 덮여도 사라진다", () => {
+    const clear = (p: Pin, m: VacancyMark, k: number) => {
+      const dx = m.x * k - Math.max(p.x, Math.min(m.x * k, p.x + p.w)), dy = -m.y * k - Math.max(p.y, Math.min(-m.y * k, p.y + p.h));
+      return Math.hypot(dx, dy) >= dotRadius(k);
+    };
+    const dots = [dot(52, 40), dot(137, 201), dot(290, 118), dot(333, 260), dot(418, 77)];
+    for (const k of [0.5, FLOORS_FROM, 1.2, 2.1]) {
+      const pins = layoutPins([...town, ...dots], k, measure);
+      expect(pins.length).toBeGreaterThan(5);
+      for (const d of dots) expect(pins.filter((p) => !clear(p, d, k))).toEqual([]);
+    }
+    // 넓은 건물 한가운데에 점이 있으면 면 안에 적지 않고 밖에 적는다
+    const [out] = layoutPins([mark(0, 50, 50, 60, [1, 2]), dot(50, 50)], 2, measure);
+    expect(out.marks[0].k).toBe(0);
+    expect(pinInside(out, 20 * 2, 80 * 2)).toBe(false);
+  });
+
   it("숫자는 빈 건물과 길 이름을 비켜 선다", () => {
     const lone = [mark(0, 0, 0)], free = layoutPins(lone, 0.5, measure)[0];
     expect(covers(free, lone[0], 0.5)).toBe(false);
@@ -55,5 +86,16 @@ describe("vacantAt", () => {
     expect(vacantAt(marks, [], 2, 75, 0)?.marks).toEqual([marks[1]]);
     expect(vacantAt(marks, [], 2, 12, 0)?.marks).toEqual([marks[0]]);        // 면에서 2px 밖
     expect(vacantAt(marks, [], 2, 30, 0)).toBeNull();
+  });
+  it("점은 보이는 크기만큼 눌리고, 건물 면 위에 겹쳐 찍힌 점이 먼저다", () => {
+    const over = [mark(0, 0, 0), dot(3, 0), dot(60, 0)], r = dotRadius(2);
+    expect(vacantAt(over, [], 2, 6, 0)?.marks).toEqual([over[1]]);
+    expect(vacantAt(over, [], 2, -9, 0)?.marks).toEqual([over[0]]);
+    expect(vacantAt(over, [], 2, 120 + r + 2, 0)?.marks).toEqual([over[2]]);   // 둘레 3px 까지
+    expect(vacantAt(over, [], 2, 120 + r + 5, 0)).toBeNull();
+    // 붙어 선 두 점은 누른 자리에서 가까운 쪽 — 겹쳐 보여도 둘 다 고를 수 있다
+    const twins = [dot(0, 0), dot(3, 0)];
+    expect(vacantAt(twins, [], 1, 1, 0)?.marks).toEqual([twins[0]]);
+    expect(vacantAt(twins, [], 1, 2, 0)?.marks).toEqual([twins[1]]);
   });
 });

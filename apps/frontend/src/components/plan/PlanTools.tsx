@@ -20,17 +20,20 @@ const KEYS: Key[] = [
 const VACANT_KEYS: Key[] = [
   { text: "빈 층이 있는 건물", shape: "vacant" },
   { text: "빈 층이 추정뿐인 건물", shape: "guess" },
+  { text: "모양 자료가 없는 건물", shape: "spot" },
   { text: "그 둘레의 빈 층 수", shape: "count", sample: "12" },
   { text: "실측 범위", shape: "range" },
 ];
 const listed = (keys: readonly Key[]) => keys.map((k) => <li key={k.text}><i data-shape={k.shape} style={k.color ? { background: k.color } : undefined}>{k.sample}</i>{k.text}</li>);
 
-/** `vacant` 는 지도에 빈 층을 얹었는가(Platform), `chips` 는 숫자 자리에 업종 칩이 서 있는가 — 지도에 없는 것은 풀이에서도 뺀다 */
-export function PlanTools({ base, onBase, vacant = false, chips = false }: { base: MapBase; onBase: (next: MapBase) => void; vacant?: boolean; chips?: boolean }) {
+/** `vacant` 는 지도에 빈 층을 얹었는가(Platform), `dots` 는 그 가운데 점으로 찍은 건물이 있는가, `chips` 는 숫자 자리에 업종 칩이 서 있는가 — 지도에 없는 것은 풀이에서도 뺀다 */
+export function PlanTools({ base, onBase, vacant = false, dots = false, chips = false }: {
+  base: MapBase; onBase: (next: MapBase) => void; vacant?: boolean; dots?: boolean; chips?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const plan = base === "plan", vacantKeys = chips ? VACANT_KEYS.filter((k) => k.shape !== "count") : VACANT_KEYS;
+  const plan = base === "plan", vacantKeys = VACANT_KEYS.filter((k) => (k.shape !== "count" || !chips) && (k.shape !== "spot" || dots));
   const close = () => { setOpen(false); button.current?.focus(); };
   return (
     <div className="plan-tools" data-base={base} data-vacant={vacant || undefined}>
@@ -41,6 +44,7 @@ export function PlanTools({ base, onBase, vacant = false, chips = false }: { bas
           <ul className="plan-keys">{listed(vacantKeys)}</ul>
           <p>연두 건물에 빈 층이 있어요. {chips ? "이 단계에서는 숫자 자리에 업종 칩이 서요. 칩을 누르면 그 자리를 비교에 담거나 빼요."
             : "숫자는 그 둘레의 빈 층을 더한 수예요. 가까이 가면 건물마다 몇 층이 비었는지 적혀요. 건물을 누르면 Page에서 그 건물이 열려요."}</p>
+          {dots && <p>동그란 점은 빈 층이 있는데 건물 모양 자료가 없는 곳이에요. 자리만 알아서 점으로 찍었어요.</p>}
           <p>굵은 선 안쪽이 실측 범위, 곧 빈 층을 조사한 곳이에요. 상권의 경계는 아니에요. 층을 모르는 공실 의심 건물은 이 지도에 없고 Page 지도에 있어요. 목록의 「빈 호실」은 건축물대장으로 센 호실이라 빈 층 수와 달라요.</p>
         </>}
         {plan && <>

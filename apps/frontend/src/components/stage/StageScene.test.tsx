@@ -14,18 +14,18 @@ const units = [unit("b1", 1, "보배빌딩"), unit("b1", 2, "보배빌딩"), uni
 /** 화면 좌표 = (동 × 10, 500 − 북 × 10) */
 const fake = () => ({
   view: "city", mode: "out", lv: 1, apart: 0, day: 0, hour: 0, scale: 0.7, cur: { az: 200, el: 44 }, hero: null, building: null,
-  district: null as unknown, city: { roads: [], hs: [13.2, 6.6] }, canvas: document.createElement("canvas"),
+  district: null as unknown, city: { roads: [], roof: (m: { k: number }) => [13.2, 6.6][m.k] ?? 20 }, canvas: document.createElement("canvas"),
   project: (x: number, y: number) => ({ x: x * 10, y: 500 - y * 10, ok: true }), north: () => 0, step: () => 4,
   setHub(d: unknown) { this.district = d; }, setTime(d: number, h: number) { this.day = d; this.hour = h; },
   inset: vi.fn(), setPlain: vi.fn(), marks: vi.fn(), toCity: vi.fn(), rename: vi.fn(), closeIn: vi.fn(),
 });
 type Fake = ReturnType<typeof fake>;
 
-function open(over: Partial<Fake> = {}) {
+function open(over: Partial<Fake> = {}, list = units) {
   const engine = Object.assign(fake(), over), onPick = vi.fn();
   let events: EngineEvents = {};
   m.borrow.mockImplementation((o: { events: EngineEvents; onGain: (e: Fake) => void }) => { events = o.events; o.onGain(engine); return () => {}; });
-  const r = render(<StageScene track="platform" file={sceneFixture()} units={units} districtName="시험" twin={null} floor={null} onPick={onPick} onFail={() => {}} />);
+  const r = render(<StageScene track="platform" file={sceneFixture()} units={list} districtName="시험" twin={null} floor={null} onPick={onPick} onFail={() => {}} />);
   act(() => events.frame!());
   /** 딱지가 화면에서 차지하는 자리를 정해 준다(jsdom 은 재지 못한다) */
   const flags = () => [...r.container.querySelectorAll<HTMLElement>(".sl-flag")];
@@ -84,6 +84,29 @@ describe("상권 3D 의 빈 층 딱지", () => {
     engine.scale = 3;
     act(() => events().frame!());
     expect(flags().map((n) => n.textContent)).toEqual(["1·2층", "3층"]);
+  });
+});
+
+describe("건물 모양 자료가 없는 점", () => {
+  /** 원점(37.52, 127.02)에서 동으로 60m — 화면의 (600, 500) */
+  const loose = [...units, { ...unit("none", 2, "모양없는빌딩"), lat: 37.52, lng: 127.02 + 60 / (111_320 * Math.cos((37.52 * Math.PI) / 180)) }];
+  it("숫자에 더해지고, 점을 가리키면 이름과 층을 알리고, 누르면 그 건물을 고른다", () => {
+    const { events, flags, lay, tip, onPick, engine } = open({}, loose);
+    expect(flags().reduce((s, n) => s + Number(n.textContent), 0)).toBe(loose.length);
+    lay();
+    act(() => events().hover!(null, 602, 497));
+    expect(tip.textContent).toBe("모양없는빌딩2층 비어 있음");
+    expect(engine.canvas.style.cursor).toBe("pointer");
+    expect(events().tap!(602, 497)).toBe(true);
+    expect(onPick).toHaveBeenCalledWith("none");
+    expect(events().tap!(640, 497)).toBe(false);
+  });
+  it("그런 건물이 있는 상권에서만 풀이를 적는다", () => {
+    const keys = (r: ReturnType<typeof open>) => r.container.querySelector(".stage-legend")!.textContent;
+    expect(keys(open())).not.toContain("모양 자료가 없는 건물");
+    const r = open({}, loose);
+    expect(keys(r)).toContain("모양 자료가 없는 건물");
+    expect(r.container.querySelector(".stage-source")!.textContent).toContain("동그란 점은 빈 층이 있는데 건물 모양 자료가 없는 곳이에요");
   });
 });
 

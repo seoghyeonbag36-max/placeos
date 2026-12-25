@@ -8,8 +8,8 @@
  *   → docs/decision-panel-tabs-stage-2026-12-24.md · docs/decision-twin-mockup-parity-2026-12-04.md
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { flagStep, NAMES_FROM } from "@/components/scene/flags";
-import { cityLabels, drawLabels, flagAt, placeLabels, sizeLabels, type SceneLabel } from "@/components/scene/labels";
+import { flagStep, NAMES_FROM, type Flag } from "@/components/scene/flags";
+import { cityLabels, dotAt, drawLabels, flagAt, placeLabels, sizeLabels, type SceneLabel } from "@/components/scene/labels";
 import { borrowScene, type Engine } from "@/components/scene/session";
 import type { Mode } from "@/components/scene/engine";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
@@ -136,16 +136,24 @@ export default function StageScene({ track, file, units, districtName, twin, nam
     if (box) placeLabels(engine, box, labels.current, (phone() ? COVER.top : 66) + 68, box.clientHeight - COVER.bottom);
     if (needleRef.current) needleRef.current.style.transform = `rotate(${engine.north()}deg)`;
   };
-  const vacantNames = useMemo(() => unitsByBuilding(file, units), [file, units]);
-  const flag = (x: number, y: number) => (building || !labelsRef.current ? null : flagAt(labelsRef.current, labels.current, x, y, phone() ? 8 : 2));
+  const vacantNames = useMemo(() => unitsByBuilding(units), [units]);
+  /** 그 자리의 빈 층 딱지, 없으면 점(건물 모양 자료가 없는 곳). 상권을 볼 때만 있다 */
+  const flag = (x: number, y: number): Pick<Flag, "near" | "marks"> | null => {
+    const layer = labelsRef.current, engine = engineRef.current, slack = phone() ? 8 : 2;
+    if (building || !layer || !engine?.city) return null;
+    const on = flagAt(layer, labels.current, x, y, slack);
+    if (on) return on;
+    const dot = dotAt(engine, x, y, slack);
+    return dot && { near: true, marks: [dot] };
+  };
   const tip = (k: number, x: number, y: number) => {
     const box = tipRef.current, host = hostRef.current, on = k < 0 && !x && !y ? null : flag(x, y);
     if (!box || !host) return;
     box.hidden = !onPick || (!on && (k < 0 || k === building?.k));
     if (box.hidden) return;
     if (on && engineRef.current) engineRef.current.canvas.style.cursor = "pointer";
-    const list = vacantNames.get(k);
-    writeTip(box, on ? vacancyTip(on.marks, vacantNames.get(on.marks[0].k)) : list ? [list[0].n, vacantText(list)] : ["조사한 상가", "누르면 이 건물을 볼 수 있어요"]);
+    const list = vacantNames.get(file.ids[k]);
+    writeTip(box, on ? vacancyTip(on.marks, vacantNames.get(on.marks[0].id)) : list ? [list[0].n, vacantText(list)] : ["조사한 상가", "누르면 이 건물을 볼 수 있어요"]);
     placeTip(box, host, x, y);
   };
   /** 딱지를 눌렀다 — 숫자면 그 둘레로 다가가고, 건물의 층이면 그 건물을 고른다 */
@@ -153,7 +161,7 @@ export default function StageScene({ track, file, units, districtName, twin, nam
     const engine = engineRef.current, on = flag(x, y);
     if (!engine || !on) return false;
     if (tipRef.current) tipRef.current.hidden = true;
-    if (on.near) onPick?.(file.ids[on.marks[0].k]);
+    if (on.near) onPick?.(on.marks[0].id);
     else {
       const xs = on.marks.map((m) => m.x), ys = on.marks.map((m) => m.y);
       engine.closeIn((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(NAMES_FROM * 1.2, engine.scale * 1.7), !still());
@@ -214,10 +222,12 @@ export default function StageScene({ track, file, units, districtName, twin, nam
   }, [source, closeSource]);
 
   const runs = useMemo(() => sunRuns(sun), [sun]);
+  const dots = !building && district.dots.length > 0;
   const keys = <>
     <span><i className="stage-key is-vacant" />빈 층</span>
     <span><i className="stage-key is-probable" />빈 층 추정</span>
     {!building && <span className="is-wide"><i className="stage-key is-house" />빈 층이 있는 건물</span>}
+    {dots && <span className="is-wide"><i className="stage-key is-dot" />모양 자료가 없는 건물</span>}
     {!building && <span className="is-wide"><i className="stage-key is-count">12</i>그 둘레의 빈 층 수</span>}
     {!building && <span className="is-wide"><i className="stage-key is-range" />실측 범위</span>}
     {building && <span className="is-wide is-quiet">창 · 외벽 · 실내는 표현용</span>}
@@ -237,6 +247,7 @@ export default function StageScene({ track, file, units, districtName, twin, nam
         <h2>자료에 있는 것과 그린 것</h2>
         <div className="stage-keys">{keys}</div>
         {!building && <p>연두로 물든 건물에 빈 층이 있고, 그 가운데 짙은 띠가 빈 층이에요. 앞 건물에 가린 곳은 비쳐 보이게 했어요. 숫자는 그 둘레의 빈 층을 더한 수예요. 가까이 가면 건물마다 몇 층이 비었는지 적혀요.</p>}
+        {dots && <p>동그란 점은 빈 층이 있는데 건물 모양 자료가 없는 곳이에요. 자리만 알아서 건물은 그리지 않고 점만 세웠어요.</p>}
         {!building && <p>굵은 선 안쪽이 실측 범위, 곧 빈 층을 조사한 곳이에요. 상권의 경계는 아니에요. 흰 건물은 조사한 상가이고, 회색 건물은 조사하지 않은 그 밖의 건물이에요.</p>}
         <p>건물 외곽선은 V-World, 높이는 V-World 이고 없으면 층수 × 3.3m 로 추정했어요. 층수와 쓰임새는 건축물대장, 빈 층은 점포 기록 대조예요. 현장은 아직 확인하지 않았어요.</p>
         <p><b>표현용 · 실측 아님</b> 창, 외벽, 간판, 옥상 설비, 실내 칸막이와 가구, 차선과 횡단보도, 나무, 차, 사람은 보기 좋게 그린 것이에요. 상가가 아닌 건물 가운데 높이를 모르는 것은 모두 10m로 그렸고, 땅의 높낮이는 그리지 않았어요.</p>

@@ -4,7 +4,7 @@ import type { VacancyMark } from "@/lib/vacancyMarks";
 import { buildMarks, miters, rangeMask } from "./marks";
 
 const square = [[0, 0], [10, 0], [10, 10], [0, 10]];
-const mark = (k: number, sure: boolean): VacancyMark => ({ k, x: 5, y: 5, ring: square as [number, number][], levels: [1], sure });
+const mark = (k: number, sure: boolean): VacancyMark => ({ id: `b${k}`, k, x: 5, y: 5, ring: square as [number, number][], levels: [1], sure });
 
 describe("miters", () => {
   it("모서리는 두 변을 함께 1만큼 밀어낸다 — 선 굵기가 모서리에서도 같다", () => {
@@ -30,6 +30,18 @@ describe("buildMarks", () => {
     const heights = (m: typeof seen) => new Set(Array.from({ length: m.geometry.attributes.position.count }, (_, i) => Math.round(m.geometry.attributes.position.array[i * 3 + 1] * 10) / 10));
     // 지붕(12m)과 땅 위(실측 범위)에만 긋는다
     expect([...heights(seen)].sort((a, b) => a - b)).toEqual([0.5, 12]);
+  });
+  it("건물 모양 자료가 없는 곳에는 테두리 대신 점을 세운다 — 선 자리에서 머리까지 대가 서고, 가리면 비친다", () => {
+    const dot: VacancyMark = { id: "none", k: -1, x: 30, y: -20, ring: [], levels: [1], sure: true };
+    const g = buildMarks([dot], [], () => 16.5, () => 4);
+    expect(g.children).toHaveLength(2);
+    for (const c of g.children) {
+      const { array, count } = (c as unknown as { geometry: { attributes: { position: { array: ArrayLike<number>; count: number } } } }).geometry.attributes.position;
+      const at = Array.from({ length: count }, (_, i) => [array[i * 3], array[i * 3 + 1], array[i * 3 + 2]]);
+      // 크기는 셰이더가 화면에서 정한다 — 꼭짓점은 모두 그 자리에 모여 있다
+      expect(at.every(([x, , z]) => x === 30 && z === 20)).toBe(true);
+      expect([...new Set(at.map(([, y]) => y))].sort((a, b) => a - b)).toEqual([4, 16.5]);
+    }
   });
   it("빈 층도 범위도 없으면 그을 것이 없다", () => {
     const g = buildMarks([], [], () => 0);
