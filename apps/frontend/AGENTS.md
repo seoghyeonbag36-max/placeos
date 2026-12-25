@@ -19,7 +19,7 @@ src/flow/        질문 흐름(화면설계서 5판 · `#/…`) — 「지도」
 src/components/  공용 컴포넌트 (MapHost · TrackMapFrame · useMapMarkers · BuildingViewer · DistrictPicker)
   stage/         오른쪽 무대 — 「지도 | 3D」를 고르고, 못 그리면 지도로 물러난다
   scene/         3D 엔진(three · 지연 로드) — 무대와 「3D 트윈으로 보기」 창이 그림판 하나를 돌려 쓴다(session.ts)
-  plan/          상권 그림 지도 — 네이버 지도 위(planLayer) · Proposal 무대(PlanStill). scene/ 과 같은 자료(lib/sceneGeo.ts)를 읽는다
+  plan/          네이버 지도에 끼우는 우리 그림(planLayer — 조사한 상가 · 빈 층 · 실측 범위)과 상권 그림 지도(planPaint · Proposal 무대 PlanStill). scene/ 과 같은 자료(lib/sceneGeo.ts)를 읽는다
 src/lib/         api.ts(백엔드 호출) · naverMap.ts(지도·거리뷰) · hubBoundary.ts
 src/design/      디자인 토큰 + 토큰 기반 컴포넌트
 ```
@@ -45,6 +45,7 @@ src/design/      디자인 토큰 + 토큰 기반 컴포넌트
 ## 지도는 네이버뿐 — 되돌리지 말 것
 
 - 지도·거리뷰 파노라마는 `src/lib/naverMap.ts` 한 곳이다
+- 지도의 기본 바탕은 네이버 타일을 바탕과 이름 두 장으로 나눠 그 사이에 우리 그림을 끼운 것이다(`components/plan/splitNames.ts` · 2026-12-25). **레이어와 지도 유형은 지도의 `init` 뒤에만 건드린다**(`lib/mapInit.ts` 의 `onInit`) — 그전에 건드리면 가끔 화면이 통째로 빈다 → `docs/decision-platform-map-names-2026-12-25.md`
 - 일반 건물 상세는 **2D 층 스택 + 거리뷰**(`components/BuildingViewer.tsx`)다.
 - **3D 는 `three` 0.170.0 을 직접 쓰고 지연 로드 청크로만 들인다**(첫 화면 번들에 넣지 않는다 · 2026-11-02 창 · 2026-12-24 무대). 새 엔진(`components/scene`) → 종전 `TwinScene`
   → 2D 층 목록(창) 또는 지도(무대) 순서로 물러난다. 자료에 없는 모습(창 · 외벽 · 간판 · 옥상 · 나무 · 차 · 사람 · 차선 · 횡단보도 · 실내)은 늘 「표현용 · 실측 아님」이라고 적는다.
