@@ -2,7 +2,8 @@
 import { createPortal } from "react-dom";
 import { candidateFacts, CHECK_TARGETS, CHECK_STATUSES, DECISIONS, emptyCheck, checkError, safeEvidenceUrl, type CandidateCheck, type ReviewCandidate } from "@/lib/candidateStore";
 import { getCandidateReview, listIndustries, type IndustryOption, type UseCheck } from "@/lib/api";
-import { loadFlow } from "@/flow/state";
+import { needM2 } from "@/flow/spot";
+import { loadFlow, pickedItem } from "@/flow/state";
 import { USE_CHECK_LABEL } from "@/flow/useCheckLabels";
 import "./CandidateCompare.css";
 
@@ -11,6 +12,13 @@ function flowIndustry(): string {
   const f = loadFlow();
   const key = f.goal === "pivot" ? f.targetIndustryKey : f.industryKey;
   return key && key !== "other" ? key : "";
+}
+/** 흐름에서 고른 품목과 필요 면적(2026-12-24) — 품목은 지금 고른 업종이 흐름의 업종일 때만 보낸다(다른 업종의 품목은 서버가 거절한다) */
+function flowNeeds(industry: string): [item?: string, useM2?: number] {
+  const f = loadFlow();
+  const item = (industry === flowIndustry() && pickedItem(f)) || undefined;
+  const useM2 = needM2(f.spot).max ?? undefined;
+  return item || useM2 ? [item, useM2] : [];
 }
 
 interface Props {
@@ -109,7 +117,7 @@ function CandidateWorkflow({ candidate: c, onRecord }: { candidate: ReviewCandid
       // 고를 수 있게 보인 업종만 보낸다 — 업종 목록을 못 받아 선택 칸이 숨었으면 점검 없이 조회한다(11-15 리뷰)
       const withIndustry = c.kind === "floor" && industry && options.some(o => o.key === industry);
       const external = withIndustry
-        ? await getCandidateReview(c.buildingId, c.districtId, c.unitId, request.signal, industry)
+        ? await getCandidateReview(c.buildingId, c.districtId, c.unitId, request.signal, industry, ...flowNeeds(industry))
         : await getCandidateReview(c.buildingId, c.districtId, c.unitId, request.signal);
       if (request.signal.aborted) return;
       if (!external) setError("현재 자료에서 이 건물·층을 찾지 못했습니다. 확인 상태는 바뀌지 않습니다.");
@@ -180,8 +188,9 @@ function UseCheckEvidence({ u }: { u: UseCheck }) {
   const head = u.headline.startsWith(label) ? u.headline.slice(label.length).replace(/^\s*—\s*/, "") : u.headline;
   const open = u.checks.filter(x => x.status !== "ok");
   return <div className="candidate-usecheck">
-    <p><strong>입점 점검({u.industry_label}): {label}</strong> — {head}</p>
-    {open.length > 0 && <ul>{open.map(x => <li key={x.item}>{x.item}: {x.reason} <small>({x.source}{x.source_date ? ` · ${x.source_date}` : ""})</small></li>)}</ul>}
+    <p><strong>입점 점검({u.item_label ?? u.industry_label}): {label}</strong> — {head}</p>
+    {u.scope && <p>{u.scope}</p>}
+    {open.length > 0 && <ul>{open.map(x => <li key={x.item}>{x.item}: {x.reason}{x.contact && ` 물어볼 곳: ${x.contact}`} <small>({x.source}{x.source_date ? ` · ${x.source_date}` : ""})</small></li>)}</ul>}
     {/* 「대장상 가능」이어도 기준일·범위를 늘 남긴다 — 맞은 항목도 출처·기준일과 함께, 점검 밖 범위(note)는 그대로(11-15 리뷰) */}
     <details><summary>점검 항목 전부 · 기준일</summary>
       <ul>{u.checks.map(x => <li key={x.item}>{x.item} · {CHECK_ITEM_LABEL[x.status]} — {x.reason} <small>({x.source}{x.source_date ? ` · ${x.source_date}` : ""})</small></li>)}</ul>

@@ -9,7 +9,7 @@ _NOTE_NO_INDUSTRY = "후보에 공적 지역지구 코드와 검토할 토지이
 
 
 def review(district: str, building_id: str, unit_id: str | None = None,
-           industry: str | None = None) -> CandidateReview | None:
+           industry: str | None = None, item: str | None = None, use_m2: float | None = None) -> CandidateReview | None:
     """등록된 건물·층만 조회한다. 대장 원천 기준일과 조회 시각은 별개다.
 
     `industry`(services/business_fit 의 key)를 주면 그 층을 입점 점검(services/use_check)으로 본다 — 층을 고른 후보이고,
@@ -53,7 +53,8 @@ def review(district: str, building_id: str, unit_id: str | None = None,
             reg_note = "이 지번에 건물이 여럿이라 층의 대장 용도를 이 후보에 확실히 잇지 못해 입점 점검을 하지 않았습니다."
         else:
             parts, basis = use_check.floor_parts(ledger, district, pnu, int(floor["lv"]), floor.get("purps"))
-            uc = use_check.check(pnu, industry, parts=parts, area_m2=floor.get("area_m2"), ledger_date=basis)
+            uc = use_check.check(pnu, industry, item=item, floor=int(floor["lv"]), use_m2=use_m2, parts=parts,
+                                 area_m2=floor.get("area_m2"), ledger_date=basis)
             if uc is not None:
                 uc["ledger_live_status"] = status
                 reg_status = uc["regulation_status"]

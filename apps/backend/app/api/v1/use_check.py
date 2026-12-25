@@ -23,9 +23,13 @@ async def get_use_check(
     industry: str = Query(..., min_length=1, max_length=20, description="services/business_fit.INDUSTRIES 의 key"),
     area_m2: float | None = Query(None, gt=0, le=100_000, description="이 자리 면적(면적 기준 판단용 · 없으면 대장 행 면적)"),
     purps: str | None = Query(None, max_length=40, description="이 자리의 대장 용도(빈 층 유닛의 purps) — 층의 행을 이 용도로 좁힌다"),
+    item: str | None = Query(None, max_length=40, description="품목(GET /founder/items 의 key) — 주면 업종이 아니라 이 품목의 기준으로 본다"),
+    use_m2: float | None = Query(None, gt=0, le=100_000, description="쓰려는 면적의 위쪽 끝 — 층을 나눠 쓸 때의 소방 기준에 쓴다"),
 ) -> dict:
     if industry not in use_check.INDUSTRY_ACTS:
         raise HTTPException(status_code=400, detail=f"unknown industry: {industry}")
+    if item and not use_check.catalog_item(industry, item):
+        raise HTTPException(status_code=400, detail=f"unknown item: {item}")
     pnu = building_floors.pnu_of(building_id)
     if not (len(pnu) == 19 and pnu.isdigit()):
         raise HTTPException(status_code=404, detail=f"unknown building: {building_id}")
@@ -35,8 +39,8 @@ async def get_use_check(
     parts, basis = use_check.floor_parts(live, district, pnu, floor, purps)
     if area_m2 is None and parts:
         area_m2 = max(p.get("area_m2") or 0 for p in parts) or None
-    out = use_check.check(pnu, industry, parts=parts, area_m2=area_m2, ledger_date=basis)
-    if out is None:  # INDUSTRY_ACTS 를 위에서 걸렀으니 오지 않는다
+    out = use_check.check(pnu, industry, item=item, floor=floor, use_m2=use_m2, parts=parts, area_m2=area_m2, ledger_date=basis)
+    if out is None:  # 업종 · 품목을 위에서 걸렀으니 오지 않는다
         raise HTTPException(status_code=400, detail=f"unknown industry: {industry}")
     out["ledger_live_status"] = live.get("status")
     return out

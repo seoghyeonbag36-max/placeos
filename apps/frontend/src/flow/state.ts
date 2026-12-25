@@ -48,10 +48,11 @@ export interface SpaceBrowse {
   confirmed: boolean;
   calcOnly: boolean;
   savedOnly: boolean;
-  sort: "rent" | "area" | "floor";
+  /** fit = 찾는 자리와 맞는 순(2026-12-24). 찾는 자리를 답하지 않았으면 월세 낮은 순으로 읽는다 */
+  sort: "fit" | "rent" | "area" | "floor";
   shown: number;
 }
-export const emptySpaceBrowse = (): SpaceBrowse => ({ first: false, confirmed: false, calcOnly: false, savedOnly: false, sort: "rent", shown: 24 });
+export const emptySpaceBrowse = (): SpaceBrowse => ({ first: false, confirmed: false, calcOnly: false, savedOnly: false, sort: "fit", shown: 24 });
 
 /** 고른 자리의 건물·좌표(2026-10-24). 홈이 지도 탐색을 그 건물로 열고(Page 의 선택 건물), 지도 미리보기에 핀을 꽂는다.
  *  자리 id(`vfu-{지번}-{층}`)에는 건물 id 가 없다 — 한 지번에 건물이 여럿일 수 있어서다. 그래서 고르는 순간 같이 적는다. */
@@ -81,6 +82,20 @@ export interface TargetAnswers {
   picks: { id: string; name: string }[];
 }
 
+/** 필요 면적(평) — 앞 이상 뒤 이하 */
+export type AreaBand = "0_10" | "10_20" | "20_40" | "40_up";
+/** 찾는 자리(2026-12-24) — 상권 종류 다음에 묻는다. null · false = 안 정했다. 상권의 순서에도, 서버로 보내는 조건에도 쓰지 않는다 —
+ *  빈 층과 견주기만 한다(flow/spot.ts). 그래서 바꿔도 고른 종류 · 후보 · 자리를 비우지 않는다 */
+export interface SpotAnswers {
+  floor: "first" | "upper" | null;
+  road: "big" | "inner" | null;
+  area: AreaBand | null;
+  /** 만원. 빈 자리 목록을 거르는 월세(`FlowState.rentCap`)와 다른 답이다 — 이 답으로는 거르지 않는다 */
+  rentCap: number | null;
+  /** 승강기가 꼭 있어야 하나 — 2층 이상을 고른 사람에게만 묻는다 */
+  elevator: boolean;
+}
+
 export interface FlowState {
   v: 1;
   /** 상권부터 고르는 길(「마음에 둔 상권이 이미 있어요」)로 왔나 */
@@ -98,6 +113,7 @@ export interface FlowState {
   /** 보는 상권 */
   districtId: string | null;
   target: TargetAnswers;
+  spot: SpotAnswers;
   /** 월세 상한(만원) — null = 다 보기 */
   rentCap: number | null;
   rentCapAnswered: boolean;
@@ -130,9 +146,11 @@ export const emptyTarget = (): TargetAnswers => ({
   ages: [], gender: null, open: null, close: null, peaks: [], item: null, itemLabel: null, visit: null, pay: null, itemOrder: "many", types: null, picks: [],
 });
 
+export const emptySpot = (): SpotAnswers => ({ floor: null, road: null, area: null, rentCap: null, elevator: false });
+
 export const emptyFlow = (): FlowState => ({
   v: 1, startupOrder: null, startupRegion: null, goal: null, industryKey: null, customIndustry: null, homeDistrictId: null, targetIndustryKey: null,
-  districtId: null, target: emptyTarget(), rentCap: null, rentCapAnswered: false, spaceId: null, spaceLabel: null, spaceAt: null, premium: null, tier: null,
+  districtId: null, target: emptyTarget(), spot: emptySpot(), rentCap: null, rentCapAnswered: false, spaceId: null, spaceLabel: null, spaceAt: null, premium: null, tier: null,
   costs: emptyCosts(), spaceBrowse: emptySpaceBrowse(), lastPath: null,
 });
 
@@ -171,6 +189,17 @@ function parseTarget(raw: unknown): TargetAnswers {
   };
 }
 
+const AREA_BANDS: readonly AreaBand[] = ["0_10", "10_20", "20_40", "40_up"];
+function parseSpot(raw: unknown): SpotAnswers {
+  const v = (raw ?? {}) as Partial<SpotAnswers>;
+  const floor = v.floor === "first" || v.floor === "upper" ? v.floor : null;
+  return {
+    floor, road: v.road === "big" || v.road === "inner" ? v.road : null,
+    area: AREA_BANDS.find((b) => b === v.area) ?? null, rentCap: num(v.rentCap) || null,
+    elevator: floor === "upper" && v.elevator === true,
+  };
+}
+
 /** 저장된 값을 읽는다. 모양이 깨진 칸은 버리고 나머지는 살린다 — 한 칸 때문에 전부 잃지 않게. */
 export function loadFlow(): FlowState {
   let raw: string | null;
@@ -193,12 +222,13 @@ export function loadFlow(): FlowState {
       targetIndustryKey: str(v?.targetIndustryKey),
       districtId: str(v?.districtId),
       target: parseTarget(v?.target),
+      spot: parseSpot(v?.spot),
       rentCap: num(v?.rentCap),
       rentCapAnswered: v?.rentCapAnswered === true,
       spaceBrowse: {
         first: v?.spaceBrowse?.first === true, confirmed: v?.spaceBrowse?.confirmed === true,
         calcOnly: v?.spaceBrowse?.calcOnly === true, savedOnly: v?.spaceBrowse?.savedOnly === true,
-        sort: ["area", "floor"].includes(v?.spaceBrowse?.sort) ? v.spaceBrowse.sort : "rent",
+        sort: ["rent", "area", "floor"].includes(v?.spaceBrowse?.sort) ? v.spaceBrowse.sort : "fit",
         shown: Math.max(24, Math.min(2000, Math.floor(num(v?.spaceBrowse?.shown) ?? 24))),
       },
       spaceId: str(v?.spaceId),
@@ -240,7 +270,7 @@ const clearDistrictOn = (s: FlowState): FlowState => ({ ...clearSpaceOn(s), dist
 export function setGoal(s: FlowState, goal: BusinessGoal): FlowState {
   if (s.goal === goal) return s;
   return clearDistrictOn({ ...s, goal, startupOrder: null, startupRegion: null, industryKey: null, customIndustry: null, homeDistrictId: null, targetIndustryKey: null,
-    target: emptyTarget() });
+    target: emptyTarget(), spot: emptySpot() });
 }
 
 /** 「마음에 둔 상권이 이미 있어요」 — 상권부터 고르는 길. 새 가게를 준비하던 사람의 답은 들어서기만 해서는 지우지 않는다. 다른 상권을 고르면 그 뒤가 비워진다(setStartupDistrict) */
@@ -256,7 +286,7 @@ export function setFieldFirst(s: FlowState): FlowState {
 export function setIndustry(s: FlowState, industryKey: string, customIndustry: string | null = null): FlowState {
   if (s.industryKey === industryKey && s.customIndustry === customIndustry) return s;
   const keepHome = s.goal !== "start";
-  const next = clearDistrictOn({ ...s, industryKey, customIndustry, targetIndustryKey: null, target: emptyTarget(),
+  const next = clearDistrictOn({ ...s, industryKey, customIndustry, targetIndustryKey: null, target: emptyTarget(), spot: emptySpot(),
     homeDistrictId: keepHome ? s.homeDistrictId : null });
   // 상권별 창업은 상권을 업종보다 먼저 고른다. 업종을 바꿔도 앞 답인 상권은 유지한다.
   return s.goal === "start" && s.startupOrder === "region" ? { ...next, districtId: s.districtId } : next;
@@ -271,10 +301,20 @@ export function setTarget(s: FlowState, patch: Partial<TargetAnswers>): FlowStat
   return s.target.picks.some((p) => p.id === s.districtId) ? clearDistrictOn(next) : next;
 }
 
+/** 찾는 자리. 답하면 빈 자리 목록도 그 순서로 연다 — 앞서 고른 정렬이 남아 답이 안 먹은 것처럼 보이지 않게 */
+export function setSpot(s: FlowState, patch: Partial<SpotAnswers>): FlowState {
+  const spot = { ...s.spot, ...patch };
+  if (spot.floor !== "upper") spot.elevator = false;      // 묻지 않는 답이 남아 조건으로 세지 않게
+  return { ...s, spot, spaceBrowse: { ...s.spaceBrowse, sort: "fit", shown: emptySpaceBrowse().shown } };
+}
+
+/** 고른 품목의 key. 목록에 없어 직접 적은 것은 서버가 모르므로 null */
+export const pickedItem = (s: FlowState): string | null => (s.target.item === "other" ? null : s.target.item);
+
 /** 상권별 창업의 앞 답인 상권을 바꾸면 업종부터 다시 고른다. */
 export function setStartupDistrict(s: FlowState, id: string): FlowState {
   if (s.districtId === id) return s;
-  return { ...setDistrict(s, id), industryKey: null, customIndustry: null, targetIndustryKey: null, target: emptyTarget() };
+  return { ...setDistrict(s, id), industryKey: null, customIndustry: null, targetIndustryKey: null, target: emptyTarget(), spot: emptySpot() };
 }
 
 export function setHomeDistrict(s: FlowState, id: string): FlowState {

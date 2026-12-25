@@ -163,6 +163,9 @@ button.fl-row-btn:hover { background: var(--grey-50); }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .fl-card-price { font-size: .9375rem; font-weight: var(--fw-bold); color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fl-card-sub { font-size: .8125rem; color: var(--grey-600); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 찾는 자리와 얼마나 맞나(2026-12-24) — 두 줄까지 접힌다. 모두 맞을 때만 굵게 */
+.fl-card-fit { font-size: .8125rem; line-height: 1.45; color: var(--grey-700); }
+.fl-card-fit.is-all { font-weight: var(--fw-bold); color: var(--primary-pressed); }
 .fl-card-badges { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-1); }
 .fl-more { justify-self: center; height: 44px; padding: 0 var(--sp-5); border: 1px solid var(--grey-200); border-radius: var(--radius-pill);
   background: var(--surface); font: inherit; font-weight: var(--fw-semibold); color: var(--grey-800); cursor: pointer; }

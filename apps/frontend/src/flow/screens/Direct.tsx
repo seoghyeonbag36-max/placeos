@@ -19,6 +19,7 @@ import "@/components/direct/direct.css";
 import { useFlow } from "../context";
 import { httpStatus, useLoad } from "../data";
 import { go } from "../route";
+import { pickedItem } from "../state";
 import { UseCheckCard } from "../UseCheckCard";
 import { BottomCTA, Details, FlowScreen, LoadError, ResultView, Sheet, SkeletonRows, TextButton } from "../ui";
 import { useDistrictName, useIndustries, useWorkIndustry } from "./common";
@@ -269,7 +270,7 @@ function ReportForm({ listingId, onDone }: { listingId: string; onDone: () => vo
 }
 
 export function ListingDetail({ id }: { id: string }) {
-  const { update, token, toast } = useFlow();
+  const { state, update, token, toast } = useFlow();
   const industry = useIndustryKey();
   const industries = useIndustries();
   const res = useLoad(`direct-detail:${id}:${industry ?? ""}:${token ? "t" : "a"}`, () => getDirectListing(id, industry));
@@ -326,7 +327,8 @@ export function ListingDetail({ id }: { id: string }) {
         ? <ul className="fl-facts">{l.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         : <p className="fl-note">업종을 정하면 건물주 선호·위치 모델·같은 층 관측으로 이 자리의 이유를 보여 드려요.</p>}
       {industry && l.building_id && l.district_id
-        ? <UseCheckCard buildingId={l.building_id} districtId={l.district_id} floor={l.floor} areaM2={l.area_m2 || null} purps={l.ledger_use || null} industryKey={industry} />
+        ? <UseCheckCard buildingId={l.building_id} districtId={l.district_id} floor={l.floor} areaM2={l.area_m2 || null} purps={l.ledger_use || null} industryKey={industry}
+            item={pickedItem(state)} />
         : <p className="fl-note">{industry ? "건물을 특정하지 못한 매물이라 입점 점검(대장·토지이음)은 하지 않았어요. 계약 전에 관할 구청에서 확인해요." : "업종을 정하면 이 층에 들어갈 수 있는지 대장·토지이음 기준으로 점검해 드려요."}</p>}
       <h2 className="fl-h2">건물주가 적은 것</h2>
       <ul className="fl-facts">

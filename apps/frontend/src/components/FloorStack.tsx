@@ -30,7 +30,7 @@ export const MiniFloors = memo(function MiniFloors({ code, below = "", some = ""
 });
 const ko = (v: number) => v.toLocaleString("ko-KR");
 /** 고른 건물의 층 표 — 빈 층(연두)에만 고르기 · 금액 · 저장이 있다. 금액은 추정이다(표 머리와 아래 안내가 말한다) */
-export default function FloorTable({ name, building, listings, chosenId, looked, disabled, isSaved, saveFull, onChoose, onSave }: {
+export default function FloorTable({ name, building, listings, chosenId, looked, disabled, isSaved, saveFull, onChoose, onSave, fit }: {
   name: string; building: Floors; listings: readonly RentListing[];
   chosenId: string | null;
   /** 오른쪽 3D 에서 보고 있는 층(빈 층이 아닐 수 있다) */
@@ -38,6 +38,8 @@ export default function FloorTable({ name, building, listings, chosenId, looked,
   disabled: boolean;
   isSaved: (x: RentListing) => boolean; saveFull: boolean;
   onChoose: (x: RentListing) => void; onSave: (x: RentListing) => void;
+  /** 찾는 자리와 견준 한 줄(창업자 흐름 · 2026-12-24) — 없으면 아무것도 안 그린다 */
+  fit?: (x: RentListing) => string | null;
 }) {
   return <table className="floor-table">
     <caption className="sr-only">{name} 층별 상태</caption>
@@ -45,7 +47,7 @@ export default function FloorTable({ name, building, listings, chosenId, looked,
     <tbody>{floorRows(building, listings, looked).map(({ key, label, ground, listing: x, text, look }) => x
       ? <tr key={key} className={"is-vacant" + (x.certainty === "probable" ? " is-probable" : "") + (chosenId === x.id ? " is-chosen" : "") + (ground ? " is-ground" : "")} onClick={() => { if (!disabled) onChoose(x); }}>
         <td><input type="radio" name={`floor-${x.building_id}`} checked={chosenId === x.id} disabled={disabled} aria-label={`${label} 고르기`} onChange={() => onChoose(x)} /></td>
-        <th scope="row">{label}</th>
+        <th scope="row">{label}{fit && fit(x) && <small className="ft-fit">{fit(x)}</small>}</th>
         <td className="ft-area"><span className="num">{ko(x.area_py)}평</span>{x.certainty === "probable" && <i title="층 미상 점포가 다른 층에 있으면 빈다">빈 층 추정</i>}<small className="num">평당 {ko(x.rent_per_pyeong)}만</small></td>
         <td className="num"><b>{ko(x.monthly_rent)}만원</b></td>
         <td><button type="button" aria-label={`${name} ${label} 후보 ${isSaved(x) ? "해제" : "저장"}`} aria-pressed={isSaved(x)} disabled={disabled || (saveFull && !isSaved(x))}

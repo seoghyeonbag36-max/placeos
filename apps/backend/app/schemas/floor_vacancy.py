@@ -58,6 +58,9 @@ class FloorVacancyUnit(BaseModel):
     was: str = ""
     # 근거가 없으면 **키가 없다**. 빈 목록을 주면 "들어갈 업종이 없다"로 읽힌다.
     fit: IndustryFit | None = None
+    # 필지가 대로변에 닿았나 · 건물에 승용 승강기가 있나(2026-12-24 · services/spot_facts). None = 모름 — 「없음」이 아니다
+    big_road: bool | None = None
+    elevator: bool | None = None
 
 
 class FloorVacancyList(BaseModel):
