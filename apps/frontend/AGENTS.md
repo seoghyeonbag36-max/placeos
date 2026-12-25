@@ -46,6 +46,7 @@ src/design/      디자인 토큰 + 토큰 기반 컴포넌트
 
 - 지도·거리뷰 파노라마는 `src/lib/naverMap.ts` 한 곳이다
 - 지도의 기본 바탕은 네이버 타일을 바탕과 이름 두 장으로 나눠 그 사이에 우리 그림을 끼운 것이다(`components/plan/splitNames.ts` · 2026-12-25). **레이어와 지도 유형은 지도의 `init` 뒤에만 건드린다**(`lib/mapInit.ts` 의 `onInit`) — 그전에 건드리면 가끔 화면이 통째로 빈다 → `docs/decision-platform-map-names-2026-12-25.md`
+- **Platform 의 2D 지도는 건물이 옅다**(`PlanWhat.soft` · 2026-12-25 사용자 지시) — 기본 지도에 흰 상가를 얹지 않고 네이버가 그린 건물을 그대로 두며, 빈 건물은 `lib/vacancyLook.ts` 의 `SOFT_LOOK`(10% 옅게)으로 칠한다. Page 와 3D 는 `VAC_LOOK` 그대로다. 같은 문서 §4
 - 일반 건물 상세는 **2D 층 스택 + 거리뷰**(`components/BuildingViewer.tsx`)다.
 - **3D 는 `three` 0.170.0 을 직접 쓰고 지연 로드 청크로만 들인다**(첫 화면 번들에 넣지 않는다 · 2026-11-02 창 · 2026-12-24 무대). 새 엔진(`components/scene`) → 종전 `TwinScene`
   → 2D 층 목록(창) 또는 지도(무대) 순서로 물러난다. 자료에 없는 모습(창 · 외벽 · 간판 · 옥상 · 나무 · 차 · 사람 · 차선 · 횡단보도 · 실내)은 늘 「표현용 · 실측 아님」이라고 적는다.
