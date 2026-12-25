@@ -1260,7 +1260,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
             {/* 「층·호실 상세 · 개략 배치도 · 점포 이력 열기」는 지웠다(2026-11-09 사용자 요청) — 같은 층·호실 · 개략 배치도 · 점포 이력은
                 위 「공실에 관한 정보 보기」가 여는 3D 대화상자(BuildingTwinDialog)에 그대로 있다.
                 단추 이름 둘은 2026-12-24 사용자 요청으로 바꿨다(종전 「3D 트윈으로 보기」 · 「거리뷰 · 층별 보기」) — 여는 곳은 그대로다 */}
-            {src === "api" && <a className="b-twin" href={kakaoRoadviewUrl(selected.center)} target="_blank" rel="noopener noreferrer">거리뷰 · 주변 교통 보기<span className="sr-only">(새 창)</span></a>}
+            {src === "api" && <a className="b-twin" href={kakaoRoadviewUrl(selected.center)} target="_blank" rel="noopener noreferrer">거리뷰 · 주변 교통정보 보기<span className="sr-only">(새 창)</span></a>}
             <button className="b-twin" onClick={() => setTwinOpen(true)}>층별 공실 · 공실 이력 보기</button>
             <button className="save-candidate detail-save" type="button" aria-pressed={savedIds.includes(selected.id)}
               disabled={src !== "api" || (!savedIds.includes(selected.id) && candidates.length >= 3)}
