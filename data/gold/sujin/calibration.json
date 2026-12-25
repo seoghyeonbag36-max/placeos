@@ -4,20 +4,20 @@
   "anchor_source": "R-ONE 중대형상가 공실률 (최신 분기) — 경기>성남구시가지",
   "anchor_vac_small_pct": 11.3959566774945,
   "ref_garosu_street_2024_pct": null,
-  "estimated_vacancy_pct": 32.6,
-  "alpha_street": 0.371,
-  "gap_pp": 20.5,
+  "estimated_vacancy_pct": 31.5,
+  "alpha_street": 0.383,
+  "gap_pp": 19.4,
   "buildings_used": 108,
   "rone_aligned": {
     "mid": {
       "buildings": 75,
       "vacancy_units_pct": 25.3,
       "buildings_floor": 75,
-      "vacancy_floor_hi_pct": 28.9,
-      "vacancy_floor_lo_pct": 45.3,
-      "vacancy_area_pct": 29.0,
+      "vacancy_floor_hi_pct": 28.0,
+      "vacancy_floor_lo_pct": 44.4,
+      "vacancy_area_pct": 28.6,
       "anchor_pct": 12.08,
-      "gap_pp": 16.9
+      "gap_pp": 16.5
     },
     "small": {
       "buildings": 13,
