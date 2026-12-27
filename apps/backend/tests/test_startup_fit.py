@@ -16,7 +16,8 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.db import get_db
 from app.main import app
-from app.services import floor_vacancy, startup_fit
+from app.services import districts as district_svc
+from app.services import floor_vacancy, posting_inputs, startup_fit
 
 client = TestClient(app)
 URL = "/api/v1/commercial-districts/{}/startup-fit"
@@ -102,6 +103,24 @@ def test_building_filter_and_summary_mode():
     assert one and all(u["building_id"] == bid for u in one)
     lean = _get("garosugil", detail="false").json()["units"]
     assert len(lean) == len(full) and all(u["reasons"] == [] for u in lean)
+
+
+def test_districts_without_rent_sample_answer_instead_of_500():
+    """월세 표본(R-ONE)이 없는 상권의 유닛에는 `rent` 가 없다 — 2026-12-27 까지 20곳이 KeyError 로 500 이었다."""
+    ids = [i for i in district_svc.PAGES_BY_ID if not posting_inputs.for_district(i) and floor_vacancy.load(i)]
+    for i in ids:
+        r = _get(i)
+        assert r.status_code == 200, (i, r.text)
+        for u in r.json()["units"]:
+            assert u["grade"] in ("B", "C"), "수지를 계산하지 않은 층을 「여력 있음 · 가능」으로 그리지 않는다"
+            assert any(x["code"] == "E_NA" for x in u["reasons"]) and u["best_tier"] is None
+
+
+def test_tiers_without_rent_are_not_calculated():
+    """매출 재료가 있는 상권이라도 월세가 없으면 계산하지 않는다 — 월세를 0 으로 두면 여력이 부풀어 보인다."""
+    out = district_svc.tier_scenarios({"area": 20}, "garosugil")
+    assert all(not s["available"] and s["month_cost"] is None and s["unavailable_reason"] for s in out.values())
+    assert out["value"]["unavailable_reason"] == district_svc.TIER_NO_RENT
 
 
 def test_unknown_district_is_404():
