@@ -53,6 +53,13 @@ export interface WalkTime {
   duration_seconds: number | null;
   distance_meters: number | null;
 }
+/** 내린 곳(지하철 출구 · 정류장)에서 건물까지 걷는 길의 한 토막 — OpenStreetMap 보행 경로(2026-12-27) */
+export interface WalkStep {
+  turn: "start" | "left" | "right" | "straight" | "uturn";
+  /** 길 이름 — 이름 없는 길은 빈 문자열 */
+  name: string;
+  meters: number;
+}
 export interface AccessPlace {
   kind: "subway" | "bus_stop" | "parking";
   name: string;
@@ -61,6 +68,10 @@ export interface AccessPlace {
   /** 공실과의 직선거리(m) — 좌표에서 계산한 값이며 걷는 거리가 아니다. */
   straight_meters: number;
   walk: WalkTime | null;
+  /** 지하철만: 도보시간을 잰 출구 번호(OpenStreetMap). 있으면 `straight_meters` 도 그 출구에서 잰 값이다 */
+  exit_ref?: string | null;
+  /** 걷는 길 요약 — 경로를 못 받으면 빈 배열 */
+  guide?: WalkStep[];
   /** 버스만: 정류소 일평균 승차+하차(교통카드 · 지나는 모든 노선 합) */
   daily_riders: number | null;
   route_count: number | null;

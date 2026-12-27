@@ -20,6 +20,7 @@ import { loadScene, loadStageTwin, loadVacant, sceneBuilding, sceneDistrict, toL
 import { savedMapBase, savedStageView, saveMapBase, saveStageView, sceneSupport, watchStageView, type StageView as View } from "@/lib/sceneSupport";
 import { isDot, vacancyMarks, type VacancyMark } from "@/lib/vacancyMarks";
 import StageScene from "./StageScene";
+import { usePointed, usePointedMarker } from "./pointedPlace";
 import { CREDIT, placeTip, vacancyTip, writeTip } from "./stageText";
 import "./stage.css";
 
@@ -127,6 +128,10 @@ export default function StageView({ track, districtId, districtName, buildingId,
   const split = useSplitNames(canPaint && base === "mixed" && looked && file !== null), under = base === "mixed" && !split ? "naver" : base;
   // Page 의 빈 건물은 MapShell 이 제 검색 · 조건으로 고른 것을 받아 이름 아래에 칠한다. 숫자와 실측 범위는 Platform · Proposal 의 것이다
   const listed = useListed();
+  // Page 의 목록에서 가리킨 건물 — 누르기 전에 오른쪽 화면에서 어디인지 짚는다(지도는 마커, 3D 는 StageScene 의 표시)
+  const pointed = usePointed();
+  const pin = track === "page" ? pointed : null;
+  usePointedMarker(view === "map" && !error ? map : null, pin);
   const painted = useMemo(() => (track === "page" && split && file && listed
     ? listed.map((b): VacancyMark => ({ id: b.id, k: 0, x: 0, y: 0, ring: b.ring.map(([lng, lat]) => toLocal(file.o, lat, lng)), levels: [], guess: [], sure: b.sure })) : null), [track, split, file, listed]);
   const soft = track !== "page";
@@ -158,7 +163,7 @@ export default function StageView({ track, districtId, districtName, buildingId,
       )}
       {view === "3d" && (file && units !== undefined && settled
         ? <StageScene key={form ? `${districtId} form` : districtId} track={track} file={file} units={units ?? NO_UNITS} districtName={districtName ?? ""} twin={next} name={called} floor={lv}
-          onPick={onPick} onFloor={onFloor} onFail={setFailed} />
+          onPick={onPick} onFloor={onFloor} onFail={setFailed} pointed={pin} />
         : <p className="stage-wait" role="status">3D 모형을 받고 있어요</p>)}
       {split && <NameEdges />}
       {form && (error ? plan && <PlanStill file={plan} twin={next} name={called} floor={lv} />

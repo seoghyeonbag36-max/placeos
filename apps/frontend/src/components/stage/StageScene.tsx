@@ -14,7 +14,9 @@ import { borrowScene, type Engine } from "@/components/scene/session";
 import type { Mode } from "@/components/scene/engine";
 import type { BuildingTwin, FloorVacancyUnit } from "@/lib/api";
 import { isEditableTarget } from "@/lib/keyboard";
-import { firstFloor, sceneBuilding, sceneDistrict, unitsByBuilding, type SceneFile } from "@/lib/sceneGeo";
+import { firstFloor, sceneBuilding, sceneDistrict, sceneIndex, toLocal, unitsByBuilding, type SceneFile } from "@/lib/sceneGeo";
+import type { VacancyMark } from "@/lib/vacancyMarks";
+import { BELOW_UNDER, edgeSpot, type PointedPlace } from "./pointedPlace";
 import { clockText, CREDIT, floorText, placeTip, SEASONS, vacancyTip, vacantText, writeTip } from "./stageText";
 
 const MODES: { mode: Mode; label: string }[] = [
@@ -27,7 +29,7 @@ const phone = () => window.innerWidth <= 768;
 /** 휴대폰에서 위쪽 단추 두 줄 · 아래 막대가 가리는 폭(px) — stage.css 의 자리와 같다. 상권 모형은 기울어 있어 모서리가 단추 사이 빈 곳으로 들어간다 */
 const COVER = { top: 104, bottom: 68, city: { top: 84, bottom: 14 } };
 
-export default function StageScene({ track, file, units, districtName, twin, name, floor, onPick, onFloor, onFail }: {
+export default function StageScene({ track, file, units, districtName, twin, name, floor, onPick, onFloor, onFail, pointed }: {
   track: "platform" | "page" | "proposal";
   file: SceneFile;
   units: readonly FloorVacancyUnit[];
@@ -41,11 +43,16 @@ export default function StageScene({ track, file, units, districtName, twin, nam
   onPick?: (buildingId: string) => void;
   onFloor?: (lv: number) => void;
   onFail: (why: "create" | "lost") => void;
+  /** 목록에서 가리킨 건물 — 누르기 전에 어디인지 표시만 세운다(카메라는 그대로) */
+  pointed?: PointedPlace | null;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
   const needleRef = useRef<SVGGElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
+  const pinRef = useRef<HTMLDivElement>(null);
+  // 이미 보고 있는 건물에는 이름표가 있다 — 그 위에 또 세우지 않는다
+  const pin = pointed && pointed.id !== twin?.id ? pointed : null;
   const sourceButton = useRef<HTMLButtonElement>(null);
   const engineRef = useRef<Engine | null>(null);
   const labels = useRef<SceneLabel[]>([]);
@@ -135,6 +142,27 @@ export default function StageScene({ track, file, units, districtName, twin, nam
     const box = labelsRef.current;
     if (box) placeLabels(engine, box, labels.current, (phone() ? COVER.top : 66) + 68, box.clientHeight - COVER.bottom);
     if (needleRef.current) needleRef.current.style.transform = `rotate(${engine.north()}deg)`;
+    placePin();
+  };
+  /** 가리킨 건물의 지붕 위에 표시를 둔다. 화면 밖이면 가장자리에서 그쪽을 가리킨다 */
+  const placePin = () => {
+    const engine = engineRef.current, el = pinRef.current, host = hostRef.current;
+    if (!el || !host) return;
+    el.hidden = !engine?.city || !pin;
+    if (!engine?.city || !pin) return;
+    const [east, north] = toLocal(file.o, pin.lat, pin.lng), k = sceneIndex(file, pin.id);
+    // 그림 자료에 모양이 없는 건물은 땅 높이에 둔다
+    const at = engine.project(east, north, k >= 0 ? engine.city.roof({ k } as VacancyMark) : 0);
+    const w = host.clientWidth, h = host.clientHeight, behind = at.ahead === false;   // 카메라 뒤면 반대쪽이 나온다
+    const edge = edgeSpot(behind ? w - at.x : at.x, behind ? h + 1 : at.y, w, h);
+    const x = edge?.x ?? at.x, y = edge?.y ?? at.y;
+    el.classList.toggle("is-off", !!edge);
+    el.classList.toggle("is-below", y < BELOW_UNDER);
+    el.style.setProperty("--turn", `${edge?.turn ?? 0}deg`);
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    // 이름표가 좌우로 잘리지 않게 안쪽으로 민다
+    const half = ((el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0) / 2;
+    el.style.setProperty("--shift", w && half ? `${Math.min(Math.max(x, half + 8), Math.max(half + 8, w - half - 8)) - x}px` : "0px");
   };
   const vacantNames = useMemo(() => unitsByBuilding(units), [units]);
   /** 그 자리의 빈 층 딱지, 없으면 점(건물 모양 자료가 없는 곳). 상권을 볼 때만 있다 */
@@ -195,6 +223,8 @@ export default function StageScene({ track, file, units, districtName, twin, nam
   }, [file]);
   useEffect(() => { now.current.sync(true); }, [district, building, level, mode, season, hour, plain, floor, vacant]);
   useEffect(() => { now.current.relabel(); }, [name]);
+  // 장면이 멈춰 있으면 frame 이 오지 않는다 — 가리킨 건물이 바뀌면 바로 옮긴다
+  useLayoutEffect(() => { now.current.follow(); }, [pin?.id, drawn]);
   // 상권 이름은 목록이 온 뒤에야 안다 — 모형을 다시 짓지 않고 받침에 새긴 이름만 고친다
   const engraved = useRef<string | null>(null);
   useEffect(() => {
@@ -236,6 +266,11 @@ export default function StageScene({ track, file, units, districtName, twin, nam
     <>
       <div ref={hostRef} className="stage-gl" data-drawn={drawn || undefined} />
       <div ref={labelsRef} className="stage-labels" aria-hidden="true" />
+      {pin && (
+        <div ref={pinRef} className="stage-pin" aria-hidden="true" hidden>
+          <span className="stage-pin-tag"><b>{pin.name}</b>{pin.note && <span>{pin.note}</span>}</span><i className="stage-pin-dot" />
+        </div>
+      )}
       <div ref={tipRef} className="stage-tip" hidden />
       {!drawn && <p className="stage-wait" role="status">3D 모형을 만들고 있어요</p>}
 

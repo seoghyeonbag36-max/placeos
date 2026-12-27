@@ -146,6 +146,51 @@ describe("주변 교통 접근성", () => {
     expect(screen.getAllByText(/도보 약/).length).toBe(2);
   });
 
+  const GUIDED = () => {
+    const response = structuredClone(RESPONSE);
+    Object.assign(response.subway.items[0], {
+      exit_ref: "2", walk: { status: "ok", source: "osrm_foot", duration_seconds: 241, distance_meters: 293 },
+      guide: [{ turn: "start", name: "월드컵로13길", meters: 217.4 }, { turn: "left", name: "월드컵로17길", meters: 88 }],
+    });
+    Object.assign(response.bus_stops.items[0], {
+      walk: { status: "ok", source: "osrm_foot", duration_seconds: 100, distance_meters: 120 },
+      guide: [{ turn: "start", name: "", meters: 61 }, { turn: "right", name: "", meters: 4 }],
+    });
+    return response;
+  };
+
+  it("지하철은 출구 번호를, 지하철 · 버스는 내린 곳에서 걷는 길 한 줄을 보인다", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok(GUIDED())));
+    render(<TransitAccessPanel destination={destination} destinationName="경성빌딩" openOnMount walkSummary />);
+    expect(await screen.findByText("2번 출구에서 도보 약 5분")).toBeTruthy();
+    const steps = (name: string) => [...screen.getByRole("list", { name }).children].map((li) => li.textContent);
+    expect(steps("신사역에서 걷는 길")).toEqual(["2번 출구", "월드컵로13길 220m", "왼쪽으로 월드컵로17길 90m", "도착"]);
+    // 길 이름이 없으면 거리만 — 버스는 「정류장」에서 시작한다
+    expect(steps("신사역8번출구.가로수길에서 걷는 길")).toEqual(["정류장", "60m 걷기", "오른쪽으로 10m", "도착"]);
+    expect(screen.getByRole("list", { name: "걸어서 걸리는 시간" }).textContent).toContain("신사역 2번 출구 · 걷는 거리 293m");
+    expect(screen.getByText(/지하철은 걸어서 가장 빠른 출구에서/)).toBeTruthy();
+    expect(screen.getByText(/도보 경로·지하철 출구 데이터 ©/)).toBeTruthy();
+  });
+
+  it("TMAP 도보시간이어도 출구 · 걷는 길을 OSM 에서 받았으면 출처를 달고, 가장 가까운 출구라고 적는다", async () => {
+    const response = GUIDED();
+    for (const place of [response.subway.items[0], response.bus_stops.items[0]]) place.walk!.source = "tmap_pedestrian";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok(response)));
+    render(<TransitAccessPanel destination={destination} destinationName="경성빌딩" openOnMount />);
+    expect(await screen.findByText(/지하철은 건물에서 가장 가까운 출구에서/)).toBeTruthy();
+    expect(screen.getByText(/지하철 출구·걷는 길 데이터 ©/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "지도 오류 신고" })).toBeTruthy();
+  });
+
+  it("건물을 고르기 전(showWalking=false)에는 걷는 길도 출구 시간도 그리지 않는다", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok(GUIDED())));
+    render(<TransitAccessPanel destination={destination} destinationName="상권 중심" openOnMount showWalking={false} />);
+    await screen.findByText("신사역");
+    expect(screen.queryByRole("list", { name: /걷는 길/ })).toBeNull();
+    expect(screen.queryByText(/번 출구에서 도보/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "지도 오류 신고" })).toBeNull();
+  });
+
   it("walkSummary 를 주지 않은 곳(Page · Platform)에는 요약 줄이 없다", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok(RESPONSE)));
     render(panel());

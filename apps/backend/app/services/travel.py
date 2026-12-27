@@ -5,11 +5,15 @@
   일평균 이용량 상위. 외부 호출 없음.
 - 도보시간: TMAP 키가 있으면 TMAP 보행자 경로, 없으면 OpenStreetMap 보행 경로(FOSSGIS OSRM 도보 서버 ·
   2026-11-10 사용자 선택 · `WALK_ROUTING_URL`). 실패를 직선거리 환산으로 대체하지 않고 이유와 함께 null 로 둔다.
-  OSRM 은 한 조회의 역 · 정류장(최대 6곳)을 `table` 한 번으로 묻고, 서버 이용 조건(초당 1회 이하)대로 간격을 둔다.
+  OSRM 은 한 조회의 역 · 정류장(최대 6곳 · 역은 출구마다)을 `table` 한 번으로 묻고, 서버 이용 조건(초당 1회 이하)대로 간격을 둔다.
   같은 출발 · 도착은 24시간 메모리에 둔다(역 · 정류장 → 공실 좌표뿐 — 사용자 위치가 아니다).
+- 지하철 출구(2026-12-27): `services/subway_exits`(OSM)의 출구 가운데 가장 빨리 걸어오는 곳에서 잰다(TMAP 은 곳마다 1회라
+  직선거리가 가장 가까운 출구). 출구 자료가 없는 역은 역 대표 좌표 그대로다.
+- 걸어오는 길(2026-12-27): 같은 OSM 보행 경로의 `route` 를 한 번 더 — `출발1;공실;출발2;공실;…` 로 묶어 0·2·4번 구간을 쓴다.
+  실패하면 길 안내만 비고 도보시간은 남는다.
 
 요청량 상한은 프로세스별 24시간 외부 호출 수이며 재시작하면 초기화된다. 좌표·경로는 디스크에 저장하지
-않는다. 한 번의 조회는 최대 8회(카카오 2 + TMAP 6 · OSRM 이면 카카오 2 + 1)를 쓰고 실패 호출도 센다.
+않는다. 한 번의 조회는 최대 9회(카카오 2 + TMAP 6 + 길 안내 1 · OSRM 이면 카카오 2 + 2)를 쓰고 실패 호출도 센다.
 
 출발지 → 목적지 소요(`/times` · 2026-11-02 되살림 · `/access` 와 공존): 차량 = 카카오모빌리티, 대중교통 = ODsay.
 실패를 수치로 대체하지 않고 수단별로 돌려준다. ODsay 도시간 응답은 터미널 전후 구간이 빠지므로 총 이동시간으로 쓰지
@@ -30,9 +34,9 @@ import httpx
 from app.core.config import settings
 from app.schemas.travel import (
     AccessGroup, AccessPlace, AccessRequest, AccessResponse, AddressCandidate, AddressSearchResponse,
-    TravelPoint, TravelRequest, TravelResponse, TravelResult, WalkTime,
+    TravelPoint, TravelRequest, TravelResponse, TravelResult, WalkStep, WalkTime,
 )
-from app.services import bus_stops
+from app.services import bus_stops, subway_exits
 
 LOCAL_URL = "https://dapi.kakao.com/v2/local/search/category.json"
 WALK_URL = "https://apis.openapi.sk.com/tmap/routes/pedestrian?version=1"
@@ -49,6 +53,7 @@ ADDRESS_URL = "https://dapi.kakao.com/v2/local/search/address.json"
 SUBWAY_RADIUS_M, SUBWAY_LIMIT = 1000, 3
 BUS_RADIUS_M, BUS_LIMIT = 500, 3
 PARKING_RADIUS_M, PARKING_LIMIT = 500, 5
+EXIT_RADIUS_M, EXIT_LIMIT = 300, 10      # 역 대표 좌표에서 이 안의 출구를 그 역의 것으로 본다
 
 _lock = threading.Lock()
 _started = 0.0
@@ -56,6 +61,7 @@ _calls = 0
 _osrm_lock = threading.Lock()
 _osrm_next = 0.0
 _walk_cache: dict[tuple[float, float, float, float], tuple[float, WalkTime]] = {}
+_guide_cache: dict[tuple[float, float, float, float], tuple[float, list[WalkStep]]] = {}
 
 
 def _reserve_call() -> bool:
@@ -155,9 +161,24 @@ def _walk_key(origin: TravelPoint, destination: TravelPoint) -> tuple[float, flo
     return (round(origin.lat, 5), round(origin.lng, 5), round(destination.lat, 5), round(destination.lng, 5))
 
 
+async def _osrm_slot() -> str | None:
+    """OSRM 을 한 번 부를 차례를 받는다(초당 1회 이용 조건 · 24시간 상한). 못 받으면 이유, 받으면 None."""
+    global _osrm_next
+    with _osrm_lock:
+        now = time.monotonic()
+        wait = max(0.0, _osrm_next - now)
+        if wait > _OSRM_MAX_WAIT_S:
+            return "quota_exceeded"
+        _osrm_next = max(now, _osrm_next) + _OSRM_MIN_INTERVAL_S
+    if not _reserve_call():
+        return "quota_exceeded"
+    if wait:
+        await asyncio.sleep(wait)
+    return None
+
+
 async def _osrm_walks(client: httpx.AsyncClient, origins: list[TravelPoint], destination: TravelPoint) -> list[WalkTime]:
     """OpenStreetMap 보행 경로(OSRM `table`) — 여러 출발점 → 공실 한 곳을 한 번에 묻는다. 예외를 내지 않는다."""
-    global _osrm_next
     base = settings.walk_routing_url.strip().rstrip("/")
     out: list[WalkTime | None] = []
     now = time.monotonic()
@@ -172,17 +193,10 @@ async def _osrm_walks(client: httpx.AsyncClient, origins: list[TravelPoint], des
     def fill(status: str) -> list[WalkTime]:
         return [w if w is not None else WalkTime(status=status, source="osrm_foot") for w in out]
 
-    with _osrm_lock:
-        now = time.monotonic()
-        wait = max(0.0, _osrm_next - now)
-        if wait > _OSRM_MAX_WAIT_S:
-            return fill("quota_exceeded")
-        _osrm_next = max(now, _osrm_next) + _OSRM_MIN_INTERVAL_S
-    if not _reserve_call():
-        return fill("quota_exceeded")
-    if wait:
-        await asyncio.sleep(wait)
-    coords = ";".join(f"{origins[i].lng:.6f},{origins[i].lat:.6f}" for i in missing)
+    refused = await _osrm_slot()
+    if refused:
+        return fill(refused)
+    coords =";".join(f"{origins[i].lng:.6f},{origins[i].lat:.6f}" for i in missing)
     n = len(missing)
     url = (f"{base}/table/v1/foot/{coords};{destination.lng:.6f},{destination.lat:.6f}"
            f"?sources={';'.join(str(k) for k in range(n))}&destinations={n}&annotations=duration,distance")
@@ -223,6 +237,114 @@ async def _walks(client: httpx.AsyncClient, origins: list[TravelPoint], destinat
     if settings.walk_routing_url.strip():
         return await _osrm_walks(client, origins, destination)
     return [WalkTime(status="not_configured") for _ in origins]
+
+
+def _turn(before: float, after: float) -> str:
+    """앞 토막의 방위에서 다음 토막의 방위로 — 어느 쪽으로 꺾었나."""
+    diff = (after - before + 540) % 360 - 180
+    if abs(diff) < 35:
+        return "straight"
+    if abs(diff) > 150:
+        return "uturn"
+    return "right" if diff > 0 else "left"
+
+
+def _simplify(steps: list[dict[str, Any]]) -> list[WalkStep]:
+    """OSRM 걸음 → 최대 4토막. 짧은 토막(20m 미만 — 횡단보도 · 모퉁이)은 앞에 붙이고, 꺾는 쪽은 남긴 토막끼리의 방위 차이로 정한다."""
+    parts: list[list[Any]] = []          # [길 이름, m, 방위]
+    for step in steps:
+        maneuver = step["maneuver"]
+        if maneuver["type"] == "arrive":
+            continue
+        name, meters, bearing = str(step.get("name") or ""), _number(step["distance"]), _number(maneuver["bearing_after"])
+        last = parts[-1] if parts else None
+        if last and (meters < 20 or (_turn(last[2], bearing) == "straight" and (not name or not last[0] or name == last[0]))):
+            last[0] = last[0] or (name if meters >= 20 else "")
+            last[1] += meters
+        else:
+            parts.append([name, meters, bearing])
+    if len(parts) > 1 and parts[0][1] < 20:      # 첫 토막이 짧으면 다음 토막의 시작이다
+        parts[1][1] += parts.pop(0)[1]
+    while len(parts) > 4:
+        i = min(range(1, len(parts)), key=lambda k: parts[k][1])
+        parts[i - 1][1] += parts.pop(i)[1]
+    return [WalkStep(turn="start" if i == 0 else _turn(parts[i - 1][2], bearing), name=name, meters=meters)
+            for i, (name, meters, bearing) in enumerate(parts)]
+
+
+async def _guides(client: httpx.AsyncClient, origins: list[TravelPoint], destination: TravelPoint) -> list[list[WalkStep]]:
+    """출발점마다 걸어오는 길 — `route` 한 번에 `o1;d;o2;d;…` 를 넣어 0·2·4번 구간을 쓴다. 못 받은 곳은 빈 목록. 예외를 내지 않는다."""
+    base = settings.walk_routing_url.strip().rstrip("/")
+    now = time.monotonic()
+    with _lock:
+        hits = [_guide_cache.get(_walk_key(origin, destination)) for origin in origins]
+    out: list[list[WalkStep]] = [hit[1] if hit and now - hit[0] < _WALK_TTL_S else [] for hit in hits]
+    missing = [i for i, guide in enumerate(out) if not guide]
+    if not base or not missing or await _osrm_slot():
+        return out
+    end = f"{destination.lng:.6f},{destination.lat:.6f}"
+    coords = ";".join(f"{origins[i].lng:.6f},{origins[i].lat:.6f};{end}" for i in missing)
+    try:
+        response = await client.get(f"{base}/route/v1/foot/{coords}?steps=true&overview=false&continue_straight=false",
+                                    headers=OSRM_HEADERS)
+        response.raise_for_status()
+        body = response.json()
+        legs = body["routes"][0]["legs"] if body.get("code") == "Ok" else []
+        if len(legs) != 2 * len(missing) - 1:
+            return out
+        fresh = [_simplify(leg["steps"]) for leg in legs[::2]]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+        return out
+    stamp = time.monotonic()
+    with _lock:
+        for i, guide in zip(missing, fresh):
+            out[i] = guide
+            if len(_guide_cache) >= _WALK_CACHE_MAX:
+                _guide_cache.pop(next(iter(_guide_cache)))
+            _guide_cache[_walk_key(origins[i], destination)] = (stamp, guide)
+    return out
+
+
+def _exits_of(stations: list[AccessPlace]) -> list[list[tuple[str, TravelPoint]]]:
+    """역마다 (출구 번호, 좌표) 후보. 옆 역에 더 가까운 출구는 그 역의 것이다."""
+    out: list[list[tuple[str, TravelPoint]]] = []
+    for station in stations:
+        mine = []
+        for lat, lng, ref in subway_exits.around(station.point.lat, station.point.lng, EXIT_RADIUS_M):
+            nearest = min(stations, key=lambda s: bus_stops.haversine_m(s.point.lat, s.point.lng, lat, lng))
+            if nearest is station:
+                mine.append((ref, TravelPoint(lat=lat, lng=lng)))
+        out.append(mine)
+    return out
+
+
+async def _walk_places(client: httpx.AsyncClient, stations: list[AccessPlace], stops: list[AccessPlace],
+                       destination: TravelPoint) -> None:
+    """역 · 정류장에 도보시간과 걸어오는 길을 붙인다. 역은 가장 빨리 걸어오는 출구에서 잰다."""
+    def away(point: TravelPoint) -> float:
+        return bus_stops.haversine_m(destination.lat, destination.lng, point.lat, point.lng)
+
+    # TMAP 은 곳마다 1회라 직선거리가 가장 가까운 출구 하나만 묻는다. OSRM 은 table 한 번이라 다 묻고, 끝에 역 대표 좌표도 둔다
+    one_each = bool(settings.tmap_app_key.strip())
+    choices: list[list[tuple[str | None, TravelPoint]]] = []
+    for station, exits in zip(stations, _exits_of(stations)):
+        near: list[tuple[str | None, TravelPoint]] = sorted(exits, key=lambda e: away(e[1]))[:1 if one_each else EXIT_LIMIT]
+        choices.append(near if one_each and near else [*near, (None, station.point)])
+    choices += [[(None, stop.point)] for stop in stops]
+    walks = iter(await _walks(client, [point for options in choices for _, point in options], destination))
+    chosen: list[tuple[AccessPlace, TravelPoint]] = []
+    for place, options in zip([*stations, *stops], choices):
+        tried = [(ref, point, next(walks)) for ref, point in options]
+        exits = [t for t in tried if t[0] and t[2].status == "ok"]
+        ref, point, walk = min(exits, key=lambda t: t[2].duration_seconds) if exits else tried[-1]
+        place.walk = walk
+        if ref and walk.status == "ok":
+            place.exit_ref, place.straight_meters = ref, away(point)
+        if walk.status == "ok":
+            chosen.append((place, point))
+    if chosen:
+        for (place, _), guide in zip(chosen, await _guides(client, [point for _, point in chosen], destination)):
+            place.guide = guide
 
 
 def _group(status: str, radius: int, items: list[AccessPlace] | None = None) -> AccessGroup:
@@ -312,9 +434,7 @@ async def get_transit_access(request: AccessRequest) -> AccessResponse:
         subway, bus, parking = await asyncio.gather(
             _subway(client, destination), _bus(client, destination), _parking(client, destination))
         # 역 · 정류장 도보시간은 모아서 묻는다 — OSRM 은 한 번의 table 요청(초당 1회 이용 조건), TMAP 은 곳마다
-        places = [place for group in (subway, bus) for place in group.items]
-        for place, walk in zip(places, await _walks(client, [p.point for p in places], destination)):
-            place.walk = walk
+        await _walk_places(client, subway.items, bus.items, destination)
     return AccessResponse(destination=destination, queried_at=queried_at, subway=subway,
                           bus_stops=bus, parking=parking, bus_window=bus_stops.window())
 
