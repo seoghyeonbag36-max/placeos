@@ -24,6 +24,7 @@
 .dcmp-src.is-est { background: var(--surface); color: var(--grey-700); outline: 1px dashed var(--grey-400); outline-offset: -1px; }
 
 .dcmp-value { display: block; font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
+.dcmp-value.is-best { width: fit-content; border-bottom: 2px solid var(--primary); }
 .dcmp-sub { display: block; margin-top: 2px; font-size: .8125rem; color: var(--grey-600); }
 .dcmp-none { color: var(--grey-600); }
 .dcmp-none.is-error { color: var(--danger-text); }

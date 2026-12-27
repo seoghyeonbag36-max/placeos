@@ -65,7 +65,7 @@ export default function CandidateCompare({ districtName, candidates, availableId
     <dialog ref={dialog} className="candidate-dialog" aria-labelledby="candidate-title" onCancel={e => { e.preventDefault(); onClose(); }}>
       <header><div><span className="candidate-eyebrow">PAGE · 후보 비교</span><h2 id="candidate-title">{districtName}에서 고른 자리</h2></div>
         <button type="button" onClick={onClose} aria-label="후보 비교 닫기" autoFocus>닫기</button></header>
-      <p className="candidate-source">실측 자료 기반 공실 추정 · 건물과 층을 구분한 저장 기록 · 현장 확인이 아닙니다.</p>
+      <p className="candidate-source">건축물대장과 상가정보로 본 공실 추정 · 건물과 층을 구분한 저장 기록 · 현장 확인이 아닙니다.</p>
       {error && <p role="alert">{error}</p>}
       <button type="button" disabled={!candidates.length} onClick={() => window.print()}>검토 자료 인쇄 / PDF 저장</button>
       <p className="candidate-footnote">자료 생성일: {dateText(generatedAt)} · 인쇄 창에서 PDF로 저장할 수 있습니다.</p>

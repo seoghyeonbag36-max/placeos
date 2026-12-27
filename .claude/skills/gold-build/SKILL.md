@@ -17,6 +17,7 @@ Gold 만 읽는다. 순서를 어기면 조용히 결손이 영구화된다 — 
 | Page | `gold/{slug}/building_vacancy.json` | 수집기 `building_vacancy` |
 | Page | `gold/{slug}/vacant_units.json` | `build_vacant_units` |
 | Page | `gold/{slug}/calibration.json` (α·앵커) | `calibrate_vacancy` |
+| Page | `gold/page_floor_uses.json` (서울 빈 층의 대장 용도코드 — 업종 점검이 읽는다) | `build_floor_uses` — **`build_vacant_floor_units` 뒤에** |
 | Platform | `gold/{slug}/district_zones.json` (행정동 실측 구역) | `build_district_zones` — **`build_page_master` 뒤에** |
 | Page(유동) | 24시간 프로파일 | `build_hub_adong` → `living_population_hourly` → `build_page_footfall_hourly` |
 | Platform | `platform_district_timeseries` · `platform_store_graph_{nodes,edges}` | `build_gold` · `build_store_graph_edges` |
@@ -36,6 +37,7 @@ python -m data.pipelines.recalc_floor_ouln <slug>
 python -m data.pipelines.build_page_master <slug>
 python -m data.pipelines.build_vacant_units <slug>
 python -m data.pipelines.build_vacant_floor_units <slug>
+python -m data.pipelines.build_floor_uses                  # 서울 거점이면 — 빼면 새 빈 층의 업종 답이 화면마다 갈린다
 python -m data.pipelines.calibrate_vacancy
 
 # 행정동 실측 구역 — 반드시 build_page_master **뒤에** 돈다(그 산출물을 읽는다).

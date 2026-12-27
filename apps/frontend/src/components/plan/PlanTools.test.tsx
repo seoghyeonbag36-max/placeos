@@ -48,8 +48,8 @@ describe("PlanTools", () => {
     const help = read();
     expect(help.textContent).toContain("자리를 바꾸려면 Page에서 다른 건물을 고르세요");
     expect(help.textContent).toContain("건물을 누르면 몇 층이 비었는지 나와요");
-    // 눌러도 Page 로 가지 않고, 이 화면에는 목록이 없다
-    for (const gone of ["누르면 Page에서 그 건물이 열려요", "목록의 「빈 호실」"]) expect(help.textContent, gone).not.toContain(gone);
+    // 눌러도 Page 로 가지 않는다
+    expect(help.textContent).not.toContain("누르면 Page에서 그 건물이 열려요");
   });
 
   it("Proposal 에서 아직 건물을 고르지 않았으면 지도에 없는 자리를 풀이하지 않는다", () => {

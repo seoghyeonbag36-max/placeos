@@ -118,13 +118,17 @@ export function Listings() {
     );
   }
   const items = res.data.items;
+  // 걸러서 없는 것과 아직 아무도 올리지 않은 것은 다르다 — 거른 것이 없으면 조건 탓을 하지 않는다(2026-12-27)
+  const narrowed = !!band || popup || longVac;
   return (
     <FlowScreen wide back={did ? "/spaces" : "/home"} caption={caption} titleLive
-      title={items.length ? `건물주가 직접 올린 빈 자리 ${items.length.toLocaleString("ko-KR")}곳` : "조건에 맞는 건물주 확인 매물이 없어요"}
+      title={items.length ? `건물주가 직접 올린 빈 자리 ${items.length.toLocaleString("ko-KR")}곳`
+        : narrowed ? "조건에 맞는 건물주 확인 매물이 없어요" : did ? `${name ?? "이 상권"}에는 아직 건물주가 올린 매물이 없어요` : "아직 건물주가 올린 매물이 없어요"}
       sub="소유자 확인을 거친 매물만 보여요. 문의·방문 예약은 건물주와 직접 해요.">
-      {chips}
+      {(items.length > 0 || narrowed) && chips}
       {items.length === 0 && (
-        <ResultView title="아직 없거나 조건이 좁아요" body="조건을 풀거나, 원하는 조건을 입점 희망서로 남겨 두면 건물주가 먼저 제안할 수 있어요."
+        <ResultView title={narrowed ? "아직 없거나 조건이 좁아요" : "첫 매물을 기다리고 있어요"}
+          body={`${narrowed ? "조건을 풀거나, " : "지금은 건축물대장으로 추정한 빈 층을 볼 수 있어요. "}원하는 조건을 입점 희망서로 남겨 두면 건물주가 먼저 제안할 수 있어요.`}
           action={{ label: "입점 희망서 쓰기", onClick: () => go("/brief") }}
           secondary={{ label: "추정 빈 층 목록 보기", onClick: () => go("/spaces") }} />
       )}

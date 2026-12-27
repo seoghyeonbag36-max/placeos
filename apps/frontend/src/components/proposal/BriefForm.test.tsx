@@ -1,5 +1,5 @@
 /**
- * Proposal 「입점 희망서 작성」(2026-11-29) — 빈칸만 채우고 칸마다 출처 · PlaceOS 가 계산한 값은 넣지 않는다(L16) ·
+ * Proposal 「입점 희망서 작성」(2026-11-29) — 열면 빈칸을 채우고 칸마다 출처(2026-12-26) · 금액과 PlaceOS 가 계산한 값은 저절로 넣지 않는다(L16) ·
  * 필수 칸이 차야 PDF · 미리본 뒤 저장 · 계정 이메일은 켤 때만. PDF 그리기(캔버스)는 jsdom 에 없어 가짜로 바꾼다 — 실제 쪽은 실화면 몫.
  * 아래 건물 · 주소 · 금액은 테스트 전용 합성값이다.
  */
@@ -40,7 +40,9 @@ const context = (over: Partial<BriefContext> = {}): BriefContext => ({
 
 const input = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
 const radio = (name: string) => screen.getByRole("radio", { name }) as HTMLInputElement;
-const fill = () => fireEvent.click(screen.getByRole("button", { name: "입점 희망서 작성 — PlaceOS 에 입력한 정보로 채우기" }));
+/** 앞에서 적은 금액은 누를 때만 들어간다 */
+const useHeard = () => fireEvent.click(screen.getByRole("button", { name: "빈칸에 넣기" }));
+const place = () => screen.getByRole("region", { name: "① 계약하고 싶은 자리" });
 
 beforeEach(() => {
   // jsdom 에는 Blob 주소가 없다
@@ -50,31 +52,72 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("입점 희망서 작성", () => {
-  it("빈칸만 채우고 칸마다 출처를 붙인다 — 이미 적은 칸은 그대로 둔다", () => {
+  it("열면 자리와 앞에서 답한 것이 채워져 있고 칸마다 출처가 붙는다 — 금액은 누를 때만, 그것도 빈칸에만 넣는다", () => {
     render(<BriefForm context={context()} />);
-    fireEvent.change(input("월세(만 원)"), { target: { value: "200" } });
-    fill();
     expect(input("건물·주소").value).toBe("합성빌딩 · 서울 강남구 합성로 1");
     expect(input("층").value).toBe("2");
     expect(input("호실").value).toBe("201");
-    expect(input("보증금(만 원)").value).toBe("3000");
-    expect(input("월세(만 원)").value).toBe("200");
     expect(input("주로 파는 것").value).toBe("아메리카노");
     expect(radio("예비 창업자").checked).toBe(true);
     expect(radio("개인 매장").checked).toBe(true);
-    const summary = screen.getByText(/칸을 PlaceOS 에 입력한 정보로 채웠어요/);
-    expect(summary.textContent).toContain("8칸");
-    expect(summary.textContent).toContain("흐름 답변 3");
-    expect(summary.textContent).toContain("이미 적은 1칸은 그대로 뒀어요");
-    const place = screen.getByRole("region", { name: "① 계약하고 싶은 자리" });
-    expect(within(place).getAllByText("Page · 고른 자리").length).toBeGreaterThan(0);
-    expect(within(place).getByText("Page · 건물주가 적은 값")).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "② 희망 임대 조건" })).getByText("흐름 답변")).toBeTruthy();
+    expect(screen.getByText("Page에서 고른 자리를 넣어 뒀어요. 다르면 고쳐 주세요.")).toBeTruthy();
+    expect(screen.getByText("업종, 주로 파는 것, 운영 형태, 계약 주체도 앞에서 답한 대로 넣어 뒀어요. 넘기면서 확인해 주세요.")).toBeTruthy();
+    expect(within(place()).getAllByText("Page에서 고른 자리").length).toBeGreaterThan(0);
+    expect(within(place()).getByText("Page · 건물주가 적은 값")).toBeTruthy();
+    const money = screen.getByRole("region", { name: "② 희망 임대 조건" });
+    expect([input("보증금(만 원)").value, input("월세(만 원)").value]).toEqual(["", ""]);
+    expect(within(money).getByText(/앞에서 적은 금액이 있어요/).textContent).toBe("앞에서 적은 금액이 있어요: 보증금 3,000만원, 월세 250만원. 저절로 넣지 않아요.");
+    fireEvent.change(input("월세(만 원)"), { target: { value: "200" } });
+    expect(within(money).getByText(/앞에서 적은 금액이 있어요/).textContent).not.toContain("월세");
+    useHeard();
+    expect([input("보증금(만 원)").value, input("월세(만 원)").value]).toEqual(["3000", "200"]);
+    expect(within(money).getByText("앞에서 답한 것")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "빈칸에 넣기" })).toBeNull();
+  });
+
+  it("추정 월세는 참고로만 보인다 — 칸에 넣지 않는다", () => {
+    const { rerender } = render(<BriefForm context={context({ rentEst: 218, listing: null })} part="place" />);
+    expect(screen.getByText(/이 층 월세 추정\(218만원\)은 참고로만 보여 드려요/).textContent).toContain("바라는 금액은 3단계에서 직접 적어요");
+    rerender(<BriefForm context={context({ rentEst: 218, listing: null })} part="price" />);
+    expect(screen.getByText(/이 층 월세 추정:/).textContent).toContain("218만원");
+    useHeard();
+    expect(input("월세(만 원)").value).toBe("250");
+  });
+
+  it("「비우기」는 자리 네 칸을 한 번에 비우고 「다시 채우기」로 되돌린다 — 다른 칸은 그대로다", () => {
+    render(<BriefForm context={context()} />);
+    const four = () => ["건물·주소", "층", "호실", "전용 면적"].map((name) => input(name).value);
+    fireEvent.change(input("층"), { target: { value: "3" } });
+    expect(within(place()).getByText("직접 고침")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "비우기" }));
+    expect(four()).toEqual(["", "", "", ""]);
+    expect(within(place()).queryByText("직접 고침")).toBeNull();
+    expect(screen.getByText("칸을 비웠어요. 직접 적거나 다시 채울 수 있어요.")).toBeTruthy();
+    expect(input("업종").value).toBe("카페");
+    // 다른 건물을 적다가 되돌리면 네 칸이 함께 돌아온다 — 두 건물이 섞이지 않게
+    fireEvent.change(input("건물·주소"), { target: { value: "다른빌딩" } });
+    fireEvent.click(screen.getByRole("button", { name: "다시 채우기" }));
+    expect(four()).toEqual(["합성빌딩 · 서울 강남구 합성로 1", "2", "201", ""]);
+  });
+
+  it("늦게 온 자료는 손대지 않은 칸만 바꾼다 — 비운 자리는 다시 채우지 않는다", () => {
+    const at = (building: string, area?: string): BriefContext => context({ fill: { building: { value: building, src: "page" }, floor: { value: "2", src: "page" },
+      ...(area ? { area: { value: area, src: "page" } } : {}) } });
+    const { rerender } = render(<BriefForm context={at("합성빌딩")} />);
+    fireEvent.change(input("층"), { target: { value: "3" } });
+    rerender(<BriefForm context={at("합성빌딩 · 합성로 1", "66.1")} />);
+    expect([input("건물·주소").value, input("층").value, input("전용 면적").value]).toEqual(["합성빌딩 · 합성로 1", "3", "66.1"]);
+    expect(within(place()).getByText(/건축물대장에 적힌 그 층 면적/)).toBeTruthy();
+    rerender(<BriefForm context={at("다른빌딩")} />);                  // 다른 자리를 골랐다 — 앞 자리의 면적이 남지 않는다
+    expect([input("건물·주소").value, input("층").value, input("전용 면적").value]).toEqual(["다른빌딩", "3", ""]);
+    fireEvent.click(screen.getByRole("button", { name: "비우기" }));
+    rerender(<BriefForm context={at("다른빌딩 · 합성로 2", "50")} />);
+    expect([input("건물·주소").value, input("층").value, input("전용 면적").value]).toEqual(["", "", ""]);
   });
 
   it("PlaceOS 가 계산한 값 · 건물주가 매물에 적은 금액은 칸에 넣지 않고 참고로만 보인다(L16)", () => {
     render(<BriefForm context={context()} />);
-    fill();
+    useHeard();
     const values = (screen.getAllByRole("textbox") as HTMLInputElement[]).map((i) => i.value);
     expect(values).not.toContain("87");       // 하루 필요 판매량
     expect(values).not.toContain("35.2");     // 업종 평균 식재료비 비율
@@ -93,23 +136,8 @@ describe("입점 희망서 작성", () => {
     expect((within(mine).getByRole("textbox", { name: "월 영업일" }) as HTMLInputElement).value).toBe("26");
   });
 
-  it("「채운 값 되돌리기」는 고치지 않은 칸만 지우고, 고친 칸은 「직접 고침」으로 남는다", () => {
-    render(<BriefForm context={context()} />);
-    fill();
-    fireEvent.change(input("건물·주소"), { target: { value: "합성빌딩 본관" } });
-    const place = screen.getByRole("region", { name: "① 계약하고 싶은 자리" });
-    expect(within(place).getByText("직접 고침")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "채운 값 되돌리기" }));
-    expect(input("건물·주소").value).toBe("합성빌딩 본관");
-    expect(input("층").value).toBe("");
-    expect(input("보증금(만 원)").value).toBe("");
-    expect(radio("예비 창업자").checked).toBe(false);
-    expect((screen.getByRole("textbox", { name: "객단가" }) as HTMLInputElement).value).toBe("");
-  });
-
   it("계정 이메일은 「계정 이메일 넣기」를 켤 때만 연락처에 넣고, 끄면 뺀다", () => {
     render(<BriefForm context={context({ accountEmail: "founder@example.test" })} />);
-    fill();
     expect(input("연락처").value).toBe("");
     fireEvent.click(screen.getByRole("checkbox", { name: "계정 이메일 넣기" }));
     expect(input("연락처").value).toBe("founder@example.test");
@@ -118,10 +146,10 @@ describe("입점 희망서 작성", () => {
     expect(input("연락처").value).toBe("");
   });
 
-  it("PlaceOS 에 입력한 정보가 없으면 그렇게 말하고 아무 칸도 채우지 않는다", () => {
+  it("고른 자리도 답한 것도 없으면 그렇게 말하고 아무 칸도 채우지 않는다", () => {
     render(<BriefForm context={{ fill: {}, accountEmail: null, listing: null, plan: null }} />);
-    fill();
-    expect(screen.getByText(/아직 PlaceOS 에 입력한 정보가 없어요 — 흐름 · Page 에서/)).toBeTruthy();
+    expect(screen.getByText(/고른 자리가 없어요. 건물과 층을 직접 적어 주세요/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /비우기|채우기|빈칸에 넣기/ })).toBeNull();
     expect((screen.getAllByRole("textbox") as HTMLInputElement[]).every((i) => i.value === "")).toBe(true);
     // 2026-12-01 — Plan 은 화면에서 숨겼다(lib/screenFlags): 숨긴 화면으로 보내는 안내를 내지 않는다
     expect(document.body.textContent).not.toMatch(/\bPlan\b/);
@@ -138,8 +166,8 @@ describe("입점 희망서 작성", () => {
     render(<BriefForm context={context()} onSaved={onSaved} />);
     const make = screen.getByRole("button", { name: "입점 희망서 PDF 파일 작성" }) as HTMLButtonElement;
     expect(make.disabled).toBe(true);
-    expect(screen.getByText(/PDF 로 만들려면 필수/).textContent).toContain("10칸");
-    fill();
+    expect(screen.getByText(/PDF 로 만들려면 필수/).textContent).toContain("6칸");   // 금액 둘이 더 비어 있다
+    useHeard();
     expect(screen.getByText(/PDF 로 만들려면 필수/).textContent).toContain("4칸");   // 계약 기간 · 입주 연 · 월 · 계약 방법
     fireEvent.click(radio("2년"));
     fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
@@ -151,7 +179,7 @@ describe("입점 희망서 작성", () => {
     const sent = vi.mocked(makeBriefPdf).mock.calls[0][0];
     expect(sent).toMatchObject({ building: "합성빌딩 · 서울 강남구 합성로 1", term: "2년", year: "2027", month: "3", path: "건물주와 직접 계약해요" });
     // 나만 보는 칸 · 참고 값 · 출처는 PDF 로 넘기는 값에 없다
-    expect(JSON.stringify(sent)).not.toMatch(/5200|87|35\.2|흐름 답변|Page ·/);
+    expect(JSON.stringify(sent)).not.toMatch(/5200|87|35\.2|앞에서 답한 것|Page/);
     expect(within(dialog).getByText(/입점희망서_합성빌딩_2층_201호_20261129\.pdf · 1쪽/)).toBeTruthy();
     expect(within(dialog).getAllByRole("img")).toHaveLength(1);
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "닫기 · 고치기" }));
@@ -173,7 +201,7 @@ describe("입점 희망서 작성", () => {
     vi.mocked(saveBriefPdf).mockResolvedValue("cancelled");
     const onSaved = vi.fn();
     render(<BriefForm context={context()} onSaved={onSaved} />);
-    fill();
+    useHeard();
     fireEvent.click(radio("1년"));
     fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
     fireEvent.change(input("입주 희망 월"), { target: { value: "1" } });
@@ -199,7 +227,7 @@ describe("한 페이지씩 — part", () => {
     expect(queryInput("업종")).toBeNull();
     expect(queryInput("건물·주소")).toBeNull();
     expect(screen.queryByRole("radio", { name: "2년" })).toBeNull();          // 계약 기간은 다음 단계
-    expect(screen.queryByRole("button", { name: "입점 희망서 작성 — PlaceOS 에 입력한 정보로 채우기" })).toBeNull();   // 채우기는 첫 단계에만
+    expect(screen.queryByRole("button", { name: "비우기" })).toBeNull();                   // 자리를 비우는 단추는 첫 단계에만
     expect(document.querySelector(".bf.is-step")).not.toBeNull();
     rerender(<BriefForm context={context()} part="term" />);
     expect(screen.getByRole("radio", { name: "2년" })).toBeTruthy();
@@ -217,9 +245,9 @@ describe("한 페이지씩 — part", () => {
 
   it("단계를 오가도 적은 값 · 채운 출처가 남는다 — 상태는 양식 하나가 쥔다", () => {
     const { rerender } = render(<BriefForm context={context()} part="place" />);
-    fill();
     expect(input("건물·주소").value).toBe("합성빌딩 · 서울 강남구 합성로 1");
     rerender(<BriefForm context={context()} part="price" />);
+    useHeard();
     expect(input("보증금(만 원)").value).toBe("3000");
     fireEvent.change(input("월세(만 원)"), { target: { value: "200" } });
     rerender(<BriefForm context={context()} part="place" />);
@@ -232,14 +260,14 @@ describe("한 페이지씩 — part", () => {
   it("칸 값이 바뀔 때마다 onValues 로 부모에 알린다", () => {
     const onValues = vi.fn();
     render(<BriefForm context={context()} part="place" onValues={onValues} />);
-    expect(onValues.mock.lastCall?.[0]).toMatchObject({ building: "" });
+    expect(onValues.mock.lastCall?.[0]).toMatchObject({ building: "합성빌딩 · 서울 강남구 합성로 1", floor: "2", deposit: "" });
     fireEvent.change(input("건물·주소"), { target: { value: "합성빌딩" } });
     expect(onValues.mock.lastCall?.[0]).toMatchObject({ building: "합성빌딩" });
   });
 
   it("「이대로 만들까요?」는 필수 10칸을 요약하고 빈 칸은 그 단계로 가는 길을 준다 · 확인 글 · 나만 보는 칸 · PDF 버튼이 여기에 있다", () => {
     const onGoPart = vi.fn();
-    render(<BriefForm context={context()} part="review" onGoPart={onGoPart} />);
+    render(<BriefForm context={context({ fill: {} })} part="review" onGoPart={onGoPart} />);
     expect(screen.getByRole("list", { name: "필수 칸 요약" }).querySelectorAll("li").length).toBe(10);
     expect(document.querySelectorAll(".bf-review li.is-missing").length).toBe(10);
     expect((screen.getByRole("button", { name: "입점 희망서 PDF 파일 작성" }) as HTMLButtonElement).disabled).toBe(true);
@@ -261,10 +289,10 @@ describe("한 페이지씩 — part", () => {
     vi.mocked(saveBriefPdf).mockResolvedValue("picked");
     const onPdfMade = vi.fn();
     const onSaved = vi.fn();
-    const ui = (part: "place" | "term" | "party" | "review" | "preview") =>
+    const ui = (part: "price" | "term" | "party" | "review" | "preview") =>
       <BriefForm context={context()} part={part} onPdfMade={onPdfMade} onSaved={onSaved} />;
-    const { rerender } = render(ui("place"));
-    fill();
+    const { rerender } = render(ui("price"));
+    useHeard();
     rerender(ui("term"));
     fireEvent.click(radio("1년"));
     fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });

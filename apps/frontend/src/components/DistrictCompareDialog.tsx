@@ -42,7 +42,7 @@ export default function DistrictCompareDialog({ ids, districts, industry, unrank
           <h2 id={titleId}>상권 {cols.length}곳 나란히</h2></div>
         <button type="button" className="dcmp-btn" onClick={onClose} aria-label="상권 비교 닫기" autoFocus>닫기</button>
       </header>
-      <p className="dcmp-note">어느 상권이 낫다고 점수를 매기지 않습니다. 줄마다 근거(모델 · 관측 · 대장 실측 · 추정)를 붙였습니다.</p>
+      <p className="dcmp-note">어느 상권이 낫다고 점수를 매기지 않습니다. 줄마다 근거(모델 · 관측 · 대장 기준 · 추정)를 붙였습니다.</p>
       <DistrictCompareTable columns={cols} rows={rows} caption={`상권 ${cols.length}곳 나란히 보기`}
         action={(col) => (
           <button type="button" className="dcmp-btn dcmp-open" aria-label={`${col.name} 상권 보기`} onClick={() => onOpenDistrict(col.id)}>

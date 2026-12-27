@@ -28,6 +28,13 @@
 }
 .mapshell .overlay-top > * { pointer-events: auto; }
 
+/* 고른 건물 둘레로 ↔ 상권 전체로(2026-12-26) — 오른쪽 위 「내 사업」 칩 아래. 휴대폰은 「지도 | 3D」 아래 왼쪽이다(오른쪽에는 「읽는 법」이 선다) */
+.mapshell .map-near { top: 64px; right: 14px; display: flex; gap: 2px; padding: 4px; border-radius: 11px; background: #fcfcf9; box-shadow: 0 1px 6px rgba(22, 39, 29, .17); }
+.mapshell .map-near button { height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.mapshell .map-near button:hover { background: #eef1eb; }
+.mapshell .map-near button:focus-visible { outline: 2.5px solid var(--action); outline-offset: 2px; }
+@media (max-width: 768px) { .mapshell .map-near { top: 108px; left: 8px; right: auto; } }
+
 /* 거점 선택 — 건물 폴리곤이 있는 실측 거점만 담긴다 */
 .mapshell .hub-select {
   flex: 0 0 auto; height: 40px; padding: 0 10px;
@@ -465,11 +472,24 @@
 .mapshell .building-filters select { box-sizing: border-box; width: 100%; min-width: 0; height: 34px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; text-overflow: ellipsis; }
 .mapshell .building-filters > p { grid-column: 1 / -1; margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); }
 
+/* 목록이 답하는 기준 — 찾는 자리와 업종. 그 아래 칩은 업종의 답으로 거른다(2026-12-26) */
+.mapshell .b-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.mapshell .b-ask p { flex: 1 1 180px; margin: 0; }
+.mapshell .b-ask p b { color: var(--ink); font-weight: 660; }
+.mapshell .b-trade { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+.mapshell .b-trade select { box-sizing: border-box; height: 36px; max-width: 150px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.mapshell .b-uses { display: flex; gap: 6px; box-sizing: border-box; min-height: 34px; margin: 2px -20px 4px; padding: 2px 20px; overflow-x: auto; scrollbar-width: none; }
+.mapshell .b-operating { margin: 4px 0 0; font-size: 14px; line-height: 1.55; }
+.mapshell .b-operating > span { color: var(--text-secondary); }
+.lot-closures { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.45; }
+.lot-closures li { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.lot-closures .num { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .mapshell .b-listhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 34px; margin: 10px 0 4px; }
-.mapshell .sp-count { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
+.mapshell .sp-count { flex: 1 1 190px; min-height: 42px; margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
+.mapshell .sp-count-of { display: block; font-size: 12.5px; }
 .mapshell .sp-count strong { color: var(--ink); font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .mapshell .b-toggles { display: flex; flex-wrap: wrap; gap: 4px; }
-.mapshell .b-toggles button { min-height: 30px; padding: 0 11px; border: 1px solid #c9d1c7; border-radius: 15px; background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.mapshell .b-toggles button { min-height: 30px; padding: 0 9px; border: 1px solid #c9d1c7; border-radius: 15px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
 .mapshell .b-toggles button:hover { background: var(--surface-sunken); }
 .mapshell .b-toggles button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
 
@@ -486,12 +506,19 @@
 .mapshell .b-state > b { font-weight: 500; }
 .mapshell .b-state[data-open] { color: var(--ink); }
 .mapshell .b-state[data-open] > b { font-weight: 660; }
+.mapshell .b-text > :is(.b-top, .b-line, .b-others) { order: 1; font-size: 13.5px; line-height: 19px; }
+.mapshell .b-top { font-weight: 660; color: var(--ink); }
+.mapshell .b-line { display: flex; align-items: center; gap: 5px; color: var(--text-secondary); }
+.mapshell .b-line > span { overflow: hidden; text-overflow: ellipsis; }
+.mapshell .b-line b { font-weight: 660; color: var(--ink); }
+.mapshell .b-text > .b-others { font-size: 12.5px; color: var(--text-secondary); }
 .mapshell .b-floors b { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .mapshell .b-floors i { font-style: normal; color: var(--text-secondary); }
 .mapshell .b-meta { order: 2; font-size: 12.5px; line-height: 1.4; color: var(--text-secondary); }
 .mapshell .b-mine { order: 3; font-size: 12.5px; color: var(--track-page); }
-.mapshell .b-rent { font-size: 17px; letter-spacing: -.015em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mapshell .b-rent small { margin-left: 1px; font-size: 12.5px; color: var(--text-secondary); }
+.mapshell .b-rent { align-self: start; padding-top: 2px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mapshell .b-rent .num { display: block; font-size: 17px; font-weight: 660; line-height: 1.25; letter-spacing: -.015em; }
+.mapshell .b-rent small { margin-left: 1px; font-size: 12.5px; font-weight: 400; color: var(--text-secondary); }
 .mapshell .building-card :is(.save-candidate, .b-open3d) { display: grid; place-items: center; width: 34px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .mapshell .building-card .save-candidate { grid-column: 2; align-self: end; }
 .mapshell .building-card .b-open3d { grid-column: 2; align-self: start; }
@@ -499,7 +526,20 @@
 .mapshell .save-candidate svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
 .mapshell .save-candidate[aria-pressed="true"] svg { fill: var(--track-page); stroke: var(--track-page); }
 .mapshell .building-card button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-.mapshell .b-listnote { margin: 0 0 2px; font-size: 12.5px; color: var(--text-secondary); text-align: right; }
+.mapshell .b-listnote { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; margin: 0 0 2px; font-size: 12.5px; color: var(--text-secondary); }
+.mapshell .b-listnote > p { margin: 0 0 0 auto; text-align: right; }
+.mapshell .b-costs { margin: 4px 0 10px; padding: 12px 14px 8px; border: 1px solid #c9d1c7; border-radius: 12px; background: var(--surface); }
+.mapshell .b-costs > p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; font-weight: 700; color: var(--ink); }
+.um.is-need { color: var(--text-secondary); }
+/* 7단계 — 고른 자리 한 표와 하루 필요 판매량 */
+.mapshell .b-seat { margin: 6px 0 0; font-size: 14px; line-height: 1.45; }
+.mapshell .b-seat > div { display: flex; justify-content: space-between; gap: 18px; padding: 8px 0; border-top: 1px solid var(--line); }
+.mapshell .b-seat dt { flex: none; color: var(--text-secondary); }
+.mapshell .b-seat dd { margin: 0; font-weight: 600; text-align: right; }
+.mapshell .page-step-done .uf-h { margin: 22px 0 8px; }
+.mapshell .b-contract { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.mapshell .b-contract .chip-btn { display: block; min-height: 42px; margin-top: 10px; padding: 0 16px; border-radius: 10px; background: #fff; font-size: 14px; font-weight: 600; }
+.mapshell .page-step-done > .uf-h:first-child { margin-top: 0; }
 
 .mapshell .b-skeleton { display: flex; align-items: center; gap: 12px; min-height: var(--b-row); padding: 0 10px; box-sizing: border-box; pointer-events: none; }
 .mapshell .b-skeleton .sk-floors { width: 24px; height: 40px; border-radius: 3px; flex: 0 0 auto; }

@@ -1,5 +1,5 @@
 import { MapHostCtx, typesText } from "./mapHostContext";
-import type { NaverMap } from "@/lib/naverTypes";
+import type { NaverMap, NaverMaps } from "@/lib/naverTypes";
 /**
  * MapHost — 앱 전체가 공유하는 **단 하나의** 네이버 지도.
  *
@@ -74,8 +74,9 @@ function resizeMap(map: NaverMap, el: HTMLElement): void {
   if (typeof m.refresh === "function") m.refresh();
 }
 
-/** 가로수길 코어 — 거점 목록이 오기 전 초기 중심(poc-building-vacancy.md §0.5). */
-const GAROSU = { lat: 37.5205, lng: 127.023 };
+/** 가로수길 코어 옆 — 거점 목록이 오기 전 초기 중심(poc-building-vacancy.md §0.5). 고른 상권으로 옮길 때까지 가려 둔다(watchPlaced).
+ *  ⚠ 어느 상권의 중심(가로수길은 37.5205)과도 똑같으면 안 된다 — 같은 자리로 옮기면 SDK 가 알리지 않아 옮긴 줄 모른다. */
+const GAROSU = { lat: 37.5207, lng: 127.023 };
 
 /**
  * 앱을 열면 지도가 서는 줌. **거점 하나가 화면에 들어오는 축척**이다.
@@ -90,6 +91,19 @@ const GAROSU = { lat: 37.5205, lng: 127.023 };
  *   `MapShell.test.tsx` 가 이 부등식을 직접 센다. 여기를 고치면 거기가 먼저 운다.
  */
 export const DEFAULT_ZOOM = 16;
+
+/** 카메라가 이만큼(ms) 멈추면 자리를 잡은 것으로 본다 · 끝내 옮기지 않으면(상권 자료를 못 받음) 이만큼 뒤에 그냥 보인다 —
+ *  느린 휴대폰에서는 상권 자료가 지도보다 10초쯤 늦다 */
+const REST_MS = 120, SHOW_ANYWAY_MS = 15_000;
+
+/** 지도는 강남에서 태어나 고른 상권으로 두 번 옮겨 간다(중심 → 상권 범위). 보이는 채로 옮기면 엉뚱한 동네가 먼저 보이고
+ *  지도 조각이 통째로 밀린다 — 처음 자리를 잡을 때까지만 가려 둔다(2026-12-27).
+ *  ⚠ 지도를 만든 그 자리에서 듣는다 — Proposal 은 지도가 생긴 커밋에서 바로 옮겨, 이펙트에서 듣기 시작하면 이미 지나갔다. */
+function watchPlaced(map: NaverMap, maps: NaverMaps, show: () => void): () => void {
+  let timer = window.setTimeout(show, SHOW_ANYWAY_MS);
+  const moved = maps.Event.addListener(map, "center_changed", () => { window.clearTimeout(timer); timer = window.setTimeout(show, REST_MS); });
+  return () => { window.clearTimeout(timer); maps.Event.removeListener(moved); };
+}
 
 export default function MapHost({ active, bare = false, idle = false, children, onShape }: {
   active: boolean;
@@ -111,6 +125,7 @@ export default function MapHost({ active, bare = false, idle = false, children, 
   const [map, setMap] = useState<NaverMap | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [settled, setSettled] = useState(false);
   // 지도를 **한 번이라도** 보았는가. 한 번 켜지면 다시 꺼지지 않는다.
   const seen = active && !idle;
   const [everActive, setEverActive] = useState(seen);
@@ -166,7 +181,7 @@ export default function MapHost({ active, bare = false, idle = false, children, 
   // 대신 한 번 만들면 앱이 닫힐 때까지 그대로 둔다 — 그게 이 컴포넌트의 존재 이유다.
   useEffect(() => {
     if (!everActive || mapRef.current) return;
-    let alive = true, unwatch = () => {};
+    let alive = true, unwatch = () => {}, unplace = () => {};
     // KPI② 계측 — "지도 탭을 연 시점"부터 잰다. 여기가 사용자가 기다리기 시작하는
     // 지점이고, SDK 내려받기까지 포함해야 체감 시간이 된다(→ lib/clientTiming.ts).
     startTiming("map_ready");
@@ -180,13 +195,14 @@ export default function MapHost({ active, bare = false, idle = false, children, 
           zoom: DEFAULT_ZOOM, scaleControl: false, mapDataControl: false,
         });
         unwatch = watchInit(mapRef.current, naver.maps);
+        unplace = watchPlaced(mapRef.current, naver.maps, () => setSettled(true));
         elRef.current.tabIndex = -1;   // SDK 가 만들면서 0 으로 되돌린다 — 탭 순서에서 빼는 뜻(아래 캔버스)을 지킨다
         setMap(mapRef.current);
         setReady(true);
         endTiming("map_ready");
       })
       .catch((e) => alive && setError(describeNaverMapError(e)));
-    return () => { alive = false; unwatch(); };
+    return () => { alive = false; unwatch(); unplace(); };
   }, [everActive]);
 
   // 글자를 치는 칸에 들어가면 시트를 다 올린다. 칸의 내용은 portal 이라 React 이벤트로는 여기까지 오지 않아 DOM 이벤트를 듣는다
@@ -216,7 +232,8 @@ export default function MapHost({ active, bare = false, idle = false, children, 
         </div>
         <div ref={frameRef} className="map-frame">
         {/* 지도 캔버스는 탭 순서에서 뺀다 — 키보드 사용자가 지도에 갇히지 않게 */}
-        <div ref={elRef} className="map-canvas" tabIndex={-1} />
+        <div ref={elRef} className={settled ? "map-canvas" : "map-canvas is-settling"} tabIndex={-1} />
+        {everActive && !settled && !error && <p className="map-wait">지도를 불러오는 중이에요</p>}
 
         {/* 2026-10-05: 첫 줄은 **사용자에게** 말한다. 종전에는 "NCP 콘솔에 origin 을 등록하라"가
             전부라 창업자는 할 수 있는 게 없었다. 지도 SDK 는 한도·과금·도메인 등록에 묶여 있어

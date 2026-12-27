@@ -3,11 +3,12 @@
  *
  * ## 무엇을 나란히 놓나
  * 상권 소개(R2)가 상권 **하나**에 대해 이미 보여 주는 값과 상권 순위(R1)의 업종 적합도를, 상권 2~3곳에 같은 줄로 놓는다.
- * 새 수치를 만들지 않는다 — 응답 값을 옮겨 적고 근거(모델·관측·실측·추정)를 줄마다 붙인다.
+ * 새 수치를 만들지 않는다 — 응답 값을 옮겨 적고 근거(모델·관측·대장·추정)를 줄마다 붙인다.
  *
  * ## 넣지 않는 것
  *  - **종합 점수 · 「이 상권이 낫다」 표시** — 입지 점수는 이미 모여 있는 정도이지 매출·생존으로 검증된 순위가 아니다
- *    (CLAUDE.md KPI① ⚠ · services/business_fit). 줄마다 이긴 쪽을 칠하지도 않는다 — 월세가 낮은 게 좋은지는 창업자가 정한다
+ *    (CLAUDE.md KPI① ⚠ · services/business_fit). 줄마다 이긴 쪽을 칠하지도 않는다 — 월세가 낮은 게 좋은지는 창업자가 정한다.
+ *    맞춤 상권의 비교표만 **창업자가 고른 조건의 줄**에서 서울 순서가 앞선 칸에 밑줄을 긋는다(2026-12-27 · `FactCell.best`)
  *  - **공실 예측(LSTM)** — 두 축이 확인대기라 흐름에 쓰지 않는다(설계서 5판 §1-2)
  *  - **감성** — 서빙 거점 전부 미측정(null)
  *
@@ -19,6 +20,7 @@ import type {
   DistrictSummary, FloorVacancyList, IndustryFit, IndustryFitRow, PlatformProfile, Posting, RentHeatmap,
 } from "./api";
 import { mixedRulers, rankText } from "./fitGroups";
+import { floorCounts, vacantSplit, vacantTotal } from "./vacancyLabels";
 
 /** 비교에 쓰는 응답 — 흐름은 FlowData(캐시·미리 받기)를, 지도 탐색은 api 함수를 넘긴다. 메서드 이름이 같다 */
 export interface CompareLoaders {
@@ -126,6 +128,8 @@ export interface FactCell {
   /** ready 면 결론 값, missing 이면 「없다」는 사람 말 */
   text?: string;
   sub?: string;
+  /** 창업자가 고른 조건에서 서울 순서가 가장 앞선 칸 — 밑줄. 월세 · 빈 층처럼 어느 쪽이 좋은지 고르지 않은 줄에는 쓰지 않는다 */
+  best?: boolean;
 }
 
 export interface FactRow { key: string; label: string; source?: FactSource; cells: FactCell[] }
@@ -194,8 +198,10 @@ export function compareRows(ids: string[], loads: Record<string, DistrictLoads>,
       const gap = d?.bands?.find((b) => b.band === d.gap_band)?.label;
       return peak ? cell(peak, gap ? `사람에 비해 매출이 적은 때 ${gap}` : undefined) : missing("자료 없음");
     })) },
-    { key: "vacant", label: "빈 층", source: "real", cells: each((l) => fromLoad(l.floors, "층 자료 없음", (f) =>
-      cell(`${(f.counts_all.units ?? f.total).toLocaleString("ko-KR")}곳`, `1층 ${(f.by_floor["1"] ?? 0).toLocaleString("ko-KR")}곳`))) },
+    { key: "vacant", label: "빈 층", source: "real", cells: each((l) => fromLoad(l.floors, "층 자료 없음", (f) => {
+      const v = floorCounts(f);
+      return cell(`${vacantTotal(v).toLocaleString("ko-KR")}곳`, [vacantSplit(v), `1층 ${(f.by_floor["1"] ?? 0).toLocaleString("ko-KR")}곳`].filter(Boolean).join(" · "));
+    })) },
     { key: "rent", label: "1층 월세", source: "est", cells: each((l) => fromLoad(l.rent, "통계 없음", (r) =>
       cell(`평당 ${r.base_rent_per_pyeong}만원`, r.rent_source === "rone-shared" ? "가까운 상권 통계를 빌렸어요" : undefined))) },
     { key: "calc", label: "본전 계산 가능한 빈 자리", cells: each((l) => fromLoad(l.calc, "자료 없음", (n) =>

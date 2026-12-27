@@ -371,14 +371,14 @@ function PostingSession({ selection, districtId: sharedDistrict, onDistrictChang
   const bodies = {
     setup: <form className="panel posting-contract" onSubmit={(e) => { e.preventDefault(); goStep("mood"); }}>
       <label className="field">
-        <span className="flabel">계약한 자리 <em>실측 {units.length}곳</em></span>
+        <span className="flabel">계약한 자리 <em>건물 단위 {units.length}곳</em></span>
         <select value={unitId} onChange={(e) => chooseUnit(e.target.value)} disabled={!units.length}>
           {!unitId && <option value="">계산할 자리를 선택하세요</option>}
           {units.map((u) => (
             <option key={u.id} value={u.id}>{u.n} · {u.area}평 · {u.floor}</option>
           ))}
         </select>
-        {unit && <span className="fhint">임대료 {won(unit.rent)}/월 · 직전 업종 {unit.was || "미상"}{unit.foot ? ` · 유동 ${unit.foot}` : ""}</span>}
+        {unit && <span className="fhint">임대료 {won(unit.rent)}/월 · 건물 대표 업종 {unit.was || "미상"}{unit.foot ? ` · 유동 ${unit.foot}` : ""}</span>}
       </label>
       <label className="field">
         <span className="flabel">업종</span>
@@ -640,12 +640,12 @@ function postingHeadline({ districtName, unit, unitCount, unitsLoaded, result, p
   if (!result) {
     return {
       verdict: unitCount
-        ? <>{districtName}에 실측 공실 <b>{unitCount.toLocaleString()}곳</b>이 있다. 자리와 업종을 고르면 세 가격대의 회수기간을 낸다.</>
+        ? <>{districtName}에서 계산할 수 있는 자리는 건물 단위로 <b>{unitCount.toLocaleString()}곳</b>이다. 자리와 업종을 고르면 세 가격대의 회수기간을 낸다.</>
         : unitsLoaded
-          ? <>{districtName}에는 계산할 실측 공실 자리가 없다.</>
+          ? <>{districtName}에는 계산할 자리가 없다.</>
           : <>{districtName}의 공실 자리를 불러오는 중이다.</>,
       grounds: [
-        { label: "고를 수 있는 자리", value: unitCount ? `${unitCount.toLocaleString()}곳` : unitsLoaded ? "0곳" : "불러오는 중", source: "건축물대장 실측 인벤토리" },
+        { label: "고를 수 있는 자리", value: unitCount ? `${unitCount.toLocaleString()}곳` : unitsLoaded ? "0곳" : "불러오는 중", source: "절반 넘게 빈 건물(건축물대장) · 빈 층 수와 다르다" },
         { label: "비교하는 가격대", value: "고급화 · 가성비 · 기능중심 3전략" },
         { label: "권리금", value: premInput ? `${Number(premInput).toLocaleString()}만원 입력됨` : "미입력 — 0 을 전제로 계산한다", source: "공개 통계 없음 · 기업 입력 계약" },
       ],

@@ -1,0 +1,9 @@
+/* 「직접 가 보셨나요?」 — 붙은 단추 셋(보고서 시안의 .seg3) */
+.visit { display: grid; gap: 8px; margin-top: 12px; }
+.visit-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid #c9d1c7; border-radius: 10px; background: #fff; }
+.visit-seg button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; letter-spacing: -.02em; cursor: pointer; }
+.visit-seg button + button { border-left: 1px solid #c9d1c7; }
+.visit-seg button:hover:not([aria-pressed="true"]) { background: var(--surface-sunken); }
+.visit-seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.visit-seg button:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+.visit-seg button[aria-pressed="true"]:focus-visible { outline-color: #fff; }

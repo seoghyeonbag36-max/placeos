@@ -252,7 +252,7 @@ export default function DistrictMapExplorer({ districts, districtId, onSelect, o
         {legend.map((l) => <li key={l.label}><i style={{ background: l.color }} aria-hidden />{l.label}</li>)}
       </ul>}
       {mode === "type" && <p className="dme-note">유형은 사람이 붙인 라벨(2026-10-09 표)이고 서울만 있습니다.</p>}
-      {mode === "vacancy" && <p className="dme-note">건축물대장 실측 대표 공실률이고 스냅샷입니다. 값이 없는 상권은 회색입니다.</p>}
+      {mode === "vacancy" && <p className="dme-note">건축물대장과 상가정보로 계산한 대표 공실률이고 스냅샷입니다. 값이 없는 상권은 회색입니다.</p>}
       {outlineErr && <p className="dme-note value-absent">상권 외곽선을 불러오지 못했습니다. 목록으로 고를 수 있습니다.</p>}
       <p className="dme-note">지도 선은 실측 범위이지 공식 상권 경계가 아닙니다.</p>
       {/* 광주·전주 조사 위치 — 거점 목록·색칠과 섞지 않고 밑에 따로 선다(2026-11-09 · 정식 상권 아님) */}

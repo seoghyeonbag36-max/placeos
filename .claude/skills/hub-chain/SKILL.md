@@ -77,6 +77,7 @@ python -m data.pipelines.recalc_floor_ouln <slug>
 python -m data.pipelines.build_page_master <slug>
 python -m data.pipelines.build_vacant_units <slug>
 python -m data.pipelines.build_vacant_floor_units <slug>   # 층 단위 매물 — 창업자 흐름 R3 가 읽는다
+python -m data.pipelines.build_floor_uses                  # 서울 거점이면 — 위 줄이 만든 빈 층의 대장 용도코드
 python -m data.pipelines.build_industry_floor_fit          # 서빙 거점 풀링 관측표 — 거점이 늘면 다시
 python -m data.collectors.rone_rent                       # ⚠ 새 거점이면 먼저 — 아래 함정 「앵커 폴백」
 python -m data.pipelines.calibrate_vacancy <slug…>

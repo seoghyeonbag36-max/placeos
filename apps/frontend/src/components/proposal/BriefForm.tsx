@@ -11,9 +11,10 @@ import "./BriefForm.css";
 /**
  * Proposal 「입점 희망서 작성」(2026-11-29 · 사용자 「방금 만든 html 파일대로 PlaceOS 홈페이지에 배포」).
  *
- * 양식은 사용자가 한/글에서 다듬은 최소 양식(①~⑥)이다. 「입점 희망서 작성」을 누르면 **PlaceOS 에 창업자가 입력한 값**(흐름 답변 ·
- * Plan 메뉴 설정 · 계정)과 **고른 자리의 사실**(Page · 건물주가 올린 매물)로 **빈칸만** 채우고, 칸마다 출처를 붙인다.
- * 채운 값은 고칠 수 있고(고치면 「직접 고침」), 「채운 값 되돌리기」는 고치지 않은 칸만 지운다.
+ * 양식은 사용자가 한/글에서 다듬은 최소 양식(①~⑥)이다. **열면 바로** PlaceOS 에 창업자가 입력한 값(앞에서 답한 것 · Plan 메뉴 설정)과
+ * **고른 자리의 사실**(Page · 건물주가 올린 매물)로 빈칸을 채우고, 칸마다 출처를 붙인다(2026-12-26 서비스 보고서 수정 7 — 방금 고른 자리인데
+ * 칸이 비고 「다음」이 잠겨 있었다). 채운 값은 고칠 수 있고(고치면 「직접 고침」), 자리는 「비우기」로 한 번에 비운다.
+ * **금액 칸은 저절로 채우지 않는다** — 앞에서 적은 금액도 「희망 임대 조건」에서 누를 때만 넣는다. 계정 이메일도 켤 때만이다.
  *
  * ⛔ PlaceOS 가 계산하거나 추정한 값(하루 필요 판매량 · 업종 평균 등)은 **칸에 넣지 않고** 참고로만 보인다 — 조건은 창업자가 정하고
  *    PlaceOS 는 대신 쓰거나 권하지 않는다(L16 · CLAUDE.md 직거래 연결 규칙). 매물에 건물주가 적은 보증금 · 월세도 내 희망 금액 칸에 넣지 않는다.
@@ -23,10 +24,10 @@ import "./BriefForm.css";
 
 export type BriefSourceKey = "flow" | "page" | "owner" | "plan" | "account";
 const BRIEF_SOURCE_LABEL: Record<BriefSourceKey, string> = {
-  flow: "흐름 답변", page: "Page · 고른 자리", owner: "Page · 건물주가 적은 값", plan: PLAN_ON_SCREEN ? "Plan · 메뉴 설정" : "저장된 메뉴 설정", account: "계정",
+  flow: "앞에서 답한 것", page: "Page에서 고른 자리", owner: "Page · 건물주가 적은 값", plan: PLAN_ON_SCREEN ? "Plan · 메뉴 설정" : "저장된 메뉴 설정", account: "계정",
 };
 /** 자동 기입 후보 — 칸 → 값 · 출처(글 칸만). ProposalConsole 이 PlaceOS 에 입력된 정보로 만든다 */
-export type BriefFill = Partial<Record<keyof BriefValues, { value: string; src: BriefSourceKey }>>;
+export type BriefFill = Partial<Record<keyof BriefValues, { value: string; src: BriefSourceKey; /** 칸 이름과 다른 뜻으로 적은 값 — 「월세 상한」 */ as?: string }>>;
 
 export interface BriefListingFacts {
   deposit: number; rent: number; maintenance: number;
@@ -41,7 +42,18 @@ export interface BriefContext {
   listing: BriefListingFacts | null;
   /** Plan 메뉴 설정 요약 — 나만 보는 칸 · 참고 값 */
   plan: PlanSummary | null;
+  /** 고른 층의 월세 추정(만원) — 참고로만 보인다. 희망 금액 칸에 넣지 않는다 */
+  rentEst?: number | null;
 }
+
+/** 자리 칸 — 한 묶음이다. 건물만 바꾸고 층을 남기면 없는 자리가 된다 */
+const PLACE = ["building", "floor", "unit", "area"] as const satisfies readonly (keyof BriefValues)[];
+/** 열 때 저절로 채우는 칸 */
+const AUTO: readonly (keyof BriefValues)[] = [...PLACE, "industry", "sells", "own", "party", "open", "close"];
+/** 저절로 채우지 않는 칸 — 금액은 창업자가 정한다 */
+const MONEY: readonly [keyof BriefValues, string][] = [["deposit", "보증금"], ["rent", "월세"], ["maint", "관리비"]];
+/** 자리 말고 무엇을 채웠는지 말할 때의 이름(「열고 닫는 시각」은 한 칸으로 센다) */
+const AUTO_NAME: Partial<Record<keyof BriefValues, string>> = { industry: "업종", sells: "주로 파는 것", own: "운영 형태", open: "영업 시간", party: "계약 주체" };
 
 type PrivateKey = "unitPrice" | "costRate" | "fixed" | "days";
 const PRIVATE_LABEL: Record<PrivateKey, [string, string]> = {
@@ -87,11 +99,11 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
   /** 자동으로 채운 칸 → 출처 · 넣은 값(고치지 않았으면 되돌릴 수 있다) */
   const [filled, setFilled] = useState<Partial<Record<keyof BriefValues, { src: BriefSourceKey; value: string }>>>({});
   const [edited, setEdited] = useState<Set<keyof BriefValues>>(() => new Set());
-  const [priv, setPriv] = useState<Record<PrivateKey, string>>({ unitPrice: "", costRate: "", fixed: "", days: "" });
-  const [privFilled, setPrivFilled] = useState<Set<PrivateKey>>(() => new Set());
+  const [priv, setPriv] = useState(() => privateFrom(context.plan));
+  const [privFilled, setPrivFilled] = useState(() => new Set((Object.keys(priv) as PrivateKey[]).filter((k) => priv[k])));
   const [useAccount, setUseAccount] = useState(false);
-  const [summary, setSummary] = useState<string | null>(null);
-  const [marked, setMarked] = useState(false);
+  /** 「비우기」를 눌렀다 — 「다시 채우기」를 누를 때까지 자리 칸을 채우지 않는다 */
+  const [cleared, setCleared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<(BriefPdf & { url: string; pageUrls: string[] }) | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -113,46 +125,31 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
   const toggleIn = (k: "noise" | "util" | "work", label: string) =>
     set(k, v[k].includes(label) ? v[k].filter((x) => x !== label) : [...v[k], label]);
 
-  function autofill() {
-    const next = { ...v };
-    const newly: typeof filled = {};
-    let skipped = 0;
-    for (const [key, f] of Object.entries(context.fill) as [keyof BriefValues, { value: string; src: BriefSourceKey }][]) {
-      if (!f || !f.value.trim()) continue;
-      if (!isBlank(next[key])) { skipped += 1; continue; }
-      (next as unknown as Record<string, unknown>)[key] = f.value;
-      newly[key] = { src: f.src, value: f.value };
+  /** 채울 값으로 칸을 맞춘다. 손댄 칸은 그대로 두고(`over` 면 덮는다), 채웠던 값이 없어졌으면(다른 자리를 골랐으면) 비운다 */
+  function fillIn(keys: readonly (keyof BriefValues)[], over = false) {
+    const next = { ...v } as Record<string, unknown>, nextFilled = { ...filled };
+    for (const k of keys) {
+      const f = context.fill[k], had = filled[k];
+      const untouched = had ? String(v[k]) === had.value : isBlank(v[k]) && !edited.has(k);
+      if (!over && !untouched) continue;
+      next[k] = f?.value ?? "";
+      if (f) nextFilled[k] = { src: f.src, value: f.value }; else delete nextFilled[k];
     }
-    const fromPlan = privateFrom(context.plan);
-    const nextPriv = { ...priv };
-    const privNew = new Set(privFilled);
-    (Object.keys(fromPlan) as PrivateKey[]).forEach((k) => { if (!nextPriv[k].trim() && fromPlan[k]) { nextPriv[k] = fromPlan[k]; privNew.add(k); } });
-    setV(next);
-    setFilled((cur) => ({ ...cur, ...newly }));
-    setPriv(nextPriv);
-    setPrivFilled(privNew);
-    setMarked(true);
-    const bySrc = new Map<BriefSourceKey, number>();
-    Object.values(newly).forEach((f) => f && bySrc.set(f.src, (bySrc.get(f.src) ?? 0) + 1));
-    const n = Object.keys(newly).length;
-    const parts = [...bySrc].map(([s, c]) => `${BRIEF_SOURCE_LABEL[s]} ${c}`).join(" · ");
-    setSummary(n
-      ? `${n}칸을 PlaceOS 에 입력한 정보로 채웠어요(${parts})${skipped ? ` · 이미 적은 ${skipped}칸은 그대로 뒀어요` : ""}. 나머지는 직접 골라 주세요.`
-      : skipped ? `채울 수 있는 칸은 이미 적혀 있어요(${skipped}칸 그대로). 나머지는 직접 골라 주세요.`
-        : `아직 PlaceOS 에 입력한 정보가 없어요 — 흐름 · Page${PLAN_ON_SCREEN ? " · Plan" : ""} 에서 고르거나 적은 값이 있으면 여기에 채워져요. 지금은 직접 적어 주세요.`);
+    setV(next as unknown as BriefValues);
+    setFilled(nextFilled);
   }
+  // 열 때 채우고, 늦게 온 것(건물 주소 · 면적 · 건물주 매물)이 있으면 손대지 않은 칸만 다시 맞춘다
+  const wanted = JSON.stringify(AUTO.map((k) => context.fill[k] ?? null));
+  const [applied, setApplied] = useState("");
+  if (wanted !== applied) { setApplied(wanted); fillIn(cleared ? AUTO.filter((k) => !PLACE.some((p) => p === k)) : AUTO); }
 
-  function undoFill() {
-    const next = { ...v };
-    (Object.entries(filled) as [keyof BriefValues, { value: string }][]).forEach(([k, f]) => {
-      if (String(next[k]) === f.value) (next as unknown as Record<string, unknown>)[k] = "";
-    });
-    if (useAccount && next.contact === context.accountEmail) next.contact = "";
-    const fromPlan = privateFrom(context.plan);
-    const nextPriv = { ...priv };
-    privFilled.forEach((k) => { if (nextPriv[k] === fromPlan[k]) nextPriv[k] = ""; });
-    setV(next); setFilled({}); setPriv(nextPriv); setPrivFilled(new Set()); setUseAccount(false); setSummary(null); setMarked(false);
+  const forgetPlace = () => setEdited((cur) => new Set([...cur].filter((k) => !PLACE.some((p) => p === k))));
+  function clearPlace() {
+    setCleared(true); forgetPlace();
+    setV((cur) => ({ ...cur, building: "", floor: "", unit: "", area: "" }));
+    setFilled((cur) => { const next = { ...cur }; PLACE.forEach((k) => delete next[k]); return next; });
   }
+  function refillPlace() { setCleared(false); forgetPlace(); fillIn(PLACE, true); }
 
   function toggleAccount(on: boolean) {
     setUseAccount(on);
@@ -196,13 +193,11 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
       {fixed && <span className="bf-chip is-self">직접 고침</span>}</span>;
   };
   const cls = (k: keyof BriefValues) => (filled[k] ? "is-filled" : "");
-  const row = (label: string, keys: (keyof BriefValues)[], body: ReactNode, opt: { req?: boolean; refNote?: ReactNode } = {}) => {
-    const miss = marked && opt.req && keys.some((k) => missing.includes(k));
-    return <div className={"bf-row" + (miss ? " is-missing" : "")}>
-      <div className="bf-lab">{opt.req && <span className="bf-req" title="PDF 로 만들려면 필요" aria-hidden="true" />}{label}</div>
-      <div className="bf-val">{body}{opt.refNote && <p className="bf-ref">{opt.refNote}</p>}{chips(...keys)}</div>
+  const row = (label: string, keys: (keyof BriefValues)[], body: ReactNode, opt: { req?: boolean; refNote?: ReactNode } = {}) =>
+    <div className="bf-row">
+      <div className="bf-lab">{opt.req && <span className="bf-req" title="PDF 로 만들려면 필요" aria-hidden="true" />}{label}{chips(...keys)}</div>
+      <div className="bf-val">{body}{opt.refNote && <p className="bf-ref">{opt.refNote}</p>}</div>
     </div>;
-  };
   const text = (k: TextKey, label: string, opt: { w?: "xs" | "s" | "m" | "l"; ph?: string; num?: boolean } = {}) =>
     <input type="text" inputMode={opt.num ? "numeric" : undefined} className={`bf-in w-${opt.w ?? "m"} ${cls(k)}`} aria-label={label}
       placeholder={opt.ph} value={v[k]} onChange={(e) => set(k, e.target.value)} />;
@@ -214,33 +209,40 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
       <input type="checkbox" checked={v[k].includes(value)} onChange={() => toggleIn(k, value)} />{value}</label>;
   const L = context.listing;
   const P = context.plan;
+  const picked = !!context.fill.building, others = (Object.keys(AUTO_NAME) as (keyof BriefValues)[]).filter((k) => filled[k]).map((k) => AUTO_NAME[k]);
+  const heard = MONEY.filter(([k]) => context.fill[k] && isBlank(v[k]));
 
   return <div className={"bf" + (part ? " is-step" : "")}>
-    {at("place") && <div className="bf-cta">
-      <div className="bf-cta-row">
-        <button type="button" className="bf-btn is-strong" onClick={autofill}>
-          {summary ? "빈칸 다시 채우기" : "입점 희망서 작성 — PlaceOS 에 입력한 정보로 채우기"}</button>
-        {summary && <button type="button" className="bf-btn is-ghost" onClick={undoFill}>채운 값 되돌리기</button>}
-      </div>
-      {/* Plan 을 화면에서 숨긴 동안(lib/screenFlags)은 저장된 메뉴 설정이 있을 때만 그 출처를 범례에 단다 — 새로 만들 곳이 화면에 없다 */}
-      <p className="bf-legend">출처: {(["flow", "page", ...(PLAN_ON_SCREEN || P ? ["plan"] : []), "account"] as BriefSourceKey[]).map((s) =>
-        <span key={s} className={`bf-chip is-${s}`}>{BRIEF_SOURCE_LABEL[s]}</span>)}<span className="bf-chip is-self">직접</span>
-        <span> · 빈칸만 채우고, 이미 적은 칸은 건드리지 않아요</span></p>
-      {summary && <p className="bf-summary" role="status">✓ {summary}</p>}
+    {at("place") && <div className="bf-place">
+      <p role="status">{!picked ? "고른 자리가 없어요. 건물과 층을 직접 적어 주세요. Page에서 자리를 고르고 오면 저절로 채워져요."
+        : cleared ? "칸을 비웠어요. 직접 적거나 다시 채울 수 있어요."
+          : context.fill.floor ? "Page에서 고른 자리를 넣어 뒀어요. 다르면 고쳐 주세요."
+            : "Page에서 고른 건물을 넣어 뒀어요. 층은 직접 적어 주세요."}</p>
+      {picked && <button type="button" className="bf-btn" onClick={cleared ? refillPlace : clearPlace}>{cleared ? "다시 채우기" : "비우기"}</button>}
     </div>}
 
     {at("place") && <section className="bf-sec" aria-label="① 계약하고 싶은 자리">
       <header>① 계약하고 싶은 자리 <span>건물주가 어느 공실인지 바로 알 수 있게 적어요</span></header>
       {at("place") && row("건물·주소", ["building"], text("building", "건물·주소", { w: "l", ph: "건물 이름 · 주소" }), { req: true })}
       {at("place") && row("층·호실·면적", ["floor", "unit", "area"], <div className="bf-line">
-        {text("floor", "층", { w: "xs", ph: "층" })}층 {text("unit", "호실", { w: "xs", ph: "호" })}호 · 전용 {text("area", "전용 면적", { w: "xs", ph: "㎡", num: true })}㎡</div>, { req: true })}
+        {text("floor", "층", { w: "xs", ph: "층" })}층 {text("unit", "호실", { w: "xs", ph: "호" })}호 · 전용 {text("area", "전용 면적", { w: "xs", ph: "㎡", num: true })}㎡</div>,
+      { req: true, refNote: filled.area?.src === "page" ? "면적은 건축물대장에 적힌 그 층 면적이에요. 실제 전용 면적은 건물주에게 확인하세요." : undefined })}
     </section>}
+    {at("place") && picked && !cleared && context.rentEst != null && <p className="bf-aside">이 층 월세 추정({n0(context.rentEst)}만원)은 참고로만 보여 드려요.
+      희망 금액 칸에는 저절로 넣지 않아요. 바라는 금액은 3단계에서 직접 적어요.</p>}
+    {at("place") && others.length > 0 && <p className="bf-aside">{others.join(", ")}도 앞에서 답한 대로 넣어 뒀어요. 넘기면서 확인해 주세요.</p>}
 
     {at("price", "term") && <section className="bf-sec" aria-label="② 희망 임대 조건">
       <header>② 희망 임대 조건 <span>창업자가 바라는 조건이에요 — 최종 조건은 건물주와 함께 정해요</span></header>
+      {at("price") && heard.length > 0 && <div className="bf-place">
+        <p>앞에서 적은 금액이 있어요: {heard.map(([k, name]) => `${context.fill[k]!.as ?? name} ${n0(Number(context.fill[k]!.value))}만원${context.fill[k]!.src === "owner" ? "(건물주가 적은 값)" : ""}`).join(", ")}.
+          저절로 넣지 않아요.</p>
+        <button type="button" className="bf-btn" onClick={() => fillIn(heard.map(([k]) => k), true)}>빈칸에 넣기</button>
+      </div>}
       {at("price") && row("보증금·월세", ["deposit", "rent"], <div className="bf-line">
         보증금 {text("deposit", "보증금(만 원)", { w: "s", ph: "만 원", num: true })}만 원 · 월세 {text("rent", "월세(만 원)", { w: "s", ph: "만 원", num: true })}만 원</div>,
-      { req: true, refNote: L ? <>이 매물(건물주가 적은 값): 보증금 <b>{n0(L.deposit)}만</b> · 월세 <b>{n0(L.rent)}만</b> — 내 희망 금액 칸에 저절로 넣지 않아요</> : undefined })}
+      { req: true, refNote: L ? <>이 매물(건물주가 적은 값): 보증금 <b>{n0(L.deposit)}만</b> · 월세 <b>{n0(L.rent)}만</b> — 내 희망 금액 칸에 저절로 넣지 않아요</>
+        : context.rentEst != null ? <>이 층 월세 추정: <b>{n0(context.rentEst)}만원</b>. 참고로만 보여 드려요</> : undefined })}
       {at("price") && row("관리비·부가세", ["maint", "vat"], <div className="bf-line">
         관리비 {text("maint", "관리비(만 원)", { w: "s", ph: "만 원", num: true })}만 원 · 부가세(월세) {BRIEF_VAT.map((x) => <span key={x}>{radio("vat", x, x)}</span>)}</div>)}
       {at("term") && row("계약 기간", ["term"], <div className="bf-line">{BRIEF_TERMS.map((x) => <span key={x}>{radio("term", x, x)}</span>)}</div>, { req: true })}

@@ -61,6 +61,15 @@
 .admin-kpi3-name { font-weight: var(--fw-semibold); }
 .admin-kpi3-meta { color: var(--muted); }
 
+/* ── 단계별 횟수 칸 (2026-12-26 · AdminSteps.tsx) — 숫자 칸은 오른쪽 맞춤, 가장 크게 줄어드는 줄만 색 */
+.admin-steps-table { margin: 0 0 var(--sp-3); }
+.admin-steps-table :is(th, td) { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+.admin-steps-table :is(th, td):first-child { text-align: left; }
+.admin-steps-table thead th { font-weight: var(--fw-semibold); color: var(--muted); }
+.admin-steps-table tbody th { font-weight: 400; }
+.admin-steps-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.admin-steps-table .is-drop td:last-child { font-weight: var(--fw-bold); color: var(--danger-text); }
+
 /* ── 섹션 점프 내비 + KPI② 칸 (2026-10-05 · AdminLatency.tsx) ───────────────────
  * 내비는 스크롤해도 위에 붙는다 — 폰에서 세 칸을 오가며 읽는 것이 목적이다.
  * 경로 목록도 표가 아니라 줄 목록이다(KPI③ 과 같은 이유 — 가로 스크롤 없음). */

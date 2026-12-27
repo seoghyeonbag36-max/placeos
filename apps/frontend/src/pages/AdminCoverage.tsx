@@ -1,5 +1,7 @@
 import AdminNotices from "./AdminNotices";
 import AdminQna from "./AdminQna";
+import AdminSteps from "./AdminSteps";
+import AdminVisits from "./AdminVisits";
 import AdminVisitorFeedback from "./AdminVisitorFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -29,6 +31,10 @@ const TOKEN_KEY = "spaceos.adminToken";
 const SECTIONS = [
   { id: "admin-kpi2", label: "KPI② 성능" },
   { id: "admin-kpi3", label: "KPI③ 고객 검증" },
+  // 어느 단계에서 그만두는지(2026-12-26 보고서 추가 5) — 하루 합계만 · 사람 수가 아니다
+  { id: "admin-steps", label: "단계별 횟수" },
+  // 빈 층을 가 본 사람이 누른 답(2026-12-27 보고서 추가 1) — 틀린 빈 층을 찾는 자리 · 맞은 비율이 아니다
+  { id: "admin-visits", label: "현장 확인" },
   { id: "admin-visitor-feedback", label: "방문자 의견" },
   // 공지 쓰기 · 고치기 · 지우기는 여기서만(2026-12-11 「공지사항은 홈페이지 관리자, 운영자만 작성 가능하게끔」)
   { id: "admin-notices", label: "공지사항" },
@@ -123,6 +129,8 @@ export default function AdminCoverage() {
 
       <AdminLatency request={panels} />
       <AdminKpi3 request={panels} />
+      <AdminSteps request={panels} />
+      <AdminVisits request={panels} />
       <AdminVisitorFeedback request={panels} />
       <AdminNotices request={panels} />
       <AdminQna request={panels} />

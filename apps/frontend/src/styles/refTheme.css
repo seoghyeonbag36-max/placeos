@@ -103,6 +103,6 @@ main.home.ref-theme {
 .ref-theme .fl-btn-strong {
   border-radius: var(--radius-control);
 }
-.ref-theme .fl-btn-strong:hover {
+.ref-theme .fl-btn-strong:hover:not(:disabled) {
   background: var(--primary-pressed);
 }

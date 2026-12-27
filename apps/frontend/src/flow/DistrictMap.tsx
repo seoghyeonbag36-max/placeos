@@ -11,10 +11,10 @@
  * 지도 SDK 가 실패하면 회색 칸으로 물러난다 — 목록으로 끝까지 고를 수 있다(가벼운 대안 먼저).
  * ⛔ 이것은 지도 탐색(PPPP 네 화면 · #/explore)을 대신하지 않는다 — 상권을 고르는 질문 화면의 보조 지도다.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { DistrictSummary, HubOutline } from "@/lib/api";
-import { loadNaverMaps } from "@/lib/naverMap";
-import type { NaverListener, NaverMap, NaverOverlay } from "@/lib/naverTypes";
+import type { NaverListener, NaverOverlay } from "@/lib/naverTypes";
+import { useNaverMap } from "./useNaverMap";
 
 /** 이 줌부터 상권 이름을 다 띄운다. 그 아래는 고른 · 가리킨 상권만 */
 const LABEL_ALL_ZOOM = 13;
@@ -47,47 +47,12 @@ export function DistrictMap({ districts, matchIds, outlines, colors, description
   /** 지도 위에 얹을 것(고른 상권 카드) */
   children?: ReactNode;
 }) {
-  const el = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<NaverMap | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [zoom, setZoom] = useState<number | null>(null);
+  const { el, map, failed, zoom } = useNaverMap();
   const drawn = useRef(new Map<string, Drawn>());
   // 카메라는 지역(과 외곽선 도착)이 바뀔 때만 맞춘다 — 다시 그리기 · 강조로는 옮기지 않는다(사용자가 맞춘 줌을 지킨다)
   const fittedKey = useRef<string | null>(null);
   const handlers = useRef({ onSelect, onHover });
   useEffect(() => { handlers.current = { onSelect, onHover }; }, [onSelect, onHover]);
-
-  // 지도 한 번 — 화면이 살아 있는 동안
-  useEffect(() => {
-    let alive = true;
-    let made: NaverMap | null = null;
-    let zoomListener: NaverListener | null = null;
-    // 인증 실패는 SDK 가 불러진 **뒤에** 올 수 있다(naver.maps 가 null 로 바뀐다 — lib/naverMap) — 그때도 회색 칸으로 물러난다.
-    // 로더가 부르는 순간 자기 처리기를 거므로(동기) 그 **뒤에** 잇는다 — 먼저 걸면 로더가 덮어쓴다
-    const loading = loadNaverMaps();
-    const prevAuthFailure = window.navermap_authFailure;
-    const onAuthFailure = () => { prevAuthFailure?.(); if (alive) setFailed(true); };
-    window.navermap_authFailure = onAuthFailure;
-    loading.then(() => {
-      const naver = window.naver;
-      if (!alive || !el.current || !naver?.maps) return;
-      made = new naver.maps.Map(el.current, {
-        center: new naver.maps.LatLng(37.5519, 126.9918), zoom: 11,
-        scaleControl: false, mapDataControl: false, zoomControl: true,
-      });
-      zoomListener = naver.maps.Event.addListener(made, "zoom_changed", () => setZoom(made!.getZoom()));
-      setZoom(made.getZoom());
-      setMap(made);
-    }).catch(() => { if (alive) setFailed(true); });
-    return () => {
-      alive = false;
-      if (window.navermap_authFailure === onAuthFailure) window.navermap_authFailure = prevAuthFailure;
-      try {
-        if (zoomListener) window.naver?.maps?.Event?.removeListener(zoomListener);
-        made?.destroy();
-      } catch { /* 인증 실패로 SDK 가 무너진 뒤다 — 걷을 것이 없다 */ }
-    };
-  }, []);
 
   // 구역 · 이름표 — 지역 · 외곽선 · 색이 바뀔 때만 다시 그린다(강조는 아래에서 setOptions 로 고친다)
   const regionKey = districts.map((d) => d.id).join(",");

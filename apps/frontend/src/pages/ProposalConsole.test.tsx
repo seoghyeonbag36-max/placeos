@@ -1,12 +1,12 @@
 /**
- * Proposal 화면(2026-11-29) — 「입점 희망서 작성」이 채울 값을 PlaceOS 에 입력된 정보로 만든다:
+ * Proposal 화면(2026-11-29) — 열면 채워 둘 값을 PlaceOS 에 입력된 정보로 만든다(2026-12-26 부터 누르지 않아도 채운다 · 금액은 누를 때만):
  * 흐름 답(창업자가 적은 것) · 고른 자리 · 그 건물의 소유자 확인 매물(같은 층만) · Plan 메뉴 설정 요약. 다른 건물의 흐름 자리는 섞지 않는다.
  * 아래 건물 · 주소 · 금액은 테스트 전용 합성값이다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as api from "@/lib/api";
-import type { DirectListingCard } from "@/lib/api";
+import type { BuildingTwin, DirectListingCard, UseCheckList } from "@/lib/api";
 import { clearFlow, FLOW_KEY } from "@/flow/state";
 import { clearPlanSummary, savePlanSummary } from "@/lib/planSummary";
 import { floorFromUnitId, floorNumberOf, splitSpaceLabel } from "@/lib/proposalPlace";
@@ -40,7 +40,11 @@ const flow = (over: Record<string, unknown> = {}) => window.localStorage.setItem
 }));
 
 const input = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
-const fill = () => fireEvent.click(screen.getByRole("button", { name: "입점 희망서 작성 — PlaceOS 에 입력한 정보로 채우기" }));
+/** 금액 단계까지 가서 앞에서 적은 금액을 빈칸에 넣는다 — 저절로 넣지 않는다 */
+const toPrice = async () => { await goToStep(P.price); fireEvent.click(screen.getByRole("button", { name: "빈칸에 넣기" })); };
+const twin = (id: string, over: Partial<BuildingTwin> = {}) => ({ id, name: "성수동1가 656-103", road_addr: "서울특별시 성동구 합성로3길 3-5 (성수동1가)", lat: 37.5, lng: 127,
+  floors: [{ lv: 3, area_m2: 30.2, rent_est_manwon: 78, unit_id: `vfu-${id}-3` }, { lv: 2, area_m2: 41.5, rent_est_manwon: null, unit_id: null },
+    { lv: 1, area_m2: 33.8, rent_est_manwon: 220, unit_id: `vfu-${id}-1` }], ...over }) as unknown as BuildingTwin;
 
 beforeEach(() => {
   Object.defineProperty(URL, "createObjectURL", { configurable: true, writable: true, value: vi.fn(() => `blob:mock-${Math.random()}`) });
@@ -63,6 +67,133 @@ describe("자리 이름 읽기", () => {
     expect(floorNumberOf("2")).toBe(2);
     expect(floorNumberOf("지하 1")).toBe(-1);
     expect(floorNumberOf("옥탑")).toBeNull();
+  });
+});
+
+describe("Proposal — 방금 고른 자리는 이미 적혀 있다(2026-12-26 서비스 보고서 수정 7)", () => {
+  const next = () => document.querySelector(".stepflow-next") as HTMLButtonElement;
+  const four = () => ["건물·주소", "층", "호실", "전용 면적"].map((name) => input(name).value);
+
+  it("열자마자 건물 · 주소 · 층 · 대장 면적이 있고 「다음」이 열려 있다 — 추정 월세는 참고로만", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    vi.spyOn(api, "getBuildingTwin").mockResolvedValue(twin("T1"));
+    render(<ProposalConsole districtId="seoulsup" selection={{ districtId: "seoulsup", buildingId: "T1", buildingName: "성수동1가 656-103", unitId: "vfu-T1-1", requestId: 1 }} />);
+    expect(four()).toEqual(["성수동1가 656-103", "1", "", ""]);        // 건물 자료를 받기 전에도 이름과 층은 있다
+    expect(next().disabled).toBe(false);
+    await waitFor(() => expect(four()).toEqual(["성수동1가 656-103 · 성동구 합성로3길 3-5 (성수동1가)", "1", "", "33.8"]));
+    expect(screen.getByText("Page에서 고른 자리예요. 맞으면 바로 다음으로 가세요.", { exact: false })).toBeTruthy();
+    expect(screen.getByText(/이 층 월세 추정\(220만원\)/)).toBeTruthy();
+    fireEvent.click(next());
+    fireEvent.change(input("업종"), { target: { value: "카페" } });
+    await goToStep(P.price);
+    expect([input("보증금(만 원)").value, input("월세(만 원)").value]).toEqual(["", ""]);
+    expect(next().disabled).toBe(true);
+  });
+
+  it("단추가 아니라 위쪽 탭으로 와서 이름과 매물을 몰라도, 고른 건물의 자료와 함께 보던 층으로 채운다", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    vi.spyOn(api, "getBuildingTwin").mockResolvedValue(twin("T2"));
+    const at = { districtId: "seoulsup", buildingId: "T2", buildingName: "고른 건물", requestId: 0 };
+    const view = render(<ProposalConsole districtId="seoulsup" selection={at} floor={3} />);
+    await waitFor(() => expect(four()).toEqual(["성수동1가 656-103 · 성동구 합성로3길 3-5 (성수동1가)", "3", "", "30.2"]));
+    view.unmount();
+    // 층을 고르지 않았으면 지어내지 않는다. 3D 에서 둘러본 영업 중인 층(2층)도 희망서의 층이 아니다
+    for (const floor of [2, undefined]) {
+      cleanup();
+      render(<ProposalConsole districtId="seoulsup" selection={at} floor={floor} />);
+      await waitFor(() => expect(four()[0]).toContain("성수동1가 656-103"));
+      expect(four().slice(1)).toEqual(["", "", ""]);
+    }
+    expect(screen.getByText("Page에서 고른 건물을 넣어 뒀어요. 층은 직접 적어 주세요.")).toBeTruthy();
+    expect(next().disabled).toBe(true);
+  });
+});
+
+describe("Proposal — 건물주에게 건네는 한 장(2026-12-26 서비스 보고서 추가 2)", () => {
+  const openSheet = () => fireEvent.click(screen.getByRole("button", { name: "건네는 한 장 미리 보기" }));
+
+  it("첫 단계에서 바로 열리고, 「뒤로」나 「희망서로 돌아가기」로 닫아도 적던 값 · 단계가 그대로다", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    vi.spyOn(api, "getBuildingTwin").mockResolvedValue(twin("T1"));
+    const sent = vi.spyOn(api, "sendStepCount").mockImplementation(() => {});
+    render(<ProposalConsole districtId="seoulsup" selection={{ districtId: "seoulsup", buildingId: "T1", buildingName: "성수동1가 656-103", unitId: "vfu-T1-1", requestId: 1 }} />);
+    await waitFor(() => expect(input("전용 면적").value).toBe("33.8"));
+    fireEvent.change(input("호실"), { target: { value: "102" } });
+    openSheet();
+    const paper = screen.getByRole("region", { name: "건네는 한 장 미리 보기" });
+    expect(paper.textContent).toContain("성수동1가 656-103 1층 102호");
+    expect(paper.textContent).toContain("성동구 합성로3길 3-5");
+    expect(paper.textContent).not.toContain("220");              // 추정 월세는 싣지 않는다
+    expect(sent.mock.calls.flat()).toContain("sheet-open");
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "건네는 한 장 미리 보기" })).toBeNull());
+    expect(input("호실").value).toBe("102");
+    openSheet();
+    fireEvent.click(screen.getByRole("button", { name: "희망서로 돌아가기" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "건네는 한 장 미리 보기" })).toBeNull());
+    expect(stepTitle()).toBe(P.place);
+    expect(input("호실").value).toBe("102");
+  });
+
+  it("전하기 단계 — 건물주가 PlaceOS 에 올린 자리가 아니어도 건넬 한 장이 있다", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    window.history.replaceState(null, "", "#/explore?track=proposal&step=11");
+    render(<ProposalConsole districtId="garosugil" />);
+    await waitFor(() => expect(stepTitle()).toBe(P.send));
+    expect(screen.getByText(/건물주가 PlaceOS 에 올린 매물이 아니에요/)).toBeTruthy();
+    openSheet();
+    expect(screen.getByRole("region", { name: "건네는 한 장 미리 보기" }).textContent).toContain("이미 계약되었거나 비어 있지 않다면 알려 주세요");
+  });
+});
+
+describe("Proposal — 계약하기 전에 확인할 것(2026-12-26 서비스 보고서 추가 3)", () => {
+  const box = () => screen.queryByRole("dialog", { name: "계약하기 전에 확인할 것" });
+  // 받은 건물 자료는 화면을 오가도 남는다(flow/data) — 앞의 시험과 다른 건물 id 를 쓴다
+  const uses = { district_id: "seoulsup", industries: { cafe: "카페·디저트" }, item: null, note: "", units: [
+    { id: "vfu-C1-3", building_id: "C1", floor: 3, floor_label: "3F", certainty: "confirmed", area_m2: 30.2, purps: "일반음식점", answers: { cafe: { status: "needs_check", asks: 2 } } },
+    { id: "vfu-C1-1", building_id: "C1", floor: 1, floor_label: "1F", certainty: "confirmed", area_m2: 33.8, purps: "소매점", answers: { cafe: { status: "needs_check", asks: 3 } } },
+  ] } as unknown as UseCheckList;
+  const at = (step: number) => window.history.replaceState(null, "", `#/explore?track=proposal&district=seoulsup&step=${step}`);
+  const picked = { districtId: "seoulsup", buildingId: "C1", buildingName: "성수동1가 656-103", unitId: "vfu-C1-1", requestId: 1 };
+
+  it("마지막 단계에서 열고, 고른 층의 용도 · 점검 답 · 희망서에 적은 금액이 이어진다 — 점검은 열 때만 묻는다", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    vi.spyOn(api, "getBuildingTwin").mockResolvedValue(twin("C1", { floors: [{ lv: 1, area_m2: 33.8, rent_est_manwon: 220, purps: "소매점" }] as unknown as BuildingTwin["floors"] }));
+    const ask = vi.spyOn(api, "getUseChecks").mockResolvedValue(uses), sent = vi.spyOn(api, "sendStepCount").mockImplementation(() => {});
+    flow({ goal: "start", industryKey: "cafe", districtId: "seoulsup", spaceId: null, spaceLabel: null, spaceAt: null, costs: {} });
+    at(3);
+    render(<ProposalConsole districtId="seoulsup" selection={picked} industryKey="cafe" industryLabel="카페·디저트" />);
+    await waitFor(() => expect(stepTitle()).toBe(P.price));
+    fireEvent.change(input("보증금(만 원)"), { target: { value: "5000" } });
+    fireEvent.change(input("월세(만 원)"), { target: { value: "210" } });
+    await waitFor(() => { at(12); fireEvent.popState(window); expect(stepTitle()).toBe(P.match); });
+    expect(ask).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "계약 전 확인 열기" }));
+    await waitFor(() => expect(box()!.textContent).toContain("PlaceOS 점검 결과는 「확인 필요 3가지」예요."));      // 같은 건물의 다른 층 답이 아니다
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(box()!.textContent).toContain("성수동1가 656-103 1층, 카페·디저트.");
+    expect(box()!.textContent).toContain("이 층 대장 용도: 소매점");
+    expect(box()!.textContent).toContain("2억 6,000만원, 서울 기준 9억원 이하");
+    expect(sent.mock.calls.flat()).toContain("contract-open");
+    window.history.back();
+    await waitFor(() => expect(box()).toBeNull());
+    expect(stepTitle()).toBe(P.match);
+  });
+
+  it("양식의 층을 고쳐 적었으면 고른 층의 용도 · 월세 추정 · 점검 답을 붙이지 않는다", async () => {
+    vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
+    vi.spyOn(api, "getBuildingTwin").mockResolvedValue(twin("C1"));
+    const ask = vi.spyOn(api, "getUseChecks").mockResolvedValue(uses);
+    render(<ProposalConsole districtId="seoulsup" selection={picked} industryKey="cafe" industryLabel="카페·디저트" />);
+    await waitFor(() => expect(input("전용 면적").value).toBe("33.8"));
+    fireEvent.change(input("층"), { target: { value: "2" } });
+    await waitFor(() => { at(12); fireEvent.popState(window); expect(stepTitle()).toBe(P.match); });
+    fireEvent.click(screen.getByRole("button", { name: "계약 전 확인 열기" }));
+    expect(box()!.textContent).toContain("성수동1가 656-103 2층, 카페·디저트.");
+    expect(box()!.textContent).not.toContain("이 층 대장 용도");
+    expect(box()!.textContent).not.toContain("점검 결과는");
+    expect(screen.queryByRole("button", { name: /추정 월세/ })).toBeNull();
+    expect(ask).not.toHaveBeenCalled();
   });
 });
 
@@ -93,9 +224,8 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     ] });
     const me = vi.spyOn(api, "getMe");
     render(<ProposalConsole districtId="garosugil" industryLabel="카페·디저트" />);
-    await waitFor(() => expect(listings).toHaveBeenCalledWith({ building_id: "B1" }));
-    fill();
-    expect(input("건물·주소").value).toBe("합성빌딩 · 서울 강남구 합성로 1");
+    expect(listings).toHaveBeenCalledWith({ building_id: "B1" });
+    await waitFor(() => expect(input("건물·주소").value).toBe("합성빌딩 · 서울 강남구 합성로 1"));
     expect(input("층").value).toBe("2");
     expect(input("호실").value).toBe("201");
     expect(input("전용 면적").value).toBe("66.1");
@@ -103,7 +233,7 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     expect(input("업종").value).toBe("카페·디저트");
     expect(input("주로 파는 것").value).toBe("아메리카노 · 라떼");
     expect((screen.getByRole("radio", { name: "가맹점" }) as HTMLInputElement).checked).toBe(true);
-    await goToStep(P.price);
+    await toPrice();
     expect(input("보증금(만 원)").value).toBe("3000");      // 흐름 답 — 매물의 5,000 이 아니다
     expect(input("월세(만 원)").value).toBe("300");         // 흐름의 월세 상한 — 매물의 280 이 아니다
     expect(screen.getByText(/이 매물\(건물주가 적은 값\)/)).toBeTruthy();   // 건물주가 적은 값은 참고 줄에만
@@ -127,13 +257,11 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
     render(<ProposalConsole districtId="garosugil" selection={{ districtId: "garosugil", buildingId: "B9", buildingName: "다른빌딩", unitId: "vfu-B9-4", requestId: 1 }} />);
     await waitFor(() => expect(api.listDirectListings).toHaveBeenCalledWith({ building_id: "B9" }));
-    fill();
     expect(input("건물·주소").value).toBe("다른빌딩");
     expect(input("층").value).toBe("4");
     // 이름을 모르는 선택(「고른 건물」)이면 흐름의 다른 건물 이름을 쓰지 않고 비워 둔다
     cleanup();
     render(<ProposalConsole districtId="garosugil" selection={{ districtId: "garosugil", buildingId: "B9", buildingName: "고른 건물", requestId: 0 }} />);
-    fill();
     expect(input("건물·주소").value).toBe("");
     expect(input("층").value).toBe("");
   });
@@ -143,7 +271,6 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 1, notice: "", items: [listing({ floor: 2 })] });
     render(<ProposalConsole districtId="garosugil" />);
     await waitFor(() => expect(api.listDirectListings).toHaveBeenCalled());
-    fill();
     expect(input("층").value).toBe("5");
     expect(input("호실").value).toBe("");
     expect(input("건물·주소").value).toBe("합성빌딩");
@@ -154,9 +281,9 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     for (const [open, close, want] of [[18, 2, ["18", "2"]], [9, 0, ["9", "24"]], [7, 7, ["0", "24"]], [9, null, ["9", ""]]] as const) {
       flow({ target: { open, close, item: "bar-pub", itemLabel: "호프·맥주" } });
       render(<ProposalConsole districtId="garosugil" industryLabel="술집" />);
-      fill();
       await goToStep(P.shop);
       expect(input("주로 파는 것").value).toBe("호프·맥주");
+      await toPrice();
       await goToStep(P.term);
       fireEvent.click(screen.getByRole("radio", { name: "2년" }));
       fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
@@ -176,7 +303,7 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
       ["other", "꽃 작업실", 22, ["", ""]], ["cafe", "카페·디저트", 22, ["", ""]]] as const) {
       flow({ industryKey: "other", customIndustry: "도자기 공방", target: { open: 11, close } });
       render(<ProposalConsole districtId="garosugil" industryKey={industryKey} industryLabel={industryLabel} />);
-      fill();
+      await toPrice();
       await goToStep(P.term);
       fireEvent.click(screen.getByRole("radio", { name: "2년" }));
       fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
@@ -196,7 +323,6 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     const listings = vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 1, notice: "", items: [listing({})] });
     render(<ProposalConsole districtId="garosugil" header={<p>고른 상권 줄</p>} />);
     expect(screen.getByText("고른 상권 줄")).toBeTruthy();
-    fill();
     expect(input("건물·주소").value).toBe("");
     expect(input("층").value).toBe("");
     expect(listings).not.toHaveBeenCalled();
@@ -210,8 +336,10 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
       flow({ rentCap, costs: { deposit: 3000, rent: 240, maintenance: 25 }, target: { itemLabel: "커피·음료" } });     // 가로수길 자리에서 들은 금액이다
       render(<ProposalConsole districtId={districtId} industryLabel="카페·디저트"
         selection={{ districtId, buildingId: "B9", buildingName: "다른빌딩", unitId: "vfu-B9-4", requestId: 1 }} />);
-      fill();
       await goToStep(P.price);
+      expect(amounts(), `${districtId} · 저절로 넣지 않는다`).toEqual(["", "", ""]);
+      if (want.some(Boolean)) await toPrice();
+      else expect(screen.queryByRole("button", { name: "빈칸에 넣기" })).toBeNull();
       expect(amounts(), `${districtId} · 상한 ${rentCap}`).toEqual(want);
       cleanup();
       window.history.replaceState(null, "", "#/explore?track=proposal");
@@ -224,8 +352,9 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
       flow({ rentCap, spot: { rentCap: 500 }, costs: { rent: 240 }, target: { itemLabel: "커피·음료" } });
       render(<ProposalConsole districtId="garosugil" industryLabel="카페·디저트"
         selection={{ districtId: "garosugil", buildingId: "B9", buildingName: "다른빌딩", unitId: "vfu-B9-4", requestId: 1 }} />);
-      fill();
       await goToStep(P.price);
+      expect(screen.getByText(/앞에서 적은 금액이 있어요/).textContent).toContain(`월세 상한 ${want}만원`);      // 상한을 희망 월세처럼 읽히게 두지 않는다
+      await toPrice();
       expect(input("월세(만 원)").value).toBe(want);
       cleanup();
       window.history.replaceState(null, "", "#/explore?track=proposal");
@@ -239,10 +368,9 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
       flow({ districtId: flowDistrict, spaceId: null, spaceLabel: null, spaceAt: null, rentCap: null, costs: { deposit: 3000, rent: 250, maintenance: 20, premium: 0, listingDistrictId } });
       render(<ProposalConsole districtId={districtId} industryLabel="카페·디저트"
         selection={{ districtId, buildingId: "B9", buildingName: "다른빌딩", unitId: "vfu-B9-4", requestId: 1 }} />);
-      fill();
       await goToStep(P.shop);
       fireEvent.change(input("주로 파는 것"), { target: { value: "커피" } });
-      await goToStep(P.price);
+      if (want) await toPrice(); else await goToStep(P.price);
       expect(input("보증금(만 원)").value, `흐름 ${flowDistrict} · 희망서 ${districtId}`).toBe(want);
       cleanup();
       window.history.replaceState(null, "", "#/explore?track=proposal");
@@ -253,8 +381,8 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     flow();
     vi.spyOn(api, "listDirectListings").mockResolvedValue({ n: 0, notice: "", items: [] });
     render(<ProposalConsole districtId="garosugil" industryLabel="카페" />);
-    fill();
     expect(screen.queryByRole("button", { name: "건너뛰기" })).toBeNull();
+    await toPrice();
     await goToStep(P.term);
     fireEvent.click(screen.getByRole("radio", { name: "2년" }));
     fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
@@ -285,7 +413,7 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     vi.mocked(makeBriefPdf).mockResolvedValue({ blob: new Blob(["%PDF"]), name: "희망서.pdf", pages: [new Blob(["x"])] });
     const onOpenPlan = vi.fn();
     render(<ProposalConsole districtId="garosugil" industryLabel="카페" onOpenPlan={onOpenPlan} />);
-    fill();
+    await toPrice();
     await goToStep(P.term);
     fireEvent.click(screen.getByRole("radio", { name: "2년" }));
     fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });

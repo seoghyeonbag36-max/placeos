@@ -67,6 +67,12 @@ export function parseRoute(hash: string): Route | null {
   return null;
 }
 
+/** 답이 담긴 링크(share.ts)의 `a` — 맞춤 상권과 자리 상세만 받는다. 없으면 null */
+export function sharedOf(hash: string): string | null {
+  const name = parseRoute(hash)?.name;
+  return name === "matched" || name === "space" ? new URLSearchParams(hash.split("?")[1]).get("a") : null;
+}
+
 /** 상권 나란히 보기 주소 — 상권 id 마다 인코딩하고 쉼표로 잇는다 */
 export const comparePath = (ids: string[]) => `/compare/${ids.map(encodeURIComponent).join(",")}`;
 

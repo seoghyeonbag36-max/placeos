@@ -1,9 +1,19 @@
 /* Proposal 「입점 희망서 작성」(2026-11-29) — 칸 머리는 종이 양식(한/글 최소 양식)과 같은 청록, 앞으로 가는 버튼은 숲색(--action) */
 .bf { display: grid; gap: var(--sp-3); font-size: 13px; color: var(--ink-alt, var(--ink)); }
 .bf-cta { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--radius-md); background: var(--track-proposal-soft); border: 1px solid var(--line-alt, var(--line)); }
-.bf-cta-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .bf-legend { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
-.bf-summary { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--action-soft); border: 1px solid var(--action-line); color: var(--action); font-size: 12.5px; }
+/* 무엇을 채웠는지 한 줄 + 비우기/다시 채우기(2026-12-26) */
+.bf-place { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bf-place p { margin: 0; color: var(--text-secondary, #4E5968); }
+.bf-place .bf-btn { flex: none; border-radius: 999px; }
+.bf-sec .bf-place { padding-bottom: 12px; }
+.bf-aside { margin: 0; padding: 12px 14px; border: 1px solid var(--line-alt, var(--line)); border-radius: 12px; background: var(--surface-subtle, #FAFBFC); color: var(--text-secondary, #4E5968); }
+
+/* 「건네는 한 장」으로 가는 칸(2026-12-26) */
+.bf-sheet { margin-top: 24px; font-size: 14px; }
+.bf-sheet h3 { margin: 0; font-size: 16px; }
+.bf-sheet p { margin: 4px 0 10px; color: var(--text-secondary, #4E5968); }
+.bf-sheet .bf-btn { min-height: 42px; font-size: 14px; }
 
 .bf-btn { font: inherit; font-size: 13px; font-weight: 700; padding: 7px 14px; border-radius: var(--radius-md); border: 1px solid var(--line-alt, var(--line)); background: var(--surface); color: var(--ink-alt, var(--ink)); cursor: pointer; }
 .bf-btn.is-strong { background: var(--action); border-color: var(--action); color: var(--on-accent); }
@@ -25,7 +35,7 @@
 .bf-sec > header span, .bf-sec > .bf-sec-head span { font-weight: 500; font-size: 12px; color: var(--muted); }
 .bf-sec > header .bf-hright, .bf-sec > .bf-sec-head .bf-hright { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 12.5px; color: #08626D; white-space: nowrap; }
 .bf-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); border-top: 1px solid var(--line-alt, var(--line)); }
-.bf-lab { display: flex; align-items: center; gap: 4px; padding: 8px 10px; background: #F7F9FA; font-size: 12.5px; font-weight: 700; }
+.bf-lab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 10px; background: #F7F9FA; font-size: 12.5px; font-weight: 700; }
 .bf-req { width: 6px; height: 6px; border-radius: 50%; background: var(--track-proposal); flex: none; }
 .bf-val { display: grid; gap: 5px; padding: 7px 10px; min-width: 0; }
 .bf-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -36,7 +46,6 @@
 .bf-opt { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line-alt, var(--line)); border-radius: 7px; background: var(--surface); font-size: 12.5px; cursor: pointer; }
 .bf-opt input { margin: 0; width: auto; accent-color: var(--track-proposal); }
 .bf-opt.is-on { border-color: var(--track-proposal); }
-.bf-row.is-missing .bf-in, .bf-row.is-missing .bf-opt { border-color: #FDA29B; }
 .bf-ref { margin: 0; padding: 5px 8px; font-size: 12px; color: var(--muted); background: var(--surface-subtle, #FAFBFC); border: 1px dashed var(--line-alt, var(--line)); border-radius: 8px; }
 .bf-ref b { color: var(--ink-alt, var(--ink)); }
 .bf-etc { padding: 8px 10px; border-top: 1px solid var(--line-alt, var(--line)); }

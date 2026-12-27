@@ -4,6 +4,13 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 
+class VacantFloors(BaseModel):
+    """빈 층 수. 확정은 층마다 가게를 견줘 빈 층, 추정은 층을 모르는 가게가 있어 비었을 수 있는 층이다.
+    건축물대장과 상가정보로 센 값이고 현장에서 확인한 값이 아니다."""
+    confirmed: int
+    probable: int
+
+
 class DistrictSummary(BaseModel):
     id: str
     name: str
@@ -38,6 +45,9 @@ class DistrictSummary(BaseModel):
     # `precision_pct`(지번 기준)와 다른 것을 잰다: services/gold_vacancy 참조.
     # 이 값이 낮을수록 대표 공실률을 믿을 이유가 준다.
     inventory_coverage_pct: float | None = None
+    # 화면의 「빈 자리 수」는 이 값 하나다(2026-12-26) — 층 목록 · 상권 소개 · 상권 비교와 같은 수.
+    # `vacant_units` 는 공실률의 분자(빈 **호실**)라 단위가 달라 자리 수로 보이지 않는다.
+    vacant_floors: VacantFloors | None = None
     vacant_units: int
     cell_count: int
     store_count: int
@@ -45,7 +55,7 @@ class DistrictSummary(BaseModel):
     # 공실 수치의 출처 — "gold"(Gold 실측 건물 집계) | "synthetic"(합성 그리드 폴백).
     # 합성값을 실측처럼 읽으면 안 되므로 항상 함께 내려보낸다.
     vacancy_source: str = "synthetic"
-    # Gold 경로에서만 채워진다 — 집계에 쓰인 건물 수, 전체 대비 비율(%).
+    # Gold 경로에서만 채워진다 — 집계에 쓰인 땅(지번) 수, 전체 대비 비율(%). 건물 동수가 아니다.
     building_count: int | None = None
     precision_pct: float | None = None
     # 앵커 대조 — 거점별 R-ONE 중대형상가 공실률과 그 격차(%p).

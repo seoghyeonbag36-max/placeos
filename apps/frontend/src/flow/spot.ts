@@ -8,9 +8,10 @@
  * - 월세는 빈 자리 목록과 같은 층별 추정(R-ONE 기준)이다. 대로변인지는 그 추정에 들어 있지 않다.
  * → docs/decision-founder-spot-conditions-2026-12-24.md
  */
-import type { SpotDistrict } from "@/lib/api";
+import type { SpotDistrict, UseCheckStatus } from "@/lib/api";
 import type { SpaceItem } from "./spaces";
 import type { AreaBand, SpotAnswers } from "./state";
+import { USE_CHECK_SHORT } from "./useCheckLabels";
 
 /** 1평 = 3.3058㎡ — 서버 `services/rent_layer` 와 같은 값이라야 월세가 같다 */
 const M2_PER_PY = 3.3058;
@@ -125,24 +126,34 @@ export function verdictText(a: SpotAnswers, f: SpotFloor): string {
   return [checks.length > 1 && `${checks.length}개 중 ${matchCount(checks)}개 맞음${divided}`, ...off].filter(Boolean).join(" · ");
 }
 
-export interface SpotCount { all: number; confirmed: number; part: number }
+/** 용도 점검 갈래마다 몇 곳 */
+export type UseCount = Partial<Record<UseCheckStatus, number>>;
+export interface SpotCount {
+  all: number; confirmed: number; part: number;
+  /** 모두 맞는 층을 내 업종의 용도 점검으로 나눈 수 — 업종을 묻지 않은 표면 없다 */
+  uses?: UseCount;
+}
 /** 서버가 묶어 준 표(`GET /founder/spots`)의 층 하나 — 월세 식은 빈 자리 목록의 서버 계산과 같다 */
-function* floorsOf(d: SpotDistrict): Generator<[SpotFloor, boolean]> {
-  for (const [band, bigRoad, elevator, confirmed, areas] of d.floors) {
+function* floorsOf(d: SpotDistrict): Generator<[SpotFloor, boolean, UseCheckStatus | null]> {
+  for (const [band, bigRoad, elevator, confirmed, areas, use] of d.floors) {
     const perM2 = d.rent?.[band] ?? null;
     for (const areaM2 of areas) {
       yield [{ floor: band || -1, bigRoad, elevator, areaM2, monthlyRent: perM2 == null ? null : Math.max(1, Math.round((perM2 * areaM2) / 10)),
-        rentPerPyeong: perM2 == null ? null : Math.round(perM2 * M2_PER_PY) / 10 }, confirmed];
+        rentPerPyeong: perM2 == null ? null : Math.round(perM2 * M2_PER_PY) / 10 }, confirmed, use ?? null];
     }
   }
 }
 /** 조건에 모두 맞는 빈 층 수(그중 확정) · 나눠 쓰면 더 맞는 층 수. 월세 상한을 물었는데 임대료 통계가 없으면 null — 세지 못한 것이지 0곳이 아니다 */
-export function countFloors(a: SpotAnswers, hasRent: boolean, floors: Iterable<readonly [SpotFloor, boolean]>): SpotCount | null {
+export function countFloors(a: SpotAnswers, hasRent: boolean, floors: Iterable<readonly [SpotFloor, boolean, (UseCheckStatus | null)?]>): SpotCount | null {
   if (a.rentCap != null && !hasRent) return null;
   const n: SpotCount = { all: 0, confirmed: 0, part: 0 };
-  for (const [floor, confirmed] of floors) {
+  for (const [floor, confirmed, use] of floors) {
     const verdict = verdictOf(spotChecks(a, floor));
-    if (verdict === "all") { n.all += 1; if (confirmed) n.confirmed += 1; }
+    if (verdict === "all") {
+      n.all += 1;
+      if (confirmed) n.confirmed += 1;
+      if (use) n.uses = { ...n.uses, [use]: (n.uses?.[use] ?? 0) + 1 };
+    }
     if (verdict === "part") n.part += 1;
   }
   return n;
@@ -150,8 +161,16 @@ export function countFloors(a: SpotAnswers, hasRent: boolean, floors: Iterable<r
 
 export const countSpots = (a: SpotAnswers, d: SpotDistrict) => countFloors(a, !!d.rent, floorsOf(d));
 
-export function countText(n: SpotCount | null): string {
+/** 용도 점검 갈래를 보이는 순서 — 가능에 가까운 쪽부터 */
+export const USE_ORDER: UseCheckStatus[] = ["ledger_ok", "needs_check", "use_change_needed", "zoning_prohibited", "missing_inputs"];
+/** 「확인 필요 12 · 용도 변경 필요 3」 */
+export const usesText = (uses: UseCount): string =>
+  USE_ORDER.filter((s) => uses[s]).map((s) => `${USE_CHECK_SHORT[s]} ${won(uses[s]!)}`).join(" · ");
+
+/** `asked` = 찾는 자리를 하나라도 답했나. 답이 없으면 그 상권의 빈 층 전부다 */
+export function countText(n: SpotCount | null, asked = true): string {
   if (!n) return "월세 통계가 없어 찾는 자리와 맞는 빈 층을 세지 못했어요";
+  if (!asked) return n.all ? `빈 층 ${won(n.all)}곳(확정 ${won(n.confirmed)}곳)` : "빈 층 없음";
   if (n.all) return `찾는 자리와 맞는 빈 층 ${won(n.all)}곳(확정 ${won(n.confirmed)}곳)${n.part ? ` · 나눠 쓰면 ${won(n.part)}곳 더` : ""}`;
   return n.part ? `찾는 자리와 맞는 빈 층은 없고, 나눠 쓰면 ${won(n.part)}곳` : "찾는 자리와 맞는 빈 층 없음";
 }
