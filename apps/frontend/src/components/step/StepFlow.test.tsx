@@ -139,7 +139,24 @@ describe("StepFlow", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it("마지막 단계에 onDone 도 cta 도 없으면 하단 버튼이 없다 · hideCta 도 같다", () => {
+  it("둘째 단계부터 하단 「다음」 왼쪽에 「이전」이 선다 — 첫 단계에는 없고, 「다음」이 없는 단계에도 있다", () => {
+    render(<Harness steps={[{ id: "a", body: "form", title: "첫째" }, { id: "b", body: "form", title: "둘째", optional: true },
+      { id: "c", body: "form", title: "셋째", hideCta: true }]} />);
+    const prev = () => screen.queryByRole("button", { name: "이전" });
+    const footer = () => [...document.querySelectorAll(".stepflow-cta button")].map((b) => b.textContent);
+    fireEvent.change(screen.getByLabelText("값"), { target: { value: "x" } });
+    expect(prev()).toBeNull();
+    fireEvent.click(next());
+    expect(footer()).toEqual(["이전", "건너뛰기", "다음"]);
+    fireEvent.click(next());
+    expect(footer()).toEqual(["이전"]);
+    fireEvent.click(prev()!);
+    expect(title()).toBe("둘째");
+    fireEvent.click(prev()!);
+    expect(title()).toBe("첫째");
+  });
+
+  it("마지막 단계에 onDone 도 cta 도 없으면 「다음」이 없다 · hideCta 도 같다", () => {
     render(<Harness steps={[{ id: "a", body: "form", title: "하나뿐", ready: true }]} />);
     expect(document.querySelector(".stepflow-next")).toBeNull();
     cleanup();

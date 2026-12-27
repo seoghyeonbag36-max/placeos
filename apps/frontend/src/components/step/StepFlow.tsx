@@ -10,7 +10,7 @@ import "./StepFlow.css";
  * 틀(2026-12-24 「예시 그대로」 — docs/decision-panel-tabs-stage-2026-12-24.md):
  *   질문 띠 — 트랙의 옅은 색 면. 도크의 지금 탭과 한 면으로 이어진다: (앞 줄 `lead`) · ← 뒤로 · 진행 막대(눌러서 앞 단계로) · 「3 / 9」 · 질문 · 한 줄 설명
  *   본문 — 여기만 스크롤한다: 입력 · 답 · (옆 요약 `aside`) · (맨 끝 `after`)
- *   아래 고정 「다음」 버튼
+ *   아래 고정 「다음」 버튼 — 둘째 단계부터는 그 왼쪽에 「이전」(2026-12-27 사용자 지시 · 「다음」이 없는 단계에도 둔다)
  * 그전에는 지도 위 패널(sheet)에서 띠와 버튼이 스크롤 안에 붙어 다녀, 접기 단추를 덮거나 본문 가운데 떠 있곤 했다.
  *
  * - **본문은 단계(`id`)가 아니라 `body` 가 하나씩 그린다** — 한 컴포넌트(인테리어 · 메뉴 · 안내서)가 여러 단계에 걸치면 같은 `body` 를 주고,
@@ -164,9 +164,10 @@ export default function StepFlow({ track, label, steps, bodies, activeId, onChan
       {after && (index === 0 ? <div className="stepflow-after">{after}</div>
         : <details className="stepflow-after"><summary>단계가 이어지는 방식</summary>{after}</details>)}
     </div>
-    {(showCta || current.secondary || current.optional) && <div className="stepflow-cta">
+    {(index > 0 || showCta || current.secondary || current.optional) && <div className="stepflow-cta">
       {!ready && current.reason && <p id={reasonId} className="stepflow-reason" role="status">{current.reason}</p>}
-      {current.secondary && <button type="button" className="stepflow-skip" onClick={current.secondary.onClick}>{current.secondary.label}</button>}
+      {index > 0 && <button type="button" className="stepflow-skip stepflow-prev" onClick={() => go(index - 1)}>이전</button>}
+      {current.secondary &&<button type="button" className="stepflow-skip" onClick={current.secondary.onClick}>{current.secondary.label}</button>}
       {current.optional && !isLast && <button type="button" className="stepflow-skip" onClick={() => go(index + 1)}>건너뛰기</button>}
       {showCta && <button type="button" className="stepflow-next" disabled={!ready} aria-describedby={!ready && current.reason ? reasonId : undefined}
         onClick={next}>{current.cta ?? "다음"}</button>}
