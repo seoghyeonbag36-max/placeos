@@ -15,24 +15,39 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 
 _GOLD_DIR = Path(__file__).resolve().parents[4] / "data" / "gold"
-_cache: dict[Path, dict] = {}
+# 이력 파일을 230곳 다 들면 280MB 라 최근 것만 든다(2026-12-27 · Cloud Run 메모리 1GiB 초과)
+_LRU = 16
+
+
+@lru_cache(maxsize=_LRU)
+def _read(path: Path, mtime: float) -> dict:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    lot_counts: dict[str, int] = {}
+    for pnu in (data.get("buildings") or {}).values():
+        lot_counts[pnu] = lot_counts.get(pnu, 0) + 1
+    return {"data": data, "lot_counts": lot_counts}
 
 
 def _load_history(path: Path) -> dict:
     """산출물 로드 + 지번별 동 수 파생. mtime 이 바뀌면 다시 읽는다."""
-    mtime = path.stat().st_mtime
-    hit = _cache.get(path)
-    if not hit or hit["mtime"] != mtime:
+    return _read(path, path.stat().st_mtime)
+
+
+@lru_cache(maxsize=1)
+def _where(files: tuple[tuple[Path, float], ...]) -> dict[str, Path]:
+    """건물 id → 그 건물의 이력이 있는 첫 파일. 파일 내용은 남기지 않는다 — 건물 하나를 찾자고 전 파일을 들고 있지 않는다."""
+    where: dict[str, Path] = {}
+    for path, _ in files:
         data = json.loads(path.read_text(encoding="utf-8"))
-        lot_counts: dict[str, int] = {}
-        for pnu in (data.get("buildings") or {}).values():
-            lot_counts[pnu] = lot_counts.get(pnu, 0) + 1
-        hit = {"mtime": mtime, "data": data, "lot_counts": lot_counts}
-        _cache[path] = hit
-    return hit
+        lots = data.get("lots") or {}
+        for building_id, pnu in (data.get("buildings") or {}).items():
+            if building_id not in where and pnu and lots.get(pnu):
+                where[building_id] = path
+    return where
 
 
 def get_history(building_id: str) -> tuple[list[dict], str, int | None]:
@@ -43,15 +58,11 @@ def get_history(building_id: str) -> tuple[list[dict], str, int | None]:
     if not building_id:
         return [], "none", None
 
-    for path in _GOLD_DIR.glob("*/building_history.json"):
-        hit = _load_history(path)
-        data = hit["data"]
-        pnu = (data.get("buildings") or {}).get(building_id)
-        if not pnu:
-            continue
-        rows = (data.get("lots") or {}).get(pnu) or []
-        if not rows:
-            continue
-        n = hit["lot_counts"].get(pnu, 1)
-        return rows, ("localdata" if n <= 1 else "localdata_lot"), n
-    return [], "none", None
+    files = tuple((p, p.stat().st_mtime) for p in _GOLD_DIR.glob("*/building_history.json"))
+    path = _where(files).get(building_id)
+    if path is None:
+        return [], "none", None
+    hit = _load_history(path)
+    pnu = hit["data"]["buildings"][building_id]
+    n = hit["lot_counts"].get(pnu, 1)
+    return hit["data"]["lots"][pnu], ("localdata" if n <= 1 else "localdata_lot"), n
