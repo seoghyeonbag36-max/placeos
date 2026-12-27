@@ -10,9 +10,14 @@
 ## 무엇을 재나 — 점포당 월 추정매출
 
 서울 상권분석 서비스의 **상권×업종×분기 추정매출**(`THSMON_SELNG_AMT`)을 같은 키의
-**점포수**(`STOR_CO`)로 나눈다. 분기 합계이므로 3으로 나눠 월 단위로 맞춘다.
+**가맹점까지 센 점포수**(`SIMILR_INDUTY_STOR_CO`)로 나눈다. 분기 합계이므로 3으로 나눠 월 단위로 맞춘다.
 
-    점포당 월매출(만원) = THSMON_SELNG_AMT / STOR_CO / 3 / 10000
+    점포당 월매출(만원) = THSMON_SELNG_AMT / SIMILR_INDUTY_STOR_CO / 3 / 10000
+
+⚠ **`STOR_CO` 로 나누지 않는다** — 이름은 「점포 수」지만 **가맹점을 뺀** 수다(2026-12-27 에 고쳤다). 원자료
+423,368행 전부에서 `SIMILR_INDUTY_STOR_CO = STOR_CO + FRC_STOR_CO` 이고, 가맹점만 있는 1,155칸에도 전부 매출이
+잡힌다 — 추정매출은 가맹점 매출까지 합친 값이다. `STOR_CO` 로 나누면 가맹점이 많은 업종일수록 한 가게 매출이
+부푼다(20262 합계 기준 치킨 2.8배 · 패스트푸드 2.1배 · 커피 1.4배 · 한식 1.1배).
 
 이 값이 `month_rev` 가 재현해야 할 실측 대역이다. **가맹/비가맹, 면적, 층을 구분하지
 않는 상권 평균**이라는 점이 한계다(아래 §한계).
@@ -80,6 +85,8 @@ TIER_INDUTY = {
               "CS100007": "치킨전문점", "CS100009": "호프-간이주점"},
     "factory": {"CS100010": "커피-음료", "CS100006": "패스트푸드점", "CS100005": "제과점"},
 }
+# 매출을 나누는 점포 수 — 일반 점포 + 가맹점. `STOR_CO` 는 가맹점을 뺀 수라 쓰지 않는다(머리말).
+_STORE_FIELD = "SIMILR_INDUTY_STOR_CO"
 # 점포수가 적은 상권은 1~2개 점포의 튐이 그대로 중앙값이 된다.
 _MIN_STORES = 5
 
@@ -102,7 +109,7 @@ def _per_store_rows(quarter: str | None = None
     elif quarter not in available:
         raise SystemExit(f"분기 {quarter} 없음 — bronze 에 있는 분기: {available[0]}~{available[-1]}")
 
-    stores = {(r["TRDAR_CD"], r["SVC_INDUTY_CD"]): r["STOR_CO"]
+    stores = {(r["TRDAR_CD"], r["SVC_INDUTY_CD"]): r[_STORE_FIELD]
               for r in sto if r["STDR_YYQU_CD"] == quarter}
 
     rows: list[tuple[str, str, float, float]] = []
@@ -183,10 +190,11 @@ def run(quarter: str | None = None) -> dict:
 
     induty_names = {cd: nm for m in TIER_INDUTY.values() for cd, nm in m.items()}
     out = {
-        "source": ("서울 열린데이터 상권분석 추정매출(VwsmTrdarSelngQq) ÷ 점포수"
+        "source": ("서울 열린데이터 상권분석 추정매출(VwsmTrdarSelngQq) ÷ 가맹점까지 센 점포수"
                    "(VwsmTrdarStorQq) ÷ 3개월. 단위 만원/월, 점포당."),
         "quarter": quarter,
         "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "store_field": _STORE_FIELD,
         "min_stores": _MIN_STORES,
         "tier_induty": TIER_INDUTY,
         "caveat": ("상권 평균이라 면적·층·가맹여부를 구분하지 않는다. 따라서 매출의 "
