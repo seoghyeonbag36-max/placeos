@@ -115,6 +115,9 @@ afterEach(() => { cleanup(); removeNaverStub(); window.history.replaceState(null
 
 const hubSelect = () => screen.getByRole("combobox", { name: "상권 선택" });
 
+/** 목록이 설 때까지 — 상권 목록이 와서 지도가 자리를 옮기고 임대료가 온 뒤에 선다. 느린 화면에서는 머리글 · 지도 도형이 먼저다 */
+const listShown = () => waitFor(() => expect(document.querySelector(".sp-list")?.getAttribute("aria-busy")).toBe("false"));
+
 /**
  * **폴리곤 모드로 들어간다** — 건물마다 도형이 하나씩 필요한 테스트용.
  *
@@ -255,6 +258,7 @@ describe("MapShell — 후보 탐색과 비교", () => {
     mount();
     await polygonMode();
     await waitFor(() => expect(naver.live()).toHaveLength(3));
+    await listShown();
     fireEvent.change(screen.getByRole("combobox", { name: "공실 상태 필터" }), { target: { value: "empty" } });
     expect(screen.queryByText("가로수 B")).toBeNull();
     await waitFor(() => expect(naver.live()).toHaveLength(1));
@@ -358,6 +362,7 @@ describe("MapShell — API 경로", () => {
     expect(options).toEqual(["전체 상태", "공실확정", "공실의심", "만실", "자료 없음"]);
     await waitFor(() => expect(naver.live().filter((m) => m.kind === "Marker")).toHaveLength(2));
     // 근거 없는 건물은 status 가 empty 라도 목록 맨 뒤다.
+    await listShown();
     const names = screen.getAllByRole("button", { pressed: false }).map((b) => b.querySelector(".b-name")?.textContent).filter(Boolean);
     expect(names).toEqual(["확정", "의심", "만실", "근거없음"]);
     fireEvent.change(screen.getByRole("combobox", { name: "공실 상태 필터" }), { target: { value: "unknown" } });
@@ -404,6 +409,7 @@ describe("MapShell — API 경로", () => {
   it("실측(gold) 거점만 고를 수 있다 — 합성 거점은 건물 폴리곤이 없어 빈 지도가 된다", async () => {
     mount();
     await waitFor(() => expect(api.count(/\/heatmap\/buildings/)).toBe(1));
+    await listShown();
 
     const options = Array.from(hubSelect().querySelectorAll("option")).map((o) => o.value);
     expect(options).toEqual(["garosugil", "yeonnam"]);
@@ -1049,6 +1055,7 @@ describe("MapShell — 거점 전환 시 정리", () => {
     mount();
     await polygonMode();
     await waitFor(() => expect(naver.live().length).toBe(3));   // 가로수길 3동
+    await listShown();                                          // 그 전에는 상권 선택이 잠겨 있다
     const before = naver.live();
 
     fireEvent.change(hubSelect(), { target: { value: "yeonnam" } });
@@ -1092,6 +1099,7 @@ describe("MapShell — 거점 전환 시 정리", () => {
     expect(naver.live()[0].kind).toBe("Marker");
 
     // 지도에 안 그렸다고 목록에서 빼지는 않는다 — 둘은 다른 질문에 답한다.
+    await listShown();
     expect(screen.getByText("가로수 B")).toBeTruthy();
     expect(screen.getByText("가로수 C")).toBeTruthy();
   });
@@ -1185,6 +1193,7 @@ describe("MapShell — 사이드패널", () => {
     mount();
 
     expect(await screen.findByText("빈 층 39곳(확정 30, 추정 9)")).toBeTruthy();
+    await listShown();
     expect(screen.getByText("가로수 A")).toBeTruthy();
     expect(screen.getByText("가로수 C")).toBeTruthy();
     // 공실률 숫자는 Platform 소개에만 표시한다.
@@ -1219,6 +1228,7 @@ describe("MapShell — 사이드패널", () => {
 
     // 합성·샘플을 실측처럼 보이게 하지 않는 것이 이 저장소의 제1원칙이다(AGENTS.md §0).
     expect(await screen.findByText("샘플 자료")).toBeTruthy();
+    await listShown();
     expect(screen.getByText("가로수길 A빌딩")).toBeTruthy();
     expect(screen.queryByText("가로수 A")).toBeNull();
   });
