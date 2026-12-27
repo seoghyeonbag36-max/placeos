@@ -69,8 +69,6 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-import pandas as pd
-
 from data.collectors.common import GOLD
 from data.config.page_hubs import ACTIVE_HUBS
 
@@ -163,6 +161,7 @@ def run(quarter: str | None = None) -> dict:
     quarter, rows = _per_store_rows(quarter)
     cd2tier = {cd: t for t, m in TIER_INDUTY.items() for cd in m}
 
+    import pandas as pd   # 빌드 타임 전용 — 모듈 임포트만으로는 pandas 를 요구하지 않는다(CI 데이터 잡은 설치하지 않는다)
     demand = pd.read_parquet(_DEMAND, columns=["trdar_cd", "district_id"])
     trdar2district = dict(zip(demand["trdar_cd"].astype(str), demand["district_id"]))
 
