@@ -1,0 +1,27 @@
+/* Page 목록 줄 · 3단계의 용도 점검(2026-12-26). 기호와 말이 같이 간다 — 색은 「얼마나 더 알아봐야 하나」의 정도다(flow.css 입점 점검과 같은 짝) */
+.um { display: inline-grid; place-items: center; box-sizing: border-box; flex: none; width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 50%;
+  font-size: 10.5px; font-style: normal; font-weight: 700; line-height: 1; }
+.um.is-ledger_ok { color: var(--source-real); }
+.um.is-needs_check, .um.is-use_change_needed { color: var(--caution-ink); }
+.um.is-zoning_prohibited { color: var(--danger-text); }
+.um.is-missing_inputs { color: var(--grey-600); border-style: dashed; }
+
+.chip-btn { min-height: 30px; padding: 0 11px; border: 1px solid #c9d1c7; border-radius: 15px; background: none; color: var(--ink); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.chip-btn:hover { background: var(--surface-sunken); }
+.chip-btn[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.chip-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.usefit { display: grid; gap: 10px; }
+.uf-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.uf-floors { display: flex; flex-wrap: wrap; gap: 6px; }
+.usefit .fl-usecheck-status.is-lead { justify-self: stretch; padding: 12px 14px; border: 1.5px solid currentColor; border-radius: 12px; font-size: 16.5px; line-height: 1.4; letter-spacing: -.02em; }
+.usefit .fl-usecheck-head { font-size: 14px; }
+.usefit .fl-facts { font-size: 13.5px; }
+.uf-h { margin: 12px 0 0; font-size: 15px; line-height: 1.45; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+.uf-table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.4; }
+.uf-table :is(th, td) { padding: 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: middle; }
+.uf-table td { text-align: right; color: var(--sub); }
+.uf-table td .um { margin-left: 6px; vertical-align: -3px; }
+.uf-table button { min-height: 34px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: #c9d1c7; text-underline-offset: 3px; cursor: pointer; }
+.uf-table .is-on { background: var(--surface-sunken); }
+.uf-table button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

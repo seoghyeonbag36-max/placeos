@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { typeCost, useCosts } from "@/lib/needSales";
 import { clearToken, saveToken, loadToken } from "@/lib/session";
 import { ROLE_KEY } from "@/lib/role";
 import { installFetchStub } from "@/test/fetchStub";
@@ -131,6 +132,7 @@ it("계정이 바뀌면 앞사람이 흐름에 남긴 답(금액·아이템)을 
   installFetchStub([]);
   window.localStorage.setItem("placeos.flow.v1", JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", item: "앞사람 아이템",
     costs: { budget: 8000 } }));
+  act(() => typeCost("price", "6500"));      // 하루 필요 판매량 칸(2026-12-27) — 이 창이 열려 있는 동안 남는다
   saveToken("user-a");
   window.location.hash = "#/home";   // 흐름 홈에서 — 빈 주소는 2026-12-11 부터 로그인했어도 랜딩이다
   render(<App />);
@@ -138,6 +140,7 @@ it("계정이 바뀌면 앞사람이 흐름에 남긴 답(금액·아이템)을 
   act(() => saveToken("user-b"));
   expect(window.localStorage.getItem("placeos.flow.v1") ?? "").not.toContain("앞사람 아이템");
   expect(await screen.findByRole("heading", FLOW_FIRST_QUESTION)).toBeTruthy();
+  expect(renderHook(useCosts).result.current.price).toBe("");
 });
 
 it("#admin 은 로그인 전에도 관리자 화면을 연다 — 관리자 API 는 계정이 아니라 X-Admin-Token 만 본다", async () => {

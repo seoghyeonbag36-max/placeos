@@ -14,6 +14,8 @@ import { PRIVACY_POLICY_PATH } from "@/lib/privacyPolicy";
 import { showsCrossRegion, showsDistrictTypes } from "@/lib/siteScope";
 import { clearToken } from "@/lib/session";
 import { LOGIN_BENEFITS, useFlow, type LoginReason } from "../context";
+import { clearCosts } from "@/lib/needSales";
+import { clearPlaceMarks } from "@/lib/placeMarks";
 import { compareIds } from "@/lib/districtCompare";
 import { ro } from "../format";
 import { comparePath, corridorPath, explorePath, go, type ExploreTrack } from "../route";
@@ -246,7 +248,7 @@ export function Home() {
       <Sheet open={reset} onClose={() => setReset(false)} title="처음부터 다시 할까요?">
         <p>고른 목적·업종·상권·자리와 입력한 금액이 지워져요. 저장한 것은 남아요.</p>
         <button type="button" className="fl-btn fl-btn-strong" onClick={() => {
-          clearFlow(); update(() => emptyFlow()); setReset(false); go("/start");
+          clearFlow(); clearPlaceMarks(); clearCosts(); update(() => emptyFlow()); setReset(false); go("/start");
         }}>처음부터</button>
       </Sheet>
     </FlowScreen>

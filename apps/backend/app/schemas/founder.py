@@ -102,8 +102,9 @@ class DistrictMatchIn(BaseModel):
 
 class SpotDistrict(BaseModel):
     rent: list[float] | None    # 층 묶음(지하 · 1층 · 2층 · 3층 · 4층 이상)마다 ㎡당 추정 월세(천원). 임대료 통계가 없는 상권은 None
-    # (층 묶음 0~4, 대로변, 승강기, 확정, 그 층들의 면적(㎡)) — 대로변 · 승강기의 None 은 모름이다
-    floors: list[tuple[int, bool | None, bool | None, bool, list[float]]]
+    # (층 묶음 0~4, 대로변, 승강기, 확정, 그 층들의 면적(㎡), 내 업종 용도 점검의 갈래) — 대로변 · 승강기의 None 은 모름,
+    # 갈래의 None 은 업종을 주지 않고 물은 것이다
+    floors: list[tuple[int, bool | None, bool | None, bool, list[float], str | None]]
 
 
 class FounderSpots(BaseModel):

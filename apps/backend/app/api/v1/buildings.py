@@ -51,11 +51,11 @@ async def get_building_history(building_id: str) -> BuildingHistory:
 @router.get("/{building_id}/closures", response_model=BuildingClosures)
 def get_building_closures(
     building_id: str,
-    industry: str = Query(..., min_length=1, max_length=20),
+    industry: str | None = Query(None, min_length=1, max_length=20, description="비우면 업종을 가리지 않고 전부(2026-12-26 · Page 2단계)"),
     item: str | None = Query(None, max_length=40, description="품목(GET /founder/items 의 key)"),
 ) -> dict:
     """이 지번에서 닫은 가게 — 내 업종은 줄마다, 나머지는 수만. 서울 빈 층이 있는 지번만 있다."""
-    if industry not in use_check.INDUSTRY_ACTS or (item and not use_check.catalog_item(industry, item)):
+    if (industry and industry not in use_check.INDUSTRY_ACTS) or (item and not (industry and use_check.catalog_item(industry, item))):
         raise HTTPException(status_code=400, detail=f"unknown industry or item: {industry} {item or ''}")
     out = spot_facts.closures(building_floors.pnu_of(building_id), item or industry)
     if out is None:

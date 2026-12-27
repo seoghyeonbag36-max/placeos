@@ -8,7 +8,7 @@ import type { FloorVacancyUnit, UseCheck } from "@/lib/api";
 import { installFetchStub, type FetchStub, type Route } from "@/test/fetchStub";
 import { district, rentHeatmap, rentListing } from "@/test/fixtures";
 import FlowApp from "./FlowApp";
-import { emptySpot, FLOW_KEY, loadFlow, type SpotAnswers } from "./state";
+import { clearFlow, emptySpot, FLOW_KEY, loadFlow, type SpotAnswers } from "./state";
 
 const scope = vi.hoisted(() => ({ seoul: true }));
 vi.mock("@/lib/siteScope", async (orig) => ({ ...(await orig<typeof import("@/lib/siteScope")>()), showsDistrictTypes: () => scope.seoul, isSiteCity: () => true }));
@@ -174,6 +174,55 @@ describe("자리 상세", { timeout: 20000 }, () => {
     const [check] = api.matching(/\/use-check\?/);
     for (const q of ["industry=cafe", "item=cafe-coffee", "use_m2=66", "floor=2", "area_m2=198.3"]) expect(check.url).toContain(q);
     expect(api.matching(/\/closures\?/).map((c) => c.url)).toEqual([expect.stringMatching(/industry=cafe&item=cafe-coffee$/)]);
+  });
+
+  it("「링크 복사」는 면적 · 추정 월세 · 용도 답을 함께 적고, 받은 사람은 질문 없이 같은 자리를 연다", async () => {
+    stub();
+    const writeText = vi.fn((text: string) => Promise.resolve(void text));
+    Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
+    openAt("/space/vfu-B2-2", { spot: WANT, target: { item: "cafe-coffee", itemLabel: "커피·음료" }, costs: { rent: 300 } });
+    await screen.findByText("물어볼 곳: 소방서");
+    fireEvent.click(screen.getByRole("button", { name: "링크 복사" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const lines = writeText.mock.calls[0][0].split("\n");
+    expect(lines).toEqual(["B2 건물 2층 · 성수동 카페거리", "60평, 월 900만원 추정. 카페·디저트(커피·음료) 용도 확인 필요 1가지",
+      "찾은 조건: 2층 이상, 승강기 필요, 10~20평, 월 500만원까지", `${window.location.origin}/#/space/vfu-B2-2?a=1~icafe~pcafe-coffee~fupper~s10_20~m500~e1~dseongsu~z`]);
+    Reflect.deleteProperty(window.navigator, "clipboard");
+
+    cleanup();
+    clearFlow();
+    stub([{ match: /\/founder\/items$/, body: { items: [{ key: "cafe-coffee", industry: "cafe", label: "커피·음료", pay: null }], n: 81, as_of: [], note: "", source: "" } }]);
+    window.history.replaceState(null, "", `/${new URL(lines[3]).hash}`);
+    render(<FlowApp token={null} />);
+    await screen.findByRole("heading", { level: 1, name: "B2 건물 2층" });
+    expect(window.location.hash).toBe("#/space/vfu-B2-2");
+    expect(screen.getByText(/^받은 링크의 답으로 열었어요/)).toBeTruthy();
+    expect(facts()[2]).toEqual(["10~20평", "나눠 쓰면 맞음", "이 층은 60평(198.3㎡)이에요"]);
+    await waitFor(() => expect(loadFlow()).toMatchObject({ districtId: "seongsu", spaceId: "vfu-B2-2", costs: { rent: null }, target: { itemLabel: "커피·음료" } }));
+  });
+
+  it("「내 답 그대로 두기」는 고른 자리와 적은 금액을 지우지 않는다 — 링크가 다른 자리면 열지 않고, 잃을 것이 없을 때만 그 자리를 연다", async () => {
+    const link = "/space/vfu-B2-2?a=1~icafe~a20~dseongsu~z", ages = { target: { ages: ["50"] } };
+    const keep = async () => {
+      await screen.findByRole("heading", { level: 1, name: "받은 링크의 답으로 볼까요?" });
+      fireEvent.click(screen.getByRole("button", { name: "내 답 그대로 두기" }));
+    };
+    const mine = { ...ages, spaceId: "vfu-B3-3", spaceLabel: "B3 건물 3층", premium: { kind: "none" }, costs: { rent: 180 } };
+    stub();
+    openAt(link, mine);
+    await keep();
+    await waitFor(() => expect(window.location.hash).toBe("#/home"));
+    expect(loadFlow()).toMatchObject(mine);
+    cleanup();
+    openAt(link, { ...mine, spaceId: "vfu-B2-2", spaceLabel: "B2 건물 2층" });      // 이미 그 자리다
+    await keep();
+    await screen.findByRole("heading", { level: 1, name: "B2 건물 2층" });
+    expect(loadFlow()).toMatchObject({ ...ages, spaceId: "vfu-B2-2", costs: { rent: 180 } });
+    cleanup();
+    openAt(link, ages);
+    await keep();
+    await screen.findByRole("heading", { level: 1, name: "B2 건물 2층" });
+    expect(window.location.hash).toBe("#/space/vfu-B2-2");
   });
 
   it("품목을 직접 적었으면 업종으로 묻는다 — 서버가 모르는 품목을 보내지 않는다", async () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TrackKey } from "@/design/tokens/colors";
 import { hashWithStep, stepOf, trackOfHash } from "@/flow/route";
+import { countStep } from "@/lib/stepCount";
 import "./StepFlow.css";
 
 /**
@@ -46,7 +47,7 @@ export default function StepFlow({ track, label, steps, bodies, activeId, onChan
   variant?: "page" | "sheet";
   /** 질문 띠 맨 위 한 줄 — 어느 상권인지 · 몇 동인지(Page) */
   lead?: ReactNode;
-  /** 본문 맨 끝 — 세 단계가 어떻게 이어지는지 같은 조용한 설명 */
+  /** 본문 맨 끝 — 세 단계가 어떻게 이어지는지 같은 조용한 설명. 첫 단계에만 펼쳐 두고 그다음부터는 접는다(2026-12-26) */
   after?: ReactNode;
   track: TrackKey;
   /** 화면 이름(영역 이름) — 「입점 희망서」 · 「입점 계산」 */
@@ -115,8 +116,14 @@ export default function StepFlow({ track, label, steps, bodies, activeId, onChan
     return () => window.removeEventListener("popstate", on);
   }, [track]);
 
-  // 단계가 바뀌면 제목으로 초점 · 맨 위로(첫 렌더는 건너뛴다 — 화면을 열자마자 초점을 뺏지 않는다)
   const moved = useRef(false);
+  // 열린 단계를 센다 — 하루 합계만(lib/stepCount). 주소의 step 으로 곧 옮겨 갈 첫 그림은 연 것이 아니다
+  useEffect(() => {
+    const n = moved.current ? null : stepOf(window.location.hash);
+    if (n == null || !steps[n - 1] || steps[n - 1].id === current.id) countStep(`${track}-${current.id}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [track, current.id]);
+  // 단계가 바뀌면 제목으로 초점 · 맨 위로(첫 렌더는 건너뛴다 — 화면을 열자마자 초점을 뺏지 않는다)
   useEffect(() => {
     if (!moved.current) { moved.current = true; return; }
     scroller.current?.scrollTo?.({ top: 0 });
@@ -154,7 +161,8 @@ export default function StepFlow({ track, label, steps, bodies, activeId, onChan
         </div>
         {aside && <aside className="stepflow-aside" aria-label="지금까지 정한 것">{aside}</aside>}
       </div>
-      {after && <div className="stepflow-after">{after}</div>}
+      {after && (index === 0 ? <div className="stepflow-after">{after}</div>
+        : <details className="stepflow-after"><summary>단계가 이어지는 방식</summary>{after}</details>)}
     </div>
     {(showCta || current.secondary || current.optional) && <div className="stepflow-cta">
       {!ready && current.reason && <p id={reasonId} className="stepflow-reason" role="status">{current.reason}</p>}

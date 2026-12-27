@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import PlatformConsole from "./PlatformConsole";
-import type { OpeningSite, PlatformProfile } from "@/lib/api";
+import type { DistrictMatch, OpeningSite, PlatformProfile } from "@/lib/api";
+import { emptyTarget, type TargetAnswers } from "@/flow/state";
+import type { AnswerOrder } from "@/flow/useAnswerOrder";
 import type { BusinessProfile } from "@/lib/businessProfile";
 import { cell, district } from "@/test/fixtures";
 import { installFetchStub } from "@/test/fetchStub";
@@ -184,6 +186,35 @@ describe("PlatformConsole — 한 페이지씩(2026-11-30 · 화면설계서 6�
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
+  it("상권 목록과 업종 순위를 한 번씩만 부른다 — 화면의 두 곳이 같은 답을 나눠 쓴다(2026-12-27)", async () => {
+    const api = installFetchStub([
+      { match: /\/commercial-districts$/, body: [district("garosugil", { name: "가로수길" })] },
+      { match: /\/commercial-districts\/outlines$/, body: { note: null, hubs: [] } },
+      { match: /\/ai\/industry-fit\?industry=cafe/, body: { industry: { key: "cafe", label: "카페·디저트", input: "카페", model_label: "카페" }, model_covered: true, seoul_fit: 0.2, ranked_n: 1, source: "합성", note: "합성",
+        districts: [{ district_id: "garosugil", name: "가로수길", gu: "강남구", fit: 0.31, fit_rank: 1, same_n: null, same_share: null, sample_n: null, rent_1f_per_pyeong: null, rent_shared: true }] } },
+    ]);
+    window.history.replaceState(null, "", "#/explore?track=platform");
+    render(<PlatformConsole guided industries={[{ key: "cafe", label: "카페·디저트", input: "카페", model_label: "카페" }]} business={{ goal: "start", industryKey: "cafe" } as BusinessProfile} />);
+    expect(await screen.findByRole("table")).toBeTruthy();
+    await waitFor(() => expect(api.count(/industry-fit/)).toBe(1));
+    await new Promise((done) => setTimeout(done, 30));
+    expect([api.count(/\/commercial-districts$/), api.count(/industry-fit/)]).toEqual([1, 1]);
+  });
+
+  it("1단계에서 사람이 상권을 바꾼 것만 센다 — 목록에 없는 상권을 바로잡는 자동 이동은 세지 않는다(추가 5)", async () => {
+    const api = installFetchStub([
+      { match: /\/commercial-districts$/, body: [district("yeonnam", { name: "연남동" }), district("seongsu", { name: "성수동" })] },
+      { match: /\/commercial-districts\/outlines$/, body: { note: null, hubs: [] } },
+    ]);
+    window.history.replaceState(null, "", "#/explore?track=platform");
+    render(<PlatformConsole guided />);                                     // 기본 상권(가로수길)이 목록에 없어 첫 상권으로 옮겨진다
+    const pick = await screen.findByRole("button", { name: /성수동/ });
+    const changed = () => api.matching(/\/metrics\/step$/).filter((c) => (c.body as { step: string }).step === "platform-change").length;
+    expect(changed()).toBe(0);
+    fireEvent.click(pick);
+    expect(changed()).toBe(1);
+  });
+
   it("한 단계에는 그 단계의 것만 보인다 — 누가 · 언제는 방문 고객 · 업종 구성, 밖에서는 언급 · 트렌드(뒤섞이지 않는다)", async () => {
     installFetchStub([
       { match: /\/commercial-districts$/, body: [district("garosugil")] },
@@ -198,8 +229,109 @@ describe("PlatformConsole — 한 페이지씩(2026-11-30 · 화면설계서 6�
   });
 });
 
+describe("PlatformConsole — 흐름의 답이 먼저다(2026-12-27 · 수정 6)", () => {
+  // 전부 합성 값이다 — 상권 d1~d7 이 내 답의 순서 그대로 서고, 모델은 그 거꾸로 매긴다
+  const IDS = ["d1", "d2", "d3", "d4", "d5", "d6", "d7"];
+  const cond = (key: string, label: string) => ({ key, label, unit: "pct" as const, want: "high" as const, mean: 30, splits_types: true, band: null, near_pct: null });
+  const match = (over: Partial<DistrictMatch> = {}): DistrictMatch => ({
+    n: 7, conditions: [cond("age", "20·30대 유동인구"), cond("item", "커피·음료 가게 비중")], types: [], note: "합성", source: "합성",
+    districts: IDS.map((id, i) => ({ id, name: `상권 ${id}`, gu: "시험구", type_code: i % 2 ? "T5" : "T6", type_name: i % 2 ? "골목" : "대학가", type_is_manual: true,
+      values: { age: 50 - i, item: 5 }, ranks: { age: i + 1, item: 7 - i }, item_stores: null, rent_1f_per_pyeong: 10 + i, rent_shared: false })), ...over });
+  const order = (target: Partial<TargetAnswers> = {}, over: Partial<AnswerOrder> = {}): AnswerOrder =>
+    ({ target: { ...emptyTarget(), ages: ["20", "30"], item: "cafe-coffee", ...target }, same: true, match: match(), ...over });
+  const picks = (...ids: string[]) => ids.map((id) => ({ id, name: `상권 ${id}` }));
+  const FIELDS = [{ key: "cafe", label: "카페·디저트", input: "카페", model_label: "카페" }, { key: "bar", label: "술집", input: "주점", model_label: null, fit_unavailable_reason: "추천 모델이 다루지 않는 업종" }];
+  function show(answers: AnswerOrder | null, { districtId = "d4", industryKey = "cafe" } = {}) {
+    const api = installFetchStub([
+      { match: /\/commercial-districts$/, body: IDS.map((id) => district(id, { name: `상권 ${id}`, gu: "시험구", vacant_floors: { confirmed: 10, probable: 2 } })) },
+      { match: /\/commercial-districts\/outlines$/, body: { note: null, hubs: [] } },
+      { match: /\/ai\/industry-fit\?industry=cafe/, body: { industry: FIELDS[0], model_covered: true, seoul_fit: 0.2, ranked_n: 7, source: "합성", note: "합성",
+        districts: [...IDS].reverse().map((id, i) => ({ district_id: id, name: `상권 ${id}`, gu: "시험구", fit: 0.4 - i / 100, fit_rank: i + 1, same_n: null, same_share: null, sample_n: null, rent_1f_per_pyeong: null, rent_shared: false })) } },
+    ]);
+    window.history.replaceState(null, "", "#/explore?track=platform");
+    const onDistrictChange = vi.fn();
+    render(<PlatformConsole guided districtId={districtId} onDistrictChange={onDistrictChange} industries={FIELDS} answers={answers}
+      business={{ goal: "start", industryKey } as BusinessProfile} />);
+    return { api, onDistrictChange };
+  }
+  const mine = () => screen.findByRole("region", { name: "내 답과 닮은 순서" });
+  const names = (el: HTMLElement) => within(within(el).getAllByRole("table")[0]).getAllByRole("rowheader").map((r) => r.querySelector("b")!.textContent);
+  const ranks = (el: HTMLElement) => [...within(el).getAllByRole("table")[0].querySelectorAll(".rl-rank")].map((td) => td.textContent);
+  const other = () => document.querySelector<HTMLDetailsElement>(".fit-other")!;
+  afterEach(() => { window.history.replaceState(null, "", "#/explore?track=platform"); });
+
+  it("고른 상권이 맨 위에 서고, 번호는 앞 화면에서 본 그대로다. 모델의 순서는 제 이름으로 접혀 있다", async () => {
+    show(order({ picks: picks("d4", "d2") }));
+    const list = await mine();
+    expect(names(list)).toEqual(["상권 d2", "상권 d4", "상권 d1", "상권 d3", "상권 d5"]);
+    expect(ranks(list)).toEqual(["2", "4", "1", "3", "5"]);
+    expect(within(list).getByText("앞 화면에서 본 순서 그대로예요. 답 2가지로 7곳을 견줬어요. 장사가 잘되는 순서는 아니에요.")).toBeTruthy();
+    expect(screen.getByText("내가 고른 상권부터 보여 드려요. 다른 기준은 아래에 접어 뒀어요.")).toBeTruthy();
+    const rowOf = (name: string) => within(within(list).getAllByRole("table")[0]).getByText(name).closest("tr")!;
+    const row = rowOf("상권 d4");
+    expect(row.textContent).toContain("시험구, 내가 고른 곳");
+    expect(row.textContent).toContain("12확정 10");
+    expect(rowOf("상권 d1").textContent).toContain("시험구, 대학가");
+    // 왜 네 번째인지 — 답마다의 값과 등수
+    expect(row.nextElementSibling!.textContent).toBe("20·30대 유동인구47.0% 7곳 중 4번째커피·음료 가게 비중5.0% 7곳 중 4번째");
+    expect(other().open).toBe(false);
+    expect(other().querySelector("summary")!.textContent).toBe("다른 기준으로 보기: 비슷한 입지에 카페·디저트가 많은 순");
+    await waitFor(() => expect([...other().querySelectorAll(".rl-title b")].map((b) => b.textContent)).toEqual(["상권 d7", "상권 d6", "상권 d5", "상권 d4", "상권 d3"]));
+    expect(within(other()).getByText("내 답은 쓰지 않아서 위 순서와 달라요.")).toBeTruthy();
+  });
+
+  it("모델이 다루지 않는 업종도 순서가 나온다 — 접힌 목록은 빈 층이 많은 순이다", async () => {
+    show(order({ item: null }, { match: match({ conditions: [cond("age", "20·30대 유동인구")] }) }), { industryKey: "bar", districtId: "d1" });
+    const list = await mine();
+    expect(names(list)).toEqual(["상권 d1", "상권 d2", "상권 d3", "상권 d4", "상권 d5"]);
+    expect(within(list).getByText("답 하나로 7곳을 견줬어요. 장사가 잘되는 순서는 아니에요.")).toBeTruthy();      // 고른 상권이 없으면 앞 화면을 본 사람이 아닐 수 있다
+    expect(screen.getByText("내 답과 닮은 순서로 세웠어요. 다른 기준은 아래에 접어 뒀어요.")).toBeTruthy();
+    expect(other().querySelector("summary")!.textContent).toBe("다른 기준으로 보기: 빈 층이 많은 순");
+  });
+
+  it("상권 종류를 골랐으면 그 종류만 센다 — 맞춤 상권의 번호와 같다. 그 밖의 상권을 보고 있으면 번호 없이 선다", async () => {
+    show(order({ types: ["T6"], picks: picks("d3") }), { districtId: "d2" });
+    const list = await mine();
+    expect(names(list)).toEqual(["상권 d3", "상권 d1", "상권 d5", "상권 d7", "상권 d2"]);
+    expect(ranks(list)).toEqual(["2", "1", "3", "4", "—"]);
+    expect(within(list).getByText(/답 2가지로 고른 종류의 상권 4곳을 견줬어요/)).toBeTruthy();
+  });
+
+  it("업종을 바꿔 답이 달라졌으면 앞 화면 그대로라고 말하지 않는다. 받는 동안에는 목록 자리를 잡아 둔다", async () => {
+    show(order({ picks: picks("d4") }, { same: false }));
+    expect(within(await mine()).queryByText(/앞 화면에서 본/)).toBeNull();
+    cleanup();
+    show(order({ picks: picks("d4") }, { match: undefined }));
+    expect(screen.getByText("내 답과 상권을 견주는 중…").closest("[role=status]")).toBeTruthy();
+    expect(other().open).toBe(false);
+  });
+
+  it("답의 순서를 못 받았거나, 견줄 조건이 없거나, 답하지 않고 왔으면 종전 화면이다 — 접지 않는다", async () => {
+    for (const answers of [order({}, { match: null }), order({}, { match: match({ conditions: [] }) }), null]) {
+      show(answers);
+      await screen.findByRole("table", { name: /카페·디저트 기준/ });
+      expect(other()).toBeNull();
+      expect(screen.queryByRole("heading", { name: "내 답과 닮은 순서" })).toBeNull();
+      expect(screen.getByText(/내 업종 기준으로 세웠어요/)).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("골라 온 상권끼리 오가는 것은 상권을 다시 바꾼 것으로 세지 않는다", async () => {
+    const { api, onDistrictChange } = show(order({ picks: picks("d4", "d2") }));
+    const list = await mine();
+    const changed = () => api.matching(/\/metrics\/step$/).filter((c) => (c.body as { step: string }).step === "platform-change").length;
+    fireEvent.click(within(list).getByRole("button", { name: "상권 d2 상권 보기" }));
+    expect(onDistrictChange).toHaveBeenLastCalledWith("d2");
+    expect(changed()).toBe(0);
+    fireEvent.click(within(list).getByRole("button", { name: "상권 d1 상권 보기" }));
+    expect(onDistrictChange).toHaveBeenLastCalledWith("d1");
+    expect(changed()).toBe(1);
+  });
+});
+
 describe("PlatformConsole — 동일 상권 후보 비교", () => {
-  it("고객 요약에서 내부 출처와 모델 지표를 생략하고 실측·합성 구분을 유지한다", async () => {
+  it("고객 요약에서 내부 출처와 모델 지표를 생략하고, 공실률은 대장 기준이라고 적는다", async () => {
     mount();
     await screen.findByText("상권 특성 자세히 보기");
     const header = screen.getByRole("banner");
@@ -207,7 +339,8 @@ describe("PlatformConsole — 동일 상권 후보 비교", () => {
     expect(header.querySelector(".gs")).toBeNull();
     expect(header.querySelector(".vnote")).toBeNull();
     expect(header.textContent).not.toMatch(/Gold|LSTM|GNN|\/api|vac_proxy/);
-    expect(screen.getByText("실측", { selector: ".src" })).toBeTruthy();
+    expect(screen.getAllByText(/거점 전체 공실률 \(대장·호실 기준\)/).length).toBeGreaterThan(0);
+    expect(screen.queryByText("실측", { selector: ".src" })).toBeNull();
     expect(screen.queryByText("모델 근거")).toBeNull();
   });
 
@@ -366,11 +499,13 @@ describe("PlatformConsole — 동일 상권 후보 비교", () => {
     expect(open).toHaveBeenCalledWith({ districtId: "garosugil", buildingId: "11680-1", buildingName: "규약 자리" });
   });
 
-  it("실측 공실 자리가 없으면 선택 UI나 비교값을 만들지 않는다", async () => {
+  it("업종 추천 칸은 건물 단위라고 밝히고 빈 층 수를 곁에 적는다. 계산한 자리가 없으면 선택 UI나 비교값을 만들지 않는다", async () => {
     mount([]);
     const title = await screen.findByText("어느 자리에 어떤 업소가 들어오면 좋나");
     fireEvent.click(title.closest("summary")!);
-    expect(screen.getByText("이 상권에는 실측 공실 자리가 없다.")).toBeTruthy();
+    expect(title.closest("summary")!.textContent).not.toMatch(/\d+곳/);
+    expect(screen.getByText(/절반 넘게 빈 건물 0동만 골라 건물 단위로 계산해요/).textContent).toContain("빈 층 39곳(확정 30, 추정 9)과는 세는 단위가 달라요");
+    expect(screen.getByText("이 상권에는 업종 추천을 계산할 만큼 빈 건물이 없어요.")).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("region", { name: "현재 비교 후보" })).toBeNull();
   });
@@ -406,7 +541,7 @@ describe("PlatformConsole — 상권 ↔ 상권 비교(2026-10-24)", () => {
       return Array.from(th.closest("tr")!.querySelectorAll("td")).map((td) => td.textContent);
     };
     expect(await cells("상권 유형")).toEqual(["유형 미정", "유형 미정"]);      // archetype null — 지어내지 않는다
-    expect(await cells("빈 층")).toEqual(["90곳1층 9곳", "층 자료 없음"]);
+    expect(await cells("빈 층")).toEqual(["90곳확정 90 · 1층 9곳", "층 자료 없음"]);
     expect(await cells("1층 월세")).toEqual(["통계 없음", "통계 없음"]);
     // 내 업종이 없으면 입지 점수 줄이 없다
     expect(within(table).queryByRole("rowheader", { name: /입지 점수/ })).toBeNull();

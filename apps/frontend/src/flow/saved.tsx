@@ -11,6 +11,7 @@ import { deleteSavedResult, listSavedResults, saveResult, type SavedResult, type
 import { SavedContext, useFlow, type ResumeKind } from "./context";
 import { go } from "./route";
 import type { SpaceItem } from "./spaces";
+import { keptWithCosts } from "@/lib/needSales";
 
 const SAVE_FAILED = "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.";
 
@@ -50,6 +51,7 @@ export function SavedProvider({ children }: { children: ReactNode }) {
       }).then((r) => {
         setResults((rs) => [r, ...(rs ?? [])]);
         toast("후보에 저장했어요", { label: "보기", onClick: () => go("/home") });
+        keptWithCosts();
       }, () => toast(SAVE_FAILED));
     });
   }, [spaceResult, token, requireLogin, toast, state.districtId]);

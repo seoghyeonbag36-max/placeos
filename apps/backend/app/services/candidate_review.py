@@ -52,7 +52,8 @@ def review(district: str, building_id: str, unit_id: str | None = None,
         elif status == "ok" and title.get("n_titles") != 1:
             reg_note = "이 지번에 건물이 여럿이라 층의 대장 용도를 이 후보에 확실히 잇지 못해 입점 점검을 하지 않았습니다."
         else:
-            parts, basis = use_check.floor_parts(ledger, district, pnu, int(floor["lv"]), floor.get("purps"))
+            parts, basis = (use_check.vacant_parts(pnu, int(floor["lv"]), floor.get("purps"))
+                            or use_check.floor_parts(ledger, district, pnu, int(floor["lv"]), floor.get("purps")))
             uc = use_check.check(pnu, industry, item=item, floor=int(floor["lv"]), use_m2=use_m2, parts=parts,
                                  area_m2=floor.get("area_m2"), ledger_date=basis)
             if uc is not None:

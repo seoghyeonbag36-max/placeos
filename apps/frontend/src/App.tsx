@@ -29,10 +29,13 @@ import { Button } from "@/design/components/Button";
 import { getBusinessWorkspace, saveBusinessWorkspace, listDistricts, listIndustries, SESSION_EXPIRED_EVENT, type DistrictSummary, type IndustryOption } from "@/lib/api";
 import { businessChipText, customWorkIndustry, findIndustry, workIndustryKey, type BusinessProfile, type BusinessState } from "@/lib/businessProfile";
 import { floorFromUnitId, floorNumberOf } from "@/lib/proposalPlace";
-import { createPageWorkspace, type FloorPick, type PageWorkspace, type BuildingSelection } from "@/lib/workspaceState";
+import { createPageWorkspace, floorOfSpace, type FloorPick, type PageWorkspace, type BuildingSelection } from "@/lib/workspaceState";
 import FlowApp from "@/flow/FlowApp";
 import { explorePath, hashWithStep, isExploreHash, isFlowHash, parseExplore, stepOf, type ExploreTrack } from "@/flow/route";
 import { clearFlow, flowToBusiness, loadFlow } from "@/flow/state";
+import { clearCosts } from "@/lib/needSales";
+import { clearPlaceMarks } from "@/lib/placeMarks";
+import { useAnswerOrder } from "@/flow/useAnswerOrder";
 import { saveStageView, type StageView as StageShows } from "@/lib/sceneSupport";
 import { PLAN_ON_SCREEN, visibleTracks } from "@/lib/screenFlags";
 import { showsDistrictTypes } from "@/lib/siteScope";
@@ -211,8 +214,9 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   const onNamed = useCallback((kind: "district" | "building", id: string, name: string) => setNamed((prev) =>
     prev[kind]?.id === id && prev[kind]?.name === name ? prev : { ...prev, [kind]: { id, name } }), []);
   const [blanks, setBlanks] = useState<number | null>(null);
-  // 무대(2026-12-24) — 고른 층은 Page 의 「빈 층 임대료」 표와 오른쪽 3D 가 같이 쓰고, 자리 비교 단계는 지도 위 칩으로 골라 지도로 연다
-  const [floorPick, setFloorPick] = useState<FloorPick | null>(null);
+  // 무대(2026-12-24) — 고른 층은 Page 의 「빈 층 임대료」 표와 오른쪽 3D 가 같이 쓰고, 자리 비교 단계는 지도 위 칩으로 골라 지도로 연다.
+  // 흐름에서 고른 자리의 건물로 열었으면 그 층이 골라져 있다(2026-12-27) — 비워 두면 Page 는 「층을 고르지 않아」라고 하는데 희망서에는 그 층이 적힌다
+  const [floorPick, setFloorPick] = useState<FloorPick | null>(() => floorOfSpace(openedFlow.spaceId, pageWorkspace.selectedId));
   const [platformStep, setPlatformStep] = useState("pick");
   // 무대가 지금 보이는 것(아직 모르면 null) — Page 의 레이어 단추를 3D 에서 누르면 지도로 돌아가 그 자료를 보인다. Proposal 은 지도를 볼 때만 네이버 지도를 켠다
   const [stageShows, setStageShows] = useState<StageShows | null>(null);
@@ -224,8 +228,10 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     updateView(next);
     const track = NAV.find((item) => item.key === next)!.track as ExploreTrack;
     const postingTarget = next === "posting" || next === "proposal" ? postingSelection : undefined;
+    // 희망서는 Page 에서 지금 고른 건물이 먼저다(아래 proposalPlace) — 주소에 앞서 연 건물을 적으면 새로고침 · 뒤로가기가 그 건물의 희망서를 연다
+    const building = next === "proposal" ? pageWorkspace.selectedId ?? postingTarget?.buildingId : postingTarget?.buildingId ?? pageWorkspace.selectedId;
     const path = explorePath({ track, district: selection?.districtId ?? postingTarget?.districtId ?? pageWorkspace.districtId,
-      building: selection?.buildingId ?? postingTarget?.buildingId ?? pageWorkspace.selectedId });
+      building: selection?.buildingId ?? building });
     if (window.location.hash !== `#${path}`) {
       window.history.pushState(null, "", `#${path}`);
     }
@@ -311,6 +317,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
   // 요약 응답은 상권마다 격자를 다시 계산해 무겁다(services/business_fit._served 독스트링).
   const [bizDistricts, setBizDistricts] = useState<DistrictSummary[]>([]);
   const profile = business.status === "set" ? business.profile : null;
+  const answers = useAnswerOrder(openedFlow, profile, view === "platform");
   const needDistricts = bizOpen || !!profile?.homeDistrictId || (view === "proposal" && named.district?.id !== districtId);
   useEffect(() => {
     let alive = true;
@@ -392,6 +399,8 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
     ?? picks?.find((p) => p.id === districtId)?.name ?? bizDistricts.find((d) => d.id === districtId)?.name;
   const buildingNameOf = (id: string | null | undefined) => (id && named.building?.id === id ? named.building.name : undefined);
   const floorOf = (buildingId: string | null | undefined) => (floorPick && floorPick.buildingId === buildingId ? floorPick.lv : null);
+  // 희망서의 층 — 매물로 넘어온 층, 없으면 Page 와 3D 가 함께 보는 층(단추 대신 위쪽 탭으로 왔을 때)
+  const proposalFloor = floorNumberOf(floorFromUnitId(proposalPlace?.unitId)) ?? floorOf(proposalPlace?.buildingId);
   const tabNote: Record<View, string> = {
     platform: stageName ?? "상권 고르기",
     map: !pageWorkspace.selectedId ? "건물 고르기" : buildingNameOf(pageWorkspace.selectedId) ?? "고른 건물",
@@ -517,7 +526,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
           <StageView districtId={districtId} districtName={stageName} onNamed={onNamed} onView={setStageShows} {...(view === "proposal" ? {
             // Proposal 은 자리를 보여 주기만 한다 — 무대를 눌러 바꾸면 적던 희망서가 다른 건물 것이 된다
             track: "proposal", buildingId: proposalPlace?.buildingId ?? null, buildingName: buildingNameOf(proposalPlace?.buildingId), prefer: "3d",
-            floor: floorNumberOf(floorFromUnitId(proposalPlace?.unitId)) ?? floorOf(proposalPlace?.buildingId),
+            floor: proposalFloor,
           } : {
             track: view === "map" ? "page" : "platform", buildingId: view === "map" ? pageWorkspace.selectedId : null, buildingName: buildingNameOf(pageWorkspace.selectedId),
             prefer: view === "map" ? (pageWorkspace.selectedId ? "3d" : "map") : platformStep === "sites" ? "map" : "3d", floor: floorOf(pageWorkspace.selectedId),
@@ -532,12 +541,12 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
           {view === "platform" && (
             <TrackMapFrame track="platform" label="상권 정체성">
               <PlatformConsole guided districtId={districtId} onNamed={onNamed} onStep={setPlatformStep} after={<ExploreStepHeader track="platform" onNavigate={navigateStep} />} onNext={() => setView("map")} onDistrictChange={setDistrictId} onOpenInPage={openInPage}
-                business={profile} industries={Array.isArray(industries) ? industries : null}
+                business={profile} industries={Array.isArray(industries) ? industries : null} answers={answers}
                 onOpenBusiness={() => setBizOpen(true)} onTryIndustry={PLAN_ON_SCREEN ? tryIndustry : undefined} onOpenPage={() => { setPageWorkspace((w) => ({ ...w, query: "", status: "all", openTwin: true })); setView("map"); }} />
             </TrackMapFrame>
           )}
           {view === "map" && <MapShell workspace={pageWorkspace} onWorkspaceChange={changePageWorkspace} onReview={reviewBuilding}
-            floorPick={floorPick} onFloorPick={setFloorPick} onShowMap={stageShows === "3d" ? showMap : undefined} myIndustry={myIndustry} onNamed={onNamed} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
+            floorPick={floorPick} onFloorPick={setFloorPick} onShowMap={stageShows === "3d" ? showMap : undefined} myIndustry={myIndustry} industries={industryList} workKey={workIndustryKey(profile)} onNamed={onNamed} stepHeader={<ExploreStepHeader track="page" onNavigate={navigateStep} />} onPreviousStep={() => setView("platform")} />}
         </Suspense>
       </MapHost>
       {(view === "proposal" || view === "posting") && (
@@ -548,7 +557,7 @@ export function WorkspaceApp({ initialBusiness, token }: { initialBusiness: Busi
               <ProposalConsole districtId={districtId} onBlanks={setBlanks}
                 header={picks && <CandidateBar picks={picks} current={districtId} onPick={openCandidate} note="다른 상권을 누르면 그 상권의 빈 자리(Page)부터 열려요. 여기 적은 내용은 남지 않아요." />}
                 onOpenPlan={PLAN_ON_SCREEN ? () => setView("posting") : undefined}
-                selection={proposalPlace}
+                selection={proposalPlace} floor={proposalFloor}
                 industryKey={workIndustryKey(profile)} industryLabel={workIndustry?.label ?? customIndustry ?? null} />
             )}
             {view === "posting" && PLAN_ON_SCREEN && (customIndustry ? <div className="fitcard"><h2>{customIndustry} · 입점 비용 검토</h2>
@@ -618,6 +627,7 @@ const LANDING_HASHES = new Set(["", "#", ...LANDING_ANCHORS.map((id) => `#${id}`
 function AppContent() {
   const [socialCallback, setSocialCallback] = useState(hasSocialCallback);
   const [token, setToken] = useState(loadToken);
+  const lastToken = useRef(token);
   const [workspace, setWorkspace] = useState<BusinessState | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -638,13 +648,12 @@ function AppContent() {
       // 로그인 직전에 주소를 replaceState 로 바꾸는 길이 있다(소셜 callback 이 「돌아갈 흐름 주소」를 놓는다) — hashchange 가 없어도
       // 지금 주소로 다시 가른다. 그전엔 흐름이 빈 해시를 맡아 실제 주소를 읽었지만, 빈 해시는 이제 로그인해도 랜딩이다(2026-12-11)
       setHash(window.location.hash);
-      const next = loadToken();
-      setToken((prev) => {
-        // 계정이 바뀌거나 로그아웃하면 이 브라우저의 흐름 답을 지운다 — 공용 PC 에서 다음 사람이 앞사람의 금액·아이템을
-        // 보지 않게. 로그인 전 → 로그인은 지우지 않는다(그때까지 고른 것을 계정으로 옮긴다 · 5판 C5)
-        if (prev && prev !== next) { clearFlow(); clearLegacyPlan(); }
-        return next;
-      });
+      const prev = lastToken.current, next = loadToken();
+      lastToken.current = next;
+      // 계정이 바뀌거나 로그아웃하면 이 브라우저의 흐름 답을 지운다 — 공용 PC 에서 다음 사람이 앞사람의 금액·아이템을
+      // 보지 않게. 로그인 전 → 로그인은 지우지 않는다(그때까지 고른 것을 계정으로 옮긴다 · 5판 C5)
+      if (prev && prev !== next) { clearFlow(); clearLegacyPlan(); clearPlaceMarks(); clearCosts(); }
+      setToken(next);
     };
     window.addEventListener(SESSION_CHANGED_EVENT, changed);
     return () => window.removeEventListener(SESSION_CHANGED_EVENT, changed);

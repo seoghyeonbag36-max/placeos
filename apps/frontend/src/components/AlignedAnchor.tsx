@@ -6,7 +6,7 @@
  * (calibration.json 의 `rone_aligned.mid`)이 따로 있으니, 격차는 그것에서 뺀다.
  *
  * 라벨은 docs/finding-anchor-gap-2026-09.md §4-2 의 표 그대로다. 새로 짓지 않는다.
- *   주 지표   거점 전체 공실률 (실측·호실 기준)
+ *   주 지표   거점 전체 공실률 (대장·호실 기준)
  *   대조 지표 중대형 상가 공실률 (R-ONE 정렬)   ← aligned_vacancy_pct
  *   앵커      R-ONE 중대형 (최신 분기)          ← anchor_pct
  *   격차      정렬 격차 = 대조 지표 − 앵커       ← aligned_gap_pp

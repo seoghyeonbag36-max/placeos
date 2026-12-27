@@ -29,7 +29,8 @@ class Closure(BaseModel):
 
 
 class BuildingClosures(BaseModel):
-    """이 지번에서 최근 `years` 년에 닫은 가게 가운데 내 업종(2026-12-24 · services/spot_facts). 닫은 이유는 자료에 없다 — 폐업은 실패와 같지 않다."""
+    """이 지번에서 최근 `years` 년에 닫은 가게 가운데 내 업종(2026-12-24 · services/spot_facts). 업종을 묻지 않으면 전부다(2026-12-26).
+    닫은 이유는 자료에 없다 — 폐업은 실패와 같지 않다."""
     as_of: str
     years: int
     kinds: list[str]                # 내 업종으로 센 묶음 이름. 비었으면 폐업 자료가 없는 업종이다(「폐업 없음」이 아니다)

@@ -8,6 +8,8 @@ export interface NaverBounds {
 export interface NaverMap {
   setCenter(point: NaverLatLng): void;
   panTo(point: NaverLatLng): void;
+  /** 중심과 배율을 함께 옮긴다(가까우면 미끄러지듯) */
+  morph?(point: NaverLatLng, zoom: number, transition?: { duration?: number }): void;
   panBy?(offset: NaverPoint): void;
   fitBounds(bounds: NaverBounds, padding?: { top: number; right: number; bottom: number; left: number }): void;
   getZoom(): number;

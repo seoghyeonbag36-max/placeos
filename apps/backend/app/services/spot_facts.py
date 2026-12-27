@@ -32,17 +32,17 @@ def lot(pnu: str | None, doc: dict | None = None) -> dict | None:
     return dict(zip(doc["fields"], row)) if row else None
 
 
-def closures(pnu: str, key: str) -> dict | None:
-    """그 지번에서 닫은 가게 — `key`(품목 또는 업종)의 묶음은 줄마다, 나머지는 수만. 지번이 없으면 None.
+def closures(pnu: str, key: str | None = None) -> dict | None:
+    """그 지번에서 닫은 가게 — `key`(품목 또는 업종)의 묶음은 줄마다, 나머지는 수만. `key` 를 비우면 업종을 가리지 않고 전부. 지번이 없으면 None.
 
     `kinds` 가 비면 이 업종의 폐업 자료가 없는 것이다. 「폐업 없음」이 아니다."""
     doc = load()
     here = lot(pnu, doc)
     if here is None:
         return None
-    kinds = doc["answers"].get(key, [])
+    kinds = doc["answers"].get(key, []) if key else list(doc["kinds"])
     day = lambda d: f"{d[:4]}-{d[4:6]}-{d[6:]}"
     rows = [{"closed": day(end), "opened": day(start), "floors": floors, "business": business, "name": name}
-            for end, start, kind, floors, business, name in here["closed"] if kind in kinds]
+            for end, start, kind, floors, business, name in here["closed"] if not key or kind in kinds]
     return {"as_of": doc["as_of"]["licences"], "years": doc["years"], "kinds": [doc["kinds"][k] for k in kinds], "rows": rows,
             "others": len(here["closed"]) - len(rows)}

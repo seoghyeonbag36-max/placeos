@@ -38,7 +38,12 @@ it("등급을 기호와 글자로 그리고, 건물주 등록을 확인할 수 �
   expect(screen.queryByText("건물주 등록 없음")).toBeNull();
   expect(screen.getByRole("note").textContent).toMatch(/0 건이 아닙니다/);
   expect(screen.getByText(/허가 판정이 아니에요/)).toBeTruthy();
-  expect(screen.getByTitle("층 미상 점포가 다른 층에 있으면 빈다").textContent).toMatch(/추정/);
+  expect(screen.getAllByTitle("층 미상 점포가 다른 층에 있으면 빈다")[0].textContent).toMatch(/추정/);
+  // 등급은 접어 둔다 — 이 단계의 첫 답은 내 업종의 점검이다. 건물주 등록은 접지 않는다(2026-12-26)
+  expect(screen.getByText("창업 어려움").closest("details")!.className).toBe("sf-grades");
+  expect(screen.getByText("창업 어려움").closest("details")!.open).toBe(false);
+  expect(screen.getAllByText("건물주 등록 확인 준비 중")[0].closest("details")).toBeNull();
+  expect(screen.getByText(/내 업종의 답과 다를 수 있어요/)).toBeTruthy();
   expect(api.count(/startup-fit/)).toBe(1);
 });
 

@@ -70,6 +70,10 @@
 /* 한 낱말짜리 타일(나이 · 시간대 · 2026-12-22) — 낮게, 폭과 상관없이 3열 */
 .fl-tiles.is-short { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .fl-tiles.is-short .fl-tile { min-height: 56px; }
+/* 첫 화면(2026-12-27) — 분야 타일을 낮춰 바로 아래 「무엇을 파세요?」가 같이 보이게. 올릴 때 하단 버튼에 가리지 않는다 */
+.fl-fields .fl-tile { min-height: 76px; padding-block: var(--sp-2); }
+.fl-below { display: grid; gap: var(--sp-3); scroll-margin-bottom: calc(var(--fl-cta-h, 96px) + 16px); }
+.fl-below > .fl-h2 { margin-top: var(--sp-2); }
 
 /* ── 목록 행(TDS ListRow) ── */
 .fl-rows { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -99,6 +103,9 @@ button.fl-row-btn:hover { background: var(--grey-50); }
 .fl-cta-note { margin: 0 0 var(--sp-2); font-size: .875rem; color: var(--grey-700); text-align: center; }
 .fl-cta-row { display: grid; gap: var(--sp-2); }
 .fl-cta-row.is-double { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+/* 주 버튼이 앞 — 두 이름이 모두 길어 좁은 화면에서는 위아래로 쌓는다 */
+.fl-cta-row.is-double.is-stack { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+@media (max-width: 560px) { .fl-cta-row.is-double.is-stack { grid-template-columns: minmax(0, 1fr); } }
 .fl-btn { height: 56px; padding: 0 var(--sp-4); border: 0; border-radius: var(--radius-lg); font: inherit; font-size: 1.0625rem;
   font-weight: var(--fw-bold); cursor: pointer; }
 .fl-btn-strong { background: var(--primary); color: #fff; }
@@ -144,6 +151,10 @@ button.fl-row-btn:hover { background: var(--grey-50); }
 .fl-chip { flex: none; height: 36px; padding: 0 14px; border: 1px solid var(--grey-200); border-radius: var(--radius-pill);
   background: var(--surface); font: inherit; font-size: .875rem; font-weight: var(--fw-semibold); color: var(--grey-800); cursor: pointer; }
 .fl-chip.is-on { background: var(--grey-900); border-color: var(--grey-900); color: #fff; }
+/* 칩으로 고르는 질문(파는 것) — 옆으로 넘기지 않고 줄을 바꾼다 */
+.fl-chips.is-wrap { flex-wrap: wrap; overflow: visible; padding-bottom: 0; }
+.fl-chips.is-wrap .fl-chip { height: 44px; padding-inline: var(--sp-4); }
+.fl-chip .fl-choice-title { font: inherit; color: inherit; }
 .fl-unknown { height: 36px; }
 .fl-sort { justify-self: end; }
 .fl-sort select { height: 36px; padding: 0 var(--sp-2); border: 1px solid var(--grey-200); border-radius: var(--radius-md);
@@ -199,11 +210,28 @@ button.fl-row-btn:hover { background: var(--grey-50); }
 .fl-facts-list dd { margin: 0; font-size: 1rem; font-weight: var(--fw-bold); color: var(--grey-900); text-align: right; }
 .fl-dd-sub { display: block; font-size: .8125rem; font-weight: 400; color: var(--grey-600); }
 .fl-facts { margin: 0; padding-left: 18px; display: grid; gap: var(--sp-2); font-size: .9375rem; line-height: 1.55; color: var(--grey-800); }
+/* 건물주 첫 화면(로그인 전 · 2026-12-27) — 점선은 「예시」라는 뜻이다. 실제 희망서(실선 카드)와 섞이지 않는다 */
+.ow-sample { padding: 12px 16px; border: 1px dashed var(--grey-400); border-radius: var(--radius-md); }
+.ow-sample > p { margin: 0 0 6px; font-size: .8125rem; font-weight: var(--fw-bold); color: var(--grey-600); }
+.ow-sample dl { margin: 0; display: grid; gap: 6px; }
+.ow-sample dl > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: var(--sp-3); font-size: .9375rem; line-height: 1.5; }
+.ow-sample dt { color: var(--grey-600); }
+.ow-sample dd { margin: 0; color: var(--grey-900); font-weight: var(--fw-semibold); }
+.ow-now { margin: 0; min-height: 3em; font-size: .9375rem; line-height: 1.5; color: var(--grey-800); }
+@media (max-width: 480px) { .ow-now { min-height: 4.5em; } }
+.ow-now b { display: block; color: var(--grey-900); }
 .fl-warn { margin: 0; padding: 10px 14px; border-radius: var(--radius-md); background: var(--caution-soft); color: var(--caution-ink);
   font-size: .875rem; font-weight: var(--fw-semibold); line-height: 1.5; }
 .fl-banner { margin: 0 0 var(--sp-3); padding: 10px 14px; border-radius: var(--radius-md); background: var(--primary-soft);
   color: var(--primary-pressed); font-size: .875rem; font-weight: var(--fw-semibold); }
 .fl-note { margin: 0; font-size: .875rem; line-height: 1.55; color: var(--grey-600); }
+/* 받은 링크의 답과 지금 내 답(2026-12-27) — 넓으면 나란히, 좁으면 위아래 */
+.fl-two { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-3); }
+.fl-two > div { padding: 14px 16px; border: 1px solid var(--grey-200); border-radius: var(--radius-md); }
+.fl-two dt { font-size: .875rem; color: var(--grey-600); }
+.fl-two dd { margin: var(--sp-1) 0 0; font-weight: var(--fw-semibold); line-height: 1.55; color: var(--grey-900); }
+.fl-copybox { width: 100%; padding: 12px 14px; border: 1px solid var(--grey-200); border-radius: var(--radius-md); background: var(--grey-50);
+  color: var(--grey-900); font: inherit; font-size: .9375rem; line-height: 1.55; overflow-wrap: anywhere; resize: none; }
 .fl-muted { color: var(--grey-600); }
 .fl-source { margin: var(--sp-2) 0 0; font-size: .75rem; line-height: 1.5; color: var(--grey-600); }
 .fl-foot { margin: var(--sp-5) 0 0; font-size: .875rem; color: var(--grey-600); text-align: center; }
@@ -317,9 +345,65 @@ button.fl-row-btn:disabled { cursor: not-allowed; opacity: .55; }
 .fl-fit { display: grid; align-content: start; font-size: .8125rem; line-height: 1.45; color: var(--grey-600); }
 .fl-fit b { font-size: .9375rem; font-weight: var(--fw-semibold); color: var(--grey-700); font-variant-numeric: tabular-nums; }
 .fl-fit.is-near b { font-weight: var(--fw-bold); color: var(--primary); }
+.fl-match .fl-row-meta { display: grid; gap: 2px; line-height: 1.5; }
+.fl-match-head { display: flex; align-items: baseline; gap: var(--sp-2); }
+/* 순번 — 고른 조건과 닮은 순서다. 지도의 번호와 같다 */
+.fl-match-no { flex: none; font-size: 1.0625rem; font-weight: var(--fw-bold); color: var(--primary); font-variant-numeric: tabular-nums; }
+.fl-match-vacant { font-weight: var(--fw-semibold); color: var(--grey-900); }
+.fl-match.is-seen { box-shadow: inset 3px 0 0 var(--primary); }
+.fl-match.is-seen .fl-row-btn { padding-left: var(--sp-3); }
+/* 그 빈 층들에 내 업종이 되나 — 색은 용도 점검의 색(UseFitPanel)과 같다. 바로 아래 글자가 같은 수를 말한다 */
+.fl-usebar { display: flex; gap: 2px; height: 8px; min-width: 8px; margin-top: 2px; }
+.fl-usebar i { min-width: 2px; border-radius: 2px; background: var(--grey-300); }
+.fl-usebar i.is-ledger_ok { background: var(--source-real); }
+.fl-usebar i.is-needs_check { background: color-mix(in srgb, var(--caution-ink) 55%, var(--surface)); }
+.fl-usebar i.is-use_change_needed { background: var(--caution-ink); }
+.fl-usebar i.is-zoning_prohibited { background: var(--danger-text); }
 /* 앞에서 고른 답 — 누르면 그 질문으로. 답이 길면(영업 시간 + 바쁜 때) 칩 안에서 줄을 바꾼다 */
 .fl-answers { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
 .fl-answers .fl-chip { display: inline-flex; align-items: center; gap: 2px; padding-right: 8px; flex: 0 1 auto; height: auto; min-height: 36px; padding-block: var(--sp-1); text-align: left; }
+/* 맞춤 상권의 답 칩(2026-12-27) — 누르면 아래에 고치는 칸이 열린다. 안 정한 답은 점선 */
+.fl-answers .fl-chip.is-empty { border-style: dashed; border-color: var(--grey-400); color: var(--grey-700); }
+.fl-answers .fl-chip[aria-expanded] svg { transform: rotate(90deg); }
+.fl-answers .fl-chip[aria-expanded="true"] { border: 1px solid var(--primary); background: var(--primary-soft); color: var(--primary-pressed); }
+.fl-answers .fl-chip[aria-expanded="true"] svg { transform: rotate(-90deg); }
+.fl-answers .fl-textbtn { min-height: 36px; padding-block: 0; }
+.fl-edit { display: grid; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--grey-200); border-radius: var(--radius-lg); background: var(--surface); }
+.fl-edit > .fl-h2:first-child { margin-top: 0; }
+.fl-edit-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-4); border-top: 1px solid var(--grey-100); }
+.fl-edit-end .fl-link { margin-left: auto; }
+.fl-wait { padding: var(--sp-4); border-radius: var(--radius-lg); background: var(--grey-50); }
+.fl-fold { justify-content: space-between; }
+.fl-fold svg { transform: rotate(90deg); }
+[open] > .fl-fold svg { transform: rotate(-90deg); }
+
+/* 맞춤 상권의 지도 — 점은 상권 중심, 번호는 목록의 순번이다. 크기는 flow/mapLabels 의 R · GAP · H 와 같다 */
+.fl-mmap-box { border: 1px solid var(--grey-200); border-radius: var(--radius-lg); overflow: hidden; background: var(--grey-100); }
+.fl-mmap-canvas { height: clamp(320px, 46dvh, 460px); isolation: isolate; }
+.fl-mmap { position: relative; display: grid; place-items: center; width: 24px; height: 24px; transform: translate(-50%, -50%); cursor: pointer; }
+.fl-mmap b { box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--surface); border-radius: 50%; background: var(--grey-600); }
+.fl-mmap.is-no b { display: grid; place-items: center; width: 24px; height: 24px; border-color: var(--primary); background: var(--surface); color: var(--primary);
+  font-size: 12px; line-height: 1; font-weight: var(--fw-bold); }
+.fl-mmap.is-on b { background: var(--primary); color: #fff; }
+.fl-mmap.is-hot b { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 35%, transparent); }
+.fl-mmap span { position: absolute; height: 20px; padding: 0 5px; border-radius: 6px; background: rgba(255, 255, 255, .92); color: var(--grey-900);
+  font-size: 12px; line-height: 20px; font-weight: var(--fw-bold); white-space: nowrap; }
+.fl-mmap span.is-right { left: calc(100% + 3px); top: 2px; }
+.fl-mmap span.is-left { right: calc(100% + 3px); top: 2px; }
+.fl-mmap span.is-top { bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); }
+.fl-mmap span.is-bottom { top: calc(100% + 3px); left: 50%; transform: translateX(-50%); }
+
+/* 넓으면 목록 | 지도 · 비교표(붙박이) — 하단 버튼은 왼쪽 칸 아래에만 선다 */
+@media (min-width: 1024px) {
+  .fl-screen.is-split { --col: 1320px; --gap: 32px; }
+  .is-split > .fl-main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto auto auto 1fr; column-gap: var(--gap); }
+  .is-split > .fl-main > * { grid-column: 1; min-width: 0; }
+  .is-split > .fl-main > .fl-side { grid-column: 2; grid-row: 1 / -1; position: sticky; top: 56px; align-self: start; display: grid; gap: var(--sp-3);
+    max-height: calc(100dvh - 72px); padding-block: var(--sp-2); overflow-y: auto; }
+  .fl-side > .fl-h2:first-child { margin-top: 0; }
+  .is-split > .fl-cta { left: max(0px, calc(50% - var(--col) / 2)); transform: none; padding-inline: var(--sp-5); background: linear-gradient(to bottom, transparent, var(--bg) 24px);
+    width: calc((min(100%, var(--col)) - 2 * var(--sp-5) - var(--gap)) * 5 / 11 + 2 * var(--sp-5)); }
+}
 /* R1-c 상권 나란히 보기 — 열 아래 「빈 자리 보기」 */
 .fl-compare-go { width: 100%; height: 44px; font-size: .9375rem; }
 .fl-loginhint { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-4);

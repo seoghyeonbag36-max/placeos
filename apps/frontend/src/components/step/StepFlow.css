@@ -35,6 +35,8 @@
 .stepflow-body[hidden] { display: none; }
 .stepflow-aside { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; }
 .stepflow-after { border-top: 1px solid var(--line); }
+.stepflow-after > summary { padding: 14px 22px; font-size: 13px; color: var(--text-secondary, #4E5968); cursor: pointer; }
+.stepflow-after > summary:focus-visible { outline: 2px solid var(--action); outline-offset: -3px; }
 
 /* ── 아래 단추 ── 보조 단추(건너뛰기 · 앞 화면으로)는 왼쪽에 테두리만, 다음으로 가는 단추가 남은 폭을 다 쓴다 */
 .stepflow-cta { flex: none; display: flex; flex-wrap: wrap; gap: 7px 8px; padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--dock-bg, var(--surface)); }

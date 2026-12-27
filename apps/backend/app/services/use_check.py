@@ -116,6 +116,8 @@ FIRE_FOOD = ("cafe", "restaurant", "bar")
 TOBACCO_M = 100             # 법은 50m 이상, 구체적인 거리는 구청장이 정한다. 100m 로 정한 구가 있어(서초구) 넉넉한 쪽으로 묻는다
 HAGWON_M2 = 1650            # 학원법 제5조 — 이 연면적부터는 같은 층과 바로 위아래 층만 막는다
 HAGWON = ("education-academic", "education-music", "education-art", "education-arts")      # 학교 교과(예능 포함)를 가르치는 학원
+# 답이 업종 기준과 다를 수 있는 품목 — 나머지는 업종의 답과 같다. 품목으로 가르는 규칙을 더하면 여기에도 넣는다(founder_spots 가 이 목록만 따로 센다)
+ITEM_KEYS = frozenset({*ITEM_ACTS, *SCHOOL_BANNED, *FIRE_ALWAYS, *FIRE_OFF_GROUND, *HAGWON, "convenience-store"})
 LIMIT_SOURCES = {
     "학교 보호구역": {"name": "교육환경 보호에 관한 법률(제8조·제9조)", "url": "https://www.law.go.kr/법령/교육환경보호에관한법률"},
     "소방 완비증명": {"name": "다중이용업소의 안전관리에 관한 특별법 시행령(제2조)", "url": "https://www.law.go.kr/법령/다중이용업소의안전관리에관한특별법시행령"},
@@ -203,7 +205,7 @@ def gold_floor_parts(district: str, pnu: str, floor: int) -> list[dict] | None:
 
 
 def floor_parts(live: dict, district: str, pnu: str, floor: int, purps: str | None) -> tuple[list[dict] | None, str | None]:
-    """그 층의 대장 행과 기준 — 실시간 건축HUB(용도코드 포함)를 먼저, 실패하면 Gold 층 대장.
+    """그 층의 대장 행과 기준 — 실시간 건축HUB(용도코드 포함)를 먼저, 실패하면 Gold 층 대장. 빈 층은 `vacant_parts` 가 먼저다.
 
     층에 대장 행이 여럿이면(소매점 + 사무소 + 계단실 …) `check` 는 가장 넓은 행을 그 층 용도로 본다. 빈 자리의 용도가
     아닌 행이 잡히지 않게 자리의 대장 용도(`purps`)와 같은 행으로 좁힌다 — 같은 행이 없으면 층 전체를 둔다(11-15 리뷰).
@@ -222,6 +224,52 @@ def floor_parts(live: dict, district: str, pnu: str, floor: int, purps: str | No
     if parts and purps:
         parts = [p for p in parts if (p.get("purps") or "").strip() == purps.strip()] or parts
     return parts, basis
+
+
+def _floor_uses() -> dict:
+    """빈 층의 대장 용도코드 표(`data/pipelines/build_floor_uses.py`). 파일이 없으면 빈 표다 — 없다는 것은 기억하지 않는다."""
+    if "uses" not in _cache:
+        try:
+            _cache["uses"] = json.loads(_INPUTS.with_name("page_floor_uses.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+    return _cache["uses"]
+
+
+def vacant_parts(pnu: str, floor: int, purps: str | None) -> tuple[list[dict], str] | None:
+    """빈 층의 대장 용도와 코드, 수집일. 표에 없거나 자리의 용도(`purps`)와 다르면 None — 그때는 실시간 대장으로 간다.
+
+    목록 · 건물 3단계 · 자리 상세 · 후보 비교가 모두 이것을 먼저 본다(2026-12-26). 한 곳이라도 다른 원천을 보면 같은 층의 답이 갈린다."""
+    table = _floor_uses()
+    day, floors = (table.get("lots") or {}).get(pnu) or (0, {})
+    use = (purps or "").strip()
+    code = next((c for c in floors.get(str(floor), []) if table["names"][c] == use), None)
+    return ([{"purps": use, "etc": None, "area_m2": None, "code": code}], f"{table['dates'][day]} 수집") if code else None
+
+
+def answers(district: str, *, industry: str | None = None, item: str | None = None, use_m2: float | None = None,
+            building_id: str | None = None) -> list[dict] | None:
+    """상권(또는 그 안 건물 하나)의 빈 층을 한 번에 점검한다 — 층 하나를 `check` 로 물은 답과 같다. 층 산출물이 없으면 None.
+
+    `industry` 를 비우면 12업종 전부를 본다. 품목은 그 품목이 든 업종에만 쓴다."""
+    from app.services import district_match, floor_vacancy
+
+    found = floor_vacancy.load(district)
+    if found is None:
+        return None
+    mine = (district_match._catalog().get(item) or {}).get("industry") if item else None
+    out = []
+    for u in found["units"]:
+        if building_id and u.get("building_id") != building_id:
+            continue
+        parts, basis = vacant_parts(u["pnu"], u["floor"], u.get("purps")) or (None, None)
+        got = {}
+        for key in [industry] if industry else INDUSTRY_ACTS:
+            r = check(u["pnu"], key, item=item if key == mine else None, floor=u["floor"], use_m2=use_m2, parts=parts,
+                      area_m2=u.get("area_m2"), ledger_date=basis)
+            got[key] = {"status": r["regulation_status"], "asks": sum(c["status"] == "check" for c in r["checks"])}
+        out.append({**{k: u.get(k) for k in ("id", "building_id", "floor", "floor_label", "certainty", "area_m2", "purps")}, "answers": got})
+    return out
 
 
 def catalog_item(industry: str, item: str | None) -> dict | None:

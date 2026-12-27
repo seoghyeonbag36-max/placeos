@@ -45,6 +45,7 @@ _GOLD_DIR = Path(__file__).resolve().parents[4] / "data" / "gold"
 _CERTAINTIES = ("confirmed", "probable")
 
 _cache: dict[str, dict] = {}   # slug → {"mtime", "data"}
+_counts: dict[str, tuple[float, dict | None]] = {}   # slug → (mtime, 빈 층 수)
 
 
 def path(slug: str) -> Path:
@@ -54,6 +55,30 @@ def path(slug: str) -> Path:
 def clear_cache() -> None:
     """테스트·재적재용. 프로세스 전역 캐시를 비운다."""
     _cache.clear()
+    _counts.clear()
+
+
+def counts(district_id: str | None) -> dict | None:
+    """그 상권의 빈 층 수 `{confirmed, probable}` — 층 목록(`counts_all`)과 같은 값. 산출물이 없으면 None.
+
+    상권 목록은 200곳 넘게 한 번에 낸다. `load` 로 읽으면 매물 목록이 전부 메모리에 남아 수만 따로 기억한다.
+    """
+    slug = vacant_inventory.slug_of(district_id)
+    if slug is None:
+        return None
+    try:
+        mtime = path(slug).stat().st_mtime
+    except OSError:
+        return None
+    hit = _counts.get(slug)
+    if hit is None or hit[0] != mtime:
+        try:
+            c = json.loads(path(slug).read_text(encoding="utf-8"))["counts"]
+            hit = (mtime, {"confirmed": int(c["confirmed"]), "probable": int(c["probable"])})
+        except (OSError, ValueError, KeyError, TypeError):
+            hit = (mtime, None)
+        _counts[slug] = hit
+    return hit[1]
 
 
 def load(district_id: str | None) -> dict | None:

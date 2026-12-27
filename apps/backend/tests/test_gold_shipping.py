@@ -57,6 +57,8 @@ _SHIPPED = [
     # 2026-12-24 추가 — services/spot_facts 가 읽는 빈 층 지번의 자리 정보(대로변 · 승강기 · 폐업 이력 · 법적 제한).
     # 빠지면 자리 조건과 이력이 전부 「모름」으로 물러나 멀쩡해 보인다.
     "page_spot_facts.json",
+    # 2026-12-26 추가 — services/use_check 가 읽는 빈 층의 대장 용도코드. 빠지면 상권 목록의 업종 점검이 전부 「자료 부족」이 된다.
+    "page_floor_uses.json",
     "platform_page_footfall.json",
     "page_footfall_hourly.json",
     # 2026-08-25 추가 — posting_inputs._unit_jipgyegu_flpop 이 읽는다.

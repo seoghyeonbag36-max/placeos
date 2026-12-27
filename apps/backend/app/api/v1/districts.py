@@ -12,12 +12,13 @@ from app.core.db import get_db
 from app.schemas.district import DistrictSummary, Posting, Zone
 from app.schemas.floor_vacancy import FloorVacancyList
 from app.schemas.startup_fit import StartupFitList
+from app.schemas.use_check import UseCheckList
 from app.schemas.renewal import (DistrictReport, HubOutlines, NearbyStores, RentHistory, ResearchLocations,
                                  SiteRanking)
 from app.services import districts as svc
 from app.services import startup_fit
-from app.services import (district_report, floor_vacancy, hub_outlines, nearby_stores, platform_profile,
-                          research_locations, rone_history, scene_geo)
+from app.services import (business_fit, district_match, district_report, floor_vacancy, hub_outlines, nearby_stores,
+                          platform_profile, research_locations, rone_history, scene_geo, use_check)
 
 router = APIRouter()
 
@@ -208,6 +209,31 @@ def get_startup_fit(
     if out is None:
         raise HTTPException(status_code=404, detail=f"no floor-level vacancy inventory for district: {district_id}")
     return out
+
+
+@router.get("/{district_id}/use-checks", response_model=UseCheckList)
+def get_use_checks(
+    district_id: str,
+    industry: str | None = Query(None, max_length=20, description="업종 하나만 본다 — 비우면 12업종 전부(그때는 building_id 가 있어야 한다)"),
+    item: str | None = Query(None, max_length=40, description="품목(GET /founder/items 의 key) — 그 품목이 든 업종은 품목의 기준으로 본다"),
+    use_m2: float | None = Query(None, gt=0, le=100_000, description="쓰려는 면적의 위쪽 끝"),
+    building_id: str | None = Query(None, min_length=1, max_length=64),
+) -> dict:
+    """상권의 빈 층마다 「내 업종이 들어갈 수 있나」 — Page 목록과 건물 3단계가 쓴다(2026-12-26).
+
+    계산은 층 하나를 묻는 `GET /buildings/{id}/use-check` 와 같은 함수 · 같은 재료다. 허가 판정이 아니다."""
+    if not industry and not building_id:
+        raise HTTPException(status_code=422, detail="industry 나 building_id 가 있어야 합니다")
+    if industry and industry not in use_check.INDUSTRY_ACTS:
+        raise HTTPException(status_code=400, detail=f"unknown industry: {industry}")
+    if item and not (use_check.catalog_item(industry, item) if industry else item in district_match._catalog()):
+        raise HTTPException(status_code=400, detail=f"unknown item: {item}")
+    units = use_check.answers(district_id, industry=industry, item=item, use_m2=use_m2, building_id=building_id)
+    if units is None:
+        raise HTTPException(status_code=404, detail=f"no floor-level vacancy inventory for district: {district_id}")
+    names = {i["key"]: i["label"] for i in business_fit.industries()}
+    return {"district_id": district_id, "industries": {k: names[k] for k in ([industry] if industry else use_check.INDUSTRY_ACTS)},
+            "item": item, "units": units, "note": use_check.NOTE}
 
 
 @router.get("/{district_id}/floor-vacancies", response_model=FloorVacancyList)

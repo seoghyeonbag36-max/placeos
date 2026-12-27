@@ -1,5 +1,5 @@
 import { byVacancyFirst } from "@/lib/buildingOrder";
-import type { NaverOverlay, NaverListener, NaverBounds, NaverMaps } from "@/lib/naverTypes";
+import type { NaverOverlay, NaverListener, NaverBounds, NaverLatLng, NaverMap, NaverMaps } from "@/lib/naverTypes";
 // MapShell — 거지맵/직방식 "지도-우선" 풀스크린 Page 레이아웃.
 // 네이버 지도를 화면 전체 배경으로 깔고, 검색·레이어토글·범례·리스트를 오버레이로 띄운다.
 // 회의 「Page 방향성」 1번(지도 크게) + 3번(4데이터 표현) 구현의 프론트 골격.
@@ -15,7 +15,7 @@ import type { NaverOverlay, NaverListener, NaverBounds, NaverMaps } from "@/lib/
 //   하나만 만들어 들고 있고(설계서 §10-1), 여기서는 그 위에 오버레이만 그린다.
 //   그전에는 탭을 옮길 때마다 지도가 죽고 다시 태어나 사용자가 맞춘 카메라가 날아갔다.
 //   이 컴포넌트의 루트는 이제 MapHost 안을 채우는 절대배치 레이어다(MapShell.css 참조).
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction, type ReactNode } from "react";
 import { ExploreStepFooter } from "@/components/ExploreStep";
 import StepFlow, { type StepDef } from "@/components/step/StepFlow";
 import CandidateCompare from "@/components/CandidateCompare";
@@ -23,32 +23,46 @@ import { candidateId, loadCandidates, saveCandidates, type ReviewCandidate } fro
 import TransitAccessPanel from "@/components/TransitAccessPanel";
 import NearbyCompetitionPanel from "@/components/NearbyCompetitionPanel";
 import StartupFitPanel from "@/components/StartupFitPanel";
+import UseFitPanel, { UseMark } from "@/components/UseFitPanel";
+import CostFields from "@/components/CostFields";
 import { DensityPanel, HourlyPanel, RentTrendPanel, SelectedTravel } from "@/components/PageLayerPanels";
-import { createPageWorkspace, type FloorPick, type PageWorkspace, type BuildingSelection, type VacancyFilter } from "@/lib/workspaceState";
+import { createPageWorkspace, floorOfSpace, type FloorPick, type PageWorkspace, type BuildingSelection, type VacancyFilter } from "@/lib/workspaceState";
 import { useRecordCapture } from "@/lib/workspaceRecords";
 import DistrictPicker, { CaveatNote } from "@/components/DistrictPicker";
 import { useMapHost } from "@/components/mapHostContext";
+import ContractCheck from "@/components/ContractCheck";
+import { useOverlay } from "@/hooks/useOverlay";
+import { useVisits } from "@/hooks/useVisits";
+import VisitCheck from "@/components/VisitCheck";
 import MapSlot from "@/components/MapSlot";
 import { useMapLayout } from "@/components/mapLayoutContext";
 import { DEFAULT_ZOOM } from "@/components/MapHost";
 import { feedbackPanelOpen, isEditableTarget } from "@/lib/keyboard";
-import { getBuildingVacancy, getDensityHeatmap, getFloorVacancies, getFootfallHeatmap, getRentHeatmap, getStartupFit, listDistricts, recommendIndustry,
+import { getBuildingVacancy, getDensityHeatmap, getFloorVacancies, getFootfallHeatmap, getRentHeatmap, getStartupFit, getUseChecks, listDistricts, recommendIndustry,
   type DensityHeatmap, type DistrictSummary, type FootfallHeatmap, type GeoJSONFC, type IndustryRecommend,
-  type FloorVacancyUnit, type IndustryOption, type RentHeatmap, type RentListing, type StartupFitList, type TrdarCell, type VacClass } from "@/lib/api";
+  type FloorVacancyUnit, type IndustryOption, type RentHeatmap, type RentListing, type StartupFitList, type TrdarCell, type UseCheckStatus, type VacClass } from "@/lib/api";
 import { go } from "@/flow/route";
-import { bySpot, hasSpot, spotChecks, spotText, verdictOf, verdictShort, verdictText, type SpotFloor } from "@/flow/spot";
-import { loadFlow, losesAnswers, saveFlow, setDistrict } from "@/flow/state";
+import { useLoad } from "@/flow/data";
+import { LotClosures } from "@/flow/ClosureCard";
+import { RequiredSales } from "@/flow/RequiredSales";
+import { REQUIRED_SALES_CITIES } from "@/flow/spaces";
+import { bySpot, hasSpot, needM2, spotChecks, spotText, verdictOf, verdictShort, verdictText, type SpotFloor } from "@/flow/spot";
+import { loadFlow, losesAnswers, pickedItem, saveFlow, setDistrict } from "@/flow/state";
+import { answerText, USE_CHECK_SHORT } from "@/flow/useCheckLabels";
 import { kakaoRoadviewUrl } from "@/lib/externalMap";
 import { showsDistrictTypes } from "@/lib/siteScope";
 import { addStop, removeStop } from "@/lib/journeyState";
 import { colors } from "@/design/tokens/colors";
-import { topic } from "@/lib/businessProfile";
-import { mapLabelHTML, shortManwon, vacancyDotAnchor, vacancyDotHTML } from "@/design/components/mapMarkerHtml";
+import { findIndustry, topic } from "@/lib/businessProfile";
+import { escapeHTML, mapLabelHTML, shortManwon, vacancyDotAnchor, vacancyDotHTML } from "@/design/components/mapMarkerHtml";
 import { showListed, useNamesOver, usePlanShown } from "@/components/plan/usePlanMap";
 import FloorTable, { MiniFloors } from "@/components/FloorStack";
 import { floorCode, floorStates } from "@/components/floorStates";
-import { floorName } from "@/components/stage/stageText";
 import { VAC_LOOK, isVacantLook, vacPolygonStyle, type VacKey } from "@/lib/vacancyLook";
+import { vacantText } from "@/lib/vacancyLabels";
+import { keptWithCosts, needFor, useCosts } from "@/lib/needSales";
+import { countStep } from "@/lib/stepCount";
+import { visitText } from "@/lib/visits";
 import "@/styles/tokens.css";
 import "./MapShell.css";
 
@@ -136,6 +150,8 @@ const STARTUP_FILTERS: { key: Exclude<StartupFilter, "all">; label: string }[] =
   { key: "startup", label: "창업 여력 있음 · 가능 층" },
   { key: "owner", label: "건물주 등록 층" },
 ];
+/** 거르기 칩의 순서 — 확인할 것이 적은 쪽부터(순위가 아니다) */
+const USE_ORDER: UseCheckStatus[] = ["ledger_ok", "needs_check", "use_change_needed", "zoning_prohibited", "missing_inputs"];
 /** 건물 id(`{PNU}-{동}`) → 지번(PNU). 층 매물은 지번 단위라 한 지번에 동이 여럿이면 함께 걸린다(어느 동인지 모른다) */
 const pnuOf = (id: string) => id.split("-")[0];
 const displayOf = (b: Pick<Building, "vacClass" | "status">) => (b.vacClass ? VAC_CLASS[b.vacClass] : STATUS[b.status]);
@@ -249,6 +265,19 @@ const shortRoad = (address?: string | null) => (address ? / ([^\s]+(?:대로|로
 /** 분기 코드(20262) → "26년 2분기" */
 const quarterText = (q?: string | null) => (q && q.length >= 5 ? `${q.slice(2, 4)}년 ${q.slice(4)}분기` : "기준 분기 미상");
 
+/** 고른 건물 둘레(2026-12-26) — 지도 가로에 이만큼(m)이 들어오는 배율로 다가간다. 그전에는 상권 전체(약 1.9km)를 본 채 가운데로만 옮겼다 */
+const NEAR_M = 230;
+/** 배율 0 에서 1px 이 덮는 거리(m) — 배율이 하나 오를 때마다 절반이 된다 */
+const metersPerPx = (lat: number) => 156_543 * Math.cos((lat * Math.PI) / 180);
+const nearZoom = (map: NaverMap, lat: number): number =>
+  Math.max(PIN_MAX_ZOOM + 1, Math.round(Math.log2((metersPerPx(lat) * (map.getSize?.().width || 1000)) / NEAR_M)));
+/** 건물 위에 이름표가 선다 — 건물은 가운데보다 이만큼(px) 아래에 둔다. 휴대폰에서는 위 단추 두 줄에 이름표가 가리지 않는다 */
+const TAG_ROOM = 60;
+const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/** 목록 한 줄의 높이 — 줄 수로 미리 잡는다(화면 밖의 줄은 이 값으로 자리만 차지한다) */
+const rowHeight = (lines: number) => ({ "--b-row": `${19 + lines * 19}px` }) as CSSProperties;
+
 const Heart = () => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.2a4.4 4.4 0 0 1 7.5 2.7C19.5 15.4 12 20 12 20z" /></svg>;
 
 interface MapShellProps {
@@ -259,6 +288,9 @@ interface MapShellProps {
   onReview?: (selection: BuildingSelection) => void;
   /** 「내 사업」 업종(화면설계서 3판 PG-10). 서빙 모델 어휘 안이면 건물 상세 업종 추천에서 표시한다. */
   myIndustry?: IndustryOption | null;
+  /** 업종 12가지와 「내 사업」의 해 볼 업종 — 목록과 3단계가 이 업종으로 답한다(2026-12-26) */
+  industries?: readonly IndustryOption[] | null;
+  workKey?: string | null;
   /** 지금 상권 · 고른 건물의 이름을 셸에 알린다 — 도크의 「Platform」 · 「Page」 탭 아래 작은 글(2026-12-24) */
   onNamed?: (kind: "district" | "building", id: string, name: string) => void;
   /** 고른 층 — 「빈 층 임대료」 표와 오른쪽 3D 가 같이 쓴다(셸이 들고 있다 · 2026-12-24). 안 주면 이 화면만의 상태다 */
@@ -268,7 +300,7 @@ interface MapShellProps {
   onShowMap?: () => void;
 }
 
-export default function MapShell({ workspace: externalWorkspace, onWorkspaceChange, onReview, myIndustry, stepHeader, onPreviousStep, onNamed, floorPick: sharedFloor, onFloorPick, onShowMap }: MapShellProps = {}) {
+export default function MapShell({ workspace: externalWorkspace, onWorkspaceChange, onReview, myIndustry, industries, workKey, stepHeader, onPreviousStep, onNamed, floorPick: sharedFloor, onFloorPick, onShowMap }: MapShellProps = {}) {
   const [localWorkspace, setLocalWorkspace] = useState(createPageWorkspace);
   const workspace = externalWorkspace ?? localWorkspace;
   const setWorkspace = onWorkspaceChange ?? setLocalWorkspace;
@@ -312,6 +344,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const [rentHm, setRentHm] = useState<RentHeatmap | null>(null);
   // 임대료 요청이 실패(404 = R-ONE 없음)한 거점. "불러오는 중"과 "없다"를 섞지 않는다.
   const [rentMissingFor, setRentMissingFor] = useState<string | null>(null);
+  const [rentDone, setRentDone] = useState<string | null>(null);      // 임대료 요청이 끝난 거점(받았든 없든)
   // 다른 거점의 금액을 새 거점 이름 아래 잠깐이라도 보여주지 않는다.
   const currentRent = rentHm?.district === districtId ? rentHm : null;
   // 건물 id → 그 건물의 빈 층 금액(층 순). 목록·상세·지도 칩이 같은 표를 읽는다.
@@ -329,14 +362,28 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const selected = buildings.find((b) => b.id === workspace.selectedId) ?? null;
   // 찾는 자리(2026-12-24) — 창업자가 흐름에서 답한 층 · 대로변 · 필요 면적 · 월세 상한 · 승강기. 거르지 않고 맞는 층이 있는 건물부터 세운다
   const [flow] = useState(loadFlow);
-  const spotOn = showsDistrictTypes() && hasSpot(flow.spot) && src === "api";
+  const spotAsked = showsDistrictTypes() && hasSpot(flow.spot);
+  const spotOn = spotAsked && src === "api";
+  // 보는 업종(2026-12-26) — 목록 한 줄과 3단계가 같은 업종 · 같은 규칙으로 답한다. 여기서 바꿔도 「내 사업」과 흐름의 답은 그대로다
+  const [pickedTrade, setPickedTrade] = useState<string | null>(null);
+  const flowTrade = flow.goal === "pivot" ? flow.targetIndustryKey : flow.industryKey;
+  const ownTrade = workKey ?? flowTrade;
+  const trade = pickedTrade ?? (ownTrade === "other" ? null : ownTrade);
+  const tradeItem = trade && trade === flowTrade ? pickedItem(flow) : null;      // 품목은 그 품목이 든 업종에서만 묻는다
+  const useM2 = needM2(flow.spot).max;
+  const uses = useLoad(trade ? `uses:${districtId}:${trade}:${tradeItem ?? ""}:${useM2 ?? ""}` : null,
+    () => getUseChecks(districtId, { industry: trade, item: tradeItem, useM2 }));
+  const usesData = uses.status === "ready" ? uses.data : null;
+  /** 빈 층 매물 id → 보는 업종의 답 */
+  const answers = useMemo(() => new Map((usesData?.units ?? []).map((u) => [u.id, Object.values(u.answers)[0]])), [usesData]);
+  const tradeName = trade && (findIndustry(industries ? [...industries] : null, trade)?.label ?? usesData?.industries[trade] ?? "내 업종");
+  // 답으로 거르기 — 업종이나 상권을 바꾸면 풀린다
+  const [useFilter, setUseFilter] = useState<{ of: string; status: UseCheckStatus } | null>(null);
+  const useStatus = useFilter?.of === `${districtId}:${trade}` && usesData ? useFilter.status : null;
   // 「이 자리 비용 확인」 · 「입점 검토」로 넘길 빈 층(2026-11-10 사용자 요청) — 고른 건물의 「빈 층 임대료」 표에서 고른다.
   // 층 매물 id(`vfu-`)를 넘기면 Posting 이 그 층의 대장 면적 · 층 임대료로 계산한다. 다른 건물을 고르면 풀린다
-  // 자리 상세(흐름)를 보고 돌아오면 그 건물 · 그 층을 다시 고른 채로 연다 — 층 매물 id `vfu-{지번}-{층}` 에서 지번과 층을 읽는다(2026-12-24)
-  const [ownFloor, setOwnFloor] = useState<FloorPick | null>(() => {
-    const m = flow.spaceId ? /^vfu-([^-]+)-(-?\d+)$/.exec(flow.spaceId) : null;
-    return m && workspace.selectedId && pnuOf(workspace.selectedId) === m[1] ? { buildingId: workspace.selectedId, lv: Number(m[2]) } : null;
-  });
+  // 자리 상세(흐름)를 보고 돌아오면 그 건물 · 그 층을 다시 고른 채로 연다(2026-12-24)
+  const [ownFloor, setOwnFloor] = useState<FloorPick | null>(() => floorOfSpace(flow.spaceId, workspace.selectedId));
   const floorPick = onFloorPick ? sharedFloor ?? null : ownFloor;
   const setFloorPick = onFloorPick ?? setOwnFloor;
   // 지도의 핀 · 목록에서 건물을 고르면 휴대폰 시트가 접혀 있어도 반으로 올라와 그 답이 보인다(2026-11-30)
@@ -352,11 +399,20 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   }
   // 넘겨받은 건물이 이 상권 목록에 없으면(목록을 받은 뒤) 건물 고르기로 돌아와 그 사실을 보인다(handoff-miss)
   if (step !== "list" && workspace.selectedId && currentInventory && src === "api" && !selected) setStep("list");
+  // 3단계(업종이 되는지)에서 다음으로 갔는지 · 목록으로 돌아갔는지 — 하루 합계만 센다(lib/stepCount)
+  const stepWas = useRef(step);
+  useEffect(() => {
+    if (stepWas.current === "fit" && step === "access") countStep("page-fit-next");
+    if (stepWas.current === "fit" && step === "list") countStep("page-fit-back");
+    stepWas.current = step;
+  }, [step]);
   const selectedRent = (selected && rentByBuilding.get(selected.id)) || NO_RENT;
   const chosenFloor = selected && floorPick?.buildingId === selected.id
     ? selectedRent.find((x) => floorOrder(x.floor_label) === floorPick.lv) ?? null : null;
   // 좁은 화면(<1200px)에서는 칸이 지도 위 패널 하나에 쌓여 상세가 목록 아래에 선다 — 건물을 고르면 상세로 내려 준다
   const selectedId = selected?.id ?? null;
+  // 방문자 현장 확인(2026-12-27 · 보고서 추가 1) — 2단계를 열 때만 받는다. 못 받았거나 표가 없으면 묻지 않는다
+  const visits = useVisits(step === "floors" && src === "api" ? selectedId : null);
   useEffect(() => {
     if (!inSlots || !selectedId || !window.matchMedia?.("(max-width: 1199px)")?.matches) return;
     const el = detailRef.current;
@@ -364,6 +420,9 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   }, [inSlots, selectedId]);
   const [rec, setRec] = useState<IndustryRecommend | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
+  // 하루 필요 판매량 — 네 칸은 목록 · 7단계 · 자리 상세가 함께 쓴다(lib/needSales)
+  const costs = useCosts();
+  const [costOpen, setCostOpen] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [floorFilter, setFloorFilter] = useState<FloorFilter>("all");
   // 층 매물 목록 — 층별 필터를 처음 고를 때 한 번 부른다(Page 첫 화면 호출을 늘리지 않는다). 404 면 그 상권에 층 산출물이 없다
@@ -418,6 +477,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   // 범위를 모르는 채 거르면 목록이 통째로 빈다.
   const [bounds, setBounds] = useState<NaverBounds | null>(null);
   const [viewportOnly, setViewportOnly] = useState(true);
+  // 지도를 옮겨 놓은 상권 — 옮기기 전의 범위(처음 자리 · 앞 상권)로 거르면 「0동」이 잠깐 보였다가 목록이 다시 찬다
+  const [movedTo, setMovedTo] = useState<string | null>(null);
   // 건물 폴리곤이 있는 거점만 고른다 — vacancy_source === "gold" 가 곧 "Gold 마스터 보유"다.
   // 합성 거점을 열면 /heatmap/buildings 가 404 라 빈 지도가 된다.
   const [hubs, setHubs] = useState<DistrictSummary[]>([]);
@@ -441,7 +502,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   const floorOn = floorFilter !== "all" && src === "api";
   const currentFloorVac = floorVac?.districtId === districtId ? floorVac : null;
   // 대로변 · 승강기는 층 매물에만 있다 — 그 답이 있을 때만 받는다
-  const spotNeedsUnits = spotOn && (!!flow.spot.road || flow.spot.elevator);
+  const spotNeedsUnits = spotAsked && (!!flow.spot.road || flow.spot.elevator);
   const unitsOn = floorOn || spotNeedsUnits;
   useEffect(() => {
     if (!unitsOn || currentFloorVac) return;
@@ -469,17 +530,28 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
       areaM2: x.area_m2, monthlyRent: x.monthly_rent, rentPerPyeong: x.rent_per_pyeong,
     }]));
   }, [spotReady, currentRent, currentFloorVac]);
-  /** 건물 id → 찾는 자리와 가장 잘 맞는 빈 층 */
-  const spotBest = useMemo(() => {
+  /** 건물 id → 목록 한 줄이 말하는 층(2026-12-26) — 찾는 자리와 가장 잘 맞는 층이고, 답한 조건이 없으면 가장 싼 층이다.
+   *  큰 월세 · 내 조건 · 업종의 답이 모두 이 층의 값이다. 층 조건을 걸었으면 그 층들 안에서 고른다 */
+  const topFloor = useMemo(() => {
+    const m = new Map<string, RentListing>();
+    if (spotOn && !spotReady) return m;
     const better = bySpot(flow.spot);
-    const m = new Map<string, { label: string; floor: SpotFloor }>();
+    const test = floorOn ? FLOOR_FILTERS.find((f) => f.key === floorFilter)!.test : null;
     for (const [bid, rows] of rentByBuilding) {
-      const [best] = rows.flatMap((x) => (spotFloors.has(x.id) ? [{ label: x.floor_label, floor: spotFloors.get(x.id)! }] : []))
-        .sort((a, b) => better(a.floor, b.floor));
-      if (best) m.set(bid, best);
+      const asked = test ? rows.filter((x) => test(x.floor)) : rows;
+      m.set(bid, [...(asked.length ? asked : rows)].sort((a, b) => (spotOn ? better(spotFloors.get(a.id)!, spotFloors.get(b.id)!) : 0) || a.monthly_rent - b.monthly_rent)[0]);
     }
     return m;
-  }, [flow, rentByBuilding, spotFloors]);
+  }, [flow, rentByBuilding, spotFloors, spotOn, spotReady, floorOn, floorFilter]);
+  /** 거르기 칩과 건수가 세는 건물 — 그 층이 내 조건과 모두 맞는 건물, 답한 조건이 없으면 빈 층이 있는 건물 */
+  const fits = useCallback((b: Building) => {
+    const top = topFloor.get(b.id);
+    return !!top && (!spotOn || verdictOf(spotChecks(flow.spot, spotFloors.get(top.id)!)) === "all");
+  }, [topFloor, spotOn, flow, spotFloors]);
+  const statusOf = useCallback((b: Building) => answers.get(topFloor.get(b.id)?.id ?? "")?.status, [answers, topFloor]);
+  // 견줄 자료가 다 온 뒤에 줄을 세운다 — 먼저 그리면 월세가 붙으며 줄이 커지고 순서가 바뀌어 화면이 밀린다(2026-12-26)
+  const mapPlaced = !ready || movedTo === districtId || (hubListStatus !== "loading" && !hubs.some((h) => h.id === districtId));
+  const listReady = !!currentInventory && mapPlaced && (src !== "api" || (rentDone === districtId && (!spotNeedsUnits || !!currentFloorVac)));
   // 층 자료가 아직 없거나(불러오는 중) 이 상권에 없으면 층으로 거르지 않는다 — 그 사실은 필터 아래 한 줄이 말한다
   const floorMatch = useCallback((b: Building, key: FloorFilter): boolean => {
     if (key === "all" || src !== "api" || !currentFloorVac?.byPnu) return true;
@@ -513,13 +585,14 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     const hit = startupByPnu.get(pnuOf(b.id));
     return !!hit && (key === "startup" ? hit.startup : hit.owner);
   }, [src, currentStartup, startupByPnu]);
-  const filtered = useMemo(() => buildings.filter((b) => (!q.trim() || b.name.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())
+  const pool = useMemo(() => buildings.filter((b) => (!q.trim() || b.name.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())
       || !!b.roadAddr?.includes(q.trim()))
     && matchesStatus(b, workspace.status)
     && floorMatch(b, floorFilter)
     && startupMatch(b, startupFilter)
     && (!savedOnly || candidateBuildingIds.includes(b.id))), [buildings, q, workspace.status, savedOnly, candidateBuildingIds, floorFilter, floorMatch,
     startupFilter, startupMatch]);
+  const filtered = useMemo(() => (useStatus ? pool.filter((b) => fits(b) && statusOf(b) === useStatus) : pool), [pool, useStatus, fits, statusOf]);
 
   // 목록에 실제로 그리는 것. **지도 오버레이는 filtered 를 그대로 쓴다** — 뷰포트로
   // 오버레이까지 거르면 지도를 조금 움직일 때마다 폴리곤을 전부 다시 만들게 되고,
@@ -530,20 +603,26 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   // 목록 맨 위는 만실이라, 둘이 서로 다른 답을 말했다. 화면설계서 2판 Page 와이어프레임의
   // 순서(공실의심 100% → 고공실 67% → 만실 0%)를 따른다. 정렬은 목록에만 — 오버레이 순서는 그대로.
   // 찾는 자리를 답한 창업자에게는 맞는 빈 층이 있는 건물이 먼저다(2026-12-24). 견줄 층이 없는 건물은 그 뒤에 종전 순서로 선다.
-  const listed = useMemo(() => {
+  const inView = useCallback((all: Building[]) => {
     const naver = window.naver;
-    const inView = !viewportOnly || !bounds?.hasLatLng || !naver ? filtered
-      : filtered.filter((b) => bounds.hasLatLng(new naver.maps.LatLng(b.center.lat, b.center.lng)));
+    return !viewportOnly || !bounds?.hasLatLng || !naver ? all
+      : all.filter((b) => bounds.hasLatLng(new naver.maps.LatLng(b.center.lat, b.center.lng)));
+  }, [viewportOnly, bounds]);
+  const listed = useMemo(() => {
     const better = bySpot(flow.spot);
-    return [...inView].sort((a, b) => {
-      const [x, y] = [spotBest.get(a.id), spotBest.get(b.id)];
-      return (x && y ? better(x.floor, y.floor) : Number(!x) - Number(!y)) || byVacancyFirst(a, b);
+    const of = (b: Building) => (spotOn && topFloor.has(b.id) ? spotFloors.get(topFloor.get(b.id)!.id) : undefined);
+    return [...inView(filtered)].sort((a, b) => {
+      const [x, y] = [of(a), of(b)];
+      return (x && y ? better(x, y) : Number(!x) - Number(!y)) || byVacancyFirst(a, b);
     });
-  }, [filtered, bounds, viewportOnly, flow, spotBest]);
+  }, [filtered, inView, flow, spotOn, topFloor, spotFloors]);
+  /** 건수 줄과 거르기 칩이 세는 건물 — 지금 화면 안에서 */
+  const fitting = useMemo(() => inView(pool).filter(fits), [inView, pool, fits]);
   // 뷰포트가 실제로 목록을 줄이고 있는가 — "N동 중 M동" 안내를 켤지 정한다.
   const clipped = listed.length !== filtered.length;
 
   const hub = useMemo(() => hubs.find((h) => h.id === districtId), [hubs, districtId]);
+  const needOn = src === "api" && !!hub && REQUIRED_SALES_CITIES.includes(hub.city);
   useEffect(() => { if (hub) onNamed?.("district", hub.id, hub.name); }, [hub, onNamed]);
   useEffect(() => { if (selected) onNamed?.("building", selected.id, selected.name); }, [selected, onNamed]);
   const center = hub ? { lat: hub.center[0], lng: hub.center[1] } : GAROSU;
@@ -577,8 +656,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   useEffect(() => {
     let alive = true;
     getRentHeatmap(districtId)
-      .then((hm) => { if (alive) setRentHm(hm); })
-      .catch(() => { if (alive) { setRentHm(null); setRentMissingFor(districtId); } });
+      .then((hm) => { if (alive) { setRentHm(hm); setRentDone(districtId); } })
+      .catch(() => { if (alive) { setRentHm(null); setRentMissingFor(districtId); setRentDone(districtId); } });
     return () => { alive = false; };
   }, [districtId]);
 
@@ -636,18 +715,68 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     // 지도가 막 만들어졌을 때 옮기면 `idle` 이 오지 않을 때가 있다 — 그러면 목록이 옛 자리(강남) 범위로 걸러져
     // 지도에는 점이 있는데 「0동 · 이 화면 범위에는 없습니다」로 남았다(2026-12-24 실사이트에서도 확인). 옮긴 자리에서 바로 받는다.
     setBounds(map.getBounds?.() ?? null);
+    setMovedTo(hub.id);
   }, [ready, map, hub, centerLat, centerLng]);
 
-  // 고른 건물이 바뀌면 카메라를 그 건물로(화면설계서 2판 PG-07). 목록 클릭은 focus() 가 이미
-  // 옮기지만, 인계로 들어온 선택은 클릭이 없다. 해제(null)될 때는 움직이지 않는다.
-  const selectedKey = selected?.id ?? null;
-  useEffect(() => {
-    if (!ready || !map || !selectedRef.current) return;
+  // 건물을 보는 단계(2~7단계)에서는 카메라가 그 건물 둘레로 다가간다(2026-12-26 · 그전에는 배율 그대로 가운데로만 옮겼다).
+  // 목록으로 돌아오거나 이 화면을 떠나면 다가가기 전에 보던 자리로 돌려놓는다 — 다가간 채면 「지도 범위만」인 목록에 몇 동만 남는다.
+  const near = step === "list" ? null : selected;
+  const nearId = near?.id ?? null;
+  const nearRef = useRef(near);
+  nearRef.current = near;
+  /** 카메라를 옮긴다 — `glide` 면 미끄러지듯. 움직임을 줄인 기기는 바로 바꾼다 */
+  const moveTo = useCallback((lat: number, lng: number, zoom: number, glide: boolean) => {
     const naver = window.naver;
-    if (!naver?.maps) return;
-    const c = selectedRef.current.center;
-    map.panTo?.(new naver.maps.LatLng(c.lat, c.lng));
-  }, [ready, map, selectedKey]);
+    if (!map || !naver?.maps) return;
+    const at = new naver.maps.LatLng(lat, lng);
+    if (glide && map.morph && !still()) { map.morph(at, zoom); return; }
+    map.setZoom(zoom);
+    map.setCenter(at);
+  }, [map]);
+  const comeNear = useCallback((b: Building, glide: boolean) => {
+    if (!map) return;
+    const { lat, lng } = b.center, zoom = nearZoom(map, lat);
+    moveTo(lat + (TAG_ROOM * metersPerPx(lat)) / 2 ** zoom / 111_320, lng, zoom, glide);
+  }, [map, moveTo]);
+  const before = useRef<{ districtId: string; zoom: number; center: NaverLatLng } | null>(null);
+  // 건물을 고른 채 이 화면이 열렸으면(주소 · 다른 화면에서 넘어옴) 미끄러지지 않고 그 자리에서 시작한다
+  const arrived = useRef(workspace.selectedId);
+  useEffect(() => {
+    if (!ready || !map || !mapPlaced) return;
+    const b = nearRef.current;
+    if (b) {
+      before.current ??= { districtId, zoom: map.getZoom(), center: map.getCenter() };
+      comeNear(b, arrived.current !== b.id);
+      arrived.current = null;
+      return;
+    }
+    const was = before.current;
+    before.current = null;
+    if (!was) return;
+    map.setZoom(was.zoom);
+    if (was.districtId === districtId) map.setCenter(was.center);
+  }, [ready, map, mapPlaced, nearId, districtId, comeNear]);
+  useEffect(() => () => {
+    const was = before.current;
+    if (!map || !was || map.getElement?.().isConnected === false) return;
+    map.setZoom(was.zoom);
+    map.setCenter(was.center);
+    before.current = null;
+  }, [map]);
+
+  // 보는 층 — 고른 층, 없으면 목록이 말한 층. 3단계에서 층을 누르면 2단계에서 고른 것과 같다
+  const seenFloor = chosenFloor ?? (selected && topFloor.get(selected.id)) ?? null;
+  // 고른 건물의 이름표 — 다가간 지도에서 어느 건물인지 짚는다. 임대시세 레이어에서는 그 건물의 금액 칩이 같은 일을 한다
+  const tagHTML = near && layer !== "rent" ? `<div class="picked-tag sl-building"><b>${escapeHTML(near.name)}</b>${
+    seenFloor ? `<span>${seenFloor.floor_label} 월 ${seenFloor.monthly_rent.toLocaleString("ko-KR")}만원 추정</span>` : ""}</div>` : null;
+  useEffect(() => {
+    const naver = window.naver, b = nearRef.current;
+    if (!ready || !map || !naver?.maps || !tagHTML || !b) return;
+    const top = Math.max(b.center.lat, ...b.ring.map(([, lat]) => lat));
+    const tag = new naver.maps.Marker({ map, position: new naver.maps.LatLng(top, b.center.lng), clickable: false, zIndex: 300,
+      icon: { content: tagHTML, anchor: new naver.maps.Point(0, 0) } });
+    return () => tag.setMap(null);
+  }, [ready, map, tagHTML, nearId]);
 
   // 줌 → 표현 모드. 지도는 MapHost 소유라 여기서 만들지 않으므로 리스너만 붙였다 뗀다.
   // 초기값을 한 번 읽어 두지 않으면 사용자가 줌을 건드리기 전까지 모드가 틀린 채로 그려진다.
@@ -658,7 +787,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     const sync = () => setPinMode(map.getZoom() <= PIN_MAX_ZOOM);
     // 카메라가 멈출 때마다 현재 화면 범위를 받는다(R2). `idle` 은 이동·줌이 **끝난 뒤**
     // 한 번 오므로, 드래그 중 매 프레임 목록을 다시 거르지 않는다.
-    const syncBounds = () => setBounds(map.getBounds?.() ?? null);
+    // 건물 하나로 다가가 있는 동안의 범위는 받지 않는다 — 목록으로 돌아오면 떠날 때의 목록이 그대로 있다
+    const syncBounds = () => { if (!nearRef.current) setBounds(map.getBounds?.() ?? null); };
     sync();
     syncBounds();
     const h = naver.maps.Event.addListener(map, "zoom_changed", sync);
@@ -682,10 +812,10 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   // 거점 탭으로 옮겨도 건물 폴리곤이 그대로 남는다.
   useEffect(() => clearOverlays, []);
 
+  // 건물을 고른다 — 카메라는 위 이펙트가 옮긴다. 이미 고른 건물을 다시 누르면 목록에서는 다음 단계로, 그 밖에서는 그 자리로 다시 다가간다
   const focus = (b: Building) => {
+    if (b.id === workspace.selectedId) { if (step === "list") setStep("floors"); else comeNear(b, true); return; }
     setWorkspace((w) => ({ ...w, selectedId: b.id }));
-    const naver = window.naver;
-    if (map && naver) map.panTo(new naver.maps.LatLng(b.center.lat, b.center.lng));
   };
 
   // 바탕이 그림 지도면 빈 곳이 아닌 건물은 칠하지 않는다 — 점 모드(멀리)에서는 원래 그리지 않으므로 바탕이 바뀌어도 다시 그릴 것이 없다
@@ -833,25 +963,25 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
         });
       }
     } else {
-      // 가까이서: 건물마다 하나. 그 건물 빈 층 중 **가장 싼 층**의 금액 — "여기 들어가려면 최소 얼마".
+      // 가까이서: 건물마다 하나. 목록 한 줄과 같은 층의 금액이다 — 찾는 자리와 맞는 층, 답한 조건이 없으면 가장 싼 층("여기 들어가려면 최소 얼마").
       for (const [bid, rows] of rentByBuilding) {
-        if (!visible.has(bid)) continue;
-        const cheapest = rows.reduce((a, x) => (x.monthly_rent < a.monthly_rent ? x : a), rows[0]);
+        const top = topFloor.get(bid);
+        if (!top || !visible.has(bid)) continue;
         const selectedHere = workspace.selectedId === bid;
         const html = mapLabelHTML({
-          text: `월 ${shortManwon(cheapest.monthly_rent)}${rows.length > 1 ? "~" : ""}`,
-          sub: rows.length > 1 ? `빈 층 ${rows.length}` : `${cheapest.floor_label} ${cheapest.area_py}평`,
+          text: `월 ${shortManwon(top.monthly_rent)}${rows.length > 1 && !spotOn ? "~" : ""}`,
+          sub: rows.length > 1 ? `${spotOn ? `${top.floor_label}, ` : ""}빈 층 ${rows.length}` : `${top.floor_label} ${top.area_py}평`,
           color: RENT_CHIP_COLOR, active: selectedHere,
           dashed: rows.every((x) => x.certainty === "probable"),
         });
         const b = buildings.find((item) => item.id === bid);
-        add(cheapest.lat, cheapest.lng, html, selectedHere ? 200 : 80, () => { if (b) focus(b); });
+        add(top.lat, top.lng, html, selectedHere ? 200 : 80, () => { if (b) focus(b); });
       }
     }
     return clear;
     // focus 는 렌더마다 새로 만들어지지만 map·setWorkspace 만 쓰므로 deps 에서 뺀다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, map, layer, pinMode, currentRent, rentByBuilding, filtered, buildings, workspace.selectedId]);
+  }, [ready, map, layer, pinMode, currentRent, rentByBuilding, topFloor, spotOn, filtered, buildings, workspace.selectedId]);
 
   // ── R1 호버 강조를 **제자리에서** 적용 ──────────────────────────────────────
   // 오버레이 렌더 useEffect 와 일부러 분리돼 있다. hoveredId 를 저쪽 deps 에 넣으면
@@ -888,6 +1018,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
       if (twin3dOpen) { setTwin3dOpen(false); return; }
       if (twinOpen) { setTwinOpen(false); return; }
       if (compareOpen) { setCompareOpen(false); return; }
+      if (document.querySelector("dialog[open]")) return;      // 그 밖의 창(계약 전 확인)은 브라우저가 닫는다
       if (workspace.selectedId) { setWorkspace((w) => ({ ...w, selectedId: null })); return; }
       if (panelOpen) { setPanelOpen(false); setLayoutCollapsed?.(true); }
     };
@@ -928,6 +1059,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
       savedAt: new Date().toISOString(), note: "",
     };
     updateCandidates([...candidateState.items, c]);
+    keptWithCosts();
     if (!floor) addStop({ buildingId: id, districtId, name: b.name, lat: b.center.lat, lng: b.center.lng,
       addedFrom: "page", address: b.roadAddr ?? undefined, vacClass: b.vacClass });
   };
@@ -940,6 +1072,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     if (src !== "api") return;
     setCompareOpen(false);
     const floor = chosenFloor && selected?.id === b.id ? chosenFloor : null;
+    keptWithCosts();
     onReview?.({ districtId, buildingId: b.id, buildingName: b.name, ...(floor ? { unitId: floor.id } : {}) });
   };
 
@@ -967,10 +1100,14 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
           {/* PPPP: Product ▶ Page — 이 platform 안에 어떤 page 가 놓일 자리인지를 본다.
               가격대 판단은 Posting(Price ▶ Posting) 의 몫이라 여기서 답하지 않는다. */}
           <div className="sp-track">PRODUCT ▶ PAGE</div>
-          <div className="sp-title">{hub?.name ?? "가로수길"} · 건물 공실</div>
-          <div className="sp-sub">
-            {hub ? `${hub.gu} · ` : ""}{currentInventory ? <>{filtered.length.toLocaleString()}동 · {src === "api" ? "실측" : "샘플"}(추정)</> : "건물 불러오는 중…"}
-          </div>
+          {/* 목록에서는 상권의 빈 층 수를, 건물을 고른 뒤에는 그 건물과 층을 적는다(2026-12-26) */}
+          {inSlots && step !== "list" && selected ? <>
+            <div className="sp-title">{selected.name}</div>
+            {chosenFloor && <div className="sp-sub">{chosenFloor.floor_label}, {chosenFloor.area_py.toLocaleString("ko-KR")}평</div>}
+          </> : <>
+            <div className="sp-title">{hub?.name ?? "가로수길"}</div>
+            <div className="sp-sub">{!currentInventory ? "건물 불러오는 중…" : src !== "api" ? "샘플 자료" : hub?.vacant_floors ? vacantText(hub.vacant_floors) : hub?.gu}</div>
+          </>}
         </div>
   );
   const layerPanels = <>
@@ -1042,19 +1179,35 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
           </p>}
         </div>
   </>;
+  /** 보는 업종 — 목록과 3단계가 같은 값을 쓴다 */
+  const tradeSelect = industries?.length ? <label className="b-trade">업종
+            <select value={trade ?? ""} onChange={(e) => setPickedTrade(e.target.value || null)}>
+              {!trade && <option value="">고르기</option>}
+              {industries.map((i) => <option key={i.key} value={i.key}>{i.label}</option>)}
+            </select></label> : null;
+  const canAskSpot = showsDistrictTypes() && flow.goal === "start" && !!flow.industryKey;
+  const ko = (n: number) => n.toLocaleString("ko-KR");
+  const narrowed = !!(q || workspace.status !== "all" || savedOnly || floorFilter !== "all" || startupFilter !== "all" || useStatus);
+  const ofAll = clipped ? ` / ${narrowed ? "조건에 맞는" : "상권 전체"} ${ko(filtered.length)}동` : "";   // 동 수는 지도에 그린 상가 건물이다(Platform 의 「공실률 계산에 쓴 땅」과 다른 수)
   const buildingItems = <>
+        {(spotAsked || canAskSpot || tradeSelect) && <div className="b-ask">
+          {(spotAsked || canAskSpot) && <p>찾는 자리 <b>{spotAsked ? spotText(flow.spot) : "아직 안 정함"}</b>
+            {canAskSpot && <>{" "}<button type="button" className="b-floor-clear" aria-label={spotAsked ? "찾는 자리 바꾸기" : "찾는 자리 정하기"} onClick={() => go("/spot")}>{spotAsked ? "바꾸기" : "정하기"}</button></>}</p>}
+          {tradeSelect}
+        </div>}
         {/* 건수를 **먼저 수로** 말한다 — 네모가 "이 조건의 매물 N건"을 먼저 답하는 것과
             같은 자리다(design/references/INDEX.md §1-4). 뷰포트가 목록을 실제로 줄이고
-            있을 때만 분모를 같이 보인다. */}
+            있을 때만 분모를 같이 보인다. 2026-12-26 부터 앞 수는 목록의 줄 수가 아니라 내 조건과 맞는(없으면 빈 층이 있는) 건물 수다. */}
         <div className="b-listhead">
-          <p className="sp-count" aria-live="polite">{currentInventory && <>
-            <strong className="num">{listed.length.toLocaleString("ko-KR")}</strong>동
-            {clipped && <span className="sp-count-of" title={`조건에 맞는 ${filtered.length.toLocaleString("ko-KR")}동 가운데 지금 화면 안에 있는 건물입니다`}> / 조건에 맞는 <span className="num">{filtered.length.toLocaleString("ko-KR")}</span>동</span>}
-          </>}
-            {/* 찾는 자리로 세운 순서(2026-12-24) — 거르기 칸이 아니라 건수 줄에 붙인다 */}
-            {spotOn && <span> · {rentMissingFor === districtId ? "이 상권은 층별 임대료가 없어 찾는 자리와 견주지 못했습니다"
-              : !spotReady ? "찾는 자리와 맞는 빈 층을 찾는 중…" : `찾는 자리(${spotText(flow.spot)})와 맞는 건물부터`}
-              {flow.goal === "start" && flow.industryKey && <>{" "}<button type="button" className="b-floor-clear" aria-label="찾는 자리 바꾸기" onClick={() => go("/spot")}>바꾸기</button></>}</span>}
+          <p className="sp-count" aria-live="polite">{!listReady ? currentInventory && spotAsked && "찾는 자리와 맞는 빈 층을 찾는 중…"
+            : topFloor.size > 0 ? <>
+              {fitting.length > 0 ? <><strong className="num">{ko(fitting.length)}동</strong>에 {spotOn ? "내 조건과 맞는 빈 층이" : "빈 층이"} 있어요</>
+                : <>{spotOn ? "내 조건과 모두 맞는 빈 층은" : "빈 층이 나온 건물은"} {clipped ? "이 화면에" : "여기에"} 없어요</>}
+              {" "}<span className="sp-count-of">상가 건물 {ko(listed.length)}동{ofAll}{spotOn && !useStatus && ", 맞는 건물부터"}</span>
+            </> : <>
+              <strong className="num">{ko(listed.length)}</strong>동{ofAll && <span className="sp-count-of">{ofAll}</span>}
+              {" "}{spotOn && rentMissingFor === districtId && <span className="sp-count-of">이 상권은 층별 임대료가 없어 찾는 자리와 견주지 못했습니다</span>}
+            </>}
           </p>
           <div className="b-toggles">
             <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly((value) => !value)}>저장한 후보 {candidates.length}</button>
@@ -1065,11 +1218,18 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               title="지도를 움직이면 목록이 화면에 보이는 범위로 좁혀집니다">
               {viewportOnly ? "지도 범위만" : "거점 전체"}
             </button>
-            {(q || workspace.status !== "all" || savedOnly || floorFilter !== "all" || startupFilter !== "all") && <button type="button" onClick={() => {
-              setWorkspace((w) => ({ ...w, query: "", status: "all" })); setSavedOnly(false); setFloorFilter("all"); setStartupFilter("all");
+            {narrowed && <button type="button" onClick={() => {
+              setWorkspace((w) => ({ ...w, query: "", status: "all" })); setSavedOnly(false); setFloorFilter("all"); setStartupFilter("all"); setUseFilter(null);
             }}>조건 초기화</button>}
           </div>
         </div>
+        {/* 업종의 답으로 거르기 — 세는 것은 위 건수와 같은 건물이다. 목록과 답을 받는 동안에도 자리를 잡아 둔다 */}
+        {trade && uses.status !== "error" && (!listReady || topFloor.size > 0) && <div className="b-uses" role="group" aria-label={`${tradeName} 용도로 거르기`}>
+          {listReady && <button type="button" className="chip-btn" aria-pressed={!useStatus} onClick={() => setUseFilter(null)}>전체 {ko(fitting.length)}</button>}
+          {listReady && usesData && USE_ORDER.map((s) => ({ s, n: fitting.filter((b) => statusOf(b) === s).length })).filter(({ s, n }) => n > 0 || s === useStatus)
+            .map(({ s, n }) => <button key={s} type="button" className="chip-btn" aria-pressed={useStatus === s} onClick={() => setUseFilter({ of: `${districtId}:${trade}`, status: s })}>
+              {USE_CHECK_SHORT[s]} {ko(n)}</button>)}
+        </div>}
         {/* 다른 트랙에서 넘겨받은 건물이 이 상권 목록에 없을 때(화면설계서 2판 인계 표 — Platform → Page).
             조용히 아무것도 안 열면 버튼이 고장 난 것처럼 읽힌다. 목록은 그대로 두고 사실만 적는다. */}
         {workspace.selectedId && currentInventory && src === "api" && !selected && (
@@ -1078,13 +1238,21 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
             <button type="button" onClick={() => setWorkspace((w) => ({ ...w, selectedId: null }))}>닫기</button>
           </p>
         )}
-        {currentRent && listed.length > 0 && <p className="b-listnote">가장 싼 빈 층의 월 임대료(만원, 추정)</p>}
-        <div className="sp-list" aria-label="건물 목록" aria-busy={!currentInventory}>
+        {(!listReady || (currentRent && listed.length > 0)) && <div className="b-listnote">
+          {listReady && needOn && topFloor.size > 0 && <button type="button" className="chip-btn" aria-expanded={costOpen} aria-controls="page-costs"
+            onClick={() => setCostOpen((v) => !v)}>{costOpen ? "계산 칸 접기" : "하루 판매량도 보기"}</button>}
+          <p>월세는 호가가 아닌 추정이에요</p>
+        </div>}
+        {costOpen && needOn && <section id="page-costs" className="b-costs" aria-label="하루 필요 판매량">
+          <p>내 숫자를 넣으면 층마다 하루 필요 판매량이 붙어요</p>
+          <CostFields />
+        </section>}
+        <div className="sp-list" aria-label="건물 목록" aria-busy={!listReady}>
           {/* 로딩 중에는 **최종 레이아웃의 회색 골격**을 세운다(R5). 그전에는 빈 패널이라
               "불러오는 중"과 "이 거점엔 건물이 없다"가 화면에서 구분되지 않았다
               → design/references/INDEX.md §2-5(Linear·Stripe). */}
-          {!currentInventory && Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="building-card b-skeleton" aria-hidden>
+          {!listReady && Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="building-card b-skeleton" style={rowHeight(4 + Number(spotAsked) + Number(!!trade))} aria-hidden>
               <span className="skeleton sk-floors" />
               <span className="sk-lines">
                 <span className="skeleton sk-line sk-line-name" />
@@ -1093,7 +1261,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               <span className="skeleton sk-vac" />
             </div>
           ))}
-          {currentInventory && listed.length === 0 && <div className="building-empty">
+          {listReady && listed.length === 0 && <div className="building-empty">
             {/* 세 가지 빈 상태를 섞지 않는다: 자료가 없다 / 조건이 안 맞는다 /
                 **조건엔 맞는데 지금 화면 밖이다.** 셋째를 둘째로 적으면 사용자가
                 멀쩡한 필터를 지우게 된다. */}
@@ -1108,14 +1276,16 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
                 : "검색어·공실 상태·층별 조건을 바꾸거나 저장한 후보 조건을 해제해 주세요."}
             </p>
           </div>}
-          {listed.map((b) => {
+          {listReady && listed.map((b) => {
             const rows = rentByBuilding.get(b.id) ?? NO_RENT, saved = savedIds.includes(b.id), look = lookOf(b);
-            const lo = Math.min(...rows.map((x) => x.monthly_rent)), hi = Math.max(...rows.map((x) => x.monthly_rent));
+            const top = topFloor.get(b.id), spot = top && spotFloors.get(top.id), answer = top && answers.get(top.id), others = rows.filter((x) => x !== top);
+            const useLine = !!top && (!!answer || (!!trade && uses.status === "loading"));
+            const need = needOn && top ? needFor(costs, top.monthly_rent) : null;
             const units = floorOn ? currentFloorVac?.byPnu?.get(pnuOf(b.id)) : undefined;
             const open = look === "confirmed" || look === "probable" || look === "empty";
             const meta = [shortRoad(b.roadAddr), b.industry?.trim() || "업종 미상", b.floors ? `지상 ${b.floors}층` : null].filter(Boolean).join(", ");
             return (
-            <div key={b.id} className={"building-card" + (hoveredId === b.id ? " is-hot" : "")}>
+            <div key={b.id} className={"building-card" + (hoveredId === b.id ? " is-hot" : "")} style={rowHeight(3 + Number(!!spot) + Number(useLine) + Number(!!need) + Number(!!top && others.length > 0))}>
             <button
               className={"b-item" + (selected?.id === b.id ? " active" : "")}
               aria-pressed={selected?.id === b.id}
@@ -1133,29 +1303,26 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               <span className="b-text">
                 <span className="b-name">{b.name}</span>{" "}
                 <span className="b-meta" title={`수용 ${b.capacity}호, 영업 ${b.active}호`}>{meta}</span>{" "}
-                <span className="b-state" data-open={open || undefined}><b>{displayOf(b).label}</b>{" "}
-                  {/* 층 조건을 걸었으면 그 근거(지번의 층 매물)를, 아니면 금액이 붙은 빈 층을 적는다 */}
-                  {units?.length ? <span className="b-floors">빈 층 {units.map((u, i) => (
+                {top ? <>
+                  <span className="b-top">{top.floor_label}{top.certainty === "probable" && " (추정)"}, {ko(top.area_py)}평</span>{" "}
+                  {spot && <span className="b-line"><UseMark status={verdictOf(spotChecks(flow.spot, spot)) === "all" ? "ledger_ok" : "missing_inputs"} />{verdictText(flow.spot, spot)}</span>}{" "}
+                  {useLine && <span className="b-line">{answer ? <><UseMark status={answer.status} /><span>{tradeName} 용도 <b>{answerText(answer)}</b></span></> : `${tradeName} 용도 확인 중…`}</span>}{" "}
+                  {need && <span className="b-line"><i className="um is-need" aria-hidden="true">₩</i><span>본전까지 <b>하루 {ko(need.dailySales)}건</b> 팔아야 해요</span></span>}{" "}
+                  {others.length > 0 && <span className="b-others">다른 빈 층: {others.slice(0, 3).map((x) => `${x.floor_label} ${ko(x.monthly_rent)}만원${x.certainty === "probable" ? " (추정)" : ""}`).join(", ")}
+                    {others.length > 3 && ` 외 ${others.length - 3}곳`}</span>}
+                </> : <span className="b-state" data-open={open || undefined}><b>{displayOf(b).label}</b>{" "}
+                  {/* 금액이 붙은 빈 층이 없는 건물 — 층 조건을 걸었으면 그 근거(지번의 층 매물)를 적는다 */}
+                  {!!units?.length && <span className="b-floors">빈 층 {units.map((u, i) => (
                     <span key={u.id}>{i > 0 && " · "}{FLOOR_FILTERS.find((f) => f.key === floorFilter)!.test(u.floor) ? <b>{u.floor_label}</b> : u.floor_label}{u.certainty === "probable" && <i> 추정</i>}</span>
-                  ))}</span>
-                    : rows.length > 5 ? `${rows.length}개 층`
-                    : rows.map((x) => floorName(x.floor) + (look === "confirmed" && x.certainty === "probable" ? " 추정" : "")).join(", ")}
-                </span>
-                {spotBest.has(b.id) && (() => {
-                  const { label, floor } = spotBest.get(b.id)!;
-                  const text = `${label} · ${verdictText(flow.spot, floor)}`;
-                  return <div className="b-floors">{verdictOf(spotChecks(flow.spot, floor)) === "all" ? <b>{text}</b> : text}</div>;
-                })()}
+                  ))}</span>}
+                </span>}
                 {/* 내 업종 점수는 건물 상세를 열 때 받는다(첫 렌더 fetch 불변). */}
                 {selected?.id === b.id && rec && rec.model !== "gnn-stub" && myIndustry?.model_label && !myIndustry.fit_unavailable_reason && (() => {
                   const mine = rec.recommendations.find((r) => r.industry === myIndustry.model_label);
                   return <span className="b-mine">{topic(myIndustry.input)} {mine ? <b className="num">{Math.round(mine.score * 100)}%</b> : "추천 3위 밖"} · 성공 확률 아님</span>;
                 })()}
               </span>
-              {rows.length > 0 && <span className="b-rent">
-                <span className="sr-only">빈 층 {rows.length}개 · 월 {lo.toLocaleString("ko-KR")}{lo !== hi ? `~${hi.toLocaleString("ko-KR")}` : ""}만원 추정</span>
-                <span className="num" aria-hidden="true">{lo.toLocaleString("ko-KR")}<small>만{lo !== hi && "~"}</small></span>
-              </span>}
+              {top && <span className="b-rent"><span className="num">{ko(top.monthly_rent)}<small>만원</small></span>{" "}<small>{top.floor_label} 월세 추정</small></span>}
             </button>
             <button className="save-candidate" type="button" aria-label={`${b.name} 후보 ${saved ? "해제" : "저장"}`} title={saved ? "저장한 후보" : "후보로 저장"}
               aria-pressed={saved} disabled={src !== "api" || (!saved && candidates.length >= 3)}
@@ -1197,6 +1364,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
                   chosenId={chosenFloor?.id ?? null} looked={floorPick?.buildingId === selected.id ? floorPick.lv : null} disabled={src !== "api"}
                   isSaved={(x) => candidates.some((c) => c.id === candidateId(districtId, selected.id, x.id))} saveFull={candidates.length >= 3}
                   fit={spotOn && spotReady ? (x) => (spotFloors.has(x.id) ? verdictShort(spotChecks(flow.spot, spotFloors.get(x.id)!)) : null) : undefined}
+                  note={(x) => { const text = visitText(visits.floors?.[x.floor]); return text && `방문자 확인: ${text}`; }}
                   onChoose={(x) => setFloorPick({ buildingId: selected.id, lv: floorOrder(x.floor_label) })} onSave={(x) => toggleSaved(selected.id, x)} />}
                 {selectedRent.length === 0 && <div className="b-rec-note">{currentRent ? "이 건물에는 금액을 붙일 빈 층 매물이 없다."
                   : rentMissingFor === districtId ? "이 상권은 임대료 자료가 없다." : "빈 층 임대료를 불러오는 중…"}</div>}
@@ -1220,10 +1388,22 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
                   실제 호가와 다를 수 있습니다. {currentRent.excludes.join("·")} 제외 · 한 층에 호실이 여럿이면 층 전체 금액입니다.
                 </div>}
               </div>
+              {/* 지금 영업 중인 업종과 문 닫은 기록을 나눠 적는다(2026-12-26 · 그전에는 앞의 것을 「직전」이라고 적은 화면이 있었다) */}
+              <h3 className="uf-h">이 건물에서 영업 중인 업종</h3>
+              <p className="b-operating">{selected.active ? <>{selected.industry?.trim() || "업종 미상"}{" "}
+                <span>{selected.unknownN ? `(층을 모르는 가게 ${selected.unknownN}곳이 있어요. 추정 빈 층에서 영업 중일 수도 있어요)` : "(건물에서 가장 많은 업종이에요)"}</span></>
+                : "영업 중인 가게 기록이 없어요."}</p>
+              {src === "api" && <LotClosures key={selected.id} buildingId={selected.id} />}
+              {chosenFloor && visits.floors && <VisitCheck key={chosenFloor.id} id={chosenFloor.id} districtId={districtId} buildingId={selected.id} floor={chosenFloor.floor} onSaved={visits.put} />}
 
   </> : null;
   const detailFit = selected ? <>
-            {/* 빈 층마다 창업 가능 등급 · 건물주 등록(2026-11-25) — 열 때마다 서버가 건물주 등록을 다시 읽는다 */}
+            {/* 첫 답은 내 업종이다(2026-12-26) — 자리 상세와 같은 두 카드, 목록과 같은 답 */}
+            {src === "api" && <UseFitPanel districtId={districtId} buildingId={selected.id} listings={selectedRent} atId={seenFloor?.id ?? null}
+              onFloor={(lv) => setFloorPick({ buildingId: selected.id, lv })} trade={trade}
+              what={tradeName && tradeItem && flow.target.itemLabel ? `${tradeName}(${flow.target.itemLabel})` : tradeName} item={tradeItem} useM2={useM2}
+              tradeSelect={tradeSelect} onTrade={setPickedTrade} />}
+            {/* 빈 층마다 건물주 등록 · 창업 가능 등급(접어 둔다 · 2026-11-25) — 열 때마다 서버가 건물주 등록을 다시 읽는다 */}
             {src === "api" && <StartupFitPanel key={`${districtId}:${selected.id}`} districtId={districtId} buildingId={selected.id} />}
 
             {/* GNN 업종 추천 — 스텁(Gold 미적재)·빈 추천은 그리지 않는다.
@@ -1324,7 +1504,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
         {layer === "vacancy" && pinMode && (
           <span className="note">{hasClass ? <>현장 미확인<span className="note-more"> · 빈 층이 나온 건물만 표시 · 확대하면 건물별 상태</span></> : "공실의심만 표시 · 확대하면 건물별 상태"}</span>
         )}
-        {layer === "vacancy" && hasClass && onPlan && <span className="note">흰 건물은 빈 층이 안 나왔거나 자료가 없는 상가</span>}
+        {layer === "vacancy" && hasClass && onPlan && <span className="note">현장 미확인<span className="note-more"> · 흰 건물은 빈 층이 안 나왔거나 자료가 없는 상가</span></span>}
         {layer === "footfall" && (
           <span className="note">
             {footHm
@@ -1349,7 +1529,7 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
             {currentRent
               ? <>
                   칩 = 빈 층 월 임대료(추정) · 1층 평당 <b className="num">{currentRent.base_rent_per_pyeong.toLocaleString("ko-KR")}만원</b>
-                  {" · "}{pinMode ? "묶음 — 누르면 건물별" : "건물별 가장 싼 빈 층"} · 점선 = 추정 공실{" "}
+                  {" · "}{pinMode ? "묶음 — 누르면 건물별" : spotOn ? "건물별 찾는 자리와 맞는 층" : "건물별 가장 싼 빈 층"} · 점선 = 추정 공실{" "}
                   <span className="src-badge-real">
                     {currentRent.rent_source === "rone-shared" ? "인접 상권 기준 · " : ""}추정 {quarterText(currentRent.quarter)}
                   </span>
@@ -1377,6 +1557,8 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   );
 
   const reviewReady = src === "api" && !!currentInventory && !!selected;
+  const contract = useOverlay();      // 계약하기 전에 확인할 것(2026-12-27)
+  const seenAnswer = seenFloor && answers.get(seenFloor.id), seenSpot = seenFloor && spotFloors.get(seenFloor.id);
   const pageSteps: StepDef[] = [
     // 조건(상권 · 검색 · 공실 상태 · 층)과 목록은 **한 단계**다 — 조건을 바꾸면 목록 · 지도가 바로 따라가므로 갈라 두면 조건을 만질 때마다 돌아와야 한다(설계서 6판 G1 · G2 를 합침)
     { id: "list", body: "list", title: "어느 건물을 볼까요?", hint: "목록이나 지도의 점을 눌러 건물을 골라요.",
@@ -1406,9 +1588,27 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
     look: asDetail(detailLook),
     compare: <>{tray}{candidates.length < 2 && <p className="page-step-empty" role="note">후보를 2곳 이상 저장하면 나란히 비교할 수 있어요.</p>}</>,
     done: <div className="page-step-done">
-      {selected
-        ? <p>고른 자리: {selected.name}{chosenFloor ? ` · ${chosenFloor.floor_label}(월 ${chosenFloor.monthly_rent.toLocaleString("ko-KR")}만원 · ${chosenFloor.area_py.toLocaleString("ko-KR")}평)` : ""}. 이 자리를 건물주에게 전할 입점 희망서로 이어가요. 층을 고르지 않았으면 건물 기준이에요.</p>
-        : needBuilding}
+      {selected ? <>
+        <h3 className="uf-h">고른 자리</h3>
+        <dl className="b-seat">
+          <div><dt>자리</dt><dd>{selected.name}{seenFloor && ` ${seenFloor.floor_label}, ${ko(seenFloor.area_py)}평${seenFloor.certainty === "probable" ? " (추정 빈 층)" : ""}`}</dd></div>
+          {seenFloor && <div><dt>월세 추정</dt><dd>{ko(seenFloor.monthly_rent)}만원</dd></div>}
+          {seenAnswer && <div><dt>{tradeName} 용도</dt><dd>{answerText(seenAnswer)}</dd></div>}
+          {spotOn && seenSpot && <div><dt>내 조건</dt><dd>{verdictText(flow.spot, seenSpot)}</dd></div>}
+        </dl>
+        {!chosenFloor && <p className="b-rec-note">{seenFloor
+          ? <>층을 고르지 않아 {seenFloor.floor_label} 값을 보여 드려요. 희망서에는 건물만 적혀요. <button type="button" className="b-floor-clear"
+              onClick={() => setFloorPick({ buildingId: selected.id, lv: floorOrder(seenFloor.floor_label) })}>{seenFloor.floor_label}로 정하기</button></>
+          : "금액을 붙일 빈 층이 없는 건물이라 희망서에는 건물만 적혀요."}</p>}
+        {needOn && seenFloor && <>
+          <h3 className="uf-h">이 월세면 하루 몇 건을 팔아야 하나</h3>
+          <RequiredSales key={seenFloor.id} rentMan={seenFloor.monthly_rent} rentIsShared={currentRent?.rent_source === "rone-shared"}
+            others={selectedRent.filter((x) => x !== seenFloor).map((x) => ({ label: x.floor_label, rentMan: x.monthly_rent }))} />
+        </>}
+        <h3 className="uf-h">계약하기 전에</h3>
+        <p className="b-contract">서류, 건물주에게 물어볼 것, 보증금 보호 범위를 한 장에서 확인해요.
+          <button type="button" className="chip-btn" onClick={() => { countStep("contract-open"); contract.show(); }}>계약 전 확인 열기</button></p>
+      </> : needBuilding}
       {src !== "api" && <p className="building-hint">샘플 자료는 후보 저장과 입점 희망서에 사용할 수 없습니다.</p>}
     </div>,
   };
@@ -1422,6 +1622,12 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
         {!inSlots && districtTools}
         {layerSeg}
       </div>
+
+      {/* 고른 건물 둘레로 ↔ 상권 전체로(2026-12-26). 3D 를 보는 동안에는 무대가 제 단추를 갖는다 */}
+      {near && ready && !onShowMap && <div className="overlay map-near" role="group" aria-label="지도에서 볼 곳">
+        <button type="button" onClick={() => comeNear(near, true)}>고른 건물로</button>
+        <button type="button" onClick={() => moveTo(center.lat, center.lng, DEFAULT_ZOOM, true)}>전체 보기</button>
+      </div>}
 
       {/* 접었을 때만 뜨는 펴기 버튼 — 접힌 패널이 어디로 갔는지 화면에 남긴다. */}
       {!panelOpen && (
@@ -1500,6 +1706,9 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
           </div>
         </div>
       )}
+      {contract.open && selected && <ContractCheck trade={tradeName} tradeKey={trade} onClose={contract.hide}
+        place={{ key: seenFloor ? `${selected.id}:${floorOrder(seenFloor.floor_label)}` : selected.id, name: selected.name, floor: seenFloor?.floor_label,
+          use: seenFloor && usesData?.units.find((u) => u.id === seenFloor.id)?.purps, rentEst: seenFloor?.monthly_rent, answer: seenAnswer ? answerText(seenAnswer) : null }} />}
       {twin3dOpen && selected && src === "api" && (
         <Suspense fallback={<div className="twin-modal"><div className="twin-load" role="status">3D 트윈 불러오는 중…</div></div>}>
           <BuildingTwinDialog key={`${districtId}:${selected.id}`} buildingId={selected.id} districtId={districtId} districtName={hub?.name}

@@ -45,6 +45,10 @@
   outline: none;
 }
 
+/* 처음 자리를 잡을 때까지 — display 로 숨기면 크기가 0 이 되어 SDK 가 접힌다(위 .is-hidden 과 같은 까닭) */
+.maphost .map-canvas.is-settling { visibility: hidden; }
+.maphost .map-wait { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; font-size: 13px; color: var(--muted); pointer-events: none; }
+
 /* 지도 키 미설정/도메인 미등록 시 안내 (레이아웃은 그대로 시연) */
 .maphost .map-note {
   position: absolute;

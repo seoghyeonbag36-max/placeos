@@ -5,10 +5,10 @@
  *   용도·거래 형태·층)가 없으면 제출할 수 없고, 등기부등본 고유번호·소유자 이름으로 확인을 거친 뒤에만 게시된다.
  * 등록·게시는 무료다. 상단 노출(광고)·공실 진단 상세 리포트는 정액 상품이다(성사 수수료 없음).
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   createDirectListing, deleteDirectListing, getDirectDiagnosis, getDirectMeta, myDirectListings, setDirectListingStatus,
-  submitDirectListing, updateDirectListing,
+  listDirectListings, submitDirectListing, updateDirectListing,
   type DirectApiError, type DirectDealType, type DirectOwnerListing, type DirectRelation,
 } from "@/lib/api";
 import DirectNotice from "@/components/direct/DirectNotice";
@@ -19,7 +19,9 @@ import FloorPlanUpload from "@/components/direct/FloorPlanUpload";
 import "@/components/direct/direct.css";
 import { useFlow } from "../context";
 import { useLoad } from "../data";
-import { explorePath, go, stepOf, useHash } from "../route";
+import { landingFacts } from "@/lib/landingFacts";
+import { countStep } from "@/lib/stepCount";
+import { explorePath, go, replace, stepOf, useHash } from "../route";
 import { BottomCTA, FlowScreen, LoadError, ResultView, Row, RowList, Sheet, SkeletonRows, TextButton } from "../ui";
 import { useDistricts } from "./common";
 import BuildingPicker, { type PickedBuilding } from "./BuildingPicker";
@@ -43,6 +45,37 @@ export function NeedLogin({ title, tab = "page" }: { title: string; tab?: OwnerT
 
 /* ── 건물주 홈 ─────────────────────────────────────────────────────────── */
 
+/** 로그인 전에 보이는 예시 — 받게 될 희망서에 무엇이 적혀 오는지(창업자가 적는 칸 그대로) */
+const SAMPLE: [string, string][] = [["희망 자리", "1층, 10평"], ["하려는 가게", "카페·디저트, 커피·음료"], ["찾는 조건", "1층, 10~20평, 월 500만원까지"], ["입주 희망", "계약하고 한 달 안"]];
+
+/** 건물주 첫 화면(로그인 전 · 2026-12-26 서비스 보고서 개선 7) — 받게 될 희망서의 예시와 지금 올라온 매물 수를 먼저 보인다.
+ *  0건이면 0건이라고 적는다. 못 받으면(표 준비 전 503 · 네트워크) 수를 빼고 나머지만 말한다 */
+function OwnerIntro() {
+  const { openLogin } = useFlow();
+  const listed = useLoad("direct-n:all", () => listDirectListings());
+  const n = listed.status === "ready" ? listed.data.n : null, { region, hubs } = landingFacts();
+  useEffect(() => { countStep("owner-home"); }, []);
+  return (
+    <FlowScreen back="/role" banner={<OwnerTabs current="page" />} title="내 건물의 빈 층을 올려요" sub="창업자가 이런 희망서를 보내요. 아래는 예시예요."
+      cta={<BottomCTA primary={{ label: "로그인하고 빈 층 올리기", onClick: () => { countStep("owner-login"); openLogin(); } }} />}>
+      <section className="ow-sample" aria-label="입점 희망서 예시">
+        <p>예시</p>
+        <dl>{SAMPLE.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      </section>
+      <p className="ow-now">
+        {n != null && <><b>지금 올라온 건물주 매물 {n.toLocaleString("ko-KR")}건.</b> {n === 0 && `${region} ${hubs}개 상권에서 첫 매물을 기다려요. `}</>}
+        올리는 것은 무료예요.
+      </p>
+      <ul className="fl-facts">
+        <li>소유자 확인(등기부등본 고유번호·소유자 이름)을 거친 매물만 창업자에게 보여요.</li>
+        <li>창업자의 문의와 방문 예약을 직접 받아요.</li>
+        <li>팝업처럼 며칠만 빌려주는 하루 금액도 적을 수 있어요. 2층 이상, 오래 비어 있는 자리도 올려요.</li>
+      </ul>
+      <DirectNotice />
+    </FlowScreen>
+  );
+}
+
 /** 올린 매물을 건물 단위로 묶는다 — 건물 이음(building_id)이 있으면 그것, 없으면 주소(주소만 적어 올린 매물) */
 function groupByBuilding(items: DirectOwnerListing[]): { key: string; name: string; items: DirectOwnerListing[] }[] {
   const map = new Map<string, DirectOwnerListing[]>();
@@ -56,7 +89,10 @@ function groupByBuilding(items: DirectOwnerListing[]): { key: string; name: stri
 export function OwnerHome() {
   const { token } = useFlow();
   const mine = useLoad(token ? `direct-mine:${token}` : null, () => myDirectListings(token!));
-  if (!token) return <NeedLogin title="내 건물의 빈 층을 올려요" />;
+  // 건네받은 한 장의 QR 로 들어왔으면 한 번 세고 표시를 뗀다 — 새로고침 · 로그인 왕복에서 다시 세지 않는다(2026-12-27)
+  const hash = useHash();
+  useEffect(() => { if (/[?&]from=sheet(&|$)/.test(hash)) { countStep("owner-sheet"); replace("/owner"); } }, [hash]);
+  if (!token) return <OwnerIntro />;
   const first = mine.status === "ready" ? mine.data.items.find((l) => l.district_id) : undefined;
   return (
     <FlowScreen back="/role" banner={<OwnerTabs current="page" />} caption="건물주 · Page" title="내 건물" sub="내 건물을 고르고 빈 층의 정보를 적어요. 소유자 확인을 거친 층만 창업자에게 보여요."
@@ -332,7 +368,7 @@ function Diagnosis({ listing }: { listing: DirectOwnerListing }) {
       {diag.data.full && diag.data.detail ? <>
         <h3 className="fl-h2">상세 리포트</h3>
         <ul className="fl-facts">
-          {diag.data.detail.nearby_vacant && <li>반경 {diag.data.detail.nearby_vacant.radius_m}m 추정 빈 자리 {diag.data.detail.nearby_vacant.n}곳 · 직전 업종: {diag.data.detail.nearby_vacant.previous_uses.map((u) => `${u.label} ${u.n}`).join(" · ") || "—"}</li>}
+          {diag.data.detail.nearby_vacant && <li>반경 {diag.data.detail.nearby_vacant.radius_m}m 추정 빈 자리 {diag.data.detail.nearby_vacant.n}곳 · 그 건물들의 대표 업종: {diag.data.detail.nearby_vacant.previous_uses.map((u) => `${u.label} ${u.n}`).join(" · ") || "—"}</li>}
           {diag.data.detail.signals.model.top.length > 0 && <li>위치 모델 상위: {diag.data.detail.signals.model.top.map((m) => m.industry).join(" · ")}. {diag.data.detail.signals.model.caveat}</li>}
           {diag.data.detail.signals.demand.rows.map((r) => <li key={r.industry_key}>최근 문의 수요 · {r.label}: {r.founders ?? "표본 적음"}</li>)}
           {diag.data.detail.history && <li>층 이력 {diag.data.detail.history.events.length}건 · 출처 {diag.data.detail.history.source}</li>}

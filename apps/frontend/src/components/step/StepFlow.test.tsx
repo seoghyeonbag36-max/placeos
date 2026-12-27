@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StepFlow, { type StepDef } from "./StepFlow";
 import type { TrackKey } from "@/design/tokens/colors";
 import { hashWithStep, stepOf } from "@/flow/route";
+import { installFetchStub } from "@/test/fetchStub";
 
 const STEPS: StepDef[] = [
   { id: "a", body: "form", title: "첫 질문", ready: false, reason: "먼저 적어 주세요" },
@@ -41,6 +42,36 @@ describe("주소의 step", () => {
     expect(hashWithStep("#/explore?track=posting&step=4", null)).toBe("#/explore?track=posting");
     expect(hashWithStep("#/explore?step=2", null)).toBe("#/explore");
     expect(hashWithStep("#/explore", 2)).toBe("#/explore?step=2");
+  });
+});
+
+describe("StepFlow — 본문 아래 안내", () => {
+  it("안내(after)는 첫 단계에서만 펼쳐 두고, 그다음부터는 접는다 — 지우지 않는다", () => {
+    render(<StepFlow track="page" label="테스트 화면" steps={STEPS.map((s) => ({ ...s, ready: true }))} activeId="a" onChange={() => {}} bodies={{ form: <p>본문</p>, other: null }} after={<p>세 단계 진행 순서</p>} />);
+    expect(screen.getByText("세 단계 진행 순서").closest("details")).toBeNull();
+    cleanup();
+    render(<StepFlow track="page" label="테스트 화면" steps={STEPS} activeId="b" onChange={() => {}} bodies={{ form: <p>본문</p>, other: null }} after={<p>세 단계 진행 순서</p>} />);
+    const box = screen.getByText("세 단계 진행 순서").closest("details")!;
+    expect(box.open).toBe(false);
+    expect(box.querySelector("summary")!.textContent).toBe("단계가 이어지는 방식");
+  });
+});
+
+describe("StepFlow — 단계가 열린 횟수(2026-12-26)", () => {
+  const REAL: StepDef[] = ["place", "shop", "price"].map((id) => ({ id, body: id, title: id }));
+  const sent = (api: ReturnType<typeof installFetchStub>) => api.matching(/\/metrics\/step$/).map((c) => (c.body as { step: string }).step);
+  it("단계가 열릴 때마다 이름 하나만 보낸다 — 같은 단계에 머무는 동안은 다시 세지 않는다", () => {
+    const api = installFetchStub([]);
+    render(<Harness steps={REAL} start="place" />);
+    fireEvent.click(next());
+    expect(sent(api)).toEqual(["proposal-place", "proposal-shop"]);
+    expect(api.calls.every((c) => c.headers.Authorization === undefined && Object.keys(c.body as object).join() === "step")).toBe(true);
+  });
+  it("주소의 step 으로 바로 열면 그 단계만 센다 — 스쳐 간 첫 단계는 연 것이 아니다", () => {
+    const api = installFetchStub([]);
+    window.history.replaceState(null, "", "#/explore?track=proposal&step=3");
+    render(<Harness steps={REAL} start="place" />);
+    expect(sent(api)).toEqual(["proposal-price"]);
   });
 });
 

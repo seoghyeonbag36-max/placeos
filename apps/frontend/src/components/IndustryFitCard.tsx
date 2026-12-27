@@ -35,6 +35,8 @@ export interface IndustryFitCardProps {
   onTryIndustry?: (input: string) => void;
   /** 고른 상권을 펼친 자리에 더 적을 사실(매출이 가장 큰 때) — 상권 정체성 응답을 든 화면이 준다 */
   extraFact?: RankFact | null;
+  /** 화면이 이미 부른 업종 순위 — 같은 업종이면 여기서 다시 부르지 않는다. `fit` 이 undefined 면 받는 중, null 이면 못 받았다 */
+  given?: { key: string; fit: IndustryFit | null | undefined };
 }
 
 export default function IndustryFitCard(props: IndustryFitCardProps) {
@@ -89,20 +91,21 @@ function SourceDisclosure({ source }: { source: string }) {
 
 /* ── 창업 · 상권 옮기기: 상권 순위 ─────────────────────────────────────────── */
 
-function DistrictRankCard({ business, ind, districtId, districts, onDistrictChange, extraFact }: CardProps) {
+function DistrictRankCard({ business, ind, districtId, districts, onDistrictChange, extraFact, given }: CardProps) {
   const headId = useId();
-  const [data, setData] = useState<{ key: string; fit: IndustryFit } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [data, setData] = useState<{ key: string; fit: IndustryFit | null } | null>(null);
+  const shared = given?.key === ind.key;
   useEffect(() => {
+    if (shared) return;
     let live = true;
     getIndustryFit(ind.key)
       .then((fit) => live && setData({ key: ind.key, fit }))
-      .catch((e) => live && setErr(String(e)));
+      .catch(() => live && setData({ key: ind.key, fit: null }));
     return () => { live = false; };
-  }, [ind.key]);
-  const fit = data?.key === ind.key ? data.fit : null;
+  }, [ind.key, shared]);
+  const fit = shared ? given.fit : data?.key === ind.key ? data.fit : undefined;
 
-  if (err) return <div className="fitcard is-list"><p className="fit-err">업종 기준 상권 비교를 불러오지 못했습니다.</p></div>;
+  if (fit === null) return <div className="fitcard is-list"><p className="fit-err">업종 기준 상권 비교를 불러오지 못했습니다.</p></div>;
   if (!fit) return <div className="fitcard is-list"><RankSkeleton>{ind.label} 기준으로 상권을 견주는 중…</RankSkeleton></div>;
 
   const byId = new Map(fit.districts.map((d) => [d.district_id, d]));
@@ -146,7 +149,7 @@ function DistrictRankCard({ business, ind, districtId, districts, onDistrictChan
         <p className="fit-uncovered">{topic(ind.label)} 적합도 순위를 내지 않습니다{fit.fit_unavailable_reason ? ` — ${fit.fit_unavailable_reason}` : " — 모델 추천 대상 밖"}. 같은 업종 비중·임대료를 보여드립니다.</p>
       )}
       <DistrictRankList ranked={covered} items={items} currentId={districtId} pinnedId={homeId} onPick={onDistrictChange}
-        caption={covered ? `${ind.label} 기준 ${group?.name ? `${group.name} ` : ""}상권 순위` : "상권 목록 · 빈 호실이 많은 곳부터"}
+        caption={covered ? `${ind.label} 기준 ${group?.name ? `${group.name} ` : ""}상권 순위` : "상권 목록 · 빈 층이 많은 곳부터"}
         more={<>
           <h2 id={headId}>
             {ind.label} — {hereName}

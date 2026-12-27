@@ -2,9 +2,10 @@
  * 흐름(화면설계서 5판) 통과 조건 — §11 의 F-xx 가 테스트 이름에 그대로 붙는다.
  * 값은 백엔드 식과 맞춘다: invest_mn 은 **백만원**(invest_mn×100 ÷ month_net = roi_months).
  */
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FloorVacancyUnit, TierScenario } from "@/lib/api";
+import { typeCost, useCosts } from "@/lib/needSales";
 import { clearToken, saveToken } from "@/lib/session";
 import { installFetchStub, type ApiCall, type FetchStub } from "@/test/fetchStub";
 import { installNaverStub, removeNaverStub } from "@/test/naverStub";
@@ -178,6 +179,21 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(api.count(/\/auth\//)).toBe(0);
   });
 
+  it("질문 화면이 열리면 그 이름만 한 번 센다 — 홈 · 상권 소개 같은 다른 화면은 세지 않는다(2026-12-26)", async () => {
+    const api = stub();
+    const sent = () => api.matching(/\/metrics\/step$/).map((c) => c.body);
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe" }));
+    window.history.replaceState(null, "", "#/start");
+    render(<FlowApp token="tok" />);
+    await waitFor(() => expect(sent()).toEqual([{ step: "q-start" }]));
+    act(() => { window.location.hash = "#/customer"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    await waitFor(() => expect(sent()).toEqual([{ step: "q-start" }, { step: "q-customer" }]));
+    act(() => { window.location.hash = "#/home"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    await screen.findByRole("heading", { level: 1 });
+    expect(sent()).toHaveLength(2);
+    expect(api.matching(/\/metrics\/step$/).every((c) => c.headers.Authorization === undefined)).toBe(true);   // 로그인했어도 계정과 잇지 않는다
+  });
+
   it("상권별 창업의 기타 업종도 미리 선택한 상권 결과로 간다", async () => {
     stub();
     window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", startupOrder: "region", startupRegion: "서울", districtId: "seongsu" }));
@@ -258,6 +274,7 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     open("/start");
     const first = render(<FlowApp token={null} />);
     fireEvent.click(await screen.findByRole("radio", { name: /카페·디저트/ }));
+    fireEvent.click(screen.getByRole("button", { name: "다음 질문도 답하기" }));
     await screen.findByRole("heading", { level: 1, name: "어떤 손님이 오면 좋겠어요?" });
     fireEvent.click(screen.getByRole("button", { name: "뒤로" }));
     await screen.findByRole("heading", { level: 1, name: "어떤 분야로 창업하세요?" });
@@ -285,7 +302,6 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     open("/start");
     render(<FlowApp token={null} />);
     fireEvent.click(await screen.findByRole("radio", { name: /술집/ }));
-    await waitFor(() => expect(window.location.hash).toBe("#/customer"));
     const saved = JSON.parse(window.localStorage.getItem(FLOW_KEY)!);
     expect(saved).toMatchObject({ industryKey: "bar", districtId: null, spaceId: null, premium: null, target: { ages: [], item: null, picks: [] } });
   });
@@ -507,8 +523,8 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(await screen.findByRole("heading", { level: 1, name: "B1 건물 1층" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "몇 달이면 본전인지 보기" })).toBeNull();
     expect(screen.getByText(reason)).toBeTruthy();
-    // 요구 판매량은 고양·파주만 먼저 연다 — 같은 사유를 가진 다른 도시 자리에는 아직 붙이지 않는다
-    expect(screen.queryByRole("region", { name: "요구 판매량" })).toBeNull();
+    // 본전 시점을 못 답하는 자리에서도 하루 필요 판매량은 답한다 — 서울의 모든 빈 층으로 넓혔다(2026-12-27 · 그전에는 고양·파주만)
+    expect(screen.getByRole("region", { name: "요구 판매량" })).toBeTruthy();
     c.unmount();
     // 질문 화면에서는 부르지 않는다
     loadNaverMaps.mockClear();
@@ -739,6 +755,18 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     signed.unmount();
   });
 
+  it("홈의 「처음부터」는 하루 필요 판매량 칸에 적은 숫자도 지운다 — 흐름의 답과 같이 앞사람의 금액이 남지 않는다(2026-12-27)", async () => {
+    stub();
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", costs: { rent: 220 } }));
+    act(() => typeCost("price", "6500"));
+    open("/home");
+    render(<FlowApp token={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: "처음부터" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "처음부터 다시 할까요?" })).getByRole("button", { name: "처음부터" }));
+    expect(loadFlow()).toMatchObject({ industryKey: null, costs: { rent: null } });
+    expect(renderHook(useCosts).result.current.price).toBe("");
+  });
+
   it("7판 R0(11-30) → 2026-12-11: 역할이 건물주인 로그인 사용자가 빈 주소로 와도 흐름 앱은 #/owner 로 되감지 않는다 — 첫 화면은 랜딩이고 건물주 첫 탭은 랜딩의 「이어서 하기」가 연다", async () => {
     stub();
     for (const role of ["owner", "founder"]) {
@@ -835,7 +863,7 @@ describe("화면설계서 5판 흐름", { timeout: 30000 }, () => {
     expect(await row("카페·디저트 입지 점수")).toEqual(["35점 · 1위비슷한 자리 100곳 중 같은 업종 10곳", "30점 · 2위비슷한 자리 100곳 중 같은 업종 10곳"]);
     expect(await row("상권 유형")).toEqual(["카페 중심형", "자료 없음"]);           // 가로수길 정체성 404 = 산출물 없음
     expect(await row("언제 붐비나")).toEqual(["14~17시", "자료 없음"]);
-    expect(await row("빈 층")).toEqual(["280곳1층 12곳", "90곳1층 9곳"]);
+    expect(await row("빈 층")).toEqual(["280곳확정 250, 추정 30 · 1층 12곳", "90곳확정 90 · 1층 9곳"]);
     expect(await row("1층 월세")).toEqual(["평당 24.7만원", "통계 없음"]);           // 이웃 값으로 채우지 않는다
     expect(await row("본전 계산 가능한 빈 자리")).toEqual(["1곳", "자료 없음"]);    // 성수 B1 만 vu- 유닛이 있다
     // 공실 예측 · 감성 · 종합 점수 줄은 없다

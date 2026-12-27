@@ -1,12 +1,14 @@
 /**
- * 상권 목록 — 순위 · 이름 · 빈 호실 · 1층 평당 월세만 적고, 고른 상권은 그 줄에서 펼친다(2026-12-24 「예시 그대로」).
+ * 상권 목록 — 순위 · 이름 · 빈 층 · 1층 평당 월세만 적고, 고른 상권은 그 줄에서 펼친다(2026-12-24 「예시 그대로」).
+ * 빈 자리 수는 2026-12-26 에 호실에서 층으로 바꿨다 — 상권 소개 · 지도 · 빈 자리 목록과 같은 수다(lib/vacancyLabels).
  *
  * 종전 여섯 칸 표(순위 · 상권 · 적합도 · 같은 업종 · 1층 평당 · 이동 단추)는 패널 너비에서 단추 글자가 세로로 쪼개졌다.
  * 견주는 데 쓰는 두 수만 줄에 남기고, 나머지는 고른 상권을 펼친 자리(`more`)에 적는다. 줄 어디를 눌러도 그 상권으로 간다.
  * 칸 너비를 맞추려고 줄을 grid 로 세우므로 표의 역할(table · row · cell)을 직접 적어 둔다.
  */
-import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { DistrictSummary, IndustryFitRow } from "@/lib/api";
+import { VACANT_NOTE, vacantTotal, type VacantFloors } from "@/lib/vacancyLabels";
 import "./DistrictRankList.css";
 
 const TOP_N = 5;
@@ -15,23 +17,23 @@ export interface RankItem {
   id: string; name: string; sub: string;
   /** 순위 칸의 글 — 묶음 밖 상권은 「경기 1위」처럼 묶음을 붙인다. 순위가 없으면 null */
   rank: string | null; order: number | null;
-  vacant: number | null; rent: number | null; rentShared: boolean;
+  vacant: VacantFloors | null; rent: number | null; rentShared: boolean;
 }
 
-/** 상권 요약과 업종 응답 한 줄 → 목록 한 줄. 빈 호실은 실측 집계만 적고, 대표값을 내린 상권은 비운다 */
+/** 상권 요약과 업종 응답 한 줄 → 목록 한 줄. 층 자료가 없는 상권은 빈 층을 비운다 */
 export function rankItem(id: string, d: DistrictSummary | undefined, row: IndustryFitRow | undefined): RankItem {
   return {
     id, name: row?.name ?? d?.name ?? id, sub: [row?.gu ?? d?.gu, d?.type].filter(Boolean).join(", "),
     rank: row?.fit_rank != null ? String(row.fit_rank) : null, order: row?.fit_rank ?? null,
-    vacant: d && d.vacancy_source === "gold" && !d.vacancy_withheld ? d.vacant_units : null,
+    vacant: d?.vacant_floors ?? null,
     rent: row?.rent_1f_per_pyeong ?? null, rentShared: !!row?.rent_shared,
   };
 }
 
 type SortKey = "fit" | "vacant" | "rent";
 const SORTS: Record<SortKey, { label: string; dir: "ascending" | "descending"; of: (r: RankItem) => number | null }> = {
-  fit: { label: "맞는 순서", dir: "ascending", of: (r) => r.order },
-  vacant: { label: "빈 호실", dir: "descending", of: (r) => (r.vacant == null ? null : -r.vacant) },
+  fit: { label: "모델 순서", dir: "ascending", of: (r) => r.order },
+  vacant: { label: "빈 층", dir: "descending", of: (r) => (r.vacant == null ? null : -vacantTotal(r.vacant)) },
   rent: { label: "1층 평당 월세", dir: "ascending", of: (r) => r.rent },
 };
 const cmp = (a: number | null, b: number | null) => (a == null ? (b == null ? 0 : 1) : b == null ? -1 : a - b);
@@ -41,33 +43,38 @@ export interface DistrictRankListProps {
   currentId: string;
   /** 무엇의 목록인지 — 화면 낭독기가 표 이름으로 읽는다 */
   caption: string;
-  /** 순위로 세운 목록인가. 아니면 순위 칸 없이 빈 호실이 많은 곳부터 세운다 */
+  /** 순위로 세운 목록인가. 아니면 순위 칸 없이 빈 층이 많은 곳부터 세운다 */
   ranked: boolean;
+  /** 순위의 이름 — 없으면 입지 모델의 순서다 */
+  orderLabel?: string;
   /** 늘 맨 위에 두는 상권(옮기기의 지금 가게 상권) */
   pinnedId?: string | null;
+  /** 맨 앞에 두는 상권들(창업자가 고른 곳). 접힌 목록의 자리에 넣어 센다 — 고른 곳 먼저, 합쳐서 다섯 줄 */
+  first?: string[];
   /** 고른 상권을 펼친 자리에 적을 것 */
   more?: ReactNode;
   onPick: (id: string) => void;
 }
 
-export default function DistrictRankList({ items, currentId, caption, ranked, pinnedId, more, onPick }: DistrictRankListProps) {
+export default function DistrictRankList({ items, currentId, caption, ranked, orderLabel, pinnedId, first = [], more, onPick }: DistrictRankListProps) {
   const [sort, setSort] = useState<SortKey>(ranked ? "fit" : "vacant");
   const [all, setAll] = useState(false);
   const { of } = SORTS[sort];
   const rows = [...items].sort((a, b) => cmp(of(a), of(b)));
-  const pinned = rows.find((r) => r.id === pinnedId);
-  const rest = rows.filter((r) => r !== pinned);
-  const shown = all ? rest : rest.filter((r, i) => i < TOP_N || r.id === currentId);
-  const maxVacant = Math.max(...items.map((r) => r.vacant ?? 0), 1), maxRent = Math.max(...items.map((r) => r.rent ?? 0), 1);
+  const isAhead = (r: RankItem) => r.id === pinnedId || first.includes(r.id);
+  const ahead = rows.filter(isAhead);
+  const rest = rows.filter((r) => !isAhead(r));
+  const room = TOP_N - first.length;
+  const shown = all ? rest : rest.filter((r, i) => i < room || r.id === currentId);
   const head = (key: SortKey) => (
     <th role="columnheader" scope="col" className={key === "fit" ? "rl-h-name" : undefined} aria-sort={sort === key ? SORTS[key].dir : undefined}>
-      <button type="button" onClick={() => setSort(key)}>{SORTS[key].label}</button>
+      <button type="button" onClick={() => setSort(key)}>{(key === "fit" && orderLabel) || SORTS[key].label}</button>
     </th>
   );
   return (
     <div className={`ranklist${ranked ? "" : " is-plain"}`}>
       <table role="table">
-        <caption className="sr-only">{caption}{ranked ? ` · ${all ? `${items.length}곳` : `상위 ${TOP_N}`}` : ""}</caption>
+        <caption className="sr-only">{caption}{ranked ? ` · ${all ? `${items.length}곳` : first.length ? `고른 곳 먼저 ${TOP_N}곳` : `상위 ${TOP_N}`}` : ""}</caption>
         <thead role="rowgroup">
           <tr role="row">
             {ranked ? head("fit") : <th role="columnheader" scope="col" className="rl-h-name">상권</th>}
@@ -76,7 +83,7 @@ export default function DistrictRankList({ items, currentId, caption, ranked, pi
           </tr>
         </thead>
         <tbody role="rowgroup">
-          {(pinned ? [pinned, ...shown] : shown).map((r) => {
+          {[...ahead, ...shown].map((r) => {
             const current = r.id === currentId;
             return (
               <Fragment key={r.id}>
@@ -90,11 +97,11 @@ export default function DistrictRankList({ items, currentId, caption, ranked, pi
                     <small>{r.sub}</small>
                   </th>
                   <td role="cell" className="rl-num">
-                    {r.vacant != null ? <>{r.vacant.toLocaleString()}<i style={{ "--w": r.vacant / maxVacant } as CSSProperties} /></> : <span className="rl-none">미제공</span>}
+                    {r.vacant != null ? <>{vacantTotal(r.vacant).toLocaleString()}<small>확정 {r.vacant.confirmed.toLocaleString()}</small></> : <span className="rl-none">미제공</span>}
                   </td>
                   <td role="cell" className="rl-num">
                     {r.rent != null
-                      ? <>{r.rent}<small>만{r.rentShared && <span title="인접 상권 표본">*</span>}</small><i style={{ "--w": r.rent / maxRent } as CSSProperties} /></>
+                      ? <>{r.rent}<small>만원{r.rentShared && <span title="인접 상권 표본">*</span>}</small></>
                       : <span className="rl-none">미제공</span>}
                   </td>
                 </tr>
@@ -104,7 +111,7 @@ export default function DistrictRankList({ items, currentId, caption, ranked, pi
           })}
         </tbody>
       </table>
-      {rest.length > TOP_N && (
+      {rest.length > room && (
         <button type="button" className="rl-all" aria-expanded={all} onClick={() => setAll((v) => !v)}>
           {all ? `${TOP_N}곳만 보기` : `${items.length}곳 모두 보기`}
         </button>
@@ -126,6 +133,6 @@ export function RankSkeleton({ children }: { children: ReactNode }) {
 
 /** 두 수를 어디서 셌나 — 목록이 서는 자리마다 같이 적는다 */
 export function RankSourceNote({ shared }: { shared: boolean }) {
-  return <p className="fit-note">빈 호실은 건축물대장으로 센 스냅샷이고, 현장에서 확인한 값이 아니에요. 월세는 한국부동산원 소규모 상가 1층 조사값이에요.
+  return <p className="fit-note">{VACANT_NOTE} 월세는 한국부동산원 소규모 상가 1층 조사값이에요.
     {shared && <> * 표시는 <span>인접 상권 표본</span>이에요.</>}</p>;
 }

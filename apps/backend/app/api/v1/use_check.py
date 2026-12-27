@@ -1,8 +1,10 @@
 """입점 점검 API — `GET /api/v1/buildings/{building_id}/use-check`.
 
 「이 빈 층에 내 업종이 들어갈 수 있나」를 대장 용도코드 × 필지 용도지역 × 토지이음 행위제한으로 답한다
-(`services/use_check` · 허가 판정 아님). 층의 대장 행은 실시간 건축HUB(용도코드 포함)를 먼저 쓰고, 실패하면
-Gold 층 대장(`building_floors` · 용도코드 없음)으로 물러난다 — 그때는 별표1 호를 정하지 못해 확인 필요로 답한다.
+(`services/use_check` · 허가 판정 아님). 빈 층은 수집해 둔 용도코드 표(`page_floor_uses.json`)로 답한다 — 상권 목록
+(`GET /commercial-districts/{id}/use-checks`)과 같은 재료라 답이 갈리지 않는다(2026-12-26). 표에 없는 층은 실시간 건축HUB
+(용도코드 포함)를 쓰고, 실패하면 Gold 층 대장(`building_floors` · 용도코드 없음)으로 물러난다 — 그때는 별표1 호를 정하지 못해
+확인 필요로 답한다.
 """
 from __future__ import annotations
 
@@ -35,8 +37,9 @@ async def get_use_check(
         raise HTTPException(status_code=404, detail=f"unknown building: {building_id}")
     if building_floors.load(district) is None:
         raise HTTPException(status_code=404, detail=f"unknown district: {district}")
-    live = await run_in_threadpool(building_ledger_live.ledger, pnu)
-    parts, basis = use_check.floor_parts(live, district, pnu, floor, purps)
+    known = use_check.vacant_parts(pnu, floor, purps)
+    live = {} if known else await run_in_threadpool(building_ledger_live.ledger, pnu)
+    parts, basis = known or use_check.floor_parts(live, district, pnu, floor, purps)
     if area_m2 is None and parts:
         area_m2 = max(p.get("area_m2") or 0 for p in parts) or None
     out = use_check.check(pnu, industry, item=item, floor=floor, use_m2=use_m2, parts=parts, area_m2=area_m2, ledger_date=basis)

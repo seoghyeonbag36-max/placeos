@@ -76,7 +76,7 @@ export interface TargetAnswers {
   pay: { min: number | null; max: number | null } | null;
   /** 같은 가게의 비중이 높은 곳부터 · 낮은 곳부터 */
   itemOrder: "many" | "few";
-  /** 고른 상권 종류(T1~T10). null = 아직 손대지 않았다(닮은 순서 위의 셋을 골라 둔 것으로 본다) */
+  /** 고른 상권 종류(T1~T10). null = 아직 손대지 않았다 — 상권 종류 화면은 닮은 순서 위의 셋을 골라 두고, 맞춤 상권은 종류로 거르지 않는다(2026-12-27) */
   types: string[] | null;
   /** 맞춤 상권에서 고른 후보 — 고른 순서대로 3곳까지. 지도 탐색이 이 이름으로 후보를 오간다 */
   picks: { id: string; name: string }[];
@@ -130,6 +130,8 @@ export interface FlowState {
   costs: CostAnswers;
   /** 마지막으로 연 흐름 주소 — 홈의 「이어서」 */
   lastPath: string | null;
+  /** 받은 링크로 채운 답이면 그 링크의 `a`(share.ts). 답을 하나라도 바꾸면 비운다 — 그때부터 내 답이다 */
+  link: string | null;
 }
 
 export const FLOW_KEY = "placeos.flow.v1";
@@ -151,8 +153,11 @@ export const emptySpot = (): SpotAnswers => ({ floor: null, road: null, area: nu
 export const emptyFlow = (): FlowState => ({
   v: 1, startupOrder: null, startupRegion: null, goal: null, industryKey: null, customIndustry: null, homeDistrictId: null, targetIndustryKey: null,
   districtId: null, target: emptyTarget(), spot: emptySpot(), rentCap: null, rentCapAnswered: false, spaceId: null, spaceLabel: null, spaceAt: null, premium: null, tier: null,
-  costs: emptyCosts(), spaceBrowse: emptySpaceBrowse(), lastPath: null,
+  costs: emptyCosts(), spaceBrowse: emptySpaceBrowse(), lastPath: null, link: null,
 });
+
+/** 아직 아무 답도 없나 — 마지막 주소는 답이 아니다 */
+export const isBlank = (s: FlowState) => JSON.stringify({ ...s, lastPath: null }) === JSON.stringify(emptyFlow());
 
 let memory: FlowState | null = null;
 
@@ -172,7 +177,7 @@ function parsePay(raw: Partial<NonNullable<TargetAnswers["pay"]>> | null | undef
   const min = won(raw?.min), max = won(raw?.max);
   return (min ?? 0) < (max ?? Infinity) && (min ?? max) != null ? { min, max } : null;
 }
-function parseTarget(raw: unknown): TargetAnswers {
+export function parseTarget(raw: unknown): TargetAnswers {
   const v = (raw ?? {}) as Partial<TargetAnswers>;
   const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
   return {
@@ -190,7 +195,7 @@ function parseTarget(raw: unknown): TargetAnswers {
 }
 
 const AREA_BANDS: readonly AreaBand[] = ["0_10", "10_20", "20_40", "40_up"];
-function parseSpot(raw: unknown): SpotAnswers {
+export function parseSpot(raw: unknown): SpotAnswers {
   const v = (raw ?? {}) as Partial<SpotAnswers>;
   const floor = v.floor === "first" || v.floor === "upper" ? v.floor : null;
   return {
@@ -243,7 +248,7 @@ export function loadFlow(): FlowState {
         reserveMonths: num(c.reserveMonths) ?? 3, listingDistrictId: str(c.listingDistrictId),
       },
       // 옛 답의 mode · item · runDays · testBudget(④ 작게 확인 · 11-22 제외)은 읽지 않는다
-      lastPath: str(v?.lastPath),
+      lastPath: str(v?.lastPath), link: str(v?.link),
     };
   } catch {
     return emptyFlow();
@@ -328,13 +333,15 @@ export function setDistrict(s: FlowState, id: string): FlowState {
   return { ...clearDistrictOn(s), districtId: id };
 }
 
-/** 상권을 바꾸면 비워지는 답이 있는가 — setDistrict 가 자리·권리금·가격대·금액(예산 빼고)을 비운다(§2-3) */
-export function losesAnswers(s: FlowState, to: string): boolean {
-  if (s.districtId === to) return false;
+/** 자리에 딸린 답이 있는가 — 상권이나 자리를 바꾸면 setDistrict · setSpace 가 자리·권리금·가격대·금액(예산 빼고)을 비운다(§2-3) */
+export function hasSpaceAnswers(s: FlowState): boolean {
   const c = s.costs;
   return !!s.spaceId || !!s.premium || !!s.tier
     || [c.deposit, c.rent, c.maintenance, c.premium, c.fitout, c.equipment, c.otherMonthly].some((v) => v != null);
 }
+
+/** 상권을 바꾸면 비워지는 답이 있는가 */
+export const losesAnswers = (s: FlowState, to: string): boolean => s.districtId !== to && hasSpaceAnswers(s);
 
 /** 고른 자리의 금액을 적으러 간다 — 남아 있는 금액이 건물주 확인 매물에서 옮겨 온 것이면 이 자리 것이 아니라서 비우고 새로 묻는다 */
 export function startSpaceCosts(s: FlowState): FlowState {

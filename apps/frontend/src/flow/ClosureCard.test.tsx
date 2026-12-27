@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { BuildingClosures } from "@/lib/api";
 import { installFetchStub, type Route } from "@/test/fetchStub";
-import { ClosureCard } from "./ClosureCard";
+import { ClosureCard, LotClosures } from "./ClosureCard";
 import { FlowData, FlowDataContext } from "./data";
 
 const row = (name: string, floors: number[], over: Partial<BuildingClosures["rows"][number]> = {}) =>
@@ -17,6 +17,33 @@ function show(route: Partial<Route>, item: string | null = "cafe-coffee") {
   return api;
 }
 const lines = () => screen.getAllByRole("listitem").map((el) => el.textContent);
+
+/** Page 2단계(2026-12-26) — 업종을 가리지 않고 이 지번에서 문을 닫은 기록 전부. 「이 건물에서 영업 중인 업종」과 나눠 적는다 */
+describe("LotClosures", () => {
+  const open = (route: Partial<Route>) => { const api = installFetchStub([{ match: /\/buildings\/B1\/closures/, ...route }]); render(<LotClosures buildingId="B1" />); return api; };
+
+  it("기간 · 업태 · 층을 적고 모르는 것은 「기록 없음」이라고 한다 — 업종을 묻지 않고, 가게 이름은 적지 않는다", async () => {
+    const api = open({ body: body({ kinds: ["카페·빵집", "음식점"], others: 0, rows: [row("가 커피", [-1, 3, 1, 2]), row("나 식당", [], { business: "" }), row("다 식당", [1, 4], { business: "한식" })] }) });
+    expect(await screen.findByRole("heading", { name: "이 지번에서 문을 닫은 기록 3건" })).toBeTruthy();
+    expect(lines()).toEqual(["2023.01~2025.03커피숍, 지하 1층, 1~3층", "2023.01~2025.03업태 기록 없음, 층 기록 없음", "2023.01~2025.03한식, 1층, 4층"]);
+    expect(api.calls[0].url).toMatch(/\/buildings\/B1\/closures$/);
+    expect(document.body.textContent).toMatch(/폐업이 실패라는 뜻은 아니에요/);
+    expect(document.body.textContent).not.toMatch(/직전|가 커피|위험|추천|점수/);
+  });
+
+  it("다섯 건까지 먼저 보이고 나머지는 펴서 본다", async () => {
+    open({ body: body({ rows: Array.from({ length: 7 }, (_, i) => row(`${i}`, [2])) }) });
+    expect((await screen.findByText("나머지 2건 보기")).closest("details")!.querySelectorAll("li")).toHaveLength(2);
+  });
+
+  it.each([["닫은 가게가 없으면 기록이 없다고 한다", { body: body({ rows: [], others: 0 }) }, /^최근 10년 안에 문을 닫은 기록이 이 지번에는 없어요\. .*인허가/],
+    ["지번 자료가 없으면 「폐업 없음」이라고 하지 않는다", { status: 404 }, "이 지번의 폐업 기록 자료가 없어요. 폐업이 없었다는 뜻은 아니에요."],
+    ["못 받았으면 자료가 없다고 하지 않는다", { status: 500 }, /불러오지 못했어요/]])("%s", async (_, route, text) => {
+    open(route);
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "이 지번에서 문을 닫은 기록" })).toBeTruthy();
+  });
+});
 
 describe("ClosureCard", () => {
   it("몇 곳이 닫았는지와 이 층 · 다른 층 · 층 모름을 나누고, 이 층의 가게를 먼저 놓는다", async () => {

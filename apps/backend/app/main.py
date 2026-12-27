@@ -11,12 +11,14 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import api_router
 from app.core import security_headers
 from app.core.config import settings
+from app.services import district_page
 from app.services import latency as latency_service
 
 app = FastAPI(
@@ -36,6 +38,22 @@ app.add_middleware(
 app.include_router(api_router, prefix="/api/v1")
 
 
+# ── 압축 (2026-12-26 서비스 보고서 개선 5) ─────────────────────────────────────
+# 그전에는 아무것도 누르지 않고 보냈다(앞단 Firebase Hosting 도 Cloud Run 이 준 그대로 내보낸다 — 12-26 프로덕션 응답 머리글).
+# 아래 계측보다 **먼저** 등록해 안쪽에 둔다: 바깥의 `@app.middleware` 는 응답을 조각으로 흘려 크기를 알 수 없어 몇십 바이트짜리도
+# 누르게 되고, 안쪽이라야 누르는 시간이 KPI② 응답시간에 들어간다.
+# 그림 · 글꼴은 이미 눌려 있어 뺀다. 6 은 기본값 9 와 크기가 1% 안팎 다르고 시간은 절반이다(상권 목록 198KB → 24KB · 2ms).
+class TextGZip(GZipMiddleware):
+    async def __call__(self, scope, receive, send) -> None:  # type: ignore[no-untyped-def]
+        if scope["type"] == "http" and scope["path"].lower().endswith((".webp", ".woff2", ".png", ".jpg")):
+            await self.app(scope, receive, send)
+        else:
+            await super().__call__(scope, receive, send)
+
+
+app.add_middleware(TextGZip, minimum_size=1000, compresslevel=6)
+
+
 # ── 응답시간 계측 (2026-09-16) ────────────────────────────────────────────────
 # KPI② 가 `API p95 <200ms` 인데 **재는 코드가 한 줄도 없었다.** 넘고 있는지 아닌지가
 # 아니라 잰 적이 없는 상태였고, 그래서 KPI 규칙 4(계측기 없는 목표는 KPI 가 아니다)를
@@ -48,8 +66,8 @@ app.include_router(api_router, prefix="/api/v1")
 #   감싸므로, 여기 둬야 CORS 안쪽에서 실제 처리시간만 재고 정적 마운트는 안 탄다.
 @app.middleware("http")
 async def _measure_latency(request: Request, call_next):
-    if not request.url.path.startswith("/api/"):
-        return await call_next(request)          # 정적·프론트는 이 KPI 대상이 아니다
+    if not request.url.path.startswith("/api/") or request.url.path == "/api/v1/metrics/step":
+        return await call_next(request)          # 정적·프론트는 이 KPI 대상이 아니다. 단계 세기도 — 화면이 기다리지 않는 요청이다
     started = time.perf_counter()
     try:
         response = await call_next(request)
@@ -96,6 +114,29 @@ async def health() -> dict[str, str]:
 @app.get("/goyang-paju/", include_in_schema=False)
 async def goyang_paju_entry() -> RedirectResponse:
     return RedirectResponse(url="/?region=goyang-paju", status_code=307)
+
+
+# ── 상권 소개 쪽 81개 · robots.txt · sitemap.xml (2026-12-27 서비스 보고서 개선 6) ──────────
+# 검색엔진과 메신저가 읽는 쪽이다. 틀과 까닭은 services/district_page. 위 진입로와 같은 이유로 `/` 마운트보다 먼저 등록한다.
+# FastAPI 의 GET 은 HEAD 에 405 를 낸다 — 미리보기를 만드는 쪽이 HEAD 로 먼저 묻기도 해서 함께 받는다. 캐시는 다른 HTML 과 같다(FrontendFiles).
+_NO_CACHE = {"Cache-Control": "no-cache"}
+
+
+@app.api_route("/seoul/{district_id}", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/seoul/{district_id}/", methods=["GET", "HEAD"], include_in_schema=False)
+def seoul_district(district_id: str) -> HTMLResponse:
+    page = district_page.page(district_id)
+    return HTMLResponse(page or district_page.NOT_FOUND, status_code=200 if page else 404, headers=_NO_CACHE)
+
+
+@app.api_route("/robots.txt", methods=["GET", "HEAD"], include_in_schema=False)
+def robots() -> PlainTextResponse:
+    return PlainTextResponse(district_page.ROBOTS, headers=_NO_CACHE)
+
+
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
+def sitemap() -> Response:
+    return Response(district_page.sitemap(), media_type="application/xml", headers=_NO_CACHE)
 
 
 # ── 프론트 정적 서빙 (Cloud Run 단일 컨테이너용, 2026-08-28) ──────────────────

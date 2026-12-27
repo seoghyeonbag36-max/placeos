@@ -41,4 +41,31 @@ class UseCheck(BaseModel):
     note: str
     sources: list[UseCheckSource]
     permission: None = None  # 허가 여부는 만들지 않는다
-    ledger_live_status: str | None = None  # 건축HUB 실시간 대장 상태(ok · no_key · error …) — ok 가 아니면 Gold 층 대장으로 물러났다
+    # 건축HUB 실시간 대장 상태(ok · no_key · error …) — ok 가 아니면 Gold 층 대장으로 물러났다. 빈 층은 부르지 않아 None 이다
+    ledger_live_status: str | None = None
+
+
+class UseAnswer(BaseModel):
+    status: UseCheckStatus
+    asks: int                       # 확인할 것의 수 — `UseCheck.checks` 의 status=check 와 같은 수다
+
+
+class UseCheckUnit(BaseModel):
+    id: str
+    building_id: str | None = None
+    floor: int
+    floor_label: str
+    certainty: str                  # confirmed · probable
+    area_m2: float | None = None
+    purps: str | None = None        # 대장 용도 — 층 하나를 다시 물을 때 이 자리의 행으로 좁히는 값
+    answers: dict[str, UseAnswer]   # 업종 key → 답
+
+
+class UseCheckList(BaseModel):
+    """상권의 빈 층을 한 번에 점검한 답 — 층 하나를 `UseCheck` 로 물은 답과 같은 재료 · 같은 규칙이다(2026-12-26)."""
+
+    district_id: str
+    industries: dict[str, str]      # 업종 key → 이름
+    item: str | None = None
+    units: list[UseCheckUnit]
+    note: str

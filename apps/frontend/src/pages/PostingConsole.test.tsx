@@ -142,7 +142,7 @@ describe("PostingConsole — 결과 패널", () => {
     await waitFor(() => expect(api.count(/banpo\/postings$/)).toBe(1));
     // 0곳 응답이 **처리된 뒤**의 화면(머리의 「자리가 없다」)을 기다린다 — 「자리를 고르면 계산한다」는 응답 전에도 뜬다.
     // 비지도(쪽 나눔 없이 전부 그리는) 렌더가 무거워 바쁜 CI 러너에서 기본 1초를 넘긴 적이 있다(2026-11-26) — 여유를 둔다
-    await waitFor(() => expect(screen.getByText(/실측 0곳/)).toBeTruthy(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByText(/건물 단위 0곳/)).toBeTruthy(), { timeout: 3000 });
     expect(unitSelect().disabled).toBe(true);
     // 자리가 없으면 「다음」이 잠기고 이유를 말한다 — 계산 단계로 가지 못한다
     expect((document.querySelector(".stepflow-next") as HTMLButtonElement).disabled).toBe(true);

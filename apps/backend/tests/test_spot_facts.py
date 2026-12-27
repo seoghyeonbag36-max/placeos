@@ -37,6 +37,14 @@ def test_closures_show_my_kind_and_only_count_the_rest(doc):
         ("2025-03-01", "2023-01-05", [1], "가나 커피"), ("2019-06-12", "2012-01-01", [], "옛 카페")]      # 층을 모르면 빈 목록이다
 
 
+def test_closures_without_an_industry_give_every_shop(doc):
+    """Page 2단계 「이 지번에서 문을 닫은 기록」 — 업종을 가리지 않는다. 「직전」이라는 말은 이 기록에만 쓸 수 있다(2026-12-26)."""
+    j = closures().json()
+    assert [(r["closed"], r["business"]) for r in j["rows"]] == [("2025-03-01", "커피숍"), ("2024-01-01", "호프/통닭"), ("2019-06-12", "")]
+    assert j["others"] == 0 and len(j["kinds"]) == 4
+    assert closures(item="cafe-coffee").status_code == 400                                 # 품목은 업종과 함께만 묻는다
+
+
 def test_closures_say_so_when_there_is_no_data(doc):
     """폐업 자료가 없는 업종은 `kinds` 가 빈다 — 화면이 「폐업 없음」이 아니라 「자료 없음」이라고 적는다. 지번이 없으면 404 다."""
     j = closures(industry="fashion", item="fashion-clothes").json()
@@ -76,7 +84,7 @@ def test_spots_give_the_same_floors_and_rents_as_the_district_list():
     assert len(districts) == 81 and len(r.content) < 200_000                # 압축 없이 나간다 — 커지면 묶는 방식을 바꾼다
     for did, d in districts.items():
         table = Counter((band, sure, max(1, round(d["rent"][band] * m2 / 10)), round(d["rent"][band] * 3.3058 / 10, 1), m2)
-                        for band, _, _, sure, areas in d["floors"] for m2 in areas)
+                        for band, _, _, sure, areas, _ in d["floors"] for m2 in areas)
         listed = Counter((min(x["floor"], 4), x["certainty"] == "confirmed", x["monthly_rent"], x["rent_per_pyeong"], x["area_m2"])
                          for x in rent_layer.rent_heatmap(did)["listings"])
         assert table == listed, did
@@ -85,5 +93,5 @@ def test_spots_give_the_same_floors_and_rents_as_the_district_list():
 
 def test_spots_without_rent_statistics_say_so(monkeypatch):
     monkeypatch.setattr(founder_spots.posting_inputs, "for_district", lambda d: None)
-    table = founder_spots.table.__wrapped__()       # 캐시에 이 결과를 남기지 않는다
+    table = founder_spots._table.__wrapped__(None, None)       # 캐시에 이 결과를 남기지 않는다
     assert all(d["rent"] is None and d["floors"] for d in table["districts"].values())

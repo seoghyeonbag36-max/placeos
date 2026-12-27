@@ -75,8 +75,8 @@ export interface BriefSection {
   rows: [string, string | BriefCell[]][];
 }
 
-const blank = (s: string, n = 8) => (s.trim() ? s.trim() : "_".repeat(n));
-const money = (s: string) => {
+export const blank = (s: string, n = 8) => (s.trim() ? s.trim() : "_".repeat(n));
+export const money = (s: string) => {
   const n = Number(s.replace(/,/g, ""));
   return s.trim() && Number.isFinite(n) ? n.toLocaleString("ko-KR") : "________";
 };

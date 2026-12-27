@@ -18,15 +18,17 @@ import { DEFAULT_ZOOM } from "@/components/MapHost";
 import { installFetchStub, type FetchStub, type Route } from "@/test/fetchStub";
 import { installNaverStub, removeNaverStub, type NaverStub } from "@/test/naverStub";
 import { renderOnMap } from "@/test/renderMap";
-import { goToStep } from "@/test/planSteps";
+import { goToStep, stepTitle } from "@/test/planSteps";
 
 // 한 페이지씩(2026-11-30 · 6-2) 단계 제목 — 건물을 고르면 「빈 층」으로 넘어가고, 나머지는 「다음」으로 간다
 const STEP = { list: "어느 건물을 볼까요?", floors: "이 건물의 어느 층이 비었어요?", look: "눈으로 확인해 볼까요?", compare: "후보를 나란히 볼까요?", done: "이 자리로 정할까요?" } as const;
 import { buildings, district, rentHeatmap, rentListing } from "@/test/fixtures";
-import type { RentHeatmap } from "@/lib/api";
+import type { IndustryOption, RentHeatmap } from "@/lib/api";
 import { useListed } from "@/components/plan/usePlanMap";
 import { createPageWorkspace } from "@/lib/workspaceState";
 import { FLOW_KEY, loadFlow } from "@/flow/state";
+import { clearCosts } from "@/lib/needSales";
+import { clearPlaceMarks, contractMarks, visitMarks } from "@/lib/placeMarks";
 
 vi.mock("@/lib/naverMap", () => ({
   loadNaverMaps: () => Promise.resolve(),
@@ -78,8 +80,9 @@ function mountClassified() {
 function openAtList() { window.history.replaceState(null, "", "#/explore?track=page"); }
 
 /** `withBuildings: false` 면 /heatmap/buildings 가 404 → 화면이 로컬 샘플로 폴백한다. */
-function mount(opts: { withBuildings?: boolean; onShowMap?: () => void; rent?: RentHeatmap; floorVac?: unknown; startupFit?: unknown; footCells?: unknown[]; workspace?: ReturnType<typeof createPageWorkspace>; onReview?: (selection: { districtId: string; buildingId: string; buildingName: string }) => void } = {}) {
+function mount(opts: { withBuildings?: boolean; onShowMap?: () => void; rent?: RentHeatmap; floorVac?: unknown; startupFit?: unknown; footCells?: unknown[]; workspace?: ReturnType<typeof createPageWorkspace>; onReview?: (selection: { districtId: string; buildingId: string; buildingName: string }) => void; more?: Route[]; industries?: IndustryOption[]; workKey?: string } = {}) {
   const routes: Route[] = [
+    ...(opts.more ?? []),
     ...(opts.floorVac ? [{ match: /\/api\/v1\/commercial-districts\/garosugil\/floor-vacancies\?/, body: opts.floorVac }] : []),
     ...(opts.startupFit ? [{ match: /\/api\/v1\/commercial-districts\/garosugil\/startup-fit\?detail=false$/, body: opts.startupFit }] : []),
     { match: /\/api\/v1\/commercial-districts$/, body: HUBS },
@@ -102,7 +105,7 @@ function mount(opts: { withBuildings?: boolean; onShowMap?: () => void; rent?: R
   }
   api = installFetchStub(routes);
   openAtList();
-  return renderOnMap(<MapShell onReview={opts.onReview} onShowMap={opts.onShowMap} {...(opts.workspace && { workspace: opts.workspace, onWorkspaceChange: () => {} })} />);
+  return renderOnMap(<MapShell onReview={opts.onReview} onShowMap={opts.onShowMap} industries={opts.industries} workKey={opts.workKey} {...(opts.workspace && { workspace: opts.workspace, onWorkspaceChange: () => {} })} />);
 }
 
 beforeEach(() => { naver = installNaverStub(); stage.shown = stage.over = false; });
@@ -270,7 +273,7 @@ describe("MapShell — 후보 탐색과 비교", () => {
     const dialog = within(screen.getByRole("dialog", { name: "가로수길에서 고른 자리" }));
     expect(dialog.getByRole("columnheader", { name: "가로수 A" })).toBeTruthy();
     expect(dialog.queryByRole("columnheader", { name: "가로수 B" })).toBeNull();
-    expect(dialog.getByText(/실측 자료 기반 공실 추정/)).toBeTruthy();
+    expect(dialog.getByText(/건축물대장과 상가정보로 본 공실 추정/)).toBeTruthy();
     fireEvent.change(dialog.getByRole("textbox", { name: "가로수 A 선택 이유" }), { target: { value: "입구 동선 답사" } });
     fireEvent.click(dialog.getByRole("button", { name: "후보 비교 닫기" }));
     fireEvent.click(screen.getByRole("button", { name: "후보 비교" }));
@@ -452,8 +455,7 @@ describe("MapShell — 임대시세는 금액으로 말한다", () => {
     expect(g1).toContain("solid");
     expect(g3).toContain("dashed");
     // 목록 줄에도 같은 금액이 붙는다 — 지도와 목록이 다른 숫자를 말하면 둘 다 못 믿는다.
-    const rentLines = screen.getAllByText(/빈 층 1개 · 월/).map((el) => el.textContent);
-    expect(rentLines).toEqual(expect.arrayContaining([expect.stringContaining("740만원"), expect.stringContaining("333만원")]));
+    expect([...document.querySelectorAll(".b-rent")].map((el) => el.textContent)).toEqual(["740만원 1F 월세 추정", "333만원 2F 월세 추정"]);
   });
 
   it("건물을 고르면 층마다 월 임대료를 표로 보여주고, 레이어는 임대시세에 머문다", async () => {
@@ -480,7 +482,7 @@ describe("MapShell — 임대시세는 금액으로 말한다", () => {
     expect((screen.getByRole("radio", { name: "2F 고르기" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText(/로 이어갑니다/).textContent).toContain("2F");
     await goToStep(STEP.done);
-    expect(screen.getByText(/2F\(월/)).toBeTruthy();
+    expect(document.querySelector(".b-seat")!.textContent).toMatch(/^자리가로수 C 2F, .*월세 추정/);
     fireEvent.click(screen.getByRole("button", { name: "이 자리로 입점 희망서 쓰기" }));
     expect(review).toHaveBeenLastCalledWith({ districtId: "garosugil", buildingId: "g3", buildingName: "가로수 C", unitId: "vfu-g3-2" });
     // 층 선택을 풀면 종전대로 건물 기준 — 「빈 층」 단계로 돌아가 풀고 다시 이어간다
@@ -605,11 +607,12 @@ describe("MapShell — 찾는 자리", () => {
   it("맞는 빈 층이 있는 건물부터 세우고, 줄마다 가장 잘 맞는 층과 어긋나는 것을 적는다 — 맞지 않는 건물도 남는다", async () => {
     answer({ floor: "first", area: "10_20", rentCap: 400 });
     mount({ rent: RENT, floorVac: FLOORS });
-    await screen.findByText(/찾는 자리\(1층 · 10~20평 · 월 400만원까지\)와 맞는 건물부터/);
-    expect(document.querySelector(".sp-count")!.textContent).toContain("3동 · 찾는 자리(");      // 거르지 않았다 — 건수 줄에서 말한다
+    await screen.findByText(/맞는 건물부터/);
+    expect(document.querySelector(".b-ask")!.textContent).toContain("찾는 자리 1층 · 10~20평 · 월 400만원까지");
+    expect(document.querySelector(".sp-count")!.textContent).toBe("1동에 내 조건과 맞는 빈 층이 있어요 상가 건물 3동, 맞는 건물부터");      // 거르지 않았다 — 건수 줄에서 말한다
     expect(names()).toEqual(["가로수 C", "가로수 A", "가로수 B"]);
-    expect(building("가로수 C").textContent).toContain("1F · 내 조건 3개 모두 맞음");
-    expect(building("가로수 A").textContent).toContain("2F · 3개 중 2개 맞음 · 1층 아님");
+    expect(building("가로수 C").textContent).toMatch(/1F, 15평.*내 조건 3개 모두 맞음/);
+    expect(building("가로수 A").textContent).toMatch(/2F, 15평.*3개 중 2개 맞음 · 1층 아님/);
     expect(building("가로수 B").textContent).not.toMatch(/맞음/);
     expect(api.count(/floor-vacancies/)).toBe(0);      // 대로변 · 승강기를 묻지 않았으면 층 매물을 더 받지 않는다
   });
@@ -617,7 +620,7 @@ describe("MapShell — 찾는 자리", () => {
   it("대로변 · 승강기를 답했을 때만 층 매물을 받아 견준다 — 모르는 것은 모른다고 적는다", async () => {
     answer({ floor: "upper", road: "big", elevator: true });
     mount({ rent: RENT, floorVac: FLOORS });
-    await waitFor(() => expect(building("가로수 A").textContent).toContain("2F · 3개 중 2개 맞음 · 승강기 모름"));
+    await waitFor(() => expect(building("가로수 A").textContent).toMatch(/2F, 15평.*3개 중 2개 맞음 · 승강기 모름/));
     expect(building("가로수 C").textContent).toContain("3개 중 2개 맞음");
     expect(api.count(/floor-vacancies/)).toBe(1);
   });
@@ -629,7 +632,12 @@ describe("MapShell — 찾는 자리", () => {
     await waitFor(() => expect(document.querySelectorAll(".floor-table .ft-fit")).toHaveLength(2));
     expect([...document.querySelectorAll(".floor-table .ft-fit")].map((el) => el.textContent)).toEqual(["2개 중 1개 맞음", "모두 맞음"]);   // 표는 높은 층부터 선다
     expect(screen.queryByRole("button", { name: /자리 상세 보기/ })).toBeNull();
+    // 띠는 목록에서는 상권의 빈 층 수, 건물을 고른 뒤에는 그 건물과 층이다
+    const band = () => document.querySelector(".sp-head")!.textContent;
+    expect(band()).toContain("가로수 C");
+    expect(band()).not.toContain("빈 층");
     fireEvent.click(screen.getByRole("radio", { name: "2F 고르기" }));
+    expect(band()).toContain("가로수 C2F, 60평");
     expect(screen.getByText(/찾는 자리와 견주면/).textContent).toContain("찾는 자리와 견주면: 2개 중 1개 맞음(20평만 쓸 때) · 1층 아님.");
     expect(screen.getByText(/다른 상권에서 고른 자리와 적어 둔 금액은 비워집니다/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "2F 자리 상세 보기" }));
@@ -651,9 +659,12 @@ describe("MapShell — 찾는 자리", () => {
     answer({});
     mount({ rent: RENT, floorVac: FLOORS });
     await screen.findByRole("button", { name: /^가로수 A 카페/ });
-    await waitFor(() => expect(building("가로수 C").textContent).toContain("빈 층 2개"));
+    expect(building("가로수 C").textContent).toMatch(/1F, 15평.*다른 빈 층: 2F 1,200만원.*300만원 1F 월세 추정/);      // 조건이 없으면 가장 싼 층이다
     expect(names()).toEqual(["가로수 A", "가로수 C", "가로수 B"]);
-    expect(document.body.textContent).not.toMatch(/찾는 자리|개 맞음/);
+    expect(document.querySelector(".sp-count")!.textContent).toBe("2동에 빈 층이 있어요 상가 건물 3동");
+    expect(document.body.textContent).not.toMatch(/개 맞음|맞는 건물부터/);
+    fireEvent.click(screen.getByRole("button", { name: "찾는 자리 정하기" }));
+    expect(window.location.hash).toBe("#/spot");
     expect(api.count(/floor-vacancies/)).toBe(0);
   });
 
@@ -671,13 +682,251 @@ describe("MapShell — 찾는 자리", () => {
   it("「찾는 자리 바꾸기」는 새 가게를 준비하는 사람에게만 질문 화면을 연다", async () => {
     answer({ floor: "first" }, { goal: "move" });
     const view = mount({ rent: RENT });
-    await screen.findByText(/와 맞는 건물부터/);
+    await screen.findByText(/맞는 건물부터/);
     expect(screen.queryByRole("button", { name: "찾는 자리 바꾸기" })).toBeNull();
     view.unmount();
     answer({ floor: "first" });
     mount({ rent: RENT });
     fireEvent.click(await screen.findByRole("button", { name: "찾는 자리 바꾸기" }));
     expect(window.location.hash).toBe("#/spot");
+  });
+});
+
+/**
+ * 서비스 비교 보고서 수정 1 · 2 · 3(2026-12-26) — 목록 한 줄의 답(층 · 월세 · 업종)이 건물을 고른 뒤의 답과 같아야 한다.
+ * 그전에는 목록이 「내 조건에 모두 맞음」이라 한 건물을 3단계가 여러 업종을 합친 등급으로 뒤집었고, 큰 월세는 다른 층의 값이었다.
+ */
+describe("MapShell — 목록의 답과 단계의 답이 같다", () => {
+  const INDUSTRIES = [["cafe", "카페·디저트"], ["restaurant", "음식점"], ["beauty", "미용·네일"]].map(([key, label]) => ({ key, label, input: label, model_label: null })) as unknown as IndustryOption[];
+  const names = () => [...document.querySelectorAll(".building-card .b-name")].map((el) => el.textContent);
+  const row = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name} 카페`) });
+  // 가로수 C 의 가장 싼 층은 3층이지만 찾는 것은 1층이다
+  const RENT = rentHeatmap("garosugil", [
+    rentListing("g1", 0, { area_py: 12, area_m2: 39.7, monthly_rent: 240 }),
+    rentListing("g3", 2, { area_py: 10, area_m2: 33.1, monthly_rent: 220, certainty: "probable" }),
+    rentListing("g3", 2, { id: "vfu-g3-3", floor: 3, floor_label: "3F", area_py: 8, area_m2: 26.4, monthly_rent: 78 }),
+  ]);
+  const ANSWERS: Record<string, Record<string, { status: string; asks: number }>> = {
+    "vfu-g1-1": { cafe: { status: "use_change_needed", asks: 1 }, restaurant: { status: "use_change_needed", asks: 1 }, beauty: { status: "ledger_ok", asks: 0 } },
+    "vfu-g3-1": { cafe: { status: "needs_check", asks: 3 }, restaurant: { status: "use_change_needed", asks: 2 }, beauty: { status: "needs_check", asks: 1 } },
+    "vfu-g3-3": { cafe: { status: "needs_check", asks: 2 }, restaurant: { status: "missing_inputs", asks: 0 }, beauty: { status: "needs_check", asks: 1 } },
+  };
+  const LABEL = Object.fromEntries(INDUSTRIES.map((i) => [i.key, i.label]));
+  /** 서버처럼 답한다 — 업종을 주면 그 업종만, 건물을 주면 그 건물의 층만 */
+  const uses: Route = { match: /\/commercial-districts\/garosugil\/use-checks\?(.*)$/, body: (m: RegExpExecArray) => {
+    const q = new URLSearchParams(m[1]), only = q.get("industry"), b = q.get("building_id");
+    return { district_id: "garosugil", industries: only ? { [only]: LABEL[only] } : LABEL, item: q.get("item"), note: "",
+      units: RENT.listings.filter((x) => !b || x.building_id === b).map((x) => ({ id: x.id, building_id: x.building_id, floor: x.floor, floor_label: x.floor_label, certainty: x.certainty,
+        area_m2: x.area_m2, purps: "소매점", answers: only ? { [only]: ANSWERS[x.id][only] } : ANSWERS[x.id] })) };
+  } };
+  /** 층 하나를 물은 답 — 확인할 것의 수가 일괄 점검의 수와 같다 */
+  const single: Route = { match: /\/buildings\/([^/]+)\/use-check\?(.*)$/, body: (m: RegExpExecArray) => {
+    const q = new URLSearchParams(m[2]), got = ANSWERS[`vfu-${m[1]}-${q.get("floor")}`][q.get("industry")!];
+    return { pnu: m[1], industry: q.get("industry"), industry_label: "", act: null, regulation_status: got.status, headline: "머리말", scope: null, note: "", sources: [], permission: null, ledger_live_status: null,
+      checks: Array.from({ length: got.asks }, (_, i) => ({ item: `확인 ${i + 1}`, status: "check", reason: "까닭", source: "대장", source_date: null, estimated: false })) };
+  } };
+  const answer = (over: object = {}) => window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", districtId: "garosugil",
+    target: { item: "cafe-coffee", itemLabel: "커피·음료" }, spot: { floor: "first", area: "10_20", rentCap: 500 }, ...over }));
+  const open = (over: Parameters<typeof mount>[0] = {}) => mount({ rent: RENT, industries: INDUSTRIES, more: [uses, single], ...over });
+
+  it("큰 월세 · 층 · 면적은 내 조건과 맞는 층의 값이고, 2단계 표의 그 층 값과 같다 — 더 싼 다른 층은 작게 적는다(수정 3)", async () => {
+    answer();
+    open();
+    await waitFor(() => expect(row("가로수 C").textContent).toContain("확인 필요 3가지"));
+    const c = row("가로수 C");
+    expect(c.querySelector(".b-rent")!.textContent).toBe("220만원 1F 월세 추정");
+    expect(c.querySelector(".b-top")!.textContent).toBe("1F (추정), 10평");
+    expect(c.querySelector(".b-others")!.textContent).toBe("다른 빈 층: 3F 78만원");
+    expect(screen.getByText("월세는 호가가 아닌 추정이에요")).toBeTruthy();
+    fireEvent.click(c);
+    const first = (await screen.findByRole("radio", { name: "1F 고르기" })).closest("tr")!;
+    expect(first.textContent).toContain("220만원");
+    expect(first.textContent).toContain("10평");
+  });
+
+  it("목록 한 줄의 답이 3단계의 첫 답과 같고, 업종마다의 표도 같은 답이다 — 품목과 쓰는 면적을 그대로 묻는다(수정 1 · 2)", async () => {
+    answer();
+    open();
+    await waitFor(() => expect(row("가로수 C").textContent).toContain("카페·디저트 용도 확인 필요 3가지"));
+    expect(api.matching(/use-checks\?/)[0].url).toMatch(/industry=cafe&item=cafe-coffee&use_m2=66$/);
+    fireEvent.click(row("가로수 C"));
+    await goToStep("이 층에 내 업종이 들어갈 수 있어요?");
+    const mine = await screen.findByRole("region", { name: "내 업종으로 본 답" });
+    const lead = await waitFor(() => { const el = mine.querySelector(".fl-usecheck-status")!; expect(el).toBeTruthy(); return el; });
+    expect(lead.textContent).toBe("카페·디저트(커피·음료) 확인 필요");
+    expect(mine.querySelectorAll(".fl-usecheck > .fl-facts > li")).toHaveLength(3);                // 목록이 말한 3가지
+    expect(api.matching(/\/buildings\/g3\/use-check\?/)[0].url).toMatch(/floor=1&industry=cafe&area_m2=33.1.*item=cafe-coffee&use_m2=66/);
+    const table = within(within(mine).getByRole("table"));
+    expect(table.getAllByRole("row").map((r) => r.textContent)).toEqual(["카페·디저트확인 필요 3가지?", "음식점용도 변경 필요!", "미용·네일확인 필요 1가지?"]);
+    // 등급은 지우지 않고 접어 둔다 — 첫 답이 아니다
+    expect(mine.compareDocumentPosition(document.querySelector(".b-startup")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 표에서 업종을 누르면 위 답이 그 업종으로 바뀌고, 다른 층을 누르면 그 층의 답이다. 다른 업종에는 품목을 묻지 않는다
+    fireEvent.click(table.getByRole("button", { name: "음식점" }));
+    await waitFor(() => expect(mine.querySelector(".fl-usecheck-status")?.textContent).toBe("음식점 대장상 용도 변경 필요"));
+    expect(api.matching(/industry=restaurant/).every((c) => !/item=/.test(c.url))).toBe(true);
+    fireEvent.click(within(mine).getByRole("button", { name: "3F" }));
+    await waitFor(() => expect(mine.querySelector(".fl-usecheck-status")?.textContent).toBe("음식점 자료 부족"));
+  });
+
+  it("3단계에서 다음으로 갔는지 목록으로 돌아갔는지 하루 합계로 센다 — 건물은 싣지 않는다(추가 5)", async () => {
+    answer();
+    open();
+    const moves = () => api.matching(/\/metrics\/step$/).map((c) => (c.body as { step: string }).step).filter((s) => s.startsWith("page-fit"));
+    await waitFor(() => expect(row("가로수 C").textContent).toContain("확인 필요 3가지"));
+    fireEvent.click(row("가로수 C"));
+    await goToStep("이 층에 내 업종이 들어갈 수 있어요?");
+    fireEvent.click(document.querySelector<HTMLButtonElement>(".stepflow-next")!);
+    expect(moves()).toEqual(["page-fit", "page-fit-next"]);
+    fireEvent.click(screen.getByRole("button", { name: /^3단계 .*로 돌아가기$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^1단계 .*로 돌아가기$/ }));
+    expect(moves()).toEqual(["page-fit", "page-fit-next", "page-fit", "page-fit-back"]);
+    expect(api.matching(/\/metrics\/step$/).every((c) => Object.keys(c.body as object).join() === "step")).toBe(true);
+  });
+
+  it("2단계는 이 건물에서 영업 중인 업종과 이 지번에서 문을 닫은 기록을 나눠 적는다(수정 4)", async () => {
+    answer();
+    const closures: Route = { match: /\/buildings\/g3\/closures$/, body: { as_of: "2026-10-11", years: 10, kinds: [], others: 0, rows: [{ closed: "2020-11-30", opened: "2020-07-02", floors: [1, 2], business: "커피숍", name: "합성 가게" }] } };
+    open({ more: [uses, single, closures] });
+    await waitFor(() => expect(row("가로수 C").textContent).toContain("확인 필요 3가지"));
+    fireEvent.click(row("가로수 C"));
+    expect(await screen.findByRole("heading", { name: "이 건물에서 영업 중인 업종" })).toBeTruthy();
+    expect(document.querySelector(".b-operating")!.textContent).toBe("카페 (건물에서 가장 많은 업종이에요)");
+    expect(await screen.findByRole("heading", { name: "이 지번에서 문을 닫은 기록 1건" })).toBeTruthy();
+    expect(screen.getByText("커피숍").closest("li")!.textContent).toBe("2020.07~2020.11커피숍, 1~2층");
+  });
+
+  it("2단계에서 층을 고르면 직접 가 봤는지 묻고, 누른 답은 확정 · 추정 표시와 따로 그 층 아래에 붙는다(추가 1)", async () => {
+    answer();
+    const now = { n: 2, last: "2026-12" };
+    const visits: Route[] = [{ match: /\/api\/v1\/visits\/g3$/, body: { ready: true, floors: { 1: { empty: now } } } },
+      { match: /\/api\/v1\/visits$/, body: { ready: true, month: "2026-12", floors: { 1: { empty: now }, 3: { open: { n: 1, last: "2026-12" } } } } }];
+    open({ more: [uses, single, ...visits] });
+    await waitFor(() => expect(row("가로수 C").textContent).toContain("확인 필요 3가지"));
+    fireEvent.click(row("가로수 C"));
+    const notes = () => [...document.querySelectorAll(".floor-table .is-note")].map((tr) => [tr.previousElementSibling!.querySelector("input")!.getAttribute("aria-label"), tr.textContent]);
+    await waitFor(() => expect(notes()).toEqual([["1F 고르기", "방문자 확인: 비어 있었음 2명, 마지막 2026년 12월"]]));
+    const ask = () => screen.queryByRole("group", { name: "현장에서 본 상태" });
+    expect(ask()).toBeNull();                                                    // 층을 고르기 전에는 묻지 않는다
+    fireEvent.click(screen.getByRole("radio", { name: "3F 고르기" }));
+    expect(screen.getByRole("heading", { name: "3층에 직접 가 보셨나요?" })).toBeTruthy();
+    fireEvent.click(within(ask()!).getByRole("button", { name: "영업 중이었어요" }));
+    await waitFor(() => expect(notes()[0]).toEqual(["3F 고르기", "방문자 확인: 영업 중이었음 1명, 마지막 2026년 12월"]));
+    expect(api.matching(/\/visits$/).map((c) => c.body)).toEqual([{ district_id: "garosugil", building_id: "g3", floor: 3, seen: "open" }]);
+    // 1층은 여전히 「빈 층 추정」, 3층은 여전히 확정(추정 표시 없음)이다
+    expect([...document.querySelectorAll(".floor-table .is-vacant")].map((tr) => tr.className.includes("is-probable"))).toEqual([false, true]);
+    expect(visitMarks.load("vfu-g3-3")).toEqual(["open", "2026-12"]);
+    clearPlaceMarks();
+  });
+
+  it("방문자 확인을 받을 표가 아직 없거나 못 받으면 묻지 않는다 — 나머지는 그대로 선다", async () => {
+    answer();
+    open({ more: [uses, single, { match: /\/api\/v1\/visits\/g3$/, body: { ready: false, floors: {} } }] });
+    await waitFor(() => expect(row("가로수 C").textContent).toContain("확인 필요 3가지"));
+    fireEvent.click(row("가로수 C"));
+    fireEvent.click(await screen.findByRole("radio", { name: "3F 고르기" }));
+    await waitFor(() => expect(api.count(/\/visits\/g3$/)).toBe(1));
+    expect(screen.queryByRole("group", { name: "현장에서 본 상태" })).toBeNull();
+    expect(document.querySelector(".floor-table .is-note")).toBeNull();
+    await goToStep(STEP.done);
+    expect(api.count(/\/visits\/g3$/)).toBe(1);
+  });
+
+  it("업종의 답으로 거르면 목록과 지도가 같은 건물만 남긴다 — 칩의 수가 남는 줄의 수다. 업종을 바꾸면 풀린다", async () => {
+    answer();
+    open();
+    const chips = () => [...screen.getByRole("group", { name: /용도로 거르기/ }).querySelectorAll("button")].map((el) => el.textContent);
+    await waitFor(() => expect(chips()).toEqual(["전체 2", "확인 필요 1", "용도 변경 필요 1"]));
+    fireEvent.click(screen.getByRole("button", { name: "확인 필요 1" }));
+    await waitFor(() => expect(names()).toEqual(["가로수 C"]));
+    await polygonMode();
+    await waitFor(() => expect(naver.live().filter((o) => o.kind === "Polygon")).toHaveLength(1));
+    fireEvent.change(screen.getByRole("combobox", { name: "업종" }), { target: { value: "beauty" } });
+    await waitFor(() => expect(chips()).toEqual(["전체 2", "대장상 가능 1", "확인 필요 1"]));
+    expect(names()).toHaveLength(3);
+    expect(row("가로수 A").textContent).toContain("미용·네일 용도 대장상 가능");
+    expect(loadFlow().industryKey).toBe("cafe");      // 보는 업종만 바뀐다 — 흐름의 답은 그대로다
+  });
+
+  it("네 칸을 적으면 줄마다 그 층의 하루 필요 판매량이 붙고, 7단계는 같은 숫자로 그 층과 다른 층을 견준다(개선 3)", async () => {
+    clearCosts();
+    answer();
+    const onReview = vi.fn();
+    open({ onReview });
+    await waitFor(() => expect(row("가로수 C").textContent).toContain("확인 필요 3가지"));
+    expect(document.body.textContent).not.toContain("본전까지");
+    fireEvent.click(screen.getByRole("button", { name: "하루 판매량도 보기" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "하루 필요 판매량" })).getByRole("button", { name: "예시 숫자 넣기" }));
+    expect(row("가로수 C").textContent).toContain("본전까지 하루 48건 팔아야 해요");          // 1층 220만원
+    expect(row("가로수 A").textContent).toContain("하루 50건");                             // 1층 240만원
+    expect(row("가로수 B").textContent).not.toContain("본전까지");                          // 빈 층이 없는 건물
+    fireEvent.click(screen.getByRole("button", { name: "계산 칸 접기" }));                    // 칸만 접고 답은 남긴다
+    expect(row("가로수 C").textContent).toContain("하루 48건");
+    fireEvent.click(row("가로수 C"));
+    await goToStep(STEP.done);
+    const seat = () => [...document.querySelectorAll(".b-seat > div")].map((el) => el.textContent);
+    expect(seat()).toEqual(["자리가로수 C 1F, 10평 (추정 빈 층)", "월세 추정220만원", "카페·디저트 용도확인 필요 3가지", "내 조건내 조건 3개 모두 맞음"]);
+    const calc = within(screen.getByRole("region", { name: "요구 판매량" }));
+    expect(calc.getByLabelText("요구 판매량 결과").textContent).toContain("48건");
+    expect(calc.getByText(/같은 건물 3F/).closest("p")!.textContent).toBe("같은 건물 3F(월 78만원)이라면 하루 35건이에요.");
+    // 층을 고르지 않고 왔으면 그렇게 말하고, 여기서 정할 수 있다
+    fireEvent.click(screen.getByRole("button", { name: "1F로 정하기" }));
+    expect(screen.queryByText(/층을 고르지 않아/)).toBeNull();
+    fireEvent.click(document.querySelector<HTMLButtonElement>(".stepflow-next")!);
+    expect(onReview).toHaveBeenCalledWith({ districtId: "garosugil", buildingId: "g3", buildingName: "가로수 C", unitId: "vfu-g3-1" });
+    clearCosts();
+  });
+
+  it("7단계에서 계약 전 확인을 연다 — 그 층의 대장 용도 · 월세 추정 · 업종의 답이 이어지고, 닫으면 그 단계 그대로다(추가 3)", async () => {
+    answer();
+    open();
+    await waitFor(() => expect(row("가로수 C").textContent).toContain("확인 필요 3가지"));
+    fireEvent.click(row("가로수 C"));
+    await goToStep(STEP.done);
+    fireEvent.click(screen.getByRole("button", { name: "계약 전 확인 열기" }));
+    const box = () => screen.queryByRole("dialog", { name: "계약하기 전에 확인할 것" });
+    expect(box()!.textContent).toContain("가로수 C 1F, 카페·디저트.");
+    expect(box()!.textContent).toContain("이 층 대장 용도: 소매점");
+    expect(box()!.textContent).toContain("PlaceOS 점검 결과는 「확인 필요 3가지」예요.");
+    expect((within(box()!).getByRole("textbox", { name: "월세(만원)" }) as HTMLInputElement).value).toBe("");      // 추정을 저절로 넣지 않는다
+    fireEvent.click(within(box()!).getByRole("button", { name: "추정 월세 220만원으로 보기" }));
+    fireEvent.click(within(box()!).getByRole("checkbox", { name: /^건축물대장/ }));
+    expect(contractMarks.load("g3:1")).toEqual(["ledger"]);
+    expect(api.matching(/\/metrics\/step$/).map((c) => (c.body as { step: string }).step).filter((s) => s.startsWith("contract"))).toEqual(["contract-open", "contract-check"]);
+    fireEvent.click(within(box()!).getByRole("button", { name: "닫기" }));
+    await waitFor(() => expect(box()).toBeNull());
+    expect(stepTitle()).toBe(STEP.done);
+    // Esc 는 가장 위의 한 겹(창)만 닫는다 — 뒤의 건물 선택까지 풀지 않는다. 창은 브라우저가 cancel 로 닫는다
+    fireEvent.click(screen.getByRole("button", { name: "계약 전 확인 열기" }));
+    fireEvent.keyDown(box()!, { key: "Escape" });
+    expect(stepTitle()).toBe(STEP.done);
+    fireEvent(box()!, new Event("cancel", { cancelable: true }));
+    await waitFor(() => expect(box()).toBeNull());
+    expect(stepTitle()).toBe(STEP.done);
+    clearPlaceMarks();
+  });
+
+  it("업종을 모르면 묻지 않고 고르라고 한다 — 직접 적은 업종도 마찬가지다. 「내 사업」의 업종이 있으면 그것으로 연다", async () => {
+    answer({ industryKey: "other", customIndustry: "캠핑용품", target: {} });
+    const view = open();
+    const select = () => screen.getByRole("combobox", { name: "업종" }) as HTMLSelectElement;
+    await screen.findByText(/맞는 건물부터/);
+    expect(select().value).toBe("");
+    expect(api.count(/use-checks/)).toBe(0);
+    expect(row("가로수 C").textContent).not.toMatch(/용도/);
+    view.unmount();
+    window.localStorage.removeItem(FLOW_KEY);
+    open({ workKey: "restaurant" });
+    await waitFor(() => expect(row("가로수 A").textContent).toContain("음식점 용도 용도 변경 필요"));
+    expect(select().value).toBe("restaurant");
+  });
+
+  it("업종의 답을 못 받으면 지어내지 않는다 — 줄에서 빼고 나머지는 그대로 보인다", async () => {
+    answer();
+    open({ more: [] });
+    await screen.findByText(/맞는 건물부터/);
+    await waitFor(() => expect(row("가로수 C").textContent).not.toMatch(/용도/));
+    expect(screen.queryByRole("group", { name: /용도로 거르기/ })).toBeNull();
+    expect(row("가로수 C").textContent).toContain("내 조건 3개 모두 맞음");
   });
 });
 
@@ -717,13 +966,69 @@ describe("MapShell — 화면설계서 2판", () => {
     fireEvent.mouseLeave(row);
     const g1 = () => naver.live().filter((o) => o.kind === "Polygon")[0];
     await waitFor(() => expect(g1().options.strokeWeight).toBe(4));
-    expect(naver.map()!.moves.some((m) => m.kind === "panTo")).toBe(true);
+    expect(naver.map()!.moves.some((m) => m.kind === "morph")).toBe(true);
 
     // 조건을 바꿔 도형을 새로 만들어도(1동만 남김) 고른 건물 강조가 유지된다 — 조건은 목록 단계에 있다.
     fireEvent.click(screen.getByRole("button", { name: "이전 단계" }));
     fireEvent.change(screen.getByRole("combobox", { name: "공실 상태 필터" }), { target: { value: "empty" } });
     await waitFor(() => expect(naver.live().filter((o) => o.kind === "Polygon")).toHaveLength(1));
     expect(g1().options.strokeWeight).toBe(4);
+  });
+
+  const tags = () => naver.live().map((o) => (o.options.icon as { content?: string } | undefined)?.content ?? "").filter((html) => html.includes("picked-tag"));
+
+  it("건물을 고르면 그 둘레로 다가가 이름표를 세운다 — 「전체 보기」는 상권, 「고른 건물로」는 다시 건물, 목록으로 돌아오면 보던 자리다(2026-12-26)", async () => {
+    mount();
+    const row = await screen.findByRole("button", { name: /^가로수 A 카페/ });
+    const map = naver.map()!;
+    map.setZoom(15);                                       // 창업자가 넓혀 둔 배율
+    expect(screen.queryByRole("group", { name: "지도에서 볼 곳" })).toBeNull();
+    fireEvent.click(row);
+    await screen.findByRole("heading", { level: 2, name: STEP.floors });
+    expect(map.moves.slice(-1)[0].kind).toBe("morph");          // 미끄러지듯
+    expect(map.zoom).toBeGreaterThan(PIN_MAX_ZOOM);        // 점이 아니라 건물 모양이 보이는 배율
+    expect(tags()).toHaveLength(1);
+    expect(tags()[0]).toContain("가로수 A");
+
+    const look = within(screen.getByRole("group", { name: "지도에서 볼 곳" }));
+    fireEvent.click(look.getByRole("button", { name: "전체 보기" }));
+    expect(map.zoom).toBe(DEFAULT_ZOOM);
+    fireEvent.click(look.getByRole("button", { name: "고른 건물로" }));
+    expect(map.zoom).toBeGreaterThan(PIN_MAX_ZOOM);
+
+    fireEvent.click(screen.getByRole("button", { name: "이전 단계" }));
+    await screen.findByRole("heading", { level: 2, name: STEP.list });
+    expect(map.zoom).toBe(15);
+    expect(map.moves.slice(-1)[0].kind).toBe("setCenter");
+    expect(tags()).toEqual([]);
+  });
+
+  it("움직임을 줄인 기기에서는 미끄러지지 않고 바로 옮긴다", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduced-motion"), media: query, addEventListener() {}, removeEventListener() {} }));
+    try {
+      mount();
+      fireEvent.click(await screen.findByRole("button", { name: /^가로수 A 카페/ }));
+      await screen.findByRole("heading", { level: 2, name: STEP.floors });
+      expect(naver.map()!.zoom).toBeGreaterThan(PIN_MAX_ZOOM);
+      expect(naver.map()!.moves.some((m) => m.kind === "morph")).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("지도를 고른 상권으로 옮기기 전에는 목록을 그리지 않는다 — 옛 자리 범위로 걸러 「0동」이 잠깐 보이지 않는다(2026-12-27)", async () => {
+    let arrive!: (hubs: unknown) => void;
+    mount({ more: [{ match: /\/api\/v1\/commercial-districts$/, body: () => new Promise((done) => { arrive = done; }) }] });
+    await waitFor(() => expect(naver.map()).not.toBeNull());
+    const map = naver.map()!;
+    map.bounds = new naver.LatLngBounds(new naver.LatLng(35.0, 125.0), new naver.LatLng(35.1, 125.1));   // 지도는 아직 다른 동네다
+    naver.emit(map, "idle");
+    await waitFor(() => expect(api.count(/heatmap\/buildings/)).toBe(1));
+    await waitFor(() => expect(api.count(/heatmap\/rent/)).toBe(1));
+    await new Promise((done) => setTimeout(done, 30));
+    expect(document.querySelector(".sp-list")!.getAttribute("aria-busy")).toBe("true");
+    expect(document.querySelector(".sp-count")!.textContent).not.toContain("0동");
+    map.setCenter = (at) => { map.moves.push({ kind: "setCenter", arg: at }); map.bounds = null; };
+    arrive(HUBS);
+    expect(await screen.findByRole("button", { name: /^가로수 A 카페/ })).toBeTruthy();
   });
 
   it("인계받은 건물이 이 상권 목록에 없으면 찾지 못했다고 말하고, 닫기로 선택을 푼다", async () => {
@@ -879,7 +1184,7 @@ describe("MapShell — 사이드패널", () => {
   it("실측이 오면 건물 목록과 '실측' 표시를 그린다", async () => {
     mount();
 
-    expect(await screen.findByText(/3동 · 실측\(추정\)/)).toBeTruthy();
+    expect(await screen.findByText("빈 층 39곳(확정 30, 추정 9)")).toBeTruthy();
     expect(screen.getByText("가로수 A")).toBeTruthy();
     expect(screen.getByText("가로수 C")).toBeTruthy();
     // 공실률 숫자는 Platform 소개에만 표시한다.
@@ -913,7 +1218,7 @@ describe("MapShell — 사이드패널", () => {
     mount({ withBuildings: false });
 
     // 합성·샘플을 실측처럼 보이게 하지 않는 것이 이 저장소의 제1원칙이다(AGENTS.md §0).
-    expect(await screen.findByText(/8동 · 샘플\(추정\)/)).toBeTruthy();
+    expect(await screen.findByText("샘플 자료")).toBeTruthy();
     expect(screen.getByText("가로수길 A빌딩")).toBeTruthy();
     expect(screen.queryByText("가로수 A")).toBeNull();
   });
@@ -992,8 +1297,8 @@ describe("MapShell — 지도 ↔ 목록 동기화", () => {
 
     await waitFor(() => expect(screen.queryByText("가로수 C")).toBeNull());
     expect(screen.getByText("가로수 A")).toBeTruthy();
-    // 분모를 같이 말한다 — 조건에 맞는 3동 중 화면 안 1동.
-    expect(screen.getByText(/조건에 맞는/)).toBeTruthy();
+    // 분모를 같이 말한다 — 상권 전체 3동 중 화면 안 1동. 거른 것이 없으면 「조건에 맞는」이라고 하지 않는다(내 조건과 헷갈린다)
+    expect(document.querySelector(".sp-count")!.textContent).toMatch(/상권 전체 3동/);
     // ⚠ 좁히는 건 **목록뿐이다.** 지도 도형까지 걸러 다시 그리면 이 수가 늘어난다.
     expect(naver.overlays.length).toBe(made);
 

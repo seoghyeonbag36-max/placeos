@@ -35,8 +35,9 @@ export class FlowData {
   /** 창업자 경로(2026-12-22) — 분야별 품목 · 고른 조건으로 본 상권 종류와 상권 */
   founderItems = () => this.get<FounderItems>("founder-items", () => getFounderItems());
   districtMatch = (body: DistrictMatchBody) => this.get<DistrictMatch>(`match:${JSON.stringify(body)}`, () => matchDistricts(body));
-  /** 찾는 자리(2026-12-24)를 답한 사람만 — 상권마다 빈 층을 묶은 표 */
-  founderSpots = () => this.get<FounderSpots>("founder-spots", () => getFounderSpots());
+  /** 상권마다 빈 층을 묶은 표 — 층마다 그 업종의 용도 점검 갈래가 붙는다(직접 적은 업종이면 갈래 없이) */
+  founderSpots = (industry: string | null, item: string | null) =>
+    this.get<FounderSpots>(`founder-spots:${industry ?? ""}:${item ?? ""}`, () => getFounderSpots(industry, item));
   closures = (buildingId: string, industry: string, item: string | null) =>
     this.get<BuildingClosures>(`closures:${buildingId}:${item ?? industry}`, () => getBuildingClosures(buildingId, industry, item));
   /** 상권 외곽선(실측 범위 · 2026-11-08 상권 고르기 지도) — 없으면 null 이고, 지도는 상권 중심 점으로 물러난다 */
