@@ -48,6 +48,31 @@
 .bf-opt.is-on { border-color: var(--track-proposal); }
 .bf-ref { margin: 0; padding: 5px 8px; font-size: 12px; color: var(--muted); background: var(--surface-subtle, #FAFBFC); border: 1px dashed var(--line-alt, var(--line)); border-radius: 8px; }
 .bf-ref b { color: var(--ink-alt, var(--ink)); }
+/* 입주 희망일 달력(2026-12-27) — 시작일은 채움, 끝나는 날은 테두리, 사이 기간은 옅게 */
+.bf-cal { display: grid; gap: 8px; max-width: 360px; }
+.bf-cal-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bf-cal-tabs button { display: grid; gap: 1px; padding: 8px 12px; text-align: left; font: inherit; font-size: 12px; color: var(--muted); border: 1.5px solid var(--line-alt, var(--line)); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.bf-cal-tabs button b { font-size: 14px; color: var(--ink-alt, var(--ink)); }
+.bf-cal-tabs button[aria-pressed="true"] { border-color: var(--track-proposal); background: var(--track-proposal-soft); }
+.bf-cal-box { padding: 8px; border: 1px solid var(--line-alt, var(--line)); border-radius: 12px; }
+.bf-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.bf-cal-head select { font: inherit; font-size: 14px; font-weight: 700; padding: 5px 6px; border: 1px solid var(--line-alt, var(--line)); border-radius: 8px; background: var(--surface); }
+.bf-cal-nav { width: 36px; height: 36px; font: inherit; font-size: 20px; border: 0; border-radius: 8px; background: none; color: var(--ink-alt, var(--ink)); cursor: pointer; }
+.bf-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; text-align: center; }
+.bf-cal-grid > span { padding: 4px 0; font-size: 11.5px; color: var(--muted); }
+.bf-cal-day { height: 36px; padding: 0; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-alt, var(--ink)); border: 1.5px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+.bf-cal-day.is-range { border-radius: 0; background: var(--track-proposal-soft); }
+.bf-cal-day.is-end { font-weight: 700; border-color: var(--track-proposal); background: var(--track-proposal-soft); }
+.bf-cal-day.is-biz { border: 1.5px dashed var(--track-proposal); }
+.bf-cal-day.is-start { font-weight: 700; color: var(--on-accent); border-color: var(--track-proposal); background: var(--track-proposal); }
+.bf-cal-day:hover:not(:disabled) { border-color: var(--track-proposal); }
+.bf-cal-day:disabled, .bf-cal-nav:disabled { opacity: .35; cursor: default; }
+.bf-cal-period { margin: 0; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bf-cal-more { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.bf-cal-more button { padding: 0; font: inherit; font-size: 12.5px; color: var(--text-secondary, #4E5968); border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.bf-cal-more button:disabled { opacity: .45; cursor: default; }
+.bf-cal button:focus-visible, .bf-cal select:focus-visible { outline: 2px solid var(--track-proposal); outline-offset: 1px; }
+
 .bf-etc { padding: 8px 10px; border-top: 1px solid var(--line-alt, var(--line)); }
 .bf-etc textarea { width: 100%; min-height: 64px; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line-alt, var(--line)); border-radius: 8px; resize: vertical; box-sizing: border-box; }
 .bf-count { margin: 2px 0 0; text-align: right; font-size: 11.5px; color: var(--muted); }

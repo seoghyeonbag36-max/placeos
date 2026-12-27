@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import BriefForm, { type BriefContext } from "./BriefForm";
 import { makeBriefPdf, saveBriefPdf } from "@/lib/briefPdf";
 import type { PlanSummary } from "@/lib/planSummary";
+import { pickMoveIn } from "@/test/moveInCalendar";
 
 vi.mock("@/lib/briefPdf", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/briefPdf")>()),
@@ -45,11 +46,14 @@ const useHeard = () => fireEvent.click(screen.getByRole("button", { name: "빈�
 const place = () => screen.getByRole("region", { name: "① 계약하고 싶은 자리" });
 
 beforeEach(() => {
+  // 달력은 지난 날을 잠근다 — 날짜만 고정한다(타이머는 진짜)
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 27));
   // jsdom 에는 Blob 주소가 없다
   Object.defineProperty(URL, "createObjectURL", { configurable: true, writable: true, value: vi.fn(() => `blob:mock-${Math.random()}`) });
   Object.defineProperty(URL, "revokeObjectURL", { configurable: true, writable: true, value: vi.fn() });
 });
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("입점 희망서 작성", () => {
   it("열면 자리와 앞에서 답한 것이 채워져 있고 칸마다 출처가 붙는다 — 금액은 누를 때만, 그것도 빈칸에만 넣는다", () => {
@@ -170,8 +174,7 @@ describe("입점 희망서 작성", () => {
     useHeard();
     expect(screen.getByText(/PDF 로 만들려면 필수/).textContent).toContain("4칸");   // 계약 기간 · 입주 연 · 월 · 계약 방법
     fireEvent.click(radio("2년"));
-    fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
-    fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
+    pickMoveIn(2027, 3);
     fireEvent.click(radio("건물주와 직접 계약해요"));
     expect(make.disabled).toBe(false);
     fireEvent.click(make);
@@ -203,8 +206,7 @@ describe("입점 희망서 작성", () => {
     render(<BriefForm context={context()} onSaved={onSaved} />);
     useHeard();
     fireEvent.click(radio("1년"));
-    fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
-    fireEvent.change(input("입주 희망 월"), { target: { value: "1" } });
+    pickMoveIn(2027, 1);
     fireEvent.click(radio("공인중개사를 통해 계약해요"));
     fireEvent.click(screen.getByRole("button", { name: "입점 희망서 PDF 파일 작성" }));
     const dialog = await screen.findByRole("dialog");
@@ -295,8 +297,7 @@ describe("한 페이지씩 — part", () => {
     useHeard();
     rerender(ui("term"));
     fireEvent.click(radio("1년"));
-    fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
-    fireEvent.change(input("입주 희망 월"), { target: { value: "1" } });
+    pickMoveIn(2027, 1);
     rerender(ui("party"));
     fireEvent.click(radio("공인중개사를 통해 계약해요"));
     rerender(ui("review"));
@@ -318,5 +319,66 @@ describe("한 페이지씩 — part", () => {
     expect(screen.getByText(/아직 PDF 를 만들지 않았어요/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "← 이대로 만들까요?로" }));
     expect(onGoPart).toHaveBeenCalledWith("review");
+  });
+});
+
+// 입주 희망일 · 영업 시작 희망은 달력에서 고른다(2026-12-27 · MoveInCalendar) — 고정한 오늘은 2026-12-27
+describe("입주 희망일 달력", () => {
+  const day = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+  const period = () => document.querySelector(".bf-cal-period")!.textContent;
+  const last = (onValues: ReturnType<typeof vi.fn>) => onValues.mock.lastCall![0];
+
+  it("날을 누르면 연 · 월 · 일이 적히고, 고른 계약 기간만큼 끝나는 날까지 칠한다", () => {
+    const onValues = vi.fn();
+    render(<BriefForm context={context()} part="term" onValues={onValues} />);
+    pickMoveIn(2027, 3, 15);
+    expect(last(onValues)).toMatchObject({ year: "2027", month: "3", day: "15" });
+    expect(period()).toBe("계약 기간을 고르면 끝나는 날까지 달력에 표시돼요.");
+    fireEvent.click(radio("2년"));
+    expect(period()).toBe("계약 기간 2027.3.15 ~ 2029.3.14 (2년)");
+    expect(day("2027년 3월 15일").getAttribute("aria-pressed")).toBe("true");
+    expect(day("2027년 3월 16일").className).toContain("is-range");
+    expect(day("2027년 3월 14일").className).not.toContain("is-range");
+    fireEvent.change(screen.getByRole("combobox", { name: "달력 연도" }), { target: { value: "2029" } });
+    expect(day("2029년 3월 14일").title).toBe("계약이 끝나는 날");
+    expect(day("2029년 3월 15일").className).not.toContain("is-range");
+    fireEvent.click(radio("5년 이상"));
+    expect(period()).toBe("계약 기간 2027.3.15 ~ 2032.3.14 이상 (5년 이상)");
+  });
+
+  it("2월 29일에 시작하면 끝나는 날은 그 달의 말일이다(민법 제160조)", () => {
+    render(<BriefForm context={context()} part="term" />);
+    pickMoveIn(2028, 2, 29);
+    fireEvent.click(radio("1년"));
+    expect(period()).toBe("계약 기간 2028.2.29 ~ 2029.2.28 (1년)");
+  });
+
+  it("지난 날은 잠그고, 며칠인지 모르면 달만 정할 수 있다", () => {
+    const onValues = vi.fn();
+    render(<BriefForm context={context()} part="term" onValues={onValues} />);
+    expect(day("2026년 12월 26일").disabled).toBe(true);
+    expect(day("2026년 12월 27일").disabled).toBe(false);
+    expect(day("이전 달").disabled).toBe(true);
+    fireEvent.click(radio("3년"));
+    pickMoveIn(2027, 5);
+    expect(last(onValues)).toMatchObject({ year: "2027", month: "5", day: "" });
+    expect(period()).toBe("2027년 5월부터 3년 — 끝나는 날은 입주일까지 고르면 보여요.");
+  });
+
+  it("영업 시작 희망은 입주일부터 1년 안에서 고르고, 지울 수 있다", () => {
+    const onValues = vi.fn();
+    render(<BriefForm context={context()} part="term" onValues={onValues} />);
+    pickMoveIn(2027, 3, 15);
+    fireEvent.click(screen.getByRole("button", { name: /^영업 시작 희망/ }));
+    expect(day("2027년 3월 14일").disabled).toBe(true);
+    fireEvent.click(day("다음 달"));
+    fireEvent.click(day("2027년 4월 1일"));
+    expect(last(onValues)).toMatchObject({ year: "2027", month: "3", day: "15", bizMonth: "4", bizDay: "1" });
+    expect(day("2027년 4월 1일").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.change(screen.getByRole("combobox", { name: "달력 연도" }), { target: { value: "2028" } });
+    expect(day("2028년 4월 1일").disabled).toBe(true);
+    expect(day("2028년 4월 1일").className).not.toContain("is-biz");
+    fireEvent.click(day("영업 시작 희망 지우기"));
+    expect(last(onValues)).toMatchObject({ bizMonth: "", bizDay: "" });
   });
 });

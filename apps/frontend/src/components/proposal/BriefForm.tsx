@@ -6,6 +6,7 @@ import {
 } from "@/lib/briefPdf";
 import type { PlanSummary } from "@/lib/planSummary";
 import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
+import MoveInCalendar from "./MoveInCalendar";
 import "./BriefForm.css";
 
 /**
@@ -246,9 +247,8 @@ export default function BriefForm({ context, onSaved, part, onValues, onPdfMade,
       {at("price") && row("관리비·부가세", ["maint", "vat"], <div className="bf-line">
         관리비 {text("maint", "관리비(만 원)", { w: "s", ph: "만 원", num: true })}만 원 · 부가세(월세) {BRIEF_VAT.map((x) => <span key={x}>{radio("vat", x, x)}</span>)}</div>)}
       {at("term") && row("계약 기간", ["term"], <div className="bf-line">{BRIEF_TERMS.map((x) => <span key={x}>{radio("term", x, x)}</span>)}</div>, { req: true })}
-      {at("term") && row("입주 희망일", ["year", "month", "day"], <div className="bf-line">
-        {text("year", "입주 희망 연도", { w: "s", ph: "년", num: true })}년 {text("month", "입주 희망 월", { w: "xs", ph: "월", num: true })}월 {text("day", "입주 희망 일", { w: "xs", ph: "일", num: true })}일부터
-        · 영업 시작 희망 {text("bizMonth", "영업 시작 희망 월", { w: "xs", ph: "월", num: true })}월 {text("bizDay", "영업 시작 희망 일", { w: "xs", ph: "일", num: true })}일</div>, { req: true })}
+      {at("term") && row("입주 희망일", ["year", "month", "day"], <MoveInCalendar value={v} term={v.term}
+        onChange={(patch) => (Object.keys(patch) as (keyof typeof patch)[]).forEach((k) => set(k, patch[k]!))} />, { req: true })}
       {at("term") && row("무상 임대", ["free", "freeMonths"], <div className="bf-line">
         {radio("free", BRIEF_FREE_YES, BRIEF_FREE_YES)}{text("freeMonths", "무상 임대 개월", { w: "xs", ph: "개월", num: true })}개월 협의를 원해요 {radio("free", BRIEF_FREE_NO, BRIEF_FREE_NO)}</div>)}
     </section>}
