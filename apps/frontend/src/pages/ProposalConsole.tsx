@@ -189,7 +189,7 @@ export default function ProposalConsole({ districtId, selection, floor: sharedFl
     { id: "price", body: "brief", title: "원하시는 임대조건을 작성해주세요.", hint: "창업자가 바라는 조건이에요. 최종 조건은 건물주와 함께 정해요.",
       ready: have("deposit") && have("rent"), reason: "보증금과 월세를 적어 주세요" },
     { id: "term", body: "brief", title: "언제부터 쓰고 싶으세요?", hint: "계약 기간과 입주 희망일, 무상 임대가 필요한지 알려 주세요.",
-      ready: have("term") && have("year") && have("month"), reason: "계약 기간과 입주 희망 연 · 월을 골라 주세요" },
+      ready: have("term") && have("year") && have("month"), reason: "계약 기간을 고르고, 달력에서 입주 희망일을 눌러 주세요" },
     { id: "run", body: "brief", title: "가게는 어떻게 운영돼요?", hint: "영업 시간과 냄새 · 소음, 필요한 신고 · 허가를 알려 주세요. 모르면 건너뛰어도 돼요.", optional: true },
     { id: "work", body: "brief", title: "건물에 손댈 일이 있나요?", hint: "필요한 설비와 공사만 표시해요. 없으면 건너뛰어도 돼요.", optional: true },
     { id: "party", body: "brief", title: "누가 계약하세요?", hint: "연락과 계약서 작성에 필요한 최소한의 정보예요.",

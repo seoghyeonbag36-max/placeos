@@ -11,6 +11,7 @@ import { clearFlow, FLOW_KEY } from "@/flow/state";
 import { clearPlanSummary, savePlanSummary } from "@/lib/planSummary";
 import { floorFromUnitId, floorNumberOf, splitSpaceLabel } from "@/lib/proposalPlace";
 import { makeBriefPdf } from "@/lib/briefPdf";
+import { pickMoveIn } from "@/test/moveInCalendar";
 import { goToStep, stepTitle } from "@/test/planSteps";
 import ProposalConsole from "./ProposalConsole";
 
@@ -47,10 +48,13 @@ const twin = (id: string, over: Partial<BuildingTwin> = {}) => ({ id, name: "성
     { lv: 1, area_m2: 33.8, rent_est_manwon: 220, unit_id: `vfu-${id}-1` }], ...over }) as unknown as BuildingTwin;
 
 beforeEach(() => {
+  // 달력은 지난 날을 잠근다 — 날짜만 고정한다(타이머는 진짜)
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 27));
   Object.defineProperty(URL, "createObjectURL", { configurable: true, writable: true, value: vi.fn(() => `blob:mock-${Math.random()}`) });
   Object.defineProperty(URL, "revokeObjectURL", { configurable: true, writable: true, value: vi.fn() });
 });
-afterEach(() => { cleanup(); clearFlow(); clearPlanSummary(); window.sessionStorage.clear(); window.history.replaceState(null, "", "#/explore?track=proposal"); vi.mocked(makeBriefPdf).mockReset(); });
+afterEach(() => { cleanup(); clearFlow(); clearPlanSummary(); window.sessionStorage.clear(); window.history.replaceState(null, "", "#/explore?track=proposal"); vi.mocked(makeBriefPdf).mockReset(); vi.useRealTimers(); });
 
 describe("자리 이름 읽기", () => {
   it("층 매물 id 의 층 · 흐름 자리 이름의 건물 · 층", () => {
@@ -243,8 +247,7 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     // 입주 시기를 적고 계약 주체까지 가면 처음 창업(흐름의 목적)이 「예비 창업자」로 채워져 있다
     await goToStep(P.term);
     fireEvent.click(screen.getByRole("radio", { name: "2년" }));
-    fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
-    fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
+    pickMoveIn(2027, 3);
     await goToStep(P.party);
     expect((screen.getByRole("radio", { name: "예비 창업자" }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("radio", { name: /건물주와 직접/ }));
@@ -286,8 +289,7 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
       await toPrice();
       await goToStep(P.term);
       fireEvent.click(screen.getByRole("radio", { name: "2년" }));
-      fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
-      fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
+      pickMoveIn(2027, 3);
       await goToStep(P.run);
       expect([input("영업 시작 시").value, input("영업 끝 시").value]).toEqual(want);
       cleanup();
@@ -306,8 +308,7 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
       await toPrice();
       await goToStep(P.term);
       fireEvent.click(screen.getByRole("radio", { name: "2년" }));
-      fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
-      fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
+      pickMoveIn(2027, 3);
       await goToStep(P.run);
       expect([input("영업 시작 시").value, input("영업 끝 시").value], industryLabel).toEqual(want);
       // 참고 줄 「몇 시부터인지는 … 비워 둬요」는 정말 비웠을 때만
@@ -385,8 +386,7 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     await toPrice();
     await goToStep(P.term);
     fireEvent.click(screen.getByRole("radio", { name: "2년" }));
-    fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
-    fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
+    pickMoveIn(2027, 3);
     fireEvent.click(document.querySelector(".stepflow-next")!);
     expect(stepTitle()).toBe(P.run);
     fireEvent.click(screen.getByRole("button", { name: "건너뛰기" }));
@@ -416,8 +416,7 @@ describe("Proposal — 한 페이지씩 입점 희망서", () => {
     await toPrice();
     await goToStep(P.term);
     fireEvent.click(screen.getByRole("radio", { name: "2년" }));
-    fireEvent.change(input("입주 희망 연도"), { target: { value: "2027" } });
-    fireEvent.change(input("입주 희망 월"), { target: { value: "3" } });
+    pickMoveIn(2027, 3);
     await goToStep(P.party);
     // 계약 방법을 안 골랐으면 「다음」이 잠긴다
     expect((document.querySelector(".stepflow-next") as HTMLButtonElement).disabled).toBe(true);

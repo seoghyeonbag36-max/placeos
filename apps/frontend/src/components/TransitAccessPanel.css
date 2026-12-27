@@ -16,6 +16,9 @@
 }
 .transit-place span, .transit-access-panel small, .transit-access-panel .transit-note { color: var(--muted); font-size: inherit; }
 .transit-access-panel [role="alert"] { color: var(--danger-text); }
+/* 내린 곳에서 건물까지 걷는 길 한 줄(2026-12-27) — 칸 하나가 한 토막, 사이는 화살표. 좁으면 토막 단위로 줄을 바꾼다 */
+.transit-access-panel .transit-guide { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.transit-guide li + li::before { content: "→"; margin-right: var(--sp-1); color: var(--muted); }
 /* 맨 위 한 줄 요약(Posting 「찾아오는 길」 · 2026-11-10) — 가장 빨리 걸어오는 역 · 정류장 */
 .transit-walk-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-2); margin: var(--sp-2) 0 0; padding: 0; list-style: none; }
 .transit-walk-summary li { display: grid; gap: 2px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); }

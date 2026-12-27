@@ -11,7 +11,7 @@
  *   3. 사이드패널이 실측일 때 / 백엔드가 없을 때 각각 무엇을 그리는가
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import MapShell, { PIN_MAX_ZOOM } from "@/pages/MapShell";
 import { byVacancyFirst } from "@/lib/buildingOrder";
 import { DEFAULT_ZOOM } from "@/components/MapHost";
@@ -25,6 +25,7 @@ const STEP = { list: "어느 건물을 볼까요?", floors: "이 건물의 어�
 import { buildings, district, rentHeatmap, rentListing } from "@/test/fixtures";
 import type { IndustryOption, RentHeatmap } from "@/lib/api";
 import { useListed } from "@/components/plan/usePlanMap";
+import { usePointed } from "@/components/stage/pointedPlace";
 import { createPageWorkspace } from "@/lib/workspaceState";
 import { FLOW_KEY, loadFlow } from "@/flow/state";
 import { clearCosts } from "@/lib/needSales";
@@ -1276,6 +1277,37 @@ describe("MapShell — 지도 ↔ 목록 동기화", () => {
     expect(pg1.options.strokeWeight).toBe(2);
     expect(pg1.options.zIndex).toBe(50);
     expect(naver.overlays.length).toBe(made);
+  });
+
+  /** 오른쪽 화면에 넘긴 자리 — 지도의 마커 · 3D 의 표시는 StageView 가 그린다(이 테스트에는 없다) */
+  function Pointed() { const p = usePointed(); return <output aria-label="가리킨 건물">{p ? `${p.id} ${p.name} ${p.lat},${p.lng}` : "없음"}</output>; }
+
+  it("목록을 가리키면 누르기 전에 그 건물의 자리를 오른쪽 화면에 넘기고, 떼면 지운다", async () => {
+    mount();
+    render(<Pointed />);
+    const shown = () => screen.getByLabelText("가리킨 건물").textContent;
+    const row = await screen.findByRole("button", { name: /^가로수 A 카페/ });
+    expect(shown()).toBe("없음");
+    fireEvent.mouseEnter(row);
+    expect(shown()).toMatch(/^g1 가로수 A 3\d\.\d+,12\d\.\d+$/);
+    fireEvent.mouseLeave(row);
+    expect(shown()).toBe("없음");
+    // 키보드로 옮겨 가도 같다
+    fireEvent.focus(row);
+    expect(shown()).toMatch(/^g1 /);
+    // 누르면 다음 단계로 가며 목록이 걷힌다 — mouseleave 가 오지 않아도 남기지 않는다
+    fireEvent.click(row);
+    await waitFor(() => expect(shown()).toBe("없음"));
+  });
+
+  it("지도 도형 위의 커서는 넘기지 않는다 — 이미 그 자리를 보고 있다", async () => {
+    mount();
+    render(<Pointed />);
+    await polygonMode();
+    await waitFor(() => expect(naver.live()).toHaveLength(3));
+    naver.emit(polygons()[0], "mouseover");
+    expect((await screen.findByText("가로수 A")).closest(".building-card")?.className).toContain("is-hot");
+    expect(screen.getByLabelText("가리킨 건물").textContent).toBe("없음");
   });
 
   it("지도 쪽에서 가리켜도 목록의 같은 줄이 뜬다 — 왕복이 닫힌다", async () => {

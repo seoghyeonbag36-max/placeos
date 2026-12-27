@@ -5,6 +5,7 @@ import { buildHero, floorFrame, heroMat, glassMat, heroDepth, setCutY, setPop, s
 import { buildProps, type Props, LEAF, Glow, glowMat } from "./props";
 import { THREE, U } from "./core";
 import { pointInRing } from "@/lib/twinGeometry";
+import { anchoredTarget } from "./anchorZoom";
 import { SCENE_FONT, splitStep, splitTilt, UNKNOWN_FLOOR, type SceneBuilding, type SceneDistrict } from "@/lib/sceneGeo";
 const V3 = THREE.Vector3,
   RAD = Math.PI / 180,
@@ -1171,7 +1172,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
             d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
           pts.set(e.pointerId, [e.clientX, e.clientY]);
           const [c, d] = [...pts.values()];
-          zoom(d0 / Math.max(10, Math.hypot(c[0] - d[0], c[1] - d[1])));
+          zoomAt(d0 / Math.max(10, Math.hypot(c[0] - d[0], c[1] - d[1])), (c[0] + d[0]) / 2, (c[1] + d[1]) / 2);
           pan(dx / 2, dy / 2);
           drag.moved = true;
           touch();
@@ -1229,7 +1230,7 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
       "wheel",
       (e: WheelEvent) => {
         e.preventDefault();
-        zoom(Math.exp(cl(e.deltaY, -120, 120) * 0.0016));
+        zoomAt(Math.exp(cl(e.deltaY, -120, 120) * 0.0016), e.clientX, e.clientY);
         clearTimeout(wt);
         wt = setTimeout(recut, 180);
       },
@@ -1257,17 +1258,33 @@ export function createEngine(host: HTMLElement, o: { page: string; samples?: num
   ];
   let wt: any = 0;
   ev.forEach(([n, f, p]) => C.addEventListener(n, f, p));
-  /** 화면의 한 점이 가리키는 상가 건물 */
   const ray = new THREE.Raycaster(),
     pt = new THREE.Vector2();
-  function pick(e: { clientX: number; clientY: number }): Hit {
+  /** 화면의 한 점으로 쏘는 광선 */
+  function rayAt(clientX: number, clientY: number) {
     const b = C.getBoundingClientRect();
-    pt.set(((e.clientX - b.left) / b.width) * 2 - 1, (-(e.clientY - b.top) / b.height) * 2 + 1);
+    pt.set(((clientX - b.left) / b.width) * 2 - 1, (-(clientY - b.top) / b.height) * 2 + 1);
     put();
     cam.updateProjectionMatrix();
     ray.setFromCamera(pt, cam);
-    const O = ray.ray.origin,
-      d = ray.ray.direction;
+    return ray.ray;
+  }
+  /** 휠 · 두 손가락 확대 — 상권 전경에서는 가리키는 곳을 향해. 건물 화면과 ± 단추 · 키는 종전대로 가운데를 향한다 */
+  function zoomAt(f: number, clientX: number, clientY: number) {
+    if (view !== "city") return zoom(f);
+    const l = lim(),
+      to = cl(cur.d * f, l.d0, l.d1);
+    if (to === cur.d) return;
+    const { origin: O, direction: v } = rayAt(clientX, clientY),
+      t = (cur.y - O.y) / v.y;
+    // 하늘 · 지평선 가까이를 가리키면 멀리 튄다 — 그때는 가운데를 향한다
+    if (t > 0 && t < cur.d * 4) Object.assign(cur, anchoredTarget(cur, { x: O.x + v.x * t, z: O.z + v.z * t }, to / cur.d, city.box));
+    cur.d = to;
+    touch();
+  }
+  /** 화면의 한 점이 가리키는 상가 건물 */
+  function pick(e: { clientX: number; clientY: number }): Hit {
+    const { origin: O, direction: d } = rayAt(e.clientX, e.clientY);
     let bt = 1e9,
       bk = -1;
     // 층을 벌리거나 실내를 볼 때는 고른 건물이 제 높이로 서 있지 않다 — 층마다 따로 맞춰 본다

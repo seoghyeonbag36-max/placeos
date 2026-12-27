@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { EngineEvents } from "@/components/scene/engine";
 import type { FloorVacancyUnit } from "@/lib/api";
+import { toLatLng } from "@/lib/sceneGeo";
 import { sceneFixture } from "@/test/sceneFixture";
 import StageScene from "./StageScene";
 
@@ -35,6 +36,51 @@ function open(over: Partial<Fake> = {}, list = units) {
 }
 
 beforeEach(() => { vi.clearAllMocks(); });
+
+describe("목록에서 가리킨 건물", () => {
+  const file = sceneFixture();
+  const [lat, lng] = toLatLng(file.o, 6, 15);
+  const place = { id: "b1", name: "보배빌딩", note: "압구정로 1", lat, lng };
+  function scene(pointed: typeof place | null) {
+    const engine = fake();
+    let events: EngineEvents = {};
+    m.borrow.mockImplementation((o: { events: EngineEvents; onGain: (e: Fake) => void }) => { events = o.events; o.onGain(engine); return () => {}; });
+    const view = (p: typeof place | null) => <StageScene track="page" file={file} units={units} districtName="시험" twin={null} floor={null} onFail={() => {}} pointed={p} />;
+    const r = render(view(pointed));
+    act(() => events.frame!());
+    return { ...r, engine, again: (p: typeof place | null) => r.rerender(view(p)), frame: () => act(() => events.frame!()), pin: () => r.container.querySelector<HTMLElement>(".stage-pin") };
+  }
+
+  it("가리키면 그 건물 지붕 위에 이름표를 세우고, 떼면 걷는다 — 카메라는 그대로다", () => {
+    const { pin, again, engine } = scene(null);
+    expect(pin()).toBeNull();
+    again(place);
+    expect(pin()!.textContent).toBe("보배빌딩압구정로 1");
+    // 화면 좌표 = (동 × 10, 500 − 북 × 10). 장면이 멈춰 있어 frame 이 오지 않아도 자리를 잡는다
+    expect(pin()!.style.transform).toBe("translate(60.0px, 350.0px)");
+    expect(pin()!.hidden).toBe(false);
+    expect(engine.closeIn).not.toHaveBeenCalled();
+    again(null);
+    expect(pin()).toBeNull();
+  });
+
+  it("3D 모형이 서기 전에는 자리를 모르므로 숨겨 둔다", () => {
+    m.borrow.mockImplementation(() => () => {});
+    const r = render(<StageScene track="page" file={file} units={units} districtName="시험" twin={null} floor={null} onFail={() => {}} pointed={place} />);
+    expect(r.container.querySelector<HTMLElement>(".stage-pin")!.hidden).toBe(true);
+  });
+
+  it("화면 밖이면 가장자리에서 그쪽을 가리킨다", () => {
+    const { pin, frame, container } = scene(place);
+    const host = container.querySelector<HTMLElement>(".stage-gl")!;
+    Object.defineProperty(host, "clientWidth", { value: 40 });
+    Object.defineProperty(host, "clientHeight", { value: 800 });
+    frame();
+    expect(pin()!.classList.contains("is-off")).toBe(true);
+    expect(pin()!.style.transform).toBe("translate(24.0px, 350.0px)");
+    expect(pin()!.style.getPropertyValue("--turn")).toBe("0deg");
+  });
+});
 
 describe("상권 3D 의 빈 층 딱지", () => {
   it("멀리서는 묶음 숫자다. 가리키면 빈 층과 건물 수를 알리고, 누르면 그 둘레로 다가간다", () => {

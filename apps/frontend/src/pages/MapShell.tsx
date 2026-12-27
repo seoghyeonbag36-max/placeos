@@ -56,6 +56,7 @@ import { colors } from "@/design/tokens/colors";
 import { findIndustry, topic } from "@/lib/businessProfile";
 import { escapeHTML, mapLabelHTML, shortManwon, vacancyDotAnchor, vacancyDotHTML } from "@/design/components/mapMarkerHtml";
 import { showListed, useNamesOver, usePlanShown } from "@/components/plan/usePlanMap";
+import { pointAt } from "@/components/stage/pointedPlace";
 import FloorTable, { MiniFloors } from "@/components/FloorStack";
 import { floorCode, floorStates } from "@/components/floorStates";
 import { VAC_LOOK, isVacantLook, vacPolygonStyle, type VacKey } from "@/lib/vacancyLook";
@@ -451,6 +452,12 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
   //   폴리곤 1,443개를 부수고 다시 만든다.** 그래서 오버레이는 건드리지 않고, id→도형
   //   지도를 따로 들고 있다가 **바뀐 둘만** setOptions 로 제자리에서 고친다.
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // 목록에서 가리킨(커서 · 키보드 초점) 건물 — 오른쪽 화면이 누르기 전에 그 자리를 짚는다(2026-12-27 사용자 요청).
+  // hoveredId 와 따로 둔다: 지도 도형 위의 커서는 이미 그 자리를 보고 있다.
+  const [pointedId, setPointedId] = useState<string | null>(null);
+  // 목록이 걷히면 mouseleave · blur 가 오지 않는다 — 단계를 떠나거나 패널을 접으면 지운다
+  const listOpen = panelOpen && (!inSlots || step === "list");
+  if (pointedId && !listOpen) setPointedId(null);
   // 이전 거점 데이터와 걷힌 도형의 호버를 새 화면에 남기지 않는다.
   const [heatmapDistrict, setHeatmapDistrict] = useState(districtId);
   if (heatmapDistrict !== districtId) {
@@ -616,6 +623,14 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
       return (x && y ? better(x, y) : Number(!x) - Number(!y)) || byVacancyFirst(a, b);
     });
   }, [filtered, inView, flow, spotOn, topFloor, spotFloors]);
+  const pointed = listOpen ? listed.find((b) => b.id === pointedId) ?? null : null;
+  const pointedFar = pointed && selected && pointed.id !== selected.id
+    ? Math.max(10, Math.round(metersBetween(selected.center.lat, selected.center.lng, pointed.center.lat, pointed.center.lng) / 10) * 10) : null;
+  const pointedNote = pointed ? [shortRoad(pointed.roadAddr), pointedFar != null && `고른 건물에서 약 ${pointedFar.toLocaleString("ko-KR")}m`].filter(Boolean).join(" · ") : "";
+  useEffect(() => {
+    pointAt(pointed ? { id: pointed.id, name: pointed.name, note: pointedNote, lat: pointed.center.lat, lng: pointed.center.lng } : null);
+    return () => pointAt(null);
+  }, [pointed, pointedNote]);
   /** 건수 줄과 거르기 칩이 세는 건물 — 지금 화면 안에서 */
   const fitting = useMemo(() => inView(pool).filter(fits), [inView, pool, fits]);
   // 뷰포트가 실제로 목록을 줄이고 있는가 — "N동 중 M동" 안내를 켤지 정한다.
@@ -1293,10 +1308,10 @@ export default function MapShell({ workspace: externalWorkspace, onWorkspaceChan
               onClick={() => { if (layer !== "vacancy" && layer !== "rent") setLayer("vacancy"); focus(b); }}
               /* 목록 → 지도 방향(R1). 포커스도 같이 받는다 — 마우스가 없는 사용자에게도
                  Tab 이동만으로 지도의 해당 도형이 뜬다. */
-              onMouseEnter={() => setHoveredId(b.id)}
-              onMouseLeave={() => setHoveredId((h) => (h === b.id ? null : h))}
-              onFocus={() => setHoveredId(b.id)}
-              onBlur={() => setHoveredId((h) => (h === b.id ? null : h))}
+              onMouseEnter={() => { setHoveredId(b.id); setPointedId(b.id); }}
+              onMouseLeave={() => { setHoveredId((h) => (h === b.id ? null : h)); setPointedId((p) => (p === b.id ? null : p)); }}
+              onFocus={() => { setHoveredId(b.id); setPointedId(b.id); }}
+              onBlur={() => { setHoveredId((h) => (h === b.id ? null : h)); setPointedId((p) => (p === b.id ? null : p)); }}
             >
               <MiniFloors code={floorCode(floorStates(b, rows))} below={floorCode(rows.filter((x) => x.floor < 0).map((x) => x.certainty))}
                 some={open && !rows.length ? (look === "confirmed" ? "v" : "p") : ""} />

@@ -1,0 +1,21 @@
+/* 목록에서 가리킨 건물의 자리(2026-12-27) — 점에 고리를 두르고 그 위(위쪽 가장자리에서는 아래)에 이름표.
+   지도(네이버 마커 안)와 3D(StageScene)가 같이 쓴다. 자리 하나(0×0)에서 펼친다. */
+.stage-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; font-family: var(--font-sans); line-height: 1.3; }
+.stage-pin-tag {
+  position: absolute; left: var(--shift, 0px); bottom: 22px; transform: translateX(-50%); padding: 7px 12px 8px; border-radius: 9px;
+  background: #16271d; color: #fff; box-shadow: 0 0 0 2px #fff, 0 4px 14px rgba(22, 39, 29, .35); font-size: 14px; text-align: left; white-space: nowrap;
+}
+.stage-pin-tag :is(b, span) { display: block; }
+.stage-pin-tag b { font-weight: 700; }
+.stage-pin-tag span { color: #c7d0ca; font-size: 13px; }
+.stage-pin.is-below .stage-pin-tag { bottom: auto; top: 22px; }
+.stage-pin-dot { position: absolute; left: -15px; top: -15px; box-sizing: border-box; width: 30px; height: 30px; border: 3px solid var(--action); border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; }
+.stage-pin-dot::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--action); }
+/* 화면 밖 — 고리 대신 그쪽을 가리키는 세모 */
+.stage-pin.is-off .stage-pin-dot { border: 0; box-shadow: none; transform: rotate(var(--turn)); }
+.stage-pin.is-off .stage-pin-dot::after { inset: 4px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+@media (prefers-reduced-motion: no-preference) {
+  .stage-pin-dot::before { content: ""; position: absolute; inset: -3px; border: 2px solid var(--action); border-radius: 50%; animation: stage-pin-ring 1.2s ease-out 2; opacity: 0; }
+  .stage-pin.is-off .stage-pin-dot::before { content: none; }
+}
+@keyframes stage-pin-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2.1); opacity: 0; } }
