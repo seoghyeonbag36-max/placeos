@@ -24,13 +24,16 @@
  * 2026-12-04 시안 외장 반영(사용자 「검증 보고서의 후 화면으로 다시 설정 · 검증 · 배포」) — 그전 줄의 「판석 외벽 · 가로수 · 옥상
  * 설비는 실측 근거가 없어 옮기지 않았다」를 사용자 결정으로 뒤집었다. 대신 **표현용임을 범례 · 저장 이미지 · 한계 목록에 적는다**.
  * 형상(외곽선) · 층수 · 높이 · 층 상태 색은 그대로 실측·판정이다. 디테일 형상은 `twinDetail.ts` 에 있다.
- * - 외벽: 판석 줄눈(범프) 위에 층 상태 색을 옅게 섞는다(20% · 고른 층 42% · 올려 보기 33% · 「공실만 강조」의 빈 층 82%) +
+ * - 외벽: 판석 줄눈(범프) 위에 층 상태 색을 옅게 섞는다(`applyTints`) +
  *   층 아래 0.3m 상태 색 띠(고른 층은 더 밝게). 창: 안쪽 유리 · 창틀 · 창대 · 넓은 창 멀리언. 1층 전면: 통유리 · 양여닫이 문 ·
  *   손잡이 · 간판 띠 · 차양(주소 도로 쪽 · 도로를 모르면 가장 긴 변).
  * - 옥상: 판석 파라펫 · 두겁 · 코어 옥탑 · 실외기. 가로수: 주소 도로 보도(건물 앞은 비움). 주변 건물: 창 무늬 + 톤 6가지.
- * - 층 분리: 외벽 반투명 + 층 바닥(빗금 · 공실 층은 상태 색) · 개략 내부(계단 · 승강기 · 칸막이 · 출입구) · 전면 띠 · 라벨에 전용.
+ * - 층 분리: 외벽 반투명 + 층 바닥(상태 색) · 개략 내부(계단 · 승강기 · 칸막이 · 출입구) · 전면 띠 · 라벨에 전용.
  * - 개략 배치(기본 꺼짐 · `setPlan`): 고른 층만 1.55m 에서 잘라 본다 — 위층은 감추고 아래층은 흐리게. 칸 넓이·자리는
  *   `planLayout`(2D 배치도와 같은 칸), 출입구·자리는 개략이다.
+ *
+ * 2026-12-24 색 결정(docs/decision-track-vacancy-colors-2026-12-24.md) — 색이 있는 층은 빈 층뿐이다. 확정은 꽉 찬 연두, 추정(공실의심)은
+ * 같은 연두 빗금(띠 · 바닥 · 「공실만 강조」의 벽), 나머지 층은 무채색이다. 생김새는 지도 · 범례와 한 벌(`lib/vacancyLook`).
  */
 import {
   BackSide, Box3, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, EdgesGeometry, Float32BufferAttribute, Fog, Group, HalfFloatType,
@@ -52,12 +55,16 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { BuildingTwin, TwinFloor } from "@/lib/api";
 import { createRoadLayer, type RoadLayerStats } from "./twinRoads";
 import { unitOfPiece, unitStoreState } from "@/lib/twinStores";
+import { VAC_LOOK, type VacKey } from "@/lib/vacancyLook";
 import { colors } from "@/design/tokens/colors";
-import { adjacentLevel, areaSummary, boundsOf, ccwRing, explodeOffset, frontEdgeIndex, frontRoad, isVacantStatus, M_PER_LAT, nudgeOrbit, nudgeTags,
-  offsetRing, planLayout, ringArea, ringToLocal, roofUnitSpots, solarNoon, stackFloors, startCamera, treeSpots, TWIN_STATUS, unitKey, windowSpans,
+import { adjacentLevel, boundsOf, ccwRing, explodeOffset, frontEdgeIndex, frontRoad, isVacantStatus, M_PER_LAT, nudgeOrbit,
+  offsetRing, planLayout, ringArea, ringToLocal, roofUnitSpots, solarNoon, stackFloors, startCamera, treeSpots, TWIN_STATUS, windowSpans,
   type PlanPiece, type Point, type ScreenRect, type TreeRoad } from "@/lib/twinGeometry";
 import { capGeo, DETAIL, facadeTexture, hatchTexture, insideParts, merged, PARAPET_H, prism, ringCap, rng, roofParts, stoneTexture,
   storefrontParts, treeGeometries, windowParts } from "./twinDetail";
+import { COMPACT_W, floorLabel, markDot, obstacleBoxes, planLabels, planNode, settleFloorTags, settlePlanTags,
+  type FloorTag, type FloorTagAt, type LooseTag, type LooseTagAt, type ScreenBox } from "./twinLabels";
+import { composeSnapshot, type TwinSnapshotOptions } from "./twinSnapshot";
 
 export type TwinMode = "exterior" | "exploded" | "vacant";
 export type TwinQualityMode = "auto" | "high" | "standard";
@@ -72,12 +79,6 @@ export interface TwinQualityInfo {
   reason: "slow" | null;
 }
 
-export interface TwinSnapshotOptions {
-  /** 그림 아래에 적을 줄 — 첫 줄은 굵게(건물 이름) */
-  footer: string[];
-  legend: { color: string; text: string }[];
-}
-
 export interface TwinSceneCallbacks {
   /** 장면에서 층을 고름(클릭·라벨·PageUp/Down). null 이면 맨 위·아래에 닿은 것이다. */
   onSelect: (lv: number) => void;
@@ -90,11 +91,15 @@ export interface TwinSceneCallbacks {
   onQuality?: (q: TwinQualityInfo) => void;
   /** 확대·축소 한계에 닿았는지(버튼 잠금용) */
   onZoom?: (z: { atMin: boolean; atMax: boolean }) => void;
+  /** 해 시각이 바뀜 — 그림자 근거 한 줄(보기마다 해 시각이 다른 장면만 부른다) */
+  onShadow?: (note: string | null) => void;
   /** 확대 한계에서 더 당기려 함 — 「고른 층이 화면에 다 보이는 곳까지만 확대」 안내용 */
   onZoomLimit?: () => void;
 }
 
 export interface TwinSceneHandle {
+  /** 상권 그림 자료로 도시째 그린 장면(`SceneTwin`) — 출처와 「표현용」 목록이 종전 장면과 다르다 */
+  readonly city?: boolean;
   setMode(mode: TwinMode): void;
   setNeighbors(on: boolean): void;
   /** 주변 도로 층 켜고 끄기 */
@@ -121,7 +126,7 @@ export interface TwinSceneHandle {
   setAreaUnit(unit: TwinAreaUnit): void;
   /** 라벨까지 넣은 지금 화면(PNG data URL). 그리지 못하면 null */
   snapshot(o: TwinSnapshotOptions): string | null;
-  /** 그림자 근거 — 계산한 정오 해 위치. 해가 너무 낮아 그림자를 그리지 않으면 null */
+  /** 그림자 근거 — 계산한 해 위치. 해가 너무 낮아 그림자를 그리지 않으면 null */
   readonly shadowNote: string | null;
   dispose(): void;
 }
@@ -134,24 +139,21 @@ interface FloorObj {
   glass: Mesh | null; store: Mesh | null; frames: Mesh | null;
   /** 층 분리 때 가는 윤곽선 · 층 바닥과 개략 내부(처음 층 분리할 때 만든다) */
   line: LineSegments; edgesKey: number; content: Group | null; pickFloor: Mesh | null;
-  tag: HTMLButtonElement; tagText: Text; text: string; lw: number; lh: number;
+  tag: FloorTag; tagText: Text; text: string;
   height: number; baseY: number; offset: number; target: number;
   wantLabel: boolean; pickable: boolean; color: Color;
+  /** 추정 층이면 외벽 빗금 — 「공실만 강조」 때만 판석 대신 입힌다 */
+  wallHatch: Texture | null;
 }
 
-interface ScreenBox { l: number; t: number; r: number; b: number; ctl: boolean }
-/**
- * CSS2D 라벨 하나(개략 배치 · 도로 이름) — 크기(px)는 처음 그릴 때 한 번 재고(개략 배치 라벨은 글마다 `sizes`),
- * `dx`·`dy` 는 겹침을 비킨 거리, `off` 는 겹쳐서 숨김.
- */
-interface PlanTag { o: CSS2DObject; w: number; h: number; dx: number; dy: number; off?: boolean; sizes?: Map<string, { w: number; h: number }> }
+/** CSS2D 라벨 하나 — 도로 이름은 크기(px)를 처음 그릴 때 한 번 잰다. 개략 배치 라벨은 글마다 잰다(`LooseTag.sizes`) */
+interface PlanTag extends LooseTag { o: CSS2DObject; w: number; h: number }
 
 const GAP = 4.0;
 const MAX_POLAR = Math.PI * 0.49;
 const MIN_POLAR = 0.12;
 const PICK_MIN_OPACITY = 0.5;   // 이보다 투명한 층은 클릭을 통과시킨다(시안 결함: 투명한 위층이 맞던 것) — 층 분리 화면은 예외
-const PY = 3.305785;
-const SEL = colors.track.page.base;   // 고른 층 윤곽(Page 보라) — 화면 픽셀 2.6px
+const SEL = colors.action.base;   // 고른 층 윤곽(숲색) — 화면 픽셀 2.6px
 const EDGE_SPLIT = "#98A2AD";   // 층 분리 때 다른 층 윤곽
 const GROUND = "#ECEAE5";       // 지면(보도 블록 톤)
 const SKY_TOP = "#B9CEE6";
@@ -161,7 +163,6 @@ const CUT = 1.55;               // 개략 배치(내부 3D) 외벽을 자르는 
 // 환경광 세기 보정 — 장면 환경광을 0.28 로 낮춰 두어(층 색이 범례와 같게) 재질별 반사 세기는 시안 값 ÷ 0.28 로 준다
 const ENV = 1 / 0.28;
 const LABELS_ALL_MAX = 24;      // 이보다 높은 건물은 빈 층·선택 층에만 라벨을 단다
-const COMPACT_W = 520;          // 이보다 좁은 화면은 층 라벨을 「층 이름」만(상태는 색 점과 aria-label)
 
 const reducedMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -237,9 +238,6 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   const Rf = Math.max(4, ...local.map((p) => Math.hypot(p[0], p[1])));
   const ring = ccwRing(local);   // 외장 디테일(창 · 상가 전면 · 띠)은 반시계 외곽선 기준
   let unit: TwinAreaUnit = opts.unit ?? "m2";
-  const fmt = (m2: number) => (unit === "py"
-    ? `${(m2 / PY).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}평`
-    : `${m2.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}㎡`);
   const front = frontRoad(local, twin.roads, twin.road_check?.found ? twin.road_check.name : null, twin.lat, twin.lng);
   const live = twin.ledger_live?.status === "ok" ? twin.ledger_live : null;
   /** 층 개략 배치 — 2D 배치도 · 층 분리 내부 · 개략 배치(내부 3D) · 옥탑이 같은 칸을 쓴다 */
@@ -365,7 +363,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
       tagEl.className = kind === "address" ? "twin3d-road-label is-address" : "twin3d-road-label";
       tagEl.textContent = text;
       const o = new CSS2DObject(tagEl);
-      roadTags.push({ o, w: 0, h: 0, dx: 0, dy: 0, off: false });
+      roadTags.push({ o, w: 0, h: 0, dx: 0, dy: 0 });
       return o;
     },
   });
@@ -384,7 +382,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   const winGeos = new Map<string, { glass: BufferGeometry | null; store: BufferGeometry | null; frame: BufferGeometry | null }>();
   const geoOf = <G extends BufferGeometry>(m: Map<number, G>, k: number, make: () => G) => { let g = m.get(k); if (!g) { g = track(make()); m.set(k, g); } return g; };
   const bandRing = offsetRing(ring, 0.12);
-  const bandSide = prism(bandRing, 0, BAND_H);
+  const bandSide = prism(bandRing, 0, BAND_H, undefined, 1.2, 1.2);
   bandSide.deleteAttribute("color");
   const bandGeo = track(merged([bandSide, ringCap(bandRing, ring, BAND_H)]) ?? new BufferGeometry());
   const glassMat = trackM(new MeshStandardMaterial({ color: DETAIL.glass, roughness: 0.08, metalness: 0.7, envMapIntensity: 1.5 * ENV, fog: false }));
@@ -395,6 +393,15 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   const byLv = new Map<number, TwinFloor>(twin.floors.map((f) => [f.lv, f]));
   const pos = local.reduce<Point>((best, p) => (p[0] - p[1] > best[0] - best[1] ? p : best), local[0] ?? [0, 0]);
   const tall = twin.floors.length > LABELS_ALL_MAX;
+  // 빗금 무늬 — 상태마다 한 장(띠 · 바닥 · 벽이 UV 크기만 달리해 같이 쓴다)
+  const hatchTexs = new Map<VacKey, Texture>();
+  const hatchOf = (vac: VacKey): Texture | null => {
+    const { fill, stripe } = VAC_LOOK[vac];
+    if (!stripe) return null;
+    let t = hatchTexs.get(vac);
+    if (!t) { t = hatchTexture(fill, stripe); hatchTexs.set(vac, t); }
+    return t;
+  };
   const labelLayer = labelRenderer.domElement;
   for (const s of stack.floors) {
     const floor = byLv.get(s.lv)!;
@@ -402,10 +409,14 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     const wallsGeo = geoOf(wallGeos, key, () => prism(ring, BAND_H, h, undefined, 2.4, 2.4));
     const edges = geoOf(edgeGeos, key, () => { const full = prism(ring, 0, h); const e = new EdgesGeometry(full, 30); full.dispose(); return e; });
     const capG = geoOf(capGeos, key, () => capGeo(ring, h - 0.002));
-    const color = new Color(TWIN_STATUS[floor.status].color);
+    const { vac } = TWIN_STATUS[floor.status], look = VAC_LOOK[vac], hatch = hatchOf(vac);
+    const color = new Color(look.fill);
     const wallMat = trackM(new MeshStandardMaterial({ color: STONE.clone().lerp(color, 0.2), map: stone.map, bumpMap: stone.bump, bumpScale: 1.2,
       roughness: 0.82, envMapIntensity: 0.45 * ENV, fog: false }));
-    const bandMat = trackM(new MeshStandardMaterial({ color, roughness: 0.5, emissive: color, emissiveIntensity: 0.12, fog: false }));
+    // 상태 띠 — 추정은 빗금(확정처럼 꽉 채우지 않는다)
+    const bandMat = trackM(new MeshStandardMaterial(hatch
+      ? { map: hatch, roughness: 0.5, emissive: "#ffffff", emissiveMap: hatch, emissiveIntensity: 0.12, fog: false }
+      : { color, roughness: 0.5, emissive: color, emissiveIntensity: 0.12, fog: false }));
     const capMat = trackM(new MeshStandardMaterial({ color: wallMat.color.clone(), roughness: 0.85, fog: false }));
     const group = new Group();
     group.position.y = s.y0;
@@ -445,14 +456,15 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     const tagText = document.createTextNode(full);
     tag.appendChild(tagText);
     tag.setAttribute("aria-label", full);
-    tag.style.setProperty("--dot", TWIN_STATUS[floor.status].color);
+    markDot(tag, vac);
     Object.assign(tag.style, { position: "absolute", left: "0", top: "0", zIndex: "1000" });
     tag.hidden = true;
     tag.addEventListener("click", (e) => { e.stopPropagation(); cb.onSelect(s.lv); });
     labelLayer.appendChild(tag);
     scene.add(group);
     floorObjs.push({ floor, group, walls, wallMat, band, bandMat, cap, capMat, glass, store, frames, line, edgesKey: key, content: null, pickFloor: null,
-      tag, tagText, text: full, lw: 0, lh: 0, height: h, baseY: s.y0, offset: 0, target: 0, wantLabel: false, pickable: true, color });
+      tag: { el: tag, w: 0, h: 0 }, tagText, text: full, height: h, baseY: s.y0, offset: 0, target: 0, wantLabel: false, pickable: true, color,
+      wallHatch: isVacantStatus(floor.status) ? hatch : null });
   }
 
   // ── 지붕(표현용) — 맨 위 지상층 위: 판석 파라펫 · 두겁 · 코어 옥탑(개략 배치의 공용 블록 자리) · 실외기 ───────────
@@ -517,7 +529,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   }
   const treeCount = treeMeshes.length ? treeMeshes[0].count : 0;
 
-  // 고른 층 굵은 윤곽 — 화면 픽셀 두께 선(LineSegments2 · Page 보라). 층고별 윤곽 형상을 한 번씩만 만든다.
+  // 고른 층 굵은 윤곽 — 화면 픽셀 두께 선(LineSegments2 · 숲색). 층고별 윤곽 형상을 한 번씩만 만든다.
   const selLineMat = trackM(new LineMaterial({ color: new Color(SEL).getHex(), linewidth: 2.6, worldUnits: false }));
   const selGeos = new Map<number, LineSegmentsGeometry>();
   const selLine = new LineSegments2(undefined, selLineMat);
@@ -888,46 +900,17 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   // ── 층 라벨 — 그 층 외곽선의 화면상 가장 오른쪽 점보다 오른쪽에 놓아 건물을 덮지 않고, 중요한 라벨부터 자리를 잡는다 ──────
   const vP = new Vector3();
   let floorRects: ScreenBox[] = [];   // 마지막으로 자리 잡은 층 라벨 + 화면 도구 — 개략 배치 라벨이 피한다
-  function obstacleRects(): ScreenBox[] {
-    if (!obstacles.length) return [];
-    const cr = el.getBoundingClientRect(), out: ScreenBox[] = [];
-    for (const o of obstacles) {
-      if ((o as HTMLElement).hidden || !o.isConnected || !o.getClientRects().length) continue;
-      const r = o.getBoundingClientRect();
-      if (!r.width || !r.height) continue;
-      out.push({ l: r.left - cr.left, t: r.top - cr.top, r: r.right - cr.left, b: r.bottom - cr.top, ctl: true });
-    }
-    return out;
-  }
-  /** 층 분리 라벨의 전용 — 전유부 합(실측) 또는 추정(「약」). 단위 · 길이별로 한 번만 센다 */
-  const exclCache = new Map<string, string | null>();
-  function exclText(fl: TwinFloor, short: boolean): string | null {
-    const k = `${fl.lv}|${unit}|${short ? 1 : 0}`;
-    if (exclCache.has(k)) return exclCache.get(k) ?? null;
-    const s = areaSummary(fl.units), e = fl.excl_est?.m2 ?? 0;
-    const v = s.n > 0 && s.excl > 0 ? (short ? fmt(Math.round(s.excl)) : `전용 ${fmt(Math.round(s.excl))}`)
-      : e > 0 ? (short ? `약 ${fmt(Math.round(e))}` : `전용 약 ${fmt(Math.round(e))}`) : null;
-    exclCache.set(k, v);
-    return v;
-  }
-  /** 층 라벨 — 「4F · 공실확정」(층 분리는 「· 전용 약 129㎡」를 붙인다). 좁은 화면은 층 이름(+ 전용)만 — 상태는 색 점 · aria-label */
-  function labelText(f: FloorObj, compact: boolean) {
-    const ex = mode === "exploded" ? exclText(f.floor, compact) : null;
-    if (compact) return ex ? `${f.floor.label} · ${ex}` : f.floor.label;
-    return `${f.floor.label} · ${TWIN_STATUS[f.floor.status].label}${ex ? ` · ${ex}` : ""}`;
-  }
-  function hideTag(f: FloorObj) { if (!f.tag.hidden) f.tag.hidden = true; }
+  function hideTag({ tag: { el: t } }: FloorObj) { if (!t.hidden) t.hidden = true; }
   function updateLabels() {
     const W = el.clientWidth, H = el.clientHeight;
     if (!W || !H) return;
-    const compact = W < COMPACT_W;
-    const cands: { f: FloorObj; xr: number; xl: number; y: number; pri: number }[] = [];
+    const compact = W < COMPACT_W, split = mode === "exploded", cands: FloorTagAt[] = [];
     for (const f of floorObjs) {
       if (!f.wantLabel) { hideTag(f); continue; }
-      const text = labelText(f, compact);
+      const text = floorLabel(f.floor, unit, split, compact);
       if (text !== f.text) {
-        f.text = text; f.tagText.nodeValue = text; f.lw = 0;
-        f.tag.setAttribute("aria-label", compact ? labelText(f, false) : text);
+        f.text = text; f.tagText.nodeValue = text; f.tag.w = 0;
+        f.tag.el.setAttribute("aria-label", compact ? floorLabel(f.floor, unit, split, false) : text);
       }
       const y0 = f.group.position.y, y1 = y0 + f.height;
       let mx = -Infinity, mn = Infinity;
@@ -939,36 +922,16 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
       if (vP.z >= 1 || !Number.isFinite(mx)) { hideTag(f); continue; }
       const ax = (vP.x * 0.5 + 0.5) * W, ay = (-vP.y * 0.5 + 0.5) * H;
       if (ay < -12 || ay > H + 12) { hideTag(f); continue; }
-      const isSel = f.floor.lv === selected;
-      cands.push({ f, xr: Math.max(ax, mx) + 6, xl: mn - 6, y: ay, pri: isSel ? 3 : isVacantStatus(f.floor.status) ? 2 : 1 });
+      const rank = f.floor.lv === selected ? 3 : isVacantStatus(f.floor.status) ? 2 : 1;
+      cands.push({ tag: f.tag, lv: f.floor.lv, right: Math.max(ax, mx) + 6, left: mn - 6, y: ay, rank });
     }
-    cands.sort((p, q) => q.pri - p.pri || q.f.floor.lv - p.f.floor.lv);
-    const placed = cands.length ? obstacleRects() : [];
-    for (const c of cands) {
-      const t = c.f.tag;
-      if (!c.f.lw) { t.hidden = false; c.f.lw = t.offsetWidth; c.f.lh = t.offsetHeight; }
-      const lw = c.f.lw, lh = c.f.lh;
-      const y0 = clamp(c.y - lh / 2, 4, Math.max(4, H - lh - 4));
-      const fit = (x: number) => clamp(x, 4, Math.max(4, W - lw - 4));
-      const hitAt = (x: number) => placed.find((p) => x < p.r + 3 && x + lw + 3 > p.l && y0 < p.b + 2 && y0 + lh + 2 > p.t);
-      let x0 = fit(c.xr);
-      let hit = hitAt(x0);
-      // 화면 도구에 걸리면 그 도구 왼쪽으로 한 번 비켜 본다(층 높이는 그대로라 어느 층인지 헷갈리지 않는다)
-      if (hit && hit.ctl) { const x1 = hit.l - lw - 4; if (x1 >= 4 && !hitAt(x1)) { x0 = x1; hit = undefined; } }
-      // 고른 층은 건물 왼쪽에라도 단다
-      if (hit && c.pri === 3) { const x2 = fit(c.xl - lw); if (!hitAt(x2)) { x0 = x2; hit = undefined; } }
-      if (hit) { hideTag(c.f); continue; }
-      placed.push({ l: x0, t: y0, r: x0 + lw, b: y0 + lh, ctl: false });
-      if (t.hidden) t.hidden = false;
-      t.style.transform = `translate(${x0.toFixed(1)}px, ${y0.toFixed(1)}px)`;
-    }
-    floorRects = placed;
+    floorRects = settleFloorTags(cands, cands.length ? obstacleBoxes(el, obstacles) : [], W, H);
   }
 
   // ── 층 안(개략 — 실측 아님) ───────────────────────────────────────────────
-  // 층 분리: 층마다 바닥(빗금 · 공실 층은 상태 색) · 계단 · 승강기 · 칸막이 · 출입구 · 전면 띠(처음 층 분리할 때 만든다).
+  // 층 분리: 층마다 바닥(빈 층은 상태 색 · 빗금) · 계단 · 승강기 · 칸막이 · 출입구 · 전면 띠(처음 층 분리할 때 만든다).
   // 개략 배치(내부 3D): 고른 층만 1.55m 에서 잘라 보고, 위층은 감추고 아래층은 흐린 덩어리로 둔다. 칸 넓이·자리는 planLayout
-  // (2D 개략 배치도와 같은 칸). 상가정보 「영업 기록」 호실은 바닥을 영업 확인 색으로, 「기록 없음」은 주황 테두리만(공실처럼 칠하지 않는다).
+  // (2D 개략 배치도와 같은 칸). 상가정보 「영업 기록」 호실은 바닥을 영업 확인 색으로, 「기록 없음」은 먹색 테두리만(공실처럼 칠하지 않는다).
   const inMat = {
     core: trackM(new MeshStandardMaterial({ color: DETAIL.coreFloor, roughness: 0.9, fog: false })),
     ev: trackM(new MeshStandardMaterial({ color: DETAIL.ev, roughness: 0.6, metalness: 0.2, fog: false })),
@@ -979,17 +942,19 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     glass: trackM(new MeshStandardMaterial({ color: "#9cc3e4", roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.38, depthWrite: false, fog: false })),
     store: trackM(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, fog: false })),
     ghost: trackM(new MeshStandardMaterial({ color: "#ffffff", roughness: 1, transparent: true, opacity: 0.22, depthWrite: false, fog: false })),
-    noStore: trackM(new LineBasicMaterial({ color: "#F2682C" })),
+    noStore: trackM(new LineBasicMaterial({ color: VAC_LOOK.confirmed.line })),
   };
-  const hatchMats = new Map<string, MeshStandardMaterial>();
-  const hatchTexs: Texture[] = [];
-  const hatchMatOf = (color: string) => {
-    let m = hatchMats.get(color);
+  const floorMats = new Map<VacKey, MeshStandardMaterial>();
+  /** 임대 공간 바닥 — 빈 층은 상태의 생김새 그대로(확정 꽉 찬 연두 · 추정 빗금), 나머지는 밝은 바닥에 상태 색을 조금 섞는다 */
+  const floorMatOf = (fl: TwinFloor) => {
+    const { vac } = TWIN_STATUS[fl.status];
+    let m = floorMats.get(vac);
     if (!m) {
-      const t = hatchTexture(color);
-      hatchTexs.push(t);
-      m = trackM(new MeshStandardMaterial({ map: t, roughness: 0.9, fog: false }));
-      hatchMats.set(color, m);
+      const map = isVacantStatus(fl.status) ? hatchOf(vac) : null;
+      const color = new Color(VAC_LOOK[vac].fill);
+      m = trackM(new MeshStandardMaterial(map ? { map, roughness: 0.9, fog: false }
+        : { color: isVacantStatus(fl.status) ? color : new Color(DETAIL.floor).lerp(color, 0.35), roughness: 0.9, fog: false }));
+      floorMats.set(vac, m);
     }
     return m;
   };
@@ -1017,7 +982,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
       group.add(x);
       return x;
     };
-    const hatch = add(parts.hatch, hatchMatOf(isVacantStatus(fl.status) ? TWIN_STATUS[fl.status].color : DETAIL.hatchNeutral), false);
+    const hatch = add(parts.hatch, floorMatOf(fl), false);
     add(parts.coreFloor, inMat.core, false);
     add(parts.stores, inMat.store, false);
     add(parts.slab, inMat.slab);
@@ -1068,15 +1033,6 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     inner = null;
   }
   /** `opt` — 자리가 없으면 숨겨도 되는 라벨(계단 · 승강기 · 호실: 3D 모양 · 범례 · 오른쪽 패널에 같은 정보) */
-  const planTag = (full: string, short: string, cls: string, opt = false) => {
-    const t = document.createElement("div");
-    t.className = cls;
-    t.textContent = full;
-    t.dataset.full = full;
-    t.dataset.short = short;
-    if (opt) t.dataset.opt = "1";
-    return new CSS2DObject(t);
-  };
   function buildInterior() {
     const f = inside();
     const want = f ? f.floor.lv : null;
@@ -1098,73 +1054,19 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     }
     const { group, geos: gs, lay } = insideGroup(f, CUT);
     geos.push(...gs);
-    group.position.y = f.baseY;
+    // 1층은 도로 · 보도 면(0.04~0.11m — twinRoads) 위로 올린다 — 도로 폭 추정이 건물에 걸치면 바닥 절반이 보도에 덮여 일부만 빈 층처럼 보였다
+    group.position.y = f.baseY + (f.floor.lv === 1 ? 0.12 : 0);
     root.add(group);
 
-    const fl = f.floor, y = f.baseY, { pieces, areas, entries } = lay;
-    const put = (o: CSS2DObject, x: number, yy: number, n: number, cy = 1) => { o.position.set(x, yy, -n); o.center.set(0.5, cy); root.add(o); };
-    const biggest = (kind: PlanPiece["kind"]) => pieces.filter((p) => p.kind === kind)
-      .reduce<PlanPiece | null>((a, c) => (!a || ringArea(c.poly) > ringArea(a.poly) ? c : a), null);
-    const vacant = isVacantStatus(fl.status);
-    if (!pieces.length) {
-      // 전유부도 전용 추정도 없는 층 — 칸을 지어내지 않는다
-      put(planTag(`전용면적 자료 없음 · 층 바닥 ${fl.area_m2 != null ? fmt(fl.area_m2) : "자료 없음"}`, "전용면적 자료 없음", "twin3d-unit-label is-empty"), 0, y + 0.8, 0);
-    }
-    // 임대 공간(일반건축물) · 공용 — 넓이는 대장(층 바닥) · 전용은 추정 · 자리는 개략
-    const lease = biggest("lease"), common = biggest("common");
-    if (lease) {
-      const ex = fmt(Math.round(areas.excl));
-      const t = planTag(`임대 공간${vacant ? " · 공실" : ""} · 전용 약 ${ex}(추정)`, `임대${vacant ? " · 공실" : ""} · ${ex}`, "twin3d-unit-label is-lease");
-      t.element.style.setProperty("--dot", TWIN_STATUS[fl.status].color);
-      put(t, lease.at[0], y + 0.4, lease.at[1]);
-    }
-    if (common && areas.common > 0) {
-      const c = fmt(Math.round(areas.common)), about = areas.exclEstimated ? "약 " : "";
-      put(planTag(`공용 ${about}${c}${areas.stair || areas.elevators ? " · 화장실·복도 등" : ""}`, `공용 ${c}`, "twin3d-unit-label is-common"),
-        common.at[0], y + 0.4, common.at[1]);
-    }
-    // 계단 · 승강기 — 승강기 대수는 대장(실측), 계단실 넓이는 층별개요 행이 있을 때만 실측, 자리는 개략
-    const stair = biggest("stair"), ev = pieces.find((p) => p.kind === "ev");
-    if (stair) put(planTag(areas.stair?.measured ? `계단 · 계단실 ${fmt(Math.round(areas.stair.m2))}(대장)` : "계단", "계단", "twin3d-unit-label is-common", true),
-      stair.at[0], y + 2.0, stair.at[1]);
-    if (ev) put(planTag(`승강기 ${areas.elevators}대(대장)`, "EV", "twin3d-unit-label is-ev", true), ev.at[0], y + CUT + 1.3, ev.at[1]);
-    // 전유부 호실 — 많거나(24 초과) 층 일부의 작은 블록이면 한 장으로 묶는다(호실별 목록은 오른쪽 패널 · 2D 배치도)
-    const units = pieces.filter((p) => p.kind === "unit");
-    const detail = units.length <= 24;
-    const byHo = new Map(units.map((p) => [unitKey(p), p.area]));   // 한 호실이 두 줄에 걸치면 조각이 둘이다
-    const unitSum = [...byHo.values()].reduce((t, v) => t + v, 0);
-    if (units.length > 24 || (units.length > 1 && unitSum / (fl.area_m2 ?? ringArea(local)) < 0.15)) {
-      const cx = units.reduce((t, p) => t + p.at[0], 0) / units.length, cy = units.reduce((t, p) => t + p.at[1], 0) / units.length;
-      put(planTag(`전유부 ${byHo.size}호실 · 전용 ${fmt(unitSum)}`, `${byHo.size}호실`, "twin3d-unit-label"), cx, y + 0.5, cy);
-    } else [...units.reduce((m, p) => {
-      // 한 호실이 두 줄에 걸쳐 조각이 둘이면 큰 조각에만 라벨 하나(같은 라벨 두 개가 자리를 먹어 다른 호실 라벨이 숨지 않게)
-      const k = unitKey(p), q = m.get(k);
-      if (!q || ringArea(p.poly) > ringArea(q.poly)) m.set(k, p);
-      return m;
-    }, new Map<string, PlanPiece>()).values()].forEach((p, i) => {
-      const ho = p.ho ? (/호$/.test(p.ho) ? p.ho : `${p.ho}호`) : "호수 미상";
-      put(planTag(detail ? `${ho} · 전용 ${fmt(p.area)}` : ho, ho, "twin3d-unit-label", true), p.at[0], y + 0.5 + (detail && i % 2 ? 1.4 : 0), p.at[1]);
+    // 이름표 — 차례가 곧 자리를 잡는 차례다(planLabels)
+    const tags = planLabels(f.floor, lay, { unit, cut: CUT, plate: ringArea(local), mid: [0, 0], front }).map((l): PlanTag => {
+      const o = new CSS2DObject(planNode(l));
+      o.position.set(l.at[0], f.baseY + l.up, -l.at[1]);
+      o.center.set(0.5, l.cy);
+      root.add(o);
+      return { o, w: 0, h: 0, dx: 0, dy: 0 };
     });
-    // 출입구(개략) — 1층 주 출입구는 전면 도로에서, 그 밖의 층은 공용 블록(계단·승강기 홀)에서 임대 공간으로
-    for (const e of entries) {
-      if (e.kind === "main") {
-        put(planTag(`→ 주 출입구 · 전면 ${front?.name ?? "도로"}에서 바로 진입`, "→ 주 출입구", "twin3d-unit-label is-entry"),
-          e.at[0] - e.dir[0] * 2.2, y + 0.6, e.at[1] - e.dir[1] * 2.2);
-      } else {
-        const how = fl.lv > 1 ? (areas.elevators ? "계단·승강기 홀에서 진입" : "계단 홀에서 진입") : "공용 계단에서 진입";
-        put(planTag(`→ 출입문 · ${how}`, "→ 출입문", "twin3d-unit-label is-entry"), e.at[0] + e.dir[0] * 3.4, y + 0.6, e.at[1] + e.dir[1] * 3.4);
-      }
-    }
-    if (front && !entries.some((e) => e.kind === "main")) {
-      put(planTag(`▼ 전면 · ${front.name}`, "▼ 전면", "twin3d-front-label"), front.edge[0] + front.dir[0] * 1.8, y + 0.3, front.edge[1] + front.dir[1] * 1.8, 0.5);
-    }
     scene.add(root);
-    // 겹침 정리 순서 — 전면 · 출입구(바닥 자리를 가리키는 화살표)가 먼저 자리를 잡고, 넓이 라벨 → 공용 · 계단 · 승강기 순으로 비킨다
-    const tags: PlanTag[] = [];
-    root.traverse((o) => { if (o instanceof CSS2DObject) tags.push({ o, w: 0, h: 0, dx: 0, dy: 0 }); });
-    const has = (o: CSS2DObject, c: string) => o.element.classList.contains(c);
-    const rank = (o: CSS2DObject) => (has(o, "twin3d-front-label") || has(o, "is-entry") ? 0 : has(o, "is-common") || has(o, "is-ev") ? 2 : 1);
-    tags.sort((a, c) => rank(a.o) - rank(c.o));
     inner = { lv: want, unit, group: root, geos, tags };
   }
 
@@ -1179,79 +1081,43 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
     return { l: x - p.o.center.x * p.w, t: y - p.o.center.y * p.h, w: p.w, h: p.h };
   }
 
-  /** 개략 배치 라벨 글 하나의 크기(px) — 글마다 처음 한 번만 DOM 에서 잰다(잴 때만 글을 잠깐 바꾼다) */
-  function tagSize(p: PlanTag, text: string) {
-    const sizes = (p.sizes ??= new Map());
-    const memo = sizes.get(text);
-    if (memo) return memo;
-    const e = p.o.element;
-    if (!e.offsetWidth) return { w: 0, h: 0 };   // 아직 안 그려짐 — 글을 바꿔 가며 재지 않는다
-    const cur = e.textContent;
-    e.textContent = text;
-    const s = { w: e.offsetWidth, h: e.offsetHeight };
-    e.textContent = cur;
-    if (s.w) sizes.set(text, s);
-    return s;
-  }
-
   // CSS2DRenderer 는 라벨을 앵커 자리에 놓기만 한다 — 층 라벨 · 화면 도구 다음으로 자리를 정리한다(2026-12-04).
-  // ① 개략 배치 라벨: 순서(전면 · 출입구 → 넓이 · 호실 → 공용 · 계단 · 승강기)대로, 서로 · 층 라벨 · 화면 도구와 겹치면 위아래(높은 건물은 옆)로
-  //    비킨다(nudgeTags). 긴 글로 자리가 없으면 짧은 글(data-short — 좁은 화면은 처음부터 짧은 글)로, 그래도 없으면
-  //    계단 · 승강기 · 호실(data-opt)은 숨기고 전면 · 출입구 · 넓이 · 공용은 겹친 채 둔다. 시점을 바꿔 자리가 나면 다시 보인다.
-  //    CSS2DRenderer 가 프레임마다 transform 을 다시 쓰므로 비키는 값은 따로 `translate` 속성에 둔다(이미지 저장도 이 자리를 쓴다).
+  // ① 개략 배치 라벨: settlePlanTags — CSS2DRenderer 가 프레임마다 transform 을 다시 쓰므로 비키는 값은 따로 `translate` 에 있다(이미지 저장도 이 자리를 쓴다).
   // ② 도로 이름: 배경 정보라 비키지 않고, 앞의 것들이나 먼저 놓인 도로 이름과 겹치면 숨긴다(주소 도로가 먼저).
   function layoutOverlayTags() {
     if (!el.clientWidth || !el.clientHeight) return;
     const planTags = inner?.tags ?? [];
     if (!planTags.length && !roadTags.length) return;
     const compact = el.clientWidth < COMPACT_W;
-    const taken: ScreenRect[] = [...(floorRects.length ? floorRects : obstacleRects())];
-    const clash = (r: ScreenRect) => taken.some((q) => r.l < q.r && r.r > q.l && r.t < q.b && r.b > q.t);
-    type Pick = { text: string; r: ScreenRect; dx: number; dy: number };
-    for (const p of planTags) {
+    const taken: ScreenRect[] = [...(floorRects.length ? floorRects : obstacleBoxes(el, obstacles))];
+    settlePlanTags(planTags.flatMap((p): LooseTagAt[] => {
       const e = p.o.element;
-      if (e.style.display === "none" || !e.isConnected) continue;
+      if (e.style.display === "none" || !e.isConnected) return [];
       vP.setFromMatrixPosition(p.o.matrixWorld).project(camera);
-      const x = (vP.x * 0.5 + 0.5) * el.clientWidth, y = (-vP.y * 0.5 + 0.5) * el.clientHeight;
-      const full = e.dataset.full ?? "", short = e.dataset.short || full;
-      let first: Pick | null = null, fit: Pick | null = null;
-      for (const text of compact || short === full ? [short] : [full, short]) {
-        const sz = tagSize(p, text);
-        if (!sz.w) continue;
-        const b = { l: x - p.o.center.x * sz.w, t: y - p.o.center.y * sz.h, w: sz.w, h: sz.h };
-        const [m] = nudgeTags([b], taken);
-        const dx = Math.round(m.dx), dy = Math.round(m.dy);
-        const c: Pick = { text, r: { l: b.l + dx, t: b.t + dy, r: b.l + dx + b.w, b: b.t + dy + b.h }, dx, dy };
-        first ??= c;
-        if (!clash(c.r)) { fit = c; break; }
-      }
-      if (!first) continue;   // 아직 크기를 못 잼(붙기 전)
-      const use = fit ?? first, hide = !fit && e.dataset.opt === "1";
-      if (!hide) taken.push(use.r);
-      if (e.textContent !== use.text) e.textContent = use.text;
-      if (hide !== !!p.off) { p.off = hide; e.style.visibility = hide ? "hidden" : ""; }
-      if (use.dx !== p.dx || use.dy !== p.dy) {
-        p.dx = use.dx; p.dy = use.dy;
-        e.style.translate = use.dx || use.dy ? `${use.dx}px ${use.dy}px` : "";
-      }
-    }
+      return [{ tag: p, el: e, x: (vP.x * 0.5 + 0.5) * el.clientWidth, y: (-vP.y * 0.5 + 0.5) * el.clientHeight, cx: p.o.center.x, cy: p.o.center.y }];
+    }), taken, compact);
     for (const p of roadTags) {
       const b = tagBox(p);
       if (!b) continue;
       const r: ScreenRect = { l: b.l, t: b.t, r: b.l + b.w, b: b.t + b.h };
       const off = taken.some((q) => r.l < q.r && r.r > q.l && r.t < q.b && r.b > q.t);
       if (!off) taken.push(r);
-      if (off !== p.off) { p.off = off; p.o.element.style.visibility = off ? "hidden" : ""; }
+      if (off !== !!p.off) { p.off = off; p.o.element.style.visibility = off ? "hidden" : ""; }
     }
   }
 
-  /** 외벽 톤 — 판석에 층 상태 색을 섞는 비율(기본 20% · 고른 층 42% · 올려 보기 33% · 「공실만 강조」의 빈 층 82%) · 띠 밝기 */
+  /** 외벽 톤 — 판석에 층 상태 색을 섞는 비율. 빈 층은 다른 층보다 진하고 「공실만 강조」에서 가장 진하다(추정 층은 그때 벽도 빗금) · 띠 밝기 */
   function applyTints() {
     for (const f of floorObjs) {
-      const isSel = f.floor.lv === selected, hov = f.floor.lv === hoverLv && !isSel;
-      const k = mode === "vacant" && isVacantStatus(f.floor.status) ? 0.82 : isSel ? 0.42 : hov ? 0.33 : 0.2;
+      const isSel = f.floor.lv === selected, hov = f.floor.lv === hoverLv && !isSel, vac = isVacantStatus(f.floor.status);
+      const only = mode === "vacant" && vac;
+      const k = only ? 0.88 : vac ? (isSel ? 0.66 : hov ? 0.58 : 0.48) : isSel ? 0.42 : hov ? 0.33 : 0.2;
       f.wallMat.color.copy(STONE).lerp(f.color, k);
       f.capMat.color.copy(f.wallMat.color);
+      if (f.wallHatch) {
+        f.wallMat.map = only ? f.wallHatch : stone.map;
+        if (only) f.wallMat.color.setScalar(0.94);
+      }
       f.bandMat.emissiveIntensity = isSel ? 0.35 : hov ? 0.3 : 0.12;
     }
     request();
@@ -1293,7 +1159,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
       if (now) { f.offset = f.target; f.group.position.y = f.baseY + f.offset; }
       // 키 큰 건물은 층 라벨이 겹친다 — 빈 층·선택 층만. 공실 강조 때는 빈 층만. 개략 배치 때는 층 라벨 대신 칸 라벨.
       f.wantLabel = labelsOn && !sel && (isSel || (mode === "vacant" ? vac : !tall || vac));
-      f.tag.classList.toggle("is-selected", isSel);
+      f.tag.el.classList.toggle("is-selected", isSel);
     }
     if (now) syncRoof();
     // 고른 층 굵은 윤곽(개략 배치 때는 잘라 본 벽이 대신한다)
@@ -1414,7 +1280,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   ro?.observe(el);
   // 웹 글꼴이 늦게 들어오면 라벨 폭을 다시 잰다
   void document.fonts?.ready.then(() => {
-    floorObjs.forEach((f) => { f.lw = 0; });
+    floorObjs.forEach((f) => { f.tag.w = 0; });
     [...(inner?.tags ?? []), ...roadTags].forEach((p) => { p.w = 0; });
     request();
   });
@@ -1424,68 +1290,13 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
   const levels = twin.floors.map((f) => f.lv);
   const spherical = new Spherical();
 
-  // ── 이미지 저장 — 그림 + 라벨(DOM) + 아래 출처·범례 줄 ─────────────────────────
-  const roundRect = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
-    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
-  };
+  // ── 이미지 저장 — 그림 + 라벨(DOM) + 아래 출처·범례 줄(twinSnapshot) ──────────────
   function snapshot(o: TwinSnapshotOptions): string | null {
     tween = null;
     camera.updateMatrixWorld();
     updateLabels();
     renderNow();
-    const src = renderer.domElement, W = src.width, H = src.height, cw = el.clientWidth || 1, pr = W / cw;
-    const lines = o.footer, legend = o.legend;
-    const footH = Math.round((22 + lines.length * 20 + (legend.length ? 26 : 0)) * pr);
-    const c = document.createElement("canvas");
-    c.width = W; c.height = H + footH;
-    const g = c.getContext("2d");
-    if (!g) return null;
-    g.drawImage(src, 0, 0);
-    const cr = el.getBoundingClientRect();
-    const tags = [...labelLayer.querySelectorAll<HTMLElement>(".twin3d-label, .twin3d-unit-label, .twin3d-front-label, .twin3d-road-label")];
-    for (const t of tags) {
-      if (t.hidden || t.style.display === "none" || t.style.visibility === "hidden" || !t.getClientRects().length) continue;
-      const r = t.getBoundingClientRect();
-      if (r.right < cr.left || r.left > cr.right || r.bottom < cr.top || r.top > cr.bottom) continue;
-      const cs = getComputedStyle(t), x = (r.left - cr.left) * pr, y = (r.top - cr.top) * pr, w = r.width * pr, h = r.height * pr;
-      const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 6, r.height / 2) * pr;
-      roundRect(g, x, y, w, h, rad);
-      g.fillStyle = cs.backgroundColor; g.fill();
-      if (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none") { g.lineWidth = parseFloat(cs.borderTopWidth) * pr; g.strokeStyle = cs.borderTopColor; g.stroke(); }
-      if (t.classList.contains("twin3d-label") || t.classList.contains("is-lease")) {
-        g.fillStyle = t.style.getPropertyValue("--dot") || "#888";
-        roundRect(g, x + 6 * pr, y + (h - 8 * pr) / 2, 8 * pr, 8 * pr, 2 * pr); g.fill();
-      }
-      const node = [...t.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue?.trim());
-      if (!node) continue;
-      const range = document.createRange(); range.selectNodeContents(node);
-      const tr = range.getBoundingClientRect();
-      g.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * pr}px ${cs.fontFamily}`;
-      g.fillStyle = cs.color; g.textBaseline = "middle";
-      g.fillText(node.nodeValue ?? "", (tr.left - cr.left) * pr, (tr.top - cr.top + tr.height / 2) * pr);
-    }
-    g.fillStyle = "#ffffff"; g.fillRect(0, H, W, footH);
-    g.fillStyle = "#e5e8eb"; g.fillRect(0, H, W, pr);
-    const font = '"Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
-    let y = H + 18 * pr;
-    lines.forEach((t, i) => {
-      g.font = `${i === 0 ? 700 : 500} ${(i === 0 ? 14 : 12) * pr}px ${font}`;
-      g.fillStyle = i === 0 ? "#191f28" : "#4e5968"; g.textBaseline = "middle";
-      g.fillText(t, 14 * pr, y);
-      y += 20 * pr;
-    });
-    if (legend.length) {
-      let x = 14 * pr;
-      g.font = `500 ${12 * pr}px ${font}`; g.textBaseline = "middle";
-      legend.forEach((it) => {
-        g.fillStyle = it.color; roundRect(g, x, y - 5 * pr, 10 * pr, 10 * pr, 2 * pr); g.fill();
-        x += 15 * pr;
-        g.fillStyle = "#4e5968"; g.fillText(it.text, x, y);
-        x += g.measureText(it.text).width + 14 * pr;
-      });
-    }
-    try { return c.toDataURL("image/png"); } catch { return null; }
+    return composeSnapshot(el, renderer.domElement, labelLayer, o);
   }
 
   function resetView() {
@@ -1586,7 +1397,7 @@ export function createTwinScene(el: HTMLElement, twin: BuildingTwin, cb: TwinSce
       const rm: Object3D[] = [];
       scene.traverse((o) => { if (o instanceof CSS2DObject) rm.push(o); });
       rm.forEach((o) => o.removeFromParent());
-      floorObjs.forEach((f) => f.tag.remove());
+      floorObjs.forEach((f) => f.tag.el.remove());
       selGeos.forEach((g) => g.dispose());
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());

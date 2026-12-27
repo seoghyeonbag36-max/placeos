@@ -26,10 +26,13 @@ KPI 가 되고, 이 저장소에는 분석 백엔드가 없으니 여기로 받�
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Response
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
 
+from app.core.db import get_db
 from app.services import latency as latency_service
+from app.services import step_counts
 
 router = APIRouter()
 
@@ -57,4 +60,21 @@ def client_timing(body: ClientTiming) -> Response:
     """
     if body.metric in ALLOWED:
         latency_service.record(f"client:{body.metric}", min(body.ms, MAX_MS))
+    return Response(status_code=204)
+
+
+class StepOpened(BaseModel):
+    """단계 이름 하나뿐이다 — 상권 · 건물 · 답 · 사람을 실을 칸을 만들지 않는다(다른 칸이 오면 422)."""
+    model_config = ConfigDict(extra="forbid")
+
+    step: str = Field(max_length=32)
+
+
+@router.post("/step", status_code=204, response_class=Response)
+def step_opened(body: StepOpened, db: Session = Depends(get_db)) -> Response:
+    """단계가 한 번 열렸다 — 하루 합계에 1을 더한다(services/step_counts). 누가 열었는지는 받지 않는다.
+
+    ⚠ 이름을 **주소에 싣지 않는다**. 주소는 호스팅의 접속 기록(IP · 시각)에 남아, 우리가 버린 것이 거기서 이어진다.
+    """
+    step_counts.add(db, body.step)
     return Response(status_code=204)

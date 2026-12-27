@@ -10,7 +10,7 @@ import { draftMissing, emptyDraft, priceLine } from "./direct";
 import { parseRoute } from "./route";
 import { ListingDetail, Listings } from "./screens/Direct";
 import { Plans } from "./screens/Plans";
-import { emptyFlow } from "./state";
+import { emptyFlow, startSpaceCosts } from "./state";
 
 const NOTICE = "PlaceOS는 부동산 중개를 하지 않으며 중개보수·성사 수수료를 받지 않습니다. 임대 조건은 건물주와 직접 정하고, 계약서 검토가 필요하면 변호사·법무사 등 전문가와 상의하세요.";
 
@@ -85,6 +85,31 @@ describe("건물주 확인 매물 목록", () => {
   });
 });
 
+describe("건물주 확인 매물이 없을 때(2026-12-26 서비스 보고서 개선 7)", () => {
+  it("거른 것이 없으면 아직 아무도 올리지 않았다고 말한다 — 조건 탓을 하지 않는다", async () => {
+    installFetchStub([{ match: /\/api\/v1\/direct\/listings/, body: { items: [], n: 0, notice: NOTICE } }, { match: /\/api\/v1\/commercial-districts$/, body: [] }]);
+    renderFlow(<Listings />);
+    expect(await screen.findByRole("heading", { level: 1, name: "이 상권에는 아직 건물주가 올린 매물이 없어요" })).toBeTruthy();
+    expect(document.body.textContent).not.toContain("조건이 좁아요");
+    expect(document.body.textContent).not.toContain("조건을 풀거나");
+    expect(screen.queryByRole("group", { name: "걸러 보기" })).toBeNull();      // 거를 것이 없다
+    expect(screen.getByRole("button", { name: "추정 빈 층 목록 보기" })).toBeTruthy();
+  });
+
+  it("걸러서 없으면 조건이 좁다고 말하고, 풀 수 있게 칩을 남긴다", async () => {
+    installFetchStub([
+      { match: /\/api\/v1\/direct\/listings\?(.*)$/, body: (m: RegExpExecArray) => (m[1].includes("floor_band") ? { items: [], n: 0, notice: NOTICE } : { items: [card()], n: 1, notice: NOTICE }) },
+      { match: /\/api\/v1\/commercial-districts$/, body: [] },
+    ]);
+    renderFlow(<Listings />);
+    fireEvent.click(await screen.findByRole("button", { name: "1층" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "조건에 맞는 건물주 확인 매물이 없어요" })).toBeTruthy();
+    expect(screen.getByText(/조건을 풀거나/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "1층" }));
+    expect(await screen.findByText("합성 주소 2층 201호")).toBeTruthy();
+  });
+});
+
 describe("매물 상세", () => {
   const detail = (over: Partial<DirectListingDetail> = {}): DirectListingDetail => ({ ...card({ is_ad: false }), mine: false, notice: NOTICE, terms, reasons: ["팝업·단기 사용이 가능해요 — 계약 전에 작게 먼저 확인할 수 있어요."], ...over });
 
@@ -98,6 +123,24 @@ describe("매물 상세", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "주차가 되나요?" } });
     fireEvent.click(screen.getByRole("button", { name: "문의 보내기" }));
     expect(ctx.requireLogin).toHaveBeenCalledWith("login", null, expect.any(Function));
+  });
+
+  it("이 조건으로 예산을 점검하면 금액 옆에 그 매물의 상권을 적어 둔다 — 고른 상권 · 자리는 바꾸지 않는다(2026-12-22)", async () => {
+    installFetchStub([{ match: /\/api\/v1\/direct\/listings\/L1/, body: detail({ district_id: "seongsu" }) }]);
+    const ctx = renderFlow(<ListingDetail id="L1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "이 조건으로 내 예산 점검하기" }));
+    const next = vi.mocked(ctx.update).mock.calls.slice(-1)[0][0]({ ...emptyFlow(), districtId: "garosugil", spaceId: "vfu-B1-1" });
+    expect(next).toMatchObject({ districtId: "garosugil", spaceId: "vfu-B1-1",
+      costs: { deposit: 3000, rent: 250, maintenance: 20, premium: 0, listingDistrictId: "seongsu" } });
+  });
+
+  it("상권을 적지 않은 매물의 금액도 매물에서 온 것으로 남는다 — 고른 자리의 금액이 되지 않는다(2026-12-23)", async () => {
+    installFetchStub([{ match: /\/api\/v1\/direct\/listings\/L1/, body: detail({ district_id: null }) }]);
+    const ctx = renderFlow(<ListingDetail id="L1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "이 조건으로 내 예산 점검하기" }));
+    const next = vi.mocked(ctx.update).mock.calls.slice(-1)[0][0]({ ...emptyFlow(), districtId: "garosugil", spaceId: "vfu-B1-1" });
+    expect(next.costs).toMatchObject({ deposit: 3000, rent: 250, listingDistrictId: "unknown" });
+    expect(startSpaceCosts(next).costs).toMatchObject({ deposit: null, rent: null, listingDistrictId: null });
   });
 
   it("확인 전·게시 중지 매물은 404 로 감춘다", async () => {

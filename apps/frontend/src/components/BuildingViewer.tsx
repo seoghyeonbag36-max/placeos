@@ -5,19 +5,20 @@ import HistoryTimeline from "@/components/twin/HistoryTimeline";
 import { getBuildingHistory, type BuildingHistory } from "@/lib/api";
 import { kakaoMapUrl } from "@/lib/externalMap";
 import { dateText, lastClosed, type HistoryItem } from "@/lib/twinGeometry";
+import type { VacKey } from "@/lib/vacancyLook";
 import "./BuildingViewer.css";
 
-const OCCUPIED = "#22B07D";  // 영업(녹색)
-const UNCERTAIN = "#F2B441"; // 층 미상 점포가 앉을 수 있는 층
-const NON_COM = "#C7D0DB";   // 비상업 층 — 공실률 분모 밖
+/** 층 상태 → 견본. 빈 층은 확정 근거가 있을 때만 꽉 찬 연두이고, 근사로 그린 층은 언제나 빗금이다 */
+const vacKeyOf = (b: ViewerBuilding): Record<FloorKind, VacKey> => ({
+  occupied: "full", uncertain: "hold", noncom: "noncom",
+  vacant: b.vacantConfirmed && stackBasis(b) === "measured" ? "confirmed" : "probable",
+});
+const Key = ({ vac, children }: { vac: VacKey; children: string }) => <><i className="fstack-key" data-vac={vac} aria-hidden="true" /><b>{children}</b></>;
+
 /** 2D 층 스택 — 위가 꼭대기 층이다(건물과 같은 방향으로 읽히도록 역순으로 그린다). */
 export function FloorStack({ b }: { b: ViewerBuilding }) {
   const kinds = placeFloors(b) ?? approxFloors(b);
-  const colorOf = (k: FloorKind) =>
-    k === "occupied" ? OCCUPIED
-      : k === "uncertain" ? UNCERTAIN
-        : k === "noncom" ? NON_COM
-          : b.statusColor;
+  const vac = vacKeyOf(b);
   const labelOf = (k: FloorKind) =>
     k === "occupied" ? "영업" : k === "uncertain" ? "층 미상" : k === "noncom" ? "비상업" : "공실";
 
@@ -30,7 +31,7 @@ export function FloorStack({ b }: { b: ViewerBuilding }) {
         return (
           <div key={floorNo} className={"fstack-row " + kind}>
             <span className="fstack-no">{floorNo}F</span>
-            <span className="fstack-bar" style={{ background: colorOf(kind) }} />
+            <span className="fstack-bar" data-vac={vac[kind]} />
             <span className="fstack-lb">{labelOf(kind)}</span>
           </div>
         );
@@ -74,6 +75,7 @@ function VacancyHistory({ buildingId }: { buildingId?: string | null }) {
 /** 층 근거와 확인 가능한 이력을 함께 표시한다. */
 export default function BuildingViewer({ b }: { b: ViewerBuilding }) {
   const measured = stackBasis(b) === "measured";
+  const vac = vacKeyOf(b);
   return (
     <div className="bviewer">
       <div className="bviewer-cols">
@@ -94,11 +96,11 @@ export default function BuildingViewer({ b }: { b: ViewerBuilding }) {
       <div className="bviewer-legend">
         {measured ? (
           <>
-            <b style={{ color: OCCUPIED }}>영업</b> = 점포·인허가·학원 등록으로 확인된 층
+            <Key vac="full">영업</Key> = 점포·인허가·학원 등록으로 확인된 층
             ({b.occFloors?.join("·") || "없음"})
-            {b.unknownN ? <> · <b style={{ color: UNCERTAIN }}>층 미상</b> = 층을 모르는 점포 {b.unknownN}곳이 앉을 수 있는 층</> : null}
-            {" · "}<b style={{ color: b.statusColor }}>공실</b>
-            {" · "}<b style={{ color: NON_COM }}>비상업</b> = 공실률 분모 밖
+            {b.unknownN ? <> · <Key vac="hold">층 미상</Key> = 층을 모르는 점포 {b.unknownN}곳이 앉을 수 있는 층</> : null}
+            {" · "}<Key vac={vac.vacant}>공실</Key>
+            {" · "}<Key vac="noncom">비상업</Key> = 공실률 분모 밖
             {" · "}상업 {b.comFloors?.length}개 층 중 {b.active}개 영업
             {b.floors ? ` · 지상 ${b.floors}층` : ""}
             <br />
@@ -106,7 +108,7 @@ export default function BuildingViewer({ b }: { b: ViewerBuilding }) {
           </>
         ) : (
           <>
-            <b style={{ color: OCCUPIED }}>영업</b>(점유율 환산) · <b style={{ color: b.statusColor }}>공실</b>(추정)
+            <Key vac="full">영업</Key>(점유율 환산) · <Key vac={vac.vacant}>공실</Key>(추정)
             {" · "}{b.active}/{b.capacity}호{b.floors ? ` · 지상 ${b.floors}층` : ""}
             <br />
             <span className="dim">

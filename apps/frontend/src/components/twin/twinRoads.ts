@@ -17,7 +17,8 @@ export interface RoadLayerOptions {
   /** 이름 라벨 수(가까운 순). 기본 9 */
   maxNames?: number;
 }
-export interface RoadLayerStats { segments: number; junctions: number; crosswalks: number; names: number }
+/** `junctions` 는 세지 않은 장면이면 null, `whole` 이면 건물 둘레가 아니라 상권 전체를 그린 것이다 */
+export interface RoadLayerStats { segments: number; junctions: number | null; crosswalks: number; names: number; whole?: boolean }
 export interface RoadLayer { group: THREE.Group; stats: RoadLayerStats; dispose(): void }
 
 export const ROAD_COLORS = { walk: '#d4dae2', car: '#a9b2bf', yellow: '#f2c230', white: '#ffffff' } as const;

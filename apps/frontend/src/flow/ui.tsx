@@ -41,6 +41,8 @@ export interface FlowScreenProps {
   wide?: boolean;
   /** 지도와 목록을 나란히 놓는 화면(최대 1320 · 2026-11-08 상권 고르기 지도) — 좁은 화면에서는 지도 위 · 목록 아래 */
   mapWide?: boolean;
+  /** 넓은 화면에서 본문 오른쪽에 붙박이로 두는 칸(맞춤 상권의 지도 · 비교표 · 2026-12-27) — 하단 버튼은 왼쪽 칸 아래에만 선다 */
+  aside?: ReactNode;
   /** 허브 화면의 탭 */
   tab?: "home" | "explore" | "me";
   /** 허브 화면은 상단 바 대신 제목 바 */
@@ -48,7 +50,7 @@ export interface FlowScreenProps {
   children?: ReactNode;
 }
 
-export function FlowScreen({ back: backTo, right, caption, banner, title, titleLive, sub, cta, wide, mapWide, tab, hub, children }: FlowScreenProps) {
+export function FlowScreen({ back: backTo, right, caption, banner, title, titleLive, sub, cta, wide, mapWide, aside, tab, hub, children }: FlowScreenProps) {
   const h1 = useRef<HTMLHeadingElement>(null);
   // 화면이 바뀌면 새 질문에 포커스 — 스크린리더가 새 질문부터 읽는다(§9). 화면 맨 위로도 올린다.
   useEffect(() => {
@@ -66,7 +68,7 @@ export function FlowScreen({ back: backTo, right, caption, banner, title, titleL
     restored.current = true;
   });
   return (
-    <div className={"fl-screen" + (wide ? " is-wide" : "") + (mapWide ? " is-mapwide" : "") + (cta ? " has-cta" : "") + (tab ? " has-tab" : "")}>
+    <div className={"fl-screen" + (wide ? " is-wide" : "") + (mapWide ? " is-mapwide" : "") + (aside ? " is-split" : "") + (cta ? " has-cta" : "") + (tab ? " has-tab" : "")}>
       {hub ? (
         <header className="fl-bar fl-hubbar">
           <span className="fl-wordmark" aria-hidden="true"><span className="fl-mark">P</span>PlaceOS</span>
@@ -88,6 +90,7 @@ export function FlowScreen({ back: backTo, right, caption, banner, title, titleL
         <h1 ref={h1} tabIndex={-1} className="fl-title" aria-live={titleLive ? "polite" : undefined}>{title}</h1>
         {sub && <p className="fl-sub">{sub}</p>}
         <div className="fl-body">{children}</div>
+        {aside && <div className="fl-side">{aside}</div>}
       </main>
       {cta}
       {tab && <TabBar current={tab} />}
@@ -123,8 +126,8 @@ export interface Choice<T extends string> {
 /** 라디오 묶음. 화살표로 옮기고 Enter·Space·클릭으로 고른다. 고르면 `onChoose` — 화면이 다음으로 보낸다 */
 export function ChoiceList<T extends string>({ label, options, value, onChoose, tiles }: {
   label: string; options: Choice<T>[]; value: T | null | undefined; onChoose: (v: T) => void;
-  /** 업종처럼 짧은 선택지가 많으면 타일(3열) */
-  tiles?: boolean;
+  /** 업종처럼 짧은 선택지가 많으면 타일(3열) · 한 낱말짜리면 낮은 타일("short") · 다른 질문 아래 붙는 작은 질문이면 칩("chip") */
+  tiles?: boolean | "short" | "chip";
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const enabled = options.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0);
@@ -141,11 +144,11 @@ export function ChoiceList<T extends string>({ label, options, value, onChoose, 
     if (step) { e.preventDefault(); move(i, step); }
   };
   return (
-    <div role="radiogroup" aria-label={label} className={tiles ? "fl-tiles" : "fl-choices"}>
+    <div role="radiogroup" aria-label={label} className={tiles === "chip" ? "fl-chips is-wrap" : tiles ? "fl-tiles" + (tiles === "short" ? " is-short" : "") : "fl-choices"}>
       {options.map((o, i) => (
         <button key={o.value} ref={(el) => { refs.current[i] = el; }} type="button" role="radio"
           aria-checked={o.value === value} disabled={o.disabled} tabIndex={i === focusable ? 0 : -1}
-          className={(tiles ? "fl-tile" : "fl-choice") + (o.value === value ? " is-on" : "")}
+          className={(tiles === "chip" ? "fl-chip" : tiles ? "fl-tile" : "fl-choice") + (o.value === value ? " is-on" : "")}
           onClick={() => onChoose(o.value)} onKeyDown={(e) => onKey(e, i)}>
           <span className="fl-choice-main">
             <span className="fl-choice-title">{o.title}</span>
@@ -154,6 +157,28 @@ export function ChoiceList<T extends string>({ label, options, value, onChoose, 
           {o.aside != null && <span className="fl-choice-aside">{o.aside}</span>}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** 여러 개 고르는 낮은 타일 — 누르면 담고 뺀다(다음 화면으로 가지 않는다). 누른 순서가 아니라 선택지 순서로 담는다 */
+export function CheckTiles<T extends string>({ label, options, value, onChange }: {
+  label: string; options: { value: T; title: string; desc?: string; disabled?: boolean }[]; value: T[]; onChange: (next: T[]) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="fl-tiles is-short">
+      {options.map((o) => {
+        const on = value.includes(o.value);
+        return (
+          <button key={o.value} type="button" role="checkbox" aria-checked={on} disabled={o.disabled} className={"fl-tile" + (on ? " is-on" : "")}
+            onClick={() => onChange(options.map((x) => x.value).filter((v) => (v === o.value ? !on : value.includes(v))))}>
+            <span className="fl-choice-main">
+              <span className="fl-choice-title">{o.title}</span>
+              {o.desc && <span className="fl-choice-desc">{o.desc}</span>}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -191,7 +216,11 @@ export interface CtaAction { label: string; onClick: () => void; disabled?: bool
 /** 화면 아래 여백(`.fl-screen.has-cta`)은 이 영역의 실제 높이(`--fl-cta-h`)를 따른다 — 위 한 줄(note)이 글자 확대 · 좁은 폭에서
  *  두 줄로 접히면 영역이 커지는데, 고정값으로 비워 두면 본문 마지막 줄이 그 밑에 깔린다(2026-11-01 검증 · R2 「네 단계」 한 줄).
  *  note 는 주 버튼의 설명으로 묶는다(aria-describedby) — 버튼 사이를 건너뛰며 듣는 화면 낭독기도 그 한 줄을 듣는다. */
-export function BottomCTA({ primary, secondary, note }: { primary: CtaAction; secondary?: CtaAction; note?: ReactNode }) {
+export function BottomCTA({ primary, secondary, note, stack }: {
+  primary: CtaAction; secondary?: CtaAction; note?: ReactNode;
+  /** 주 버튼을 앞에 — 좁은 화면에서는 위아래로 쌓는다(두 이름이 모두 길 때 · 2026-12-27) */
+  stack?: boolean;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const noteId = useId();
   useLayoutEffect(() => {
@@ -212,16 +241,18 @@ export function BottomCTA({ primary, secondary, note }: { primary: CtaAction; se
       screen.style.removeProperty("--fl-cta-h");
     };
   }, []);
+  const weak = secondary && (
+    <button type="button" className="fl-btn fl-btn-weak" disabled={secondary.disabled} onClick={secondary.onClick}>{secondary.label}</button>
+  );
   return (
     <div className="fl-cta" ref={box}>
       {note && <p id={noteId} className="fl-cta-note">{note}</p>}
-      <div className={"fl-cta-row" + (secondary ? " is-double" : "")}>
-        {secondary && (
-          <button type="button" className="fl-btn fl-btn-weak" disabled={secondary.disabled} onClick={secondary.onClick}>{secondary.label}</button>
-        )}
+      <div className={"fl-cta-row" + (secondary ? (stack ? " is-double is-stack" : " is-double") : "")}>
+        {!stack && weak}
         <button type="button" className="fl-btn fl-btn-strong" disabled={primary.disabled || primary.busy}
           aria-busy={primary.busy || undefined} aria-describedby={note ? noteId : undefined}
           onClick={primary.onClick}>{primary.label}</button>
+        {stack && weak}
       </div>
     </div>
   );

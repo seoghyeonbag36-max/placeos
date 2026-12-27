@@ -16,8 +16,9 @@ import AccountDialog, { type AccountScreen } from "@/components/AccountDialog";
 import { getAuthProviders, getBusinessWorkspace, saveBusinessWorkspace, type AuthProviders } from "@/lib/api";
 import { FlowContext, forgetResume, loginTitle, rememberResume, type FlowCtx, type LoginReason, type ResumeKind } from "./context";
 import { FlowData, FlowDataContext } from "./data";
-import { isFlowHash, parseRoute, replace, useHash, type Route } from "./route";
+import { isFlowHash, parseRoute, replace, sharedOf, useHash, type Route } from "./route";
 import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
+import { countStep } from "@/lib/stepCount";
 
 /** Plan 을 화면에서 숨긴 동안 건물주 Plan 주소는 다른 곳에서 연다(기록을 남기지 않는다) — 목록(#/owner/plans)은 건물주 첫 탭,
  *  한 건(#/owner/plan/<대화 id>)은 문의함의 그 대화다(2026-12-11 사용자 지시 — 건물주가 받은 Plan 문서는 문의함에만 보인다) */
@@ -26,14 +27,17 @@ function OwnerPlanHidden({ id }: { id?: string }) {
   return null;
 }
 import { SavedProvider } from "./saved";
-import { businessToFlow, clearFlow, emptyFlow, flowToBusiness, loadFlow, saveFlow, type FlowState } from "./state";
+import { changedSinceLink } from "./share";
+import { businessToFlow, clearFlow, emptyFlow, flowToBusiness, isBlank, loadFlow, saveFlow, type FlowState } from "./state";
 import { Sheet, Toast, type ToastMsg } from "./ui";
 import { BudgetCheck, Budget, Contract, Fitout, Payback, Premium } from "./screens/Cost";
 import { Compare } from "./screens/Compare";
 import { Corridor, CorridorClosed } from "./screens/Corridor";
 import { showsCrossRegion } from "@/lib/siteScope";
-import { District, Districts, DistrictSearch, HomeDistrict, Industries, Industry, IndustryOther, PivotNext, Start, StartupOrder, StartupRegion, StartupDistrict } from "./screens/Find";
+import { District, Districts, DistrictSearch, HomeDistrict, Industries, Industry, IndustryOther, PivotNext, Start, StartupRegion, StartupDistrict } from "./screens/Find";
+import { Customer, DistrictTypes, Hours, Matched, Price, Product, Spot } from "./screens/Match";
 import { Home, LoginPanel, Me } from "./screens/Hub";
+import { Shared } from "./screens/Shared";
 import { RentCap, SpaceDetail, Spaces } from "./screens/Space";
 import { ListingDetail, Listings } from "./screens/Direct";
 import { InquiryThread, Inbox } from "./screens/Inbox";
@@ -51,10 +55,17 @@ const Feedback = lazy(() => import("@/pages/Feedback"));
 
 function Screen({ route }: { route: Route }) {
   switch (route.name) {
-    case "startup-order": return <StartupOrder />;
     case "startup-region": return <StartupRegion />;
     case "startup-district": return <StartupDistrict />;
     case "start": return <Start />;
+    // 창업자 경로(2026-12-22) — 분야(Start) 다음 일곱 화면(찾는 자리는 12-24). 끝은 PPPP 지도 탐색이다
+    case "customer": return <Customer />;
+    case "hours": return <Hours />;
+    case "product": return <Product />;
+    case "price": return <Price />;
+    case "district-types": return <DistrictTypes />;
+    case "spot": return <Spot />;
+    case "matched": return <Matched />;
     case "industry": return <Industry />;
     case "industry-other": return <IndustryOther />;
     case "home-district": return <HomeDistrict />;
@@ -103,6 +114,7 @@ function Screen({ route }: { route: Route }) {
 export default function FlowApp({ token }: { token: string | null }) {
   const hash = useHash();
   const route = parseRoute(hash);
+  const shared = sharedOf(hash);      // 답이 담긴 링크로 들어왔다 — 답을 옮길 때까지 그 화면을 열지 않는다(screens/Shared)
   const [data] = useState(() => new FlowData());
   const [state, setState] = useState<FlowState>(loadFlow);
   const update = useCallback((fn: (s: FlowState) => FlowState) => {
@@ -111,9 +123,16 @@ export default function FlowApp({ token }: { token: string | null }) {
   // 렌더 중 재평가될 수 있는 updater에서 저장하면 이전 답이 최신 선택을 덮는다.
   // 화면에 반영된 최종 상태만 저장한다.
   useEffect(() => {
-    if (JSON.stringify({ ...state, lastPath: null }) === JSON.stringify(emptyFlow())) clearFlow();
+    if (isBlank(state)) clearFlow();
     else saveFlow(state);
   }, [state]);
+  // 받은 링크의 답을 바꿨다 — 한 번 세고, 그때부터는 이 사람의 답이다
+  const changed = changedSinceLink(state);
+  useEffect(() => {
+    if (!changed) return;
+    countStep("link-change");
+    update((s) => ({ ...s, link: null }));
+  }, [changed, update]);
 
   // 모르는 흐름 주소 → 홈. 단 이 앱이 맡지 않는 주소는 되감지 않는다 — 지도 탐색(#/explore)과 흐름 밖 해시(#login · #admin …),
   // 그리고 빈 해시(랜딩)는 App 이 가른다. 2026-12-11 부터 빈 해시는 로그인했어도 랜딩이다 — 여기서 홈(7판 R0: 건물주는 #/owner)으로
@@ -124,10 +143,13 @@ export default function FlowApp({ token }: { token: string | null }) {
   //   PPPP 네 화면이 열리지 않았다(PPPP 화면 보존 규칙 · src/ppppScreens.test.tsx).
   const unknown = !route && isFlowHash(hash);
   useEffect(() => { if (unknown) replace("/home"); }, [unknown]);
+  // 질문 화면이 열린 횟수 — 하루 합계만 센다(lib/stepCount 의 목록에 있는 여덟 화면만)
+  const opened = shared == null ? route?.path : undefined, openedName = route?.name;
+  useEffect(() => { if (opened) countStep(`q-${openedName}`); }, [opened, openedName]);
 
   // 「이어서」가 갈 마지막 화면 — 허브는 빼고 기록한다(렌더 중 파생 상태 갱신: 이펙트 안 setState 를 피한다)
   const [seenPath, setSeenPath] = useState<string | null>(null);
-  if (route && route.path !== seenPath) {
+  if (route && shared == null && route.path !== seenPath) {
     setSeenPath(route.path);
     if (route.name !== "home" && route.name !== "me" && route.name !== "explore" && state.lastPath !== route.path) {
       update((s) => ({ ...s, lastPath: route.path }));
@@ -190,8 +212,8 @@ export default function FlowApp({ token }: { token: string | null }) {
     lastSyncedToken.current = token;
     const mine = flowToBusiness(stateRef.current);
     if (mine.status === "set") {
-      // 로그인하는 순간 그때까지 고른 것을 계정으로 옮긴다 — 지도 탐색이 같은 값을 읽는다
-      if (justSignedIn) saveBusinessWorkspace(token, mine).catch(() => { /* 다음 저장 때 다시 */ });
+      // 로그인하는 순간 그때까지 고른 것을 계정으로 옮긴다 — 지도 탐색이 같은 값을 읽는다. 받은 링크 그대로인 답은 이 사람이 고른 것이 아니라 옮기지 않는다
+      if (justSignedIn && !stateRef.current.link) saveBusinessWorkspace(token, mine).catch(() => { /* 다음 저장 때 다시 */ });
       return;
     }
     // 흐름이 비어 있으면 계정 값으로 시작한다(다른 기기에서 이어 가기)
@@ -207,8 +229,8 @@ export default function FlowApp({ token }: { token: string | null }) {
     <FlowContext.Provider value={ctx}>
       <FlowDataContext.Provider value={data}>
         <SavedProvider>
-          <div className="flow">
-            {route && !unknown && <Screen key={route.path} route={route} />}
+          <div className="flow ref-theme">
+            {route && !unknown && (shared == null ? <Screen key={route.path} route={route} /> : <Shared key={hash} route={route} text={shared} />)}
           </div>
           <Sheet open={login !== null && !token} onClose={closeLogin} title={loginTitle(login ?? "login")}>
             <LoginPanel reason={login ?? "login"} />

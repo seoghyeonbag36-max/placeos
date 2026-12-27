@@ -1,6 +1,6 @@
 {
   "source": "서울 열린데이터광장 OA-14979 집계구 단위 생활인구(내국인) × SGIS 과거집계구 2016 4Q 경계 PIP 배정",
-  "built_at": "2026-10-11T04:56:57+00:00",
+  "built_at": "2026-12-25T02:31:26+00:00",
   "sample_days": [
     "2026-07-01",
     "2026-07-02",
@@ -18,7 +18,7 @@
   ],
   "note": "foot_value 는 주간대(10~20시) 생활인구의 7일 가중평균이다. 표본을 1주로 잡은 이유는 크기가 아니라 **평일/주말 구조 차이**다 — 계절 ρ 0.976~1.000, 일간 ρ 최소 0.959 로 둘 다 서열을 안 바꾸지만, cityhall 은 평일↔주말 서열이 완전히 뒤집힌다(ρ=−1.00, 주말비 0.37/0.58/0.69). 그래서 weekday·weekend 를 함께 싣는다. ⚠ 이 계열은 2026-07-31 로 생산 종료(국가표준격자 250m 전환) — 갱신되지 않는 대표값이다.",
   "stats": {
-    "units": 837,
+    "units": 836,
     "districts": 81,
     "districts_resolvable": 77,
     "oa_per_district_median": 7
@@ -2337,42 +2337,6 @@
       "weekend": 361.9,
       "weekend_ratio": 0.638
     },
-    "gurojeonhwa|vu-1162010200116440007-1": {
-      "district_id": "gurojeonhwa",
-      "unit_id": "vu-1162010200116440007-1",
-      "oa_code": "1121072020002",
-      "foot_value": 1166.2,
-      "weekday": 1121.1,
-      "weekend": 1278.9,
-      "weekend_ratio": 1.141
-    },
-    "gurojeonhwa|vu-1162010200116440007-2": {
-      "district_id": "gurojeonhwa",
-      "unit_id": "vu-1162010200116440007-2",
-      "oa_code": "1121072020002",
-      "foot_value": 1166.2,
-      "weekday": 1121.1,
-      "weekend": 1278.9,
-      "weekend_ratio": 1.141
-    },
-    "gurojeonhwa|vu-1154510200109500001-1": {
-      "district_id": "gurojeonhwa",
-      "unit_id": "vu-1154510200109500001-1",
-      "oa_code": "1118054010002",
-      "foot_value": 227.1,
-      "weekday": 223.9,
-      "weekend": 235.1,
-      "weekend_ratio": 1.05
-    },
-    "gurojeonhwa|vu-1154510200109500001-2": {
-      "district_id": "gurojeonhwa",
-      "unit_id": "vu-1154510200109500001-2",
-      "oa_code": "1118054010002",
-      "foot_value": 227.1,
-      "weekday": 223.9,
-      "weekend": 235.1,
-      "weekend_ratio": 1.05
-    },
     "gurojeonhwa|vu-1162010200116440001-1": {
       "district_id": "gurojeonhwa",
       "unit_id": "vu-1162010200116440001-1",
@@ -2399,6 +2363,33 @@
       "weekday": 245.7,
       "weekend": 196.6,
       "weekend_ratio": 0.8
+    },
+    "gurojeonhwa|vu-1162010200116660044-1": {
+      "district_id": "gurojeonhwa",
+      "unit_id": "vu-1162010200116660044-1",
+      "oa_code": "1121072040007",
+      "foot_value": 3780.3,
+      "weekday": 3991.0,
+      "weekend": 3253.6,
+      "weekend_ratio": 0.815
+    },
+    "gurojeonhwa|vu-1162010200116660044-2": {
+      "district_id": "gurojeonhwa",
+      "unit_id": "vu-1162010200116660044-2",
+      "oa_code": "1121072040007",
+      "foot_value": 3780.3,
+      "weekday": 3991.0,
+      "weekend": 3253.6,
+      "weekend_ratio": 0.815
+    },
+    "gurojeonhwa|vu-1162010200105640007-1": {
+      "district_id": "gurojeonhwa",
+      "unit_id": "vu-1162010200105640007-1",
+      "oa_code": "1121072030007",
+      "foot_value": 473.8,
+      "weekday": 431.5,
+      "weekend": 579.4,
+      "weekend_ratio": 1.343
     },
     "guui|vu-1121510300102210082-1": {
       "district_id": "guui",

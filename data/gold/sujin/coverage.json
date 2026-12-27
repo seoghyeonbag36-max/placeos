@@ -2,34 +2,34 @@
   "slug": "sujin",
   "hub_name": "수진역",
   "tier": "Tier1(대장)",
-  "built_at": "2026-10-30T00:41:41",
-  "shown": 155,
-  "excluded_total": 767,
+  "built_at": "2026-12-25T11:13:25",
+  "shown": 156,
+  "excluded_total": 766,
   "excluded_unknown": 14,
-  "excluded_non_commercial": 679,
+  "excluded_non_commercial": 678,
   "excluded_determined": 74,
-  "coverage_pct": 16.8,
+  "coverage_pct": 16.9,
   "status": {
-    "full": 59,
+    "full": 61,
     "partial": 40,
     "high": 17,
-    "empty": 39
+    "empty": 38
   },
   "source": {
     "stores+ledger": 108,
-    "polygon_only": 39,
-    "pip_only": 8
+    "polygon_only": 38,
+    "pip_only": 10
   },
-  "reference_vacancy_pct": 32.9,
+  "reference_vacancy_pct": 32.1,
   "reference_buildings": 97,
   "reference_coverage_pct": 100.0,
-  "mixed_vacancy_pct": 32.6,
+  "mixed_vacancy_pct": 31.5,
   "by_capacity_method": {
     "floor_ouln": {
       "buildings": 78,
-      "active": 168,
+      "active": 171,
       "capacity": 231,
-      "vacancy_pct": 27.3
+      "vacancy_pct": 26.0
     },
     "expos_units": {
       "buildings": 19,

@@ -7,7 +7,7 @@ import { installFetchStub } from "@/test/fetchStub";
 vi.mock("@/lib/naverMap", () => ({ renderStreetView: vi.fn() }));
 afterEach(cleanup);
 
-const BASE = { name: "테스트 건물", capacity: 2, active: 1, statusColor: "red", center: { lat: 37, lng: 127 }, comFloors: [1, 2], occFloors: [1] };
+const BASE = { name: "테스트 건물", capacity: 2, active: 1, center: { lat: 37, lng: 127 }, comFloors: [1, 2], occFloors: [1] };
 
 it("거리뷰를 호출하지 않고, 식별자가 없으면 이력을 지어내지 않는다", () => {
   const api = installFetchStub([]);

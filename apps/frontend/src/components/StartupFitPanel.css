@@ -1,6 +1,7 @@
 /* Page 건물 상세 — 빈 층 창업 가능 등급 · 건물주 등록(2026-11-25). 색만으로 가르지 않는다 — 기호 + 글자. */
 .b-startup { margin-top: var(--sp-3); padding-top: 10px; border-top: 1px dashed var(--line); }
-.b-startup .sf-live { background: var(--primary-soft); color: var(--primary-pressed); }
+/* 실시간 조회 표시 — 추정 딱지(.b-rent-badge)의 모양만 빌리고 점선은 벗긴다. 지도 패널 규칙(.mapshell .b-rent-badge)보다 세야 해서 앞에 .mapshell 을 붙인다 */
+.mapshell .b-startup .sf-live { background: var(--primary-soft); color: var(--primary-pressed); outline: 0; }
 .sf-list { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; gap: 6px; }
 .sf-item { border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; background: var(--surface); }
 .sf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: var(--fs-caption); }

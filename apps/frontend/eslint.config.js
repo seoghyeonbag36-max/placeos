@@ -61,4 +61,14 @@ export default tseslint.config(
       "react-hooks/set-state-in-effect": "warn",
     },
   },
+  // 3D 엔진(`components/scene/*.ts`)에는 React 가 없다. 그런데 react-hooks v7 은 대문자 함수나 `use` 로 시작하는 이름을
+  // 컴포넌트 · 훅으로 보고 통째로 분석해서, 파일 하나에 1분이 넘게 걸린다(2026-12-24 확인). 이 폴더에서만 그 규칙들을 끈다.
+  // `any` 는 three 내부 버퍼와 셰이더 꾸러미를 다루는 자리다 — 밖으로 내는 입구(`engine.ts` 의 인자)는 형이 있다.
+  {
+    files: ["src/components/scene/*.ts"],
+    rules: {
+      ...Object.fromEntries(Object.keys(reactHooks.rules).map((rule) => [`react-hooks/${rule}`, "off"])),
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
 );

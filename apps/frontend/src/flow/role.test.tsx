@@ -56,7 +56,7 @@ describe("역할 선택 — 주소 · 이동 · 기억", () => {
     expect(loadRole()).toBe("owner");
   });
 
-  it("창업자를 누르면 #/start(6판 그대로의 첫 질문)로 가고, 역할 칸이 망가져 있으면 없는 것으로 본다", () => {
+  it("창업자를 누르면 #/start(첫 질문)로 가고, 역할 칸이 망가져 있으면 없는 것으로 본다", () => {
     renderFlow(<RoleGate />);
     fireEvent.click(screen.getByRole("radio", { name: /창업자예요/ }));
     expect(window.location.hash).toBe("#/start");
@@ -73,6 +73,59 @@ describe("역할 선택 — 주소 · 이동 · 기억", () => {
     ]);
     expect(screen.getByRole("link", { name: "Proposal" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "역할 바꾸기" }).getAttribute("href")).toBe("#/role");
+  });
+});
+
+describe("건물주 첫 화면 — 로그인 전(2026-12-26 서비스 보고서 개선 7)", () => {
+  const listed = (n: number) => ({ match: /\/api\/v1\/direct\/listings$/, body: { items: [], n, notice: "" } });
+  const steps = (api: ReturnType<typeof installFetchStub>) => api.matching(/\/metrics\/step$/).map((c) => (c.body as { step: string }).step);
+
+  it("받게 될 희망서의 예시와 지금 올라온 매물 수를 먼저 보이고, 0건이면 0건이라고 적는다 — 로그인은 누를 때만", async () => {
+    const api = installFetchStub([listed(0)]);
+    window.location.hash = "#/owner";
+    const ctx = renderFlow(<OwnerHome />);
+    const sample = screen.getByRole("region", { name: "입점 희망서 예시" });
+    expect(sample.textContent).toContain("예시");
+    expect([...sample.querySelectorAll("dl > div")].map((el) => el.textContent)).toEqual([
+      "희망 자리1층, 10평", "하려는 가게카페·디저트, 커피·음료", "찾는 조건1층, 10~20평, 월 500만원까지", "입주 희망계약하고 한 달 안"]);
+    expect(await screen.findByText("지금 올라온 건물주 매물 0건.")).toBeTruthy();
+    expect(document.querySelector(".ow-now")!.textContent).toBe("지금 올라온 건물주 매물 0건. 서울 81개 상권에서 첫 매물을 기다려요. 올리는 것은 무료예요.");
+    expect(screen.getByText(/며칠만 빌려주는 하루 금액도/)).toBeTruthy();
+    expect(screen.getByText(/소유자 확인\(등기부등본 고유번호·소유자 이름\)을 거친 매물만/)).toBeTruthy();
+    expect(steps(api)).toEqual(["owner-home"]);
+    fireEvent.click(screen.getByRole("button", { name: "로그인하고 빈 층 올리기" }));
+    expect(ctx.openLogin).toHaveBeenCalledTimes(1);
+    expect(steps(api)).toEqual(["owner-home", "owner-login"]);
+    expect(api.count(/direct\/me\//)).toBe(0);
+  });
+
+  it("매물이 있으면 그 수만 적고, 수를 못 받으면 지어내지 않는다", async () => {
+    installFetchStub([listed(3)]);
+    renderFlow(<OwnerHome />);
+    expect(await screen.findByText("지금 올라온 건물주 매물 3건.")).toBeTruthy();
+    expect(document.querySelector(".ow-now")!.textContent).toBe("지금 올라온 건물주 매물 3건. 올리는 것은 무료예요.");
+    cleanup();
+    const api = installFetchStub([{ match: /\/api\/v1\/direct\/listings$/, status: 503, body: { detail: "준비 중" } }]);
+    renderFlow(<OwnerHome />);
+    await waitFor(() => expect(api.count(/direct\/listings$/)).toBe(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.querySelector(".ow-now")!.textContent).toBe("올리는 것은 무료예요.");
+  });
+
+  it("건네받은 한 장의 QR 로 들어오면 한 번만 세고 주소에서 표시를 뗀다 — 로그인한 사람도 센다", async () => {
+    const api = installFetchStub([listed(0), { match: /\/api\/v1\/direct\/me\/listings/, body: { notice: "", items: [] } }]);
+    window.location.hash = "#/owner?from=sheet";
+    renderFlow(<OwnerHome />);
+    await waitFor(() => expect(window.location.hash).toBe("#/owner"));
+    expect(steps(api).filter((s) => s === "owner-sheet")).toHaveLength(1);
+    cleanup();
+    renderFlow(<OwnerHome />);          // 새로고침 — 주소에 표시가 없다
+    expect(steps(api).filter((s) => s === "owner-sheet")).toHaveLength(1);
+    cleanup();
+    window.location.hash = "#/owner?from=sheet";
+    renderFlow(<OwnerHome />, { token: "t" });
+    await waitFor(() => expect(steps(api).filter((s) => s === "owner-sheet")).toHaveLength(2));
+    expect(steps(api).filter((s) => s === "owner-home")).toHaveLength(2);      // 로그인한 화면은 「로그인 전 첫 화면」이 아니다
   });
 });
 

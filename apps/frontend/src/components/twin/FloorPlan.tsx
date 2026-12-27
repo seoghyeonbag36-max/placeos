@@ -3,6 +3,7 @@ import EvidenceBadge from "@/components/EvidenceBadge";
 import type { BuildingTwin, TwinFloor } from "@/lib/api";
 import { ledgerNote } from "@/lib/twinLedger";
 import { storesNote, unitOfPiece, unitStoreState } from "@/lib/twinStores";
+import { VAC_LOOK } from "@/lib/vacancyLook";
 import { usePlanOverlays, type PlanOverlay, type PlanOverlays } from "./planOverlays";
 import { boundsOf, countUnits, entryText, frontRoad, isVacantStatus, meterText, planBarMeters, planLayout, ringArea, ringToLocal, scaleBarMeters, TWIN_STATUS,
   windowSpans, type PlanPiece, type Point } from "@/lib/twinGeometry";
@@ -68,6 +69,7 @@ function PlanDrawing({ twin, floor, m, theta, variant, overlay, selection, onSel
 }) {
   const clip = useId();
   const hatch = `${clip}-hatch`;
+  const look = VAC_LOOK[TWIN_STATUS[floor.status].vac];
   const { pts, plan, windows, front, nEv } = m;
   const { pieces: cells, areas, frontEdge, entries } = plan;
   const b = boundsOf(pts);
@@ -105,10 +107,10 @@ function PlanDrawing({ twin, floor, m, theta, variant, overlay, selection, onSel
           <rect width={big * 0.022} height={big * 0.022} className="twin3d-plan-stair-bg" />
           <line x1="0" y1="0" x2="0" y2={big * 0.022} className="twin3d-plan-stair-line" style={{ strokeWidth: big * 0.003 }} />
         </pattern>
-        {/* 공실 빗금 — 3D 내부와 같은 상태 색(공실확정 빨강 · 공실의심 주황) */}
+        {/* 빈 층 — 3D 내부와 같은 생김새(공실확정 꽉 찬 연두 · 공실의심 빗금) */}
         <pattern id={hatch} width={big * 0.035} height={big * 0.035} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width={big * 0.035} height={big * 0.035} className="twin3d-plan-hatch-bg" />
-          <line x1="0" y1="0" x2="0" y2={big * 0.035} className="twin3d-plan-hatch-line" style={{ strokeWidth: big * 0.01, stroke: TWIN_STATUS[floor.status].color }} />
+          <rect width={big * 0.035} height={big * 0.035} style={{ fill: look.fill }} />
+          {look.stripe && <line x1={big * 0.0175} y1="0" x2={big * 0.0175} y2={big * 0.035} style={{ strokeWidth: big * 0.0175, stroke: look.stripe }} />}
         </pattern>
       </defs>
       <g transform={theta ? `rotate(${deg.toFixed(3)})` : undefined}>
@@ -296,7 +298,7 @@ function PickedUnit({ twin, floor, selection }: { twin: BuildingTwin; floor: Twi
 /**
  * 층 개략 배치도(2026-11-08 · 참고 시안 Case 2 형식) — 칸 **넓이는 공공데이터**, 자리·모양은 개략이다.
  * V-World 외곽선 · 건축물대장 층별개요(층 바닥면적) · 전유부(호실 전용면적) · 공용 = 바닥 − 전용 · 일반건축물은 전용 추정(상업층 전용률) ·
- * 주소 도로(OSM)로 전면 · 층 공실 판정으로 빗금 · 출입구(개략). 3D 트윈의 개략 배치와 같은 칸(`planLayout`)이다.
+ * 주소 도로(OSM)로 전면 · 층 공실 판정의 색 · 빗금 · 출입구(개략). 3D 트윈의 개략 배치와 같은 칸(`planLayout`)이다.
  * 사용자가 올린 도면은 이 브라우저 안에서만 읽고 서버로 보내지 않는다.
  */
 export default function FloorPlan({ twin, floor, overlays }: { twin: BuildingTwin; floor: TwinFloor; overlays?: PlanOverlays }) {
@@ -359,7 +361,7 @@ export default function FloorPlan({ twin, floor, overlays }: { twin: BuildingTwi
           {areas.common > 0 && laid && <span><i className="k-common" />공용(화장실·복도 등)</span>}
           {stair && <span><i className="k-stair" />계단</span>}
           {evs.length > 0 && <span><i className="k-ev" />승강기(대장 대수)</span>}
-          {lease && vacant && <span><i className="k-vacant" />공실 층</span>}
+          {lease && vacant && <span><i data-vac={TWIN_STATUS[floor.status].vac} />{TWIN_STATUS[floor.status].label} 층</span>}
           {frontEdge && <span><i className="k-front" />전면(도로 쪽)</span>}
           {windows.length > 0 && <span><i className="twin3d-plan-key" />창(표현용)</span>}
           {plan.entries.length > 0 && <span><i className="k-entry" />출입구(개략)</span>}

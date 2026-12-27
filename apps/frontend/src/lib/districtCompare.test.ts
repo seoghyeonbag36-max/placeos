@@ -64,7 +64,7 @@ describe("compareRows — 줄은 창업자가 묻는 순서, 값은 응답 그�
     expect(archetype.cells[0]).toEqual({ state: "ready", text: "음식 중심형" });
     expect(groups.cells[0]).toEqual({ state: "ready", text: "음식 41% · 카페 20%" });
     expect(peak.cells[0]).toEqual({ state: "ready", text: "17~21시", sub: "사람에 비해 매출이 적은 때 6~11시" });
-    expect(vacant.cells[0]).toEqual({ state: "ready", text: "40곳", sub: "1층 6곳" });
+    expect(vacant.cells[0]).toEqual({ state: "ready", text: "40곳", sub: "확정 40 · 1층 6곳" });
     expect(rent.cells[0]).toEqual({ state: "ready", text: "평당 24.7만원" });
     expect(calc.cells[0]).toEqual({ state: "ready", text: "3곳" });
   });

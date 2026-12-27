@@ -58,8 +58,8 @@ def assign_rows(slug: str) -> tuple[dict, list[dict]]:
     """
     polys = load_latest(slug, "bldg_polygons.geojson")
     stores = [s for s in (load_latest(slug, "stores_raw.json") or []) if s.get("indsLclsNm") not in bpm.NON_STOREFRONT_LCLS]
-    dong_code = {v: k for k, v in bpm._build_dong_map(stores).items()}
     sigungu = collections.Counter(s["lnoCd"][0:5] for s in stores if len(s.get("lnoCd", "")) == 19).most_common(1)[0][0]
+    dong_code = bpm._dong_codes(bpm._build_dong_map(stores), sigungu)
 
     rows, seen = [], set()
     for f in sorted(glob.glob(str(BRONZE / slug / "*" / "licensing_biz.json"))):

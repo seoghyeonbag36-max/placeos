@@ -107,3 +107,21 @@ def test_api_industry_round_trip_and_unknown_industry(monkeypatch):
     j = c.get(base, params={"district": "garosugil", "unit_id": "f2", "industry": "restaurant"}).json()
     assert j["regulation_status"] == "use_change_needed" and j["use_check"]["industry"] == "restaurant"
     assert c.get(base, params={"district": "garosugil", "unit_id": "f2", "industry": "spaceship"}).status_code == 400
+
+
+def test_item_floor_and_needed_area_reach_the_use_check(monkeypatch):
+    """후보 비교의 점검이 자리 상세의 점검과 다른 답을 하지 않는다 — 품목 · 층 · 필요 면적을 같이 넘긴다(2026-12-24)."""
+    _floor_candidate(monkeypatch, [{"purps": "일반음식점", "code": "04001", "area_m2": 120.0}])
+    c = TestClient(app)
+
+    def ask(**params):
+        return c.get(f"/api/v1/buildings/{PNU}-1/candidate-review", params={"district": "garosugil", "unit_id": "f2", **params})
+
+    def fire(**params):
+        return next(x for x in ask(**params).json()["use_check"]["checks"] if x["item"] == "소방 완비증명")
+
+    whole = fire(industry="restaurant", item="restaurant-korean")                     # 2층 120㎡ 음식점
+    assert whole["status"] == "check" and whole["contact"] == "소방서"
+    assert fire(industry="restaurant", item="restaurant-korean", use_m2=66)["status"] == "ok"       # 66㎡ 만 쓰면 기준에 못 미친다
+    for params in ({"industry": "restaurant", "item": "cafe-coffee"}, {"industry": "restaurant", "item": "spaceship"}, {"item": "restaurant-korean"}):
+        assert ask(**params).status_code == 400, params

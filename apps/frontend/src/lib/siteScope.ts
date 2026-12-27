@@ -110,6 +110,9 @@ export function isSiteRankGroup(key: string | null | undefined, name?: string | 
   return isSiteRegion(name);
 }
 export const showsCrossRegion = (): boolean => CROSS_REGION;
+/** 상권 종류(T1~T10)가 있는 범위인가 — 창업자 경로의 「손님 · 시간 · 파는 것 → 상권 종류 → 맞춤 상권」은 서울에서만 선다(2026-12-22).
+ *  종류 라벨은 서울 81곳에만 있다(data/config/hub_types.py). 다른 범위에 지어내지 않고, 분야 다음에 종전 상권 순위로 간다 */
+export const showsDistrictTypes = (): boolean => SITE_SCOPE_KEY === "seoul";
 
 /** 다른 범위로 가는 주소 — 새로 열어야 범위가 바뀐다(범위는 화면 안에서 바뀌지 않는다) */
 export function scopeHref(key: Exclude<SiteScopeKey, "gwangju">): string {

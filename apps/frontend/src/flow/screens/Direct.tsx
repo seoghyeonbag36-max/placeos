@@ -19,6 +19,7 @@ import "@/components/direct/direct.css";
 import { useFlow } from "../context";
 import { httpStatus, useLoad } from "../data";
 import { go } from "../route";
+import { pickedItem } from "../state";
 import { UseCheckCard } from "../UseCheckCard";
 import { BottomCTA, Details, FlowScreen, LoadError, ResultView, Sheet, SkeletonRows, TextButton } from "../ui";
 import { useDistrictName, useIndustries, useWorkIndustry } from "./common";
@@ -117,13 +118,17 @@ export function Listings() {
     );
   }
   const items = res.data.items;
+  // 걸러서 없는 것과 아직 아무도 올리지 않은 것은 다르다 — 거른 것이 없으면 조건 탓을 하지 않는다(2026-12-27)
+  const narrowed = !!band || popup || longVac;
   return (
     <FlowScreen wide back={did ? "/spaces" : "/home"} caption={caption} titleLive
-      title={items.length ? `건물주가 직접 올린 빈 자리 ${items.length.toLocaleString("ko-KR")}곳` : "조건에 맞는 건물주 확인 매물이 없어요"}
+      title={items.length ? `건물주가 직접 올린 빈 자리 ${items.length.toLocaleString("ko-KR")}곳`
+        : narrowed ? "조건에 맞는 건물주 확인 매물이 없어요" : did ? `${name ?? "이 상권"}에는 아직 건물주가 올린 매물이 없어요` : "아직 건물주가 올린 매물이 없어요"}
       sub="소유자 확인을 거친 매물만 보여요. 문의·방문 예약은 건물주와 직접 해요.">
-      {chips}
+      {(items.length > 0 || narrowed) && chips}
       {items.length === 0 && (
-        <ResultView title="아직 없거나 조건이 좁아요" body="조건을 풀거나, 원하는 조건을 입점 희망서로 남겨 두면 건물주가 먼저 제안할 수 있어요."
+        <ResultView title={narrowed ? "아직 없거나 조건이 좁아요" : "첫 매물을 기다리고 있어요"}
+          body={`${narrowed ? "조건을 풀거나, " : "지금은 건축물대장으로 추정한 빈 층을 볼 수 있어요. "}원하는 조건을 입점 희망서로 남겨 두면 건물주가 먼저 제안할 수 있어요.`}
           action={{ label: "입점 희망서 쓰기", onClick: () => go("/brief") }}
           secondary={{ label: "추정 빈 층 목록 보기", onClick: () => go("/spaces") }} />
       )}
@@ -269,7 +274,7 @@ function ReportForm({ listingId, onDone }: { listingId: string; onDone: () => vo
 }
 
 export function ListingDetail({ id }: { id: string }) {
-  const { update, token, toast } = useFlow();
+  const { state, update, token, toast } = useFlow();
   const industry = useIndustryKey();
   const industries = useIndustries();
   const res = useLoad(`direct-detail:${id}:${industry ?? ""}:${token ? "t" : "a"}`, () => getDirectListing(id, industry));
@@ -290,7 +295,7 @@ export function ListingDetail({ id }: { id: string }) {
   }
   const l: DirectListingDetail = res.data;
   const checkBudget = () => {
-    update((s) => ({ ...s, costs: { ...s.costs, deposit: l.deposit_manwon, rent: l.monthly_rent_manwon, maintenance: l.maintenance_manwon, premium: 0 } }));
+    update((s) => ({ ...s, costs: { ...s.costs, deposit: l.deposit_manwon, rent: l.monthly_rent_manwon, maintenance: l.maintenance_manwon, premium: 0, listingDistrictId: l.district_id || "unknown" } }));
     go("/budget");
   };
   const sent = (threadId: string) => {
@@ -326,7 +331,8 @@ export function ListingDetail({ id }: { id: string }) {
         ? <ul className="fl-facts">{l.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         : <p className="fl-note">업종을 정하면 건물주 선호·위치 모델·같은 층 관측으로 이 자리의 이유를 보여 드려요.</p>}
       {industry && l.building_id && l.district_id
-        ? <UseCheckCard buildingId={l.building_id} districtId={l.district_id} floor={l.floor} areaM2={l.area_m2 || null} purps={l.ledger_use || null} industryKey={industry} />
+        ? <UseCheckCard buildingId={l.building_id} districtId={l.district_id} floor={l.floor} areaM2={l.area_m2 || null} purps={l.ledger_use || null} industryKey={industry}
+            item={pickedItem(state)} />
         : <p className="fl-note">{industry ? "건물을 특정하지 못한 매물이라 입점 점검(대장·토지이음)은 하지 않았어요. 계약 전에 관할 구청에서 확인해요." : "업종을 정하면 이 층에 들어갈 수 있는지 대장·토지이음 기준으로 점검해 드려요."}</p>}
       <h2 className="fl-h2">건물주가 적은 것</h2>
       <ul className="fl-facts">

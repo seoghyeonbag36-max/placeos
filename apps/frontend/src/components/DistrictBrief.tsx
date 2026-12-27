@@ -116,9 +116,9 @@ export default function DistrictBrief({ hub, districts, outline, identity, fitFo
           foot={dailyMean != null ? "평일 시각 평균 · 집계구 합이라 상권 안 인원수가 아니어서 묶음 비교를 하지 않습니다" : undefined} />
         <Tile label="영업 점포(실측 범위)" evidence="실측" value={<>{hub.store_count.toLocaleString()}<small>곳</small></>}
           foot={versus(hub.store_count, median(peers.map((d) => d.store_count)), "곳", gName, 0)} />
-        <Tile label={VACANCY_LABEL.primary} evidence={hub.vacancy_source === "gold" ? "실측" : "추정"}
+        <Tile label={VACANCY_LABEL.primary} evidence={hub.vacancy_source === "gold" ? "계산" : "추정"}
           value={hub.vacancy_rate != null ? <>{hub.vacancy_rate.toFixed(1)}<small>%</small></>
-            : absent(hub.vacancy_withheld ? "대표값 미제공" : "실측 없음")}
+            : absent(hub.vacancy_withheld ? "대표값 미제공" : "자료 없음")}
           foot={versus(hub.vacancy_rate, median(peers.map((d) => d.vacancy_rate)), "p", gName)} />
         <Tile label="1층 임대(평당·월)" evidence="통계"
           value={rent != null ? <>{rent}<small>만원</small></> : absent(here ? "이 상권 임대 자료 없음" : "불러오는 중")}

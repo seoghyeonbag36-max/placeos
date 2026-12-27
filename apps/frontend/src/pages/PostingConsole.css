@@ -109,7 +109,7 @@
 .postconsole .trow.big span:last-child { font-size: var(--fs-heading); }
 .postconsole .tier-difference { display: grid; gap: var(--sp-1); margin-top: var(--sp-4); border-top: 1px dashed var(--line); padding-top: var(--sp-3); font-size: var(--fs-caption); color: var(--track-posting); font-variant-numeric: tabular-nums; }
 .postconsole .posting-comparison-note { font-size: var(--fs-caption); line-height: var(--lh-body); color: var(--muted); padding: var(--sp-3); background: var(--surface); border-radius: var(--radius-md); }
-.postconsole button.run, .postconsole button.run:hover:not(:disabled) { background: var(--track-posting); min-height: 44px; font-size: var(--fs-body); }
+.postconsole button.run, .postconsole button.run:hover:not(:disabled) { background: var(--action); min-height: 44px; font-size: var(--fs-body); }
 .postconsole :is(input, select, button, summary):focus-visible { outline: 2px solid var(--track-posting); outline-offset: 2px; }
 @media (max-width: 1100px) { .postconsole .cols { grid-template-columns: 1fr; } .postconsole .panel { position: static; } }
 @media (max-width: 600px) { .postconsole { padding: var(--sp-3); } .postconsole .tiers { grid-template-columns: 1fr; } }

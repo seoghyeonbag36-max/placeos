@@ -26,7 +26,7 @@
 .interior-design-keywords article, .interior-concepts button { padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .interior-design-keywords h4 { margin: 0; }
 .interior-concepts button { display: grid; gap: var(--sp-2); text-align: left; }
-.interior-design button[aria-pressed=true] { background: var(--track-posting); color: var(--surface); }
+.interior-design button[aria-pressed=true] { background: var(--track-posting-tint); border-color: var(--track-posting); color: var(--action); }
 .interior-design dl { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2); font-size: var(--fs-caption); }
 .interior-design dd { margin: 0; }
 .interior-strength { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -35,10 +35,10 @@
 .interior-keywords { margin-block: var(--sp-3); padding: var(--sp-3) !important; border: 1px solid var(--line) !important; border-radius: var(--radius-md); }
 .interior-keywords legend { padding-inline: var(--sp-1); font-size: var(--fs-caption); font-weight: 600; }
 .interior-filter { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-bottom: var(--sp-2); }
-.interior-filter button[aria-pressed=true] { background: var(--track-program); border-color: var(--track-program); color: var(--surface); }
+.interior-filter button[aria-pressed=true] { background: var(--track-posting-tint); border-color: var(--track-posting); color: var(--action); }
 .interior-keyword-group { margin-block: var(--sp-2); }
 .interior-planner .interior-keyword-title { margin: 0 0 var(--sp-1); font-weight: 600; color: var(--muted); }
-.interior-chips button[aria-pressed=true] { border-color: var(--track-program); background: var(--track-program-soft); font-weight: 600; }
+.interior-chips button[aria-pressed=true] { border-color: var(--track-posting); background: var(--track-posting-soft); font-weight: 600; }
 .interior-chips button[aria-pressed=true]::before { content: "✓ "; }
 .interior-selected { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .interior-quota { padding: var(--sp-2); border-radius: var(--radius-sm); background: var(--bg); }

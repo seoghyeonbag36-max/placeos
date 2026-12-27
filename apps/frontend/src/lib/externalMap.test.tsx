@@ -40,7 +40,7 @@ describe("카카오맵 링크", () => {
 
 describe("BuildingViewer — 위치 링크", () => {
   it("거리뷰를 제거해도 카카오맵 위치 링크는 남는다", async () => {
-    render(<BuildingViewer b={{ name: "테스트빌딩", capacity: 3, active: 1, statusColor: "#e5484d", center: AT }} />);
+    render(<BuildingViewer b={{ name: "테스트빌딩", capacity: 3, active: 1, center: AT }} />);
     expect(screen.getByRole("region", { name: "공실 이력" })).toBeTruthy();
     const pos = screen.getByRole("link", { name: /카카오맵에서 위치 보기/ }) as HTMLAnchorElement;
     expect(screen.queryByRole("link", { name: /카카오맵 로드뷰/ })).toBeNull();
@@ -50,7 +50,7 @@ describe("BuildingViewer — 위치 링크", () => {
   });
 
   it("좌표가 없는 건물에는 링크를 만들지 않는다(엉뚱한 자리를 열지 않게)", () => {
-    render(<BuildingViewer b={{ name: "좌표 없음", capacity: 3, active: 1, statusColor: "#e5484d" }} />);
+    render(<BuildingViewer b={{ name: "좌표 없음", capacity: 3, active: 1 }} />);
     expect(screen.queryByRole("link", { name: /카카오맵/ })).toBeNull();
   });
 });

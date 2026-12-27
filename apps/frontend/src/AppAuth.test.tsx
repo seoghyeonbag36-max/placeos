@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { typeCost, useCosts } from "@/lib/needSales";
 import { clearToken, saveToken, loadToken } from "@/lib/session";
 import { ROLE_KEY } from "@/lib/role";
 import { installFetchStub } from "@/test/fetchStub";
@@ -35,7 +36,7 @@ const FLOW_FIRST_QUESTION = { level: 1, name: "어떤 준비를 하고 계세요
 
 /** 로그인한 사람의 랜딩 — 화면은 같고 계정 링크 둘만 바뀐다(「로그인」 → 「내 정보」 · 「이미 계정이 있어요」 → 「이어서 하기」) */
 function expectSignedInLanding(resume = "#/home") {
-  expect(screen.getByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1, name: /좋은 자리는\s*숫자로\s*먼저\s*보입니다/ })).toBeTruthy();
   expect(screen.getByRole("link", { name: "내 정보" }).getAttribute("href")).toBe("#/me");
   expect(screen.getByRole("link", { name: "이어서 하기" }).getAttribute("href")).toBe(resume);
   expect(screen.queryByRole("link", { name: "로그인" })).toBeNull();
@@ -49,7 +50,7 @@ it("해시 없는 소셜(네이버) callback도 로그인 교환을 처리하고
   window.history.replaceState(null, "", "/?social=naver&code=mock-code&state=mock-state");
   const api = installFetchStub([{ match: /\/social\/naver\/callback$/, body: { access_token: "social-user", token_type: "bearer" } }]);
   render(<App />);
-  await screen.findByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ });
+  await screen.findByRole("heading", { level: 1, name: /좋은 자리는\s*숫자로\s*먼저\s*보입니다/ });
   expectSignedInLanding();
   expect(loadToken()).toBe("social-user");
   expect(api.count(/\/social\/naver\/callback$/)).toBe(1);
@@ -68,7 +69,7 @@ it("흐름에서 저장하려다 소셜 로그인으로 떠났으면 돌아와�
     render(<App />);
     expect(await screen.findByRole("heading", { level: 1, name: "내 정보" })).toBeTruthy();
     expect(window.location.hash).toBe("#/me");
-    expect(screen.queryByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: /좋은 자리는\s*숫자로\s*먼저\s*보입니다/ })).toBeNull();
   } finally { sessionStorage.removeItem("placeos.flow.resume.v1"); }
 });
 
@@ -82,13 +83,13 @@ it("기존 세션의 사업 정보가 도착해도 소셜 callback을 중단하�
   await waitFor(() => expect(loadToken()).toBe("next-user"));
   expect(getBusinessWorkspace).toHaveBeenCalledWith("previous-user");
   // 2026-12-11: 새 계정으로 로그인을 마치면 랜딩이다(그전엔 흐름 홈이 새 계정의 「내 사업」을 받았다)
-  await screen.findByRole("heading", { level: 1, name: /어느 건물 몇 층이 비었는지/ });
+  await screen.findByRole("heading", { level: 1, name: /좋은 자리는\s*숫자로\s*먼저\s*보입니다/ });
   expectSignedInLanding();
 });
 afterEach(() => { clearToken(); window.location.hash = ""; });
 
 // 로그아웃 첫 화면은 랜딩이다(2026-10-08). 가입·로그인 화면(Home)은 `#login` · `#signup` 해시로 든다.
-const LANDING = { level: 1, name: /어느 건물 몇 층이 비었는지/ } as const;
+const LANDING = { level: 1, name: /좋은 자리는\s*숫자로\s*먼저\s*보입니다/ } as const;
 const HOME = { name: /내 사업의 시작/ } as const;
 
 it("홈페이지에서 소셜 로그인 세션을 받으면 서버의 개인 사업 정보를 불러온다", async () => {
@@ -131,6 +132,7 @@ it("계정이 바뀌면 앞사람이 흐름에 남긴 답(금액·아이템)을 
   installFetchStub([]);
   window.localStorage.setItem("placeos.flow.v1", JSON.stringify({ v: 1, goal: "start", industryKey: "cafe", item: "앞사람 아이템",
     costs: { budget: 8000 } }));
+  act(() => typeCost("price", "6500"));      // 하루 필요 판매량 칸(2026-12-27) — 이 창이 열려 있는 동안 남는다
   saveToken("user-a");
   window.location.hash = "#/home";   // 흐름 홈에서 — 빈 주소는 2026-12-11 부터 로그인했어도 랜딩이다
   render(<App />);
@@ -138,6 +140,7 @@ it("계정이 바뀌면 앞사람이 흐름에 남긴 답(금액·아이템)을 
   act(() => saveToken("user-b"));
   expect(window.localStorage.getItem("placeos.flow.v1") ?? "").not.toContain("앞사람 아이템");
   expect(await screen.findByRole("heading", FLOW_FIRST_QUESTION)).toBeTruthy();
+  expect(renderHook(useCosts).result.current.price).toBe("");
 });
 
 it("#admin 은 로그인 전에도 관리자 화면을 연다 — 관리자 API 는 계정이 아니라 X-Admin-Token 만 본다", async () => {
@@ -176,7 +179,8 @@ it("랜딩의 「시작하기」는 가입 없이 첫 질문을, 「로그인」
   expect(await screen.findByRole("heading", { level: 1, name: "어떤 입장에서 오셨나요?" })).toBeTruthy();
   fireEvent.click(screen.getByRole("radio", { name: /창업자예요/ }));
   expect(window.location.hash).toBe("#/start");
-  expect(await screen.findByRole("heading", FLOW_FIRST_QUESTION)).toBeTruthy();
+  // 2026-12-22: 창업자의 첫 질문은 분야다(홈 #/home 의 첫 질문은 그대로 「어떤 준비를 하고 계세요?」)
+  expect(await screen.findByRole("heading", { level: 1, name: "어떤 분야로 창업하세요?" })).toBeTruthy();
   expect(screen.queryByRole("heading", LANDING)).toBeNull();
   act(() => { window.location.hash = "#signup"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
   expect(await screen.findByRole("heading", HOME)).toBeTruthy();

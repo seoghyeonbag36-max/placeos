@@ -19,6 +19,15 @@ export const createPageWorkspace = (): PageWorkspace => ({
   savedIds: {}, notes: {},
 });
 
+/** 고른 층 — Page 의 「빈 층 임대료」 표 · 오른쪽 3D · Proposal 이 같은 층을 본다(2026-12-24). 지하는 음수 */
+export interface FloorPick { buildingId: string; lv: number }
+
+/** 흐름에서 고른 자리(층 매물 id `vfu-{지번}-{층}`)의 층 — 그 지번의 건물을 보고 있을 때만(건물 id 는 지번으로 시작한다) */
+export function floorOfSpace(spaceId: string | null, buildingId: string | null): FloorPick | null {
+  const m = spaceId ? /^vfu-([^-]+)-(-?\d+)$/.exec(spaceId) : null;
+  return m && buildingId?.split("-")[0] === m[1] ? { buildingId, lv: Number(m[2]) } : null;
+}
+
 /** 건물 식별자만 인계한다. 층 표본·클라이언트 수치를 시뮬레이션 입력으로 바꾸지 않는다. */
 export interface BuildingSelection {
   districtId: string;
@@ -51,7 +60,7 @@ export interface ProgramHandoff {
   floor: string;
   /** 만원/월 — Posting 자리의 R-ONE 추정 임대료 */
   rent: number;
-  /** 계산에 쓴 업종, 없으면 직전 업종. 둘 다 없으면 null(카테고리를 비운다) */
+  /** 계산에 쓴 업종, 없으면 건물 대표 업종. 둘 다 없으면 null(카테고리를 비운다) */
   industry: string | null;
   /** 회수되는 전략 중 추천(없으면 가장 빠른 것)의 이름. 계산 전·전부 회수 불가면 null */
   strategy: string | null;

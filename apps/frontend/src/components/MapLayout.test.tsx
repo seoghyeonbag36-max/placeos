@@ -3,18 +3,22 @@
  * 트랙 화면이 MapSlot 으로 꽂히는가. 화면 배치(그리드 폭)는 CSS 라 jsdom 이 못 본다 — 그건 실화면 검사 몫이다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useEffect } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import MapHost from "@/components/MapHost";
 import MapSlot from "@/components/MapSlot";
 import TrackMapFrame from "@/components/TrackMapFrame";
 import ConsolePages from "@/components/ConsolePages";
+import { useMapHost } from "@/components/mapHostContext";
 import { useMapLayout } from "@/components/mapLayoutContext";
-import { installNaverStub, removeNaverStub } from "@/test/naverStub";
+import { installNaverStub, removeNaverStub, type NaverStub } from "@/test/naverStub";
 
-vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: () => Promise.resolve(), describeNaverMapError: String }));
+const sdk = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: sdk.load, describeNaverMapError: String }));
 
-beforeEach(() => { installNaverStub(); });
-afterEach(() => { cleanup(); removeNaverStub(); });
+let naver: NaverStub;
+beforeEach(() => { naver = installNaverStub(); sdk.load.mockReset().mockResolvedValue(undefined); });
+afterEach(() => { cleanup(); removeNaverStub(); vi.useRealTimers(); });
 
 const host = () => document.querySelector<HTMLElement>(".maphost")!;
 const slot = (name: string) => document.querySelector<HTMLElement>(`.maphost .mh-${name}`)!;
@@ -25,6 +29,91 @@ describe("MapSlot — 지도 셸 밖에서는 제자리", () => {
     const here = view.getByTestId("here");
     expect(here.firstElementChild?.tagName).toBe("P");
     expect(document.querySelector(".mh-slot")).toBeNull();
+  });
+});
+
+describe("지도 캔버스", () => {
+  it("SDK 가 탭 순서에 넣어도 다시 뺀다 — 3D 뒤에 깔린 지도로 초점이 가지 않는다", async () => {
+    const maps = window.naver!.maps as unknown as { Map: new (el: HTMLElement, opts: unknown) => object }, Stub = maps.Map;
+    let made = false;
+    maps.Map = class extends Stub { constructor(el: HTMLElement, opts: unknown) { super(el, opts); el.tabIndex = 0; made = true; } };
+    render(<MapHost active><p>화면</p></MapHost>);
+    await waitFor(() => expect(made).toBe(true));
+    expect(document.querySelector<HTMLElement>(".map-canvas")!.tabIndex).toBe(-1);
+  });
+
+  it("처음 자리를 잡을 때까지 가려 둔다 — 강남에서 고른 상권으로 옮겨 가는 것을 보이지 않는다(2026-12-27)", async () => {
+    render(<MapHost active><p>화면</p></MapHost>);
+    await waitFor(() => expect(naver.maps).toHaveLength(1));
+    const settling = () => document.querySelector(".map-canvas")!.classList.contains("is-settling");
+    expect(settling()).toBe(true);
+    expect(screen.getByText("지도를 불러오는 중이에요")).toBeTruthy();
+    naver.emit(naver.map(), "center_changed");
+    expect(settling()).toBe(true);                       // 멈춘 것을 보고 나서 보인다 — 곧 한 번 더 옮긴다
+    await waitFor(() => expect(settling()).toBe(false));
+    expect(screen.queryByText("지도를 불러오는 중이에요")).toBeNull();
+  });
+
+  it("상권 자료가 10초 늦어도 엉뚱한 동네를 먼저 보이지 않는다(느린 휴대폰 · 2026-12-27)", async () => {
+    vi.useFakeTimers();
+    render(<MapHost active><p>화면</p></MapHost>);
+    await act(async () => {});
+    const settling = () => document.querySelector(".map-canvas")!.classList.contains("is-settling");
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect([naver.maps.length, settling()]).toEqual([1, true]);
+    act(() => { naver.emit(naver.map(), "center_changed"); vi.advanceTimersByTime(1000); });
+    expect(settling()).toBe(false);
+  });
+
+  it("지도가 생긴 그 순간에 옮기는 화면(Proposal)도 옮긴 것을 안다", async () => {
+    vi.useFakeTimers();
+    const Mover = () => { const { map, ready } = useMapHost(); useEffect(() => { if (ready) naver.emit(map, "center_changed"); }, [map, ready]); return null; };
+    render(<MapHost active><Mover /></MapHost>);
+    await act(async () => {});
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(document.querySelector(".map-canvas")!.classList.contains("is-settling")).toBe(false);
+  });
+
+  it("어느 상권의 중심도 아닌 자리에서 태어난다 — 같은 자리로 옮기면 SDK 가 알리지 않는다(가로수길)", async () => {
+    render(<MapHost active><p>화면</p></MapHost>);
+    await waitFor(() => expect(naver.maps).toHaveLength(1));
+    const at = (naver.map() as unknown as { options: { center: { lat(): number; lng(): number } } }).options.center;
+    expect([at.lat(), at.lng()]).not.toEqual([37.5205, 127.023]);
+  });
+});
+
+describe("Proposal — 왼쪽 패널 없이 무대만 쓴다(2026-12-25)", () => {
+  it("3D 로만 보는 동안에는 지도를 받지 않고, 한 번 본 지도는 그대로 둔다", async () => {
+    const ui = (idle: boolean) => <MapHost active bare idle={idle}><p>무대</p></MapHost>, r = render(ui(true));
+    await screen.findByText("무대");
+    expect(sdk.load).not.toHaveBeenCalled();
+    expect(screen.queryByText("지도를 불러오는 중이에요")).toBeNull();      // 받지 않는 지도를 받는 중이라 하지 않는다
+    r.rerender(ui(false));
+    await waitFor(() => expect(naver.maps).toHaveLength(1));
+    r.rerender(ui(true)); r.rerender(ui(false));
+    expect(sdk.load).toHaveBeenCalledTimes(1);
+    expect(naver.maps).toHaveLength(1);
+  });
+
+  it("패널을 걷고, Platform 을 접어 둔 채 넘어와도 접힌 배치를 이어받지 않는다. 돌아가면 패널이 다시 선다", async () => {
+    const panel = <TrackMapFrame track="platform" label="상권 정체성"><p>상권 요약</p></TrackMapFrame>;
+    const r = render(<MapHost active>{panel}</MapHost>);
+    fireEvent.click(await screen.findByRole("button", { name: "상권 정체성 접기" }));
+    const side = () => document.querySelector<HTMLElement>(".mh-panel")!;
+    expect([host().classList.contains("is-collapsed"), side().hidden]).toEqual([true, false]);
+    r.rerender(<MapHost active bare><p>무대</p></MapHost>);
+    expect([host().classList.contains("is-collapsed"), side().hidden]).toEqual([false, true]);
+    r.rerender(<MapHost active>{panel}</MapHost>);
+    expect([host().classList.contains("is-collapsed"), side().hidden]).toEqual([false, false]);
+  });
+
+  it("지도를 못 받으면 그 화면에서 할 수 있는 일을 말한다", async () => {
+    sdk.load.mockRejectedValue(new Error("등록되지 않은 주소"));
+    const r = render(<MapHost active><p>화면</p></MapHost>);
+    expect((await screen.findByRole("status")).textContent).toContain("목록과 수치는 그대로 볼 수 있습니다");
+    r.rerender(<MapHost active bare><p>화면</p></MapHost>);
+    expect(screen.getByRole("status").textContent).toContain("희망서는 그대로 쓸 수 있습니다");
+    expect(screen.getByRole("status").textContent).not.toContain("목록과 수치");
   });
 });
 
@@ -44,7 +133,8 @@ describe("F-20 지도 탐색 칸 배치 — 머리 · 왼쪽 · 지도 · 오른
     expect(slot("left").querySelector(".mh-slot")!.getAttribute("data-track")).toBe("posting");
     // 지도는 가운데 칸 하나 — 패널은 지도 칸(.map-frame) 밖이다
     expect(document.querySelector(".map-frame")!.contains(aside)).toBe(false);
-    expect(host().className).not.toMatch(/mh-no-(left|right|head)/);
+    // 칸이 찼는지는 MutationObserver 가 알려 다음 렌더에서 붙는다 — 바로 보면 느린 기계에서 한 박자 이르다(2026-12-24 CI)
+    await waitFor(() => expect(host().className).not.toMatch(/mh-no-(left|right|head)/));
   });
 
   it("접기는 좌우 칸을 함께 걷고(is-collapsed) 지도 위 펴기 버튼으로 돌아온다", async () => {
@@ -66,8 +156,8 @@ describe("F-20 지도 탐색 칸 배치 — 머리 · 왼쪽 · 지도 · 오른
       <TrackMapFrame track="posting" label="입점 계산"><p>계산 결과</p></TrackMapFrame>
     </MapHost>);
     await screen.findByRole("complementary", { name: "입점 계산" });
+    await waitFor(() => expect(host().classList.contains("mh-no-right")).toBe(false));
     expect(host().classList.contains("mh-no-left")).toBe(true);
-    expect(host().classList.contains("mh-no-right")).toBe(false);
   });
 
   it("ConsolePages 의 navSlot 은 쪽 목록을 왼쪽 칸의 세로 메뉴(이름 + 한 줄 설명)로 세운다 — 버튼 이름은 쪽 이름 그대로다", async () => {

@@ -26,7 +26,7 @@ import math
 from app.data.seoul_pages import DISTRICTS, DISTRICTS_BY_ID
 from app.data import cities, hub_caveats, measured_pages
 
-from app.services import (district_zones, gold_vacancy, posting_inputs, posting_revenue,
+from app.services import (district_zones, floor_vacancy, gold_vacancy, posting_inputs, posting_revenue,
                           vacancy_forecast, vacant_inventory)
 
 
@@ -429,6 +429,7 @@ def _summary(d: dict) -> dict:
         "vacancy_rate": None if withheld else ci["avg_vacancy"],
         "vacancy_withheld": withheld,
         "inventory_coverage_pct": ci.get("inventory_coverage_pct"),
+        "vacant_floors": floor_vacancy.counts(d["id"]),
         "vacant_units": ci["sum_vac"],
         "cell_count": len(ci["cells"]), "store_count": ci["sum_stores"],
         "tier_mix": tiers,

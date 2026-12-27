@@ -17,6 +17,8 @@ const STILL = {
   disableDoubleTapZoom: true, disableDoubleClickZoom: true, disableTwoFingerTapZoom: true,
 };
 const DOT = 11;
+/** 저장한 후보 점 — Page 색(공실 상태가 아니다) */
+const SAVED = { fill: colors.track.page.mark, line: colors.action.base };
 
 export function MiniMap({ center, pins, label, zoom = 17, still, lazy, children }: {
   center: { lat: number; lng: number };
@@ -57,7 +59,7 @@ export function MiniMap({ center, pins, label, zoom = 17, still, lazy, children 
       for (const p of pins) {
         const position = new naver.maps.LatLng(p.lat, p.lng);
         new naver.maps.Marker(p.mine ? { position, map: m } : {
-          position, map: m, icon: { content: vacancyDotHTML(colors.track.page.base, DOT), anchor: new naver.maps.Point(vacancyDotAnchor(DOT), vacancyDotAnchor(DOT)) },
+          position, map: m, icon: { content: vacancyDotHTML(SAVED, DOT), anchor: new naver.maps.Point(vacancyDotAnchor(DOT), vacancyDotAnchor(DOT)) },
         });
       }
       // 핀이 둘 이상이면 다 보이게 — 하나면 그 자리에 맞춘 줌 그대로

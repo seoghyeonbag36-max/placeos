@@ -13,18 +13,18 @@
 .verdict .vq{font-size:27px;font-weight: var(--fw-bold);margin:6px 0 0;letter-spacing: var(--ls-heading);line-height:1.25}
 
 /* 결론 — 이 화면에서 가장 굵은 한 문장. 스크롤 없이 보여야 한다. */
-.verdict .vone{font-size:15.5px;font-weight:700;line-height:1.55;margin:9px 0 0;color:var(--ui-navy-deep)}
+.verdict .vone{font-size:15.5px;font-weight:700;line-height:1.55;margin:9px 0 0;color:var(--ink)}
 .verdict .vone b{font-weight: var(--fw-bold)}
 /* 재지 않은 값은 결론 자리에서도 숫자꼴을 쓰지 않는다 — 전역 .value-absent 규칙(tokens.css) */
 
 /* 근거 3줄 — 이름 / 값 / 출처. 출처는 값에 붙어 다닌다. */
 .verdict .vgrounds{list-style:none;margin:11px 0 0;padding:0;display:flex;flex-direction:column;gap:1px}
 .verdict .vgrounds li{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;
- align-items:baseline;padding:6px 0;border-top:1px solid #f1f3f6}
+ align-items:baseline;padding:6px 0;border-top:1px solid var(--surface-muted)}
 .verdict .vgrounds li:first-child{border-top:0}
 .verdict .gl{font-size: var(--fs-caption);font-weight: var(--fw-bold);color:var(--vsub);letter-spacing: var(--ls-heading)}
 .verdict .gv{font-size:12.5px;line-height:1.6;font-variant-numeric:tabular-nums}
-.verdict .gv b{font-weight: var(--fw-bold);color:var(--ui-navy-deep)}
+.verdict .gv b{font-weight: var(--fw-bold);color:var(--ink)}
 /* 검색 트렌드 방향 — 상승은 붉게, 하락은 파랗게(PlatformConsole .trdir 과 같은 축) */
 .verdict .gv .tr-up{color:var(--danger)}
 .verdict .gv .tr-down{color:var(--ui-blue)}
@@ -61,13 +61,15 @@
 .vfold>summary:hover .ft{color:var(--ui-blue)}
 .vfold .ft{font-size:14.5px;font-weight: var(--fw-bold);letter-spacing: var(--ls-heading);color:var(--ink-alt)}
 .vfold .fb{font-size: var(--fs-caption);font-weight: var(--fw-bold);letter-spacing: var(--ls-label);border-radius:5px;padding:2px 6px;
- color:var(--text-secondary);background:var(--surface-sunken);border:1px solid #e2e8f0}
+ color:var(--text-secondary);background:var(--surface-sunken);border:1px solid var(--line)}
+.vfold .fb.is-real{color:var(--source-real);background:var(--source-real-soft);border-color:var(--source-real-line)}
+.vfold .fb.is-est{background:var(--surface);border:1px dashed var(--grey-400)}
 .vfold .fs{font-size: var(--fs-caption);font-weight:700;color:var(--text-subtle);line-height:1.5;font-variant-numeric:tabular-nums}
 .vfold .fs b{color:var(--text-secondary)}
 /* 여닫이 표식 — 오른쪽 끝에 붙는다 */
 .vfold .fx{margin-left:auto;flex:0 0 auto;align-self:center;
- width:8px;height:8px;border-right:2px solid #b6bec9;border-bottom:2px solid #b6bec9;
+ width:8px;height:8px;border-right:2px solid var(--grey-400);border-bottom:2px solid var(--grey-400);
  transform:rotate(45deg) translate(-2px,-2px);transition:transform .12s}
 .vfold[open]>summary .fx{transform:rotate(-135deg) translate(-2px,-2px)}
-.vfold[open]>summary{border-bottom:1px solid #eceff2}
+.vfold[open]>summary{border-bottom:1px solid var(--line-alt)}
 .vfold .vfoldbody{padding:14px 16px 16px}

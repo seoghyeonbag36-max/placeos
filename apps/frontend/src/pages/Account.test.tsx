@@ -278,7 +278,7 @@ describe("App — 레일 「계정」과 #account", { timeout: 60000 }, () => {
     ]);
     render(<App />);
 
-    expect((await screen.findByRole("status", {}, ACCOUNT_LOAD)).textContent).toContain("로그인이 만료됐습니다");
+    expect((await screen.findByText(/로그인이 만료됐습니다/, {}, ACCOUNT_LOAD)).getAttribute("role")).toBe("status");
     expect(loadToken()).toBeNull();
     const districts = api.matching(/commercial-districts$/);
     expect(districts[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);

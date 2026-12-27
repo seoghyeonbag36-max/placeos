@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services import business_fit, use_check
+from app.services import business_fit, district_match, spot_facts, use_check
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -15,13 +15,15 @@ LAW = {
     "4아": {"ho": 4, "mok": "아", "ref": "건축법 시행령 별표 1 제4호아목", "d": 1, "min": 300.0, "max": None},
     "4자": {"ho": 4, "mok": "자", "ref": "건축법 시행령 별표 1 제4호자목", "d": 2, "min": None, "max": None},
     "15가": {"ho": 15, "mok": "가", "ref": "건축법 시행령 별표 1 제15호가목", "d": 3, "min": None, "max": None},
+    "4러": {"ho": 4, "mok": "러", "ref": "건축법 시행령 별표 1 제4호러목", "d": 4, "min": None, "max": None},
 }
 
 INPUTS = {
     "basis": {"vworld_updated_max": "2026-11-06", "eum_fetched": "2026-11-15"},
     "zone_names": {"UQA111": "제1종전용주거지역", "UQA121": "제1종일반주거지역", "UOC800": "역사문화환경보존지역",
                    "UQA220": "일반상업지역", "UQA122": "제2종일반주거지역", "UQA123": "제3종일반주거지역",
-                   "UQQ300": "지구단위계획구역", "UOA120": "상대보호구역", "UQA01X": "도시지역"},
+                   "UQQ300": "지구단위계획구역", "UOA120": "상대보호구역", "UOA110": "절대보호구역",
+                   "UOA100": "교육환경보호구역", "UQA01X": "도시지역"},
     "parcels": {
         "1100000000000000001": [["UQA01X", "포함"], ["UQA220", "포함"]],
         "1100000000000000002": [["UQA122", "포함"]],
@@ -31,6 +33,8 @@ INPUTS = {
         "1100000000000000006": [["UQA111", "포함"]],
         "1100000000000000007": [["UQA220", "포함"], ["UOC800", "포함"]],   # UOC800 은 행위제한 미조회
         "1100000000000000008": [["UQA220", "저촉"], ["UQA121", "저촉"]],   # UQA121 은 행위제한 미조회
+        "1100000000000000009": [["UQA220", "포함"], ["UOA120", "포함"], ["UOA110", "저촉"]],
+        "1100000000000000010": [["UQA220", "포함"], ["UOA100", "포함"]],
     },
     "acts": {"11000": {
         "휴게음식점": {
@@ -44,7 +48,10 @@ INPUTS = {
             "UOA120": [{"reg": "금지", "c": [], "laws": [LAW["4자"]]}],
             "UQA111": [{"reg": "금지", "c": [], "laws": [LAW["4자"]]}],
         },
-        "일반숙박시설": {"UQA122": [{"reg": "금지", "c": [], "laws": [LAW["15가"]]}]},
+        # 학교 보호구역(UOA1xx)은 토지이음이 늘 빈 목록으로 답한다(2026-12-24 실측 — 21개 구 전부)
+        "일반숙박시설": {"UQA122": [{"reg": "금지", "c": [], "laws": [LAW["15가"]]}],
+                      "UQA220": [{"reg": "가능", "c": [], "laws": [LAW["15가"]]}], "UOA100": [], "UOA110": [], "UOA120": []},
+        "노래연습장": {"UQA220": [{"reg": "가능", "c": [], "laws": [LAW["4러"]]}], "UOA100": [], "UOA110": [], "UOA120": []},
     }},
     "conds": ["경관관리 등을 위하여 도시·군계획조례로 건축물의 층수를 제한하는 경우에는 그 층수 이하의 건축물로 한정한다"],
     "defs": [],
@@ -65,13 +72,15 @@ def by_item(r: dict) -> dict:
 
 
 def test_industries_match_business_fit_and_collector():
-    """업종 key 는 business_fit 이 단일 출처 · 행위명은 수집기가 실제로 받은 것만."""
+    """업종 key 는 business_fit · 품목 key 는 품목 표가 단일 출처 · 행위명은 수집기가 실제로 받은 것만."""
     assert set(use_check.INDUSTRY_ACTS) == {i["key"] for i in business_fit.INDUSTRIES}
+    assert set(use_check.ITEM_ACTS) | set(use_check.SCHOOL_BANNED) - {"lodging"} <= set(district_match._catalog())
     src = (ROOT / "data" / "collectors" / "eum_landuse.py").read_text(encoding="utf-8")
     node = next(n for n in ast.walk(ast.parse(src))
                 if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "ACT_NAMES")
     collected = set(ast.literal_eval(node.value))
     assert {s["act"] for s in use_check.INDUSTRY_ACTS.values()} <= collected
+    assert {s["act"] for s in use_check.ITEM_ACTS.values() if s.get("act")} <= collected
 
 
 def test_ledger_ok_needs_same_use_single_zone_unconditional():
@@ -106,7 +115,7 @@ def test_lodging_prohibition_is_not_asserted():
     """숙박은 일반숙박시설 하나로만 조회했다 — 호텔·도시민박은 분류가 달라 금지를 단정하지 않는다."""
     r = use_check.check("1100000000000000002", "lodging", parts=[part("일반숙박시설", "15001")], area_m2=80)
     assert r["regulation_status"] == "needs_check"
-    assert by_item(r)["용도지역 행위제한"]["status"] == "check" and "관광숙박시설" in r["note"]
+    assert by_item(r)["용도지역 행위제한"]["status"] == "check" and "관광숙박시설" in r["scope"]
 
 
 def test_conditional_zone_and_area_split_are_checks():
@@ -181,6 +190,101 @@ def test_ho_of():
     assert use_check.ho_of(None) is None and use_check.ho_of("x1") is None
 
 
+# ── 품목으로 묻기 · 법적 제한 넷(2026-12-24 · docs/finding-founder-spot-extra-items-2026-12-24.md §3 · §4) ──────
+
+OPEN, SCHOOL, SCHOOL_PLAIN = "1100000000000000001", "1100000000000000009", "1100000000000000010"
+
+
+def ask(pnu: str, item: str, floor: int | None = 1, area: float | None = 80, use: float | None = None, ledger: tuple[str, str] = ("일반음식점", "04001")) -> dict:
+    return use_check.check(pnu, district_match._catalog()[item]["industry"], item=item, floor=floor, use_m2=use, parts=[part(*ledger)], area_m2=area)
+
+
+@pytest.mark.parametrize("item", ["fitness-pc", "fitness-arcade", "bar-nightlife", "education-martial", "lodging-monthly", "culture-event"])
+def test_item_is_never_answered_with_another_rule(item):
+    """PC방을 헬스장 기준으로, 유흥주점을 일반음식점 기준으로 답하지 않는다 — 그 품목의 행위제한을 받지 않았으면 받지 않았다고 적는다."""
+    r = ask(OPEN, item)
+    assert r["act"] is None and r["regulation_status"] == "missing_inputs" and r["scope"]
+    zone = by_item(r)["용도지역 행위제한"]
+    assert zone["status"] == "missing" and "대신 답하지 않습니다" in zone["reason"]
+    assert r["item_label"] in zone["reason"] and "다른 지역지구" not in by_item(r)
+
+
+def test_item_with_its_own_act_uses_it():
+    r = ask(OPEN, "fitness-karaoke", ledger=("노래연습장", "04007"))
+    assert r["act"] == "노래연습장" and by_item(r)["대장 층 용도"]["status"] == "ok" and r["scope"] is None
+    assert ask(OPEN, "bar-beer")["act"] == "일반음식점" and "유흥주점" in ask(OPEN, "bar-beer")["scope"]
+
+
+@pytest.mark.parametrize("item", ["bar-nightlife", "fitness-karaoke", "fitness-pc", "fitness-arcade", "lodging-motel", "lodging-hotel", "lodging-guesthouse"])
+def test_school_zone_is_a_question_for_the_education_office(item):
+    inside, plain, outside = (by_item(ask(pnu, item))["학교 보호구역"] for pnu in (SCHOOL, SCHOOL_PLAIN, OPEN))
+    assert inside["status"] == plain["status"] == "check" and outside["status"] == "ok"
+    assert inside["contact"] == "교육지원청" and "교육지원청" in ask(SCHOOL, item)["headline"]
+    assert "상대보호구역" in inside["reason"] and "절대보호구역(일부" in inside["reason"] and "심의" in inside["reason"]
+    # 노래방 · PC방 · 게임장만 유치원 · 대학 때문에 정한 구역에서 빠진다
+    assert ("유치원" in inside["reason"]) == item.startswith("fitness")
+
+
+def test_school_zone_is_not_counted_as_no_rule():
+    """토지이음은 학교 보호구역에 아무 행도 돌려주지 않는다 — 빈 목록을 「막는 행이 없다」로 세어 「대장상 가능」으로 끝내던 것(2026-12-24)."""
+    r = ask(SCHOOL, "fitness-karaoke", ledger=("노래연습장", "04007"))
+    assert "보호구역 2개" not in by_item(r)["다른 지역지구"]["reason"] and "학교 보호구역은 토지이음이 답하지 않아" in by_item(r)["다른 지역지구"]["reason"]
+    assert r["regulation_status"] == "needs_check"
+    assert use_check.check(SCHOOL, "lodging", parts=[part("일반숙박시설", "15001")], area_m2=80)["regulation_status"] == "needs_check"   # 품목을 몰라도 숙박은 본다
+    assert "학교 보호구역" not in by_item(ask(SCHOOL, "cafe-coffee"))                                                                  # 막히는 품목에만 적는다
+
+
+@pytest.mark.parametrize(("item", "floor", "area", "use", "status"), [
+    ("cafe-coffee", 2, 120, None, "check"), ("cafe-coffee", 2, 120, 66, "ok"),              # 고른 면적만큼만 쓰면 100㎡ 가 안 된다
+    ("cafe-coffee", 2, 80, 132, "ok"), ("restaurant-korean", 3, 120, 132, "check"), ("restaurant-korean", -1, 70, None, "check"),
+    ("cafe-coffee", 2, None, None, "check"), ("cafe-coffee", 1, 300, None, None), ("cafe-coffee", None, 300, None, None),
+    ("fitness-karaoke", 1, 30, None, "check"), ("bar-nightlife", 1, 30, None, "check"), ("lodging-monthly", 4, 30, None, "check"),
+    ("fitness-pc", 1, 300, None, None), ("fitness-pc", 3, 30, None, "check"), ("beauty-hair", 3, 300, None, None)])
+def test_fire_certificate(item, floor, area, use, status):
+    r = ask(OPEN, item, floor=floor, area=area, use=use)
+    row = by_item(r).get("소방 완비증명")
+    assert (row and row["status"]) == status
+    if status == "check":
+        assert row["contact"] == "소방서" and "소방서" in r["headline"]
+
+
+def test_tobacco_distance_is_only_for_convenience_stores(monkeypatch):
+    for metres, status in ((49, "check"), (99, "check"), (100, "ok")):
+        monkeypatch.setattr(spot_facts, "lot", lambda pnu, m=metres: {"tobacco_m": m})
+        row = by_item(ask(OPEN, "convenience-store"))["담배소매인 거리"]
+        assert row["status"] == status and f"{metres}m" in row["reason"] and row["estimated"]
+    assert "담배소매인 거리" not in by_item(ask(OPEN, "convenience-mart"))
+    monkeypatch.setattr(spot_facts, "lot", lambda pnu: None)                     # 자료가 없으면 「멀다」가 아니라 확인 필요다
+    assert by_item(ask(OPEN, "convenience-store"))["담배소매인 거리"]["status"] == "check"
+
+
+@pytest.mark.parametrize(("harmful", "area", "floor", "status"), [
+    ([], 900, 3, "ok"), ([["fitness-karaoke", -1]], 900, 5, "check"),                    # 작은 건물은 몇 층이든 같은 건물이면 막힌다
+    ([["fitness-karaoke", -1]], 2000, 5, "ok"), ([["fitness-karaoke", 4]], 2000, 5, "check"), ([["fitness-karaoke", -1]], 2000, 1, "check"),
+    ([["fitness-karaoke", None]], 2000, 5, "check"), ([["fitness-karaoke", -1]], None, 5, "check")])
+def test_academy_and_harmful_businesses_in_one_building(monkeypatch, harmful, area, floor, status):
+    monkeypatch.setattr(spot_facts, "lot", lambda pnu: {"harmful": harmful, "area_m2": area})
+    row = by_item(ask(OPEN, "education-academic", floor=floor))["학원과 유해업소"]
+    assert row["status"] == status and (not harmful or "노래방" in row["reason"])
+    assert "학원과 유해업소" not in by_item(ask(OPEN, "education-vocational", floor=floor))     # 학교 교과를 가르치는 학원만이다
+
+
+def test_legal_limits_survive_a_missing_answer():
+    """행위제한 자료가 없어도 법적 제한은 숨지 않는다 — 접지 않은 첫 줄에 물어볼 곳까지 적는다."""
+    r = ask(SCHOOL, "fitness-pc", floor=3)
+    assert r["regulation_status"] == "missing_inputs"
+    assert "학교 보호구역(교육지원청)" in r["headline"] and "소방 완비증명(소방서)" in r["headline"]
+
+
+def test_grades_do_not_see_the_new_lines():
+    """창업 가능 등급(services/startup_fit)은 품목 · 층을 넘기지 않는다 — 받는 줄이 전과 같아야 등급이 그대로다."""
+    from app.services import startup_fit
+
+    for key in startup_fit.FOUNDER:
+        assert set(by_item(use_check.check(SCHOOL, key, parts=[part("일반음식점", "04001")], area_m2=300))) <= {
+            "필지 용도지역", "대장 층 용도", "용도지역 행위제한", "다른 지역지구", "면적 기준"}
+
+
 # ── API — GET /api/v1/buildings/{building_id}/use-check ───────────────────────
 
 def _client(monkeypatch, live: dict, gold_lot: dict | None = None):
@@ -225,6 +329,16 @@ def test_api_rejects_unknown_inputs(monkeypatch):
     assert c.get("/api/v1/buildings/abc/use-check",
                  params={"district": "garosugil", "floor": 1, "industry": "cafe"}).status_code == 404
     assert c.get(base, params={"district": "garosugil", "industry": "cafe"}).status_code == 422
+    for item in ("spaceship", "bar-beer"):                                       # 모르는 품목 · 다른 업종의 품목
+        assert c.get(base, params={"district": "garosugil", "floor": 1, "industry": "cafe", "item": item}).status_code == 400
+
+
+def test_api_answers_for_the_item(monkeypatch):
+    c = _client(monkeypatch, {"status": "ok", "floors": {"3": {"parts": [part("일반음식점", "04001", 200)]}}})
+    j = c.get("/api/v1/buildings/1100000000000000001-1/use-check",
+              params={"district": "garosugil", "floor": 3, "industry": "cafe", "item": "cafe-coffee", "use_m2": 66}).json()
+    assert j["item"] == "cafe-coffee" and j["item_label"] == "커피·음료" and "scope" in j
+    assert by_item(j)["소방 완비증명"]["status"] == "ok" and by_item(j)["소방 완비증명"]["contact"] is None
 
 
 def test_api_narrows_floor_rows_to_the_unit_use(monkeypatch):

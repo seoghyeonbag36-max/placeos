@@ -12,7 +12,7 @@ import { offerInput, offerReady } from "./direct";
 import { parseRoute } from "./route";
 import { MyBrief, OwnerBriefs } from "./screens/Brief";
 import { InquiryThread } from "./screens/Inbox";
-import { emptyCosts, emptyFlow } from "./state";
+import { emptyCosts, emptyFlow, emptySpot } from "./state";
 
 const NOTICE = "PlaceOS는 부동산 중개를 하지 않으며 중개보수·성사 수수료를 받지 않습니다. 임대 조건은 건물주와 직접 정하고, 계약서 검토가 필요하면 변호사·법무사 등 전문가와 상의하세요.";
 const TRUST_NOTE = "PlaceOS 는 창업자의 신용을 평가하거나 점수·등급을 매기지 않아요. 희망서의 값은 창업자가 적은 것이고, 임대차 계약 전에 필요한 확인은 당사자가 직접 해요.";
@@ -54,7 +54,12 @@ describe("희망서 필수 칸", () => {
   it("흐름에서 답한 업종·상권·월세 상한·보증금으로 첫 초안을 채운다", () => {
     const d = draftFromFlow({ ...emptyFlow(), goal: "start", industryKey: "cafe", districtId: "garosugil", rentCap: 200,
       costs: { ...emptyCosts(), deposit: 3000 } });
-    expect(d).toMatchObject({ industry_key: "cafe", district_ids: ["garosugil"], rent_cap: "200", deposit_cap: "3000" });
+    expect(d).toMatchObject({ industry_key: "cafe", district_ids: ["garosugil"], rent_cap: "200", deposit_cap: "3000", floor_bands: [], area_min: "", area_max: "" });
+  });
+  it("찾는 자리의 층 · 필요 면적 · 월세 상한도 옮긴다 — 열린 끝은 비우고, 빈 자리 목록에서 따로 정한 월세가 있으면 그것이 먼저다(2026-12-24)", () => {
+    const spot = { ...emptySpot(), floor: "upper" as const, area: "10_20" as const, rentCap: 500 };
+    expect(draftFromFlow({ ...emptyFlow(), spot })).toMatchObject({ floor_bands: ["upper"], area_min: "33", area_max: "66", rent_cap: "500" });
+    expect(draftFromFlow({ ...emptyFlow(), rentCap: 300, spot: { ...spot, area: "40_up" } })).toMatchObject({ area_min: "132", area_max: "", rent_cap: "300" });
   });
   it("희망 시기는 달로 묻고 그달 1일로 보낸다 · 면적 앞뒤 어긋남을 잡는다", () => {
     expect(briefToInput({ ...emptyBriefDraft(), desired_month: "2027-01" }).desired_start).toBe("2027-01-01");

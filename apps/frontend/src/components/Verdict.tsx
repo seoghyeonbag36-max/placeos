@@ -106,12 +106,14 @@ export default function Verdict({
  * `summary` 에는 그 안에 무엇이 몇 개 들어 있는지를 적는다. 접힌 채로도 "여기에
  * 무엇이 있고 얼마나 있나"를 알 수 있어야 접은 것이지, 감춘 것이 아니게 된다.
  */
-export function Fold({ title, summary, badge, open, children }: {
+export function Fold({ title, summary, badge, tone, open, children }: {
   title: string;
   /** 접힌 채로 보이는 한 줄 — 안에 든 것의 수와 핵심 값 */
   summary?: ReactNode;
   /** 제목 옆 표식 — "실측" · "LSTM" 처럼 짧게 */
   badge?: ReactNode;
+  /** 표식의 근거 — 실측(초록) · 예상값(점선). 안 적으면 회색 */
+  tone?: "real" | "est";
   /** 기본으로 펼쳐 둘 것인가. 결론에 직접 걸리는 자리에만 쓴다. */
   open?: boolean;
   children: ReactNode;
@@ -120,7 +122,7 @@ export function Fold({ title, summary, badge, open, children }: {
     <details className="vfold" open={open}>
       <summary>
         <span className="ft">{title}</span>
-        {badge && <span className="fb">{badge}</span>}
+        {badge && <span className={tone ? `fb is-${tone}` : "fb"}>{badge}</span>}
         {summary && <span className="fs">{summary}</span>}
         <span className="fx" aria-hidden />
       </summary>

@@ -3,8 +3,9 @@
 .hourly-scale { color: var(--muted); font-size: var(--fs-caption); }
 .hourly-bars { display: flex; align-items: stretch; gap: 2px; height: 96px; border-bottom: 1px solid var(--line); }
 .hourly-bar-slot { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
-.hourly-bar-slot > i { display: block; background: var(--track-platform); border-radius: 2px 2px 0 0; }
-.is-weekend .hourly-bar-slot > i { background: var(--track-program); }
+.hourly-bar-slot > i { display: block; background: var(--track-platform-mark); border-radius: 2px 2px 0 0; }
+/* 주말은 한 단 짙은 파랑 — 다른 트랙 색이나 숲색(앞으로 가는 단추)을 쓰면 다른 말처럼 읽힌다 */
+.is-weekend .hourly-bar-slot > i { background: var(--track-platform); }
 .hourly-missing { text-align: center; color: var(--muted); }
 .hourly-comparison table { width: 100%; font-size: var(--fs-caption); }
 .hourly-comparison th, .hourly-comparison td { padding: var(--sp-1); text-align: left; border-bottom: 1px solid var(--line); }

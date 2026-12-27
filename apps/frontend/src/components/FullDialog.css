@@ -1,0 +1,3 @@
+/* 화면을 다 덮는 창 — 바탕 · 글자 색은 .ref-theme 에서 받는다 */
+.full-dialog { position: fixed; inset: 0; box-sizing: border-box; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); color: var(--ink); }
+.full-dialog h2:focus { outline: none; }

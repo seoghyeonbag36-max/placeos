@@ -4,11 +4,11 @@ import asyncio
 from fastapi import APIRouter, HTTPException, Query
 from starlette.concurrency import run_in_threadpool
 
-from app.schemas.building import BuildingHistory
+from app.schemas.building import BuildingClosures, BuildingHistory
 from app.schemas.candidate_review import CandidateReview
 from app.services import candidate_review, use_check
 from app.schemas.renewal import BuildingTwin
-from app.services import building_energy_live, building_floors, building_ledger_live, building_twin, store_units, twin_roads
+from app.services import building_energy_live, building_floors, building_ledger_live, building_twin, spot_facts, store_units, twin_roads
 from app.services.building_history import get_history
 
 router = APIRouter()
@@ -20,11 +20,15 @@ async def get_candidate_review(
     district: str = Query(..., min_length=1, max_length=40),
     unit_id: str | None = Query(None, max_length=120),
     industry: str | None = Query(None, max_length=20, description="내 업종(services/business_fit key) — 주면 층 입점 점검"),
+    item: str | None = Query(None, max_length=40, description="품목(GET /founder/items 의 key) — 자리 상세의 점검과 같은 답이 나오게 같이 넘긴다"),
+    use_m2: float | None = Query(None, gt=0, le=100_000, description="쓰려는 면적의 위쪽 끝"),
 ) -> CandidateReview:
     """선택한 자리의 공적 자료. 입점 허가 판정이나 사용자 확인 완료를 생성하지 않는다."""
     if industry is not None and industry not in use_check.INDUSTRY_ACTS:
         raise HTTPException(status_code=400, detail=f"unknown industry: {industry}")
-    result = await run_in_threadpool(candidate_review.review, district, building_id, unit_id, industry)
+    if item and not (industry and use_check.catalog_item(industry, item)):
+        raise HTTPException(status_code=400, detail=f"unknown item: {item}")
+    result = await run_in_threadpool(candidate_review.review, district, building_id, unit_id, industry, item, use_m2)
     if result is None:
         raise HTTPException(status_code=404, detail="선택한 건물·층을 현재 자료에서 확인할 수 없습니다")
     return result
@@ -44,16 +48,37 @@ async def get_building_history(building_id: str) -> BuildingHistory:
     )
 
 
+@router.get("/{building_id}/closures", response_model=BuildingClosures)
+def get_building_closures(
+    building_id: str,
+    industry: str | None = Query(None, min_length=1, max_length=20, description="비우면 업종을 가리지 않고 전부(2026-12-26 · Page 2단계)"),
+    item: str | None = Query(None, max_length=40, description="품목(GET /founder/items 의 key)"),
+) -> dict:
+    """이 지번에서 닫은 가게 — 내 업종은 줄마다, 나머지는 수만. 서울 빈 층이 있는 지번만 있다."""
+    if (industry and industry not in use_check.INDUSTRY_ACTS) or (item and not (industry and use_check.catalog_item(industry, item))):
+        raise HTTPException(status_code=400, detail=f"unknown industry or item: {industry} {item or ''}")
+    out = spot_facts.closures(building_floors.pnu_of(building_id), item or industry)
+    if out is None:
+        raise HTTPException(status_code=404, detail="이 지번의 폐업 자료가 없습니다")
+    return out
+
+
 @router.get("/{building_id}/twin", response_model=BuildingTwin)
 async def get_building_twin(
     building_id: str,
     district: str = Query(..., min_length=1, max_length=40),
+    live: bool = Query(True, description="false 면 Gold 만 읽는다 — 도로 타일 · 대장 실시간 · 상가정보를 부르지 않는다"),
 ) -> dict:
     """3D 트윈 입력 — 실측 외곽선 · 층별 상태(`/floor-vacancies` 와 같은 근거) · 주변 건물 · 기준별 공실률
-    · 주변 실제 도로(OSM · 폭은 추정). 도로를 못 받아도 트윈은 그대로 나간다(`roads_error`)."""
+    · 주변 실제 도로(OSM · 폭은 추정). 도로를 못 받아도 트윈은 그대로 나간다(`roads_error`).
+
+    `live=false`(2026-12-24)는 화면 오른쪽 무대가 쓴다 — 건물을 고를 때마다 부르는 자리라 바깥 API 를 부르지 않는다
+    (건축HUB · 도로 타일의 하루 한도와 1~8초 기다림). 트윈 창은 지금처럼 전부 받는다."""
     out = building_twin.twin(district, building_id)
     if out is None:
         raise HTTPException(status_code=404, detail=f"unknown building: {building_id}")
+    if not live:
+        return out
     # 도로 타일 · 대장 실시간 조회는 블로킹 네트워크 호출 — 스레드풀에서 동시에 부른다(느린 쪽만큼만 기다린다).
     pnu = building_floors.pnu_of(out.get("id") or building_id)
     roads, ledger, stores = await asyncio.gather(
