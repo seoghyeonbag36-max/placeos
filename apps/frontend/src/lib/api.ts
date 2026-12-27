@@ -1,6 +1,7 @@
 /** PlaceOS 백엔드 API 클라이언트 (골격). */
 
 // 타입만 가져온다(런타임 순환 없음) — 정의는 clientTiming.ts 에 둔다(백엔드 드리프트 테스트가 거기서 읽는다).
+import { API_ORIGIN, IS_APP } from "@/app-shell/env";
 import type { ClientMetric } from "@/lib/clientTiming";
 import type { Notice, NoticeTag } from "@/lib/notices";
 import type { SceneFile } from "@/lib/sceneGeo";
@@ -8,7 +9,7 @@ import type { QnaAdminList, QnaAdminQuestion, QnaList, QnaQuestion } from "@/lib
 import { clearToken, loadToken } from "@/lib/session";
 import { isSiteCity, isSiteRankGroup, isSiteSido } from "@/lib/siteScope";
 
-const BASE = "/api/v1";
+const BASE = `${API_ORIGIN}/api/v1`;
 
 export type FounderCosts = Record<"deposit" | "premium" | "fitout" | "equipment" | "rent" | "maintenance" | "other_monthly" | "budget", number | null> & { reserve_months: number };
 export interface FounderAssessment {
@@ -145,7 +146,7 @@ export interface Health {
 }
 
 export async function getHealth(): Promise<Health> {
-  const res = await fetch("/health");
+  const res = await fetch(`${API_ORIGIN}/health`);
   if (!res.ok) throw new Error("health check failed");
   return res.json();
 }
@@ -1404,6 +1405,7 @@ export const submitFeedback = (token: string, body: FeedbackInput) =>
  * `keepalive` 가 없으면 탭을 닫는 순간 비콘이 날아간다. 계측 실패는 화면과 무관하다.
  */
 export function sendClientMetric(metric: ClientMetric, ms: number): void {
+  if (IS_APP) return;      // 앱(포트폴리오)의 사용은 KPI② 표본이 아니다
   try {
     void fetch(`${BASE}/metrics/client`, {
       method: "POST",
@@ -1419,6 +1421,7 @@ export function sendClientMetric(metric: ClientMetric, ms: number): void {
 /** 단계가 한 번 열렸다 — POST /metrics/step(`lib/stepCount`). 이름은 **본문**에만 싣는다(주소는 접속 기록에 남는다).
  *  계정 토큰을 붙이지 않고, 결과를 기다리지도 않는다. */
 export function sendStepCount(step: string): void {
+  if (IS_APP) return;      // 위와 같다
   try {
     void fetch(`${BASE}/metrics/step`, {
       method: "POST",
@@ -2341,9 +2344,9 @@ export const deleteDirectFloorPlan = (token: string, id: string) =>
  *  `planUrl` 은 서버가 준 `floor_plan.url`(바꿔 올리면 `?v=` 가 바뀐다) — 그 주소를 캐시 없이 받는다(바꾼 직후 옛 사진이 보이지 않게 · 11-22 리뷰 반영).
  *  토큰을 실으므로 우리 API 의 배치도 주소가 아니면 부르지 않는다. */
 export async function fetchMyFloorPlanUrl(token: string, planUrl: string): Promise<string | null> {
-  if (!planUrl.startsWith(`${BASE}/direct/listings/`) || !/\/floor-plan(\?|$)/.test(planUrl)) return null;
+  if (!planUrl.startsWith("/api/v1/direct/listings/") || !/\/floor-plan(\?|$)/.test(planUrl)) return null;
   try {
-    const res = await fetch(planUrl, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    const res = await fetch(`${API_ORIGIN}${planUrl}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
     return res.ok ? URL.createObjectURL(await res.blob()) : null;
   } catch { return null; }
 }

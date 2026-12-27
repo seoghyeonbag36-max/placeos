@@ -359,3 +359,11 @@ exports/
 /tmp/goyang-paju-standalone/
 /tmp/program-map-release/
 .firebase/
+
+# 안드로이드 앱(2026-12-27) — 빌드 산출물 · 서명 키는 저장소에 넣지 않는다(공개 저장소)
+apps/frontend/dist-app/
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p12

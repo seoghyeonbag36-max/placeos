@@ -1,0 +1,65 @@
+# PlaceOS 안드로이드 앱 — 시험용 APK (2026-12-27 · docs/superpowers/specs/2026-12-27-android-app-design.md)
+#
+# 웹 배포(deploy.yml)와 잇지 않는다. 손으로 누르거나 앱 브랜치에 올렸을 때만 돈다.
+# (손으로 누르는 단추는 이 파일이 main 에 있어야 나온다 — 그래서 앱 브랜치 푸시를 함께 둔다)
+# 지금 만드는 것은 디버그 서명 APK 다. 빌드마다 서명이 달라, 새 APK 를 깔려면 앞의 앱을 지워야 한다.
+
+name: Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/android-app-*']
+    paths: ['apps/frontend/**', '.github/workflows/android.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: 시험용 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'          # Capacitor 9 CLI 의 최소 버전
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 의존성 설치
+        run: npm ci
+
+      # 키가 비면 빌드는 성공하고 지도만 안 뜬다 — Dockerfile 과 같은 이유로 여기서 막는다.
+      - name: 앱 화면 빌드
+        env:
+          VITE_NAVER_MAPS_KEY_ID: ${{ secrets.VITE_NAVER_MAPS_KEY_ID }}
+        run: |
+          test -n "$VITE_NAVER_MAPS_KEY_ID" || { echo "빌드 중단: VITE_NAVER_MAPS_KEY_ID 가 비었다"; exit 1; }
+          npm run build:app
+          npx cap sync android
+
+      - name: APK
+        working-directory: apps/frontend/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: placeos-debug-apk
+          path: apps/frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

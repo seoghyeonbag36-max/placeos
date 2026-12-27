@@ -7,6 +7,7 @@
  * - 매물 조회가 실패(표 준비 중·네트워크)해도 개략 배치도는 그대로 선다 — 이 칸은 **더하는** 것이다.
  */
 import { useEffect, useState } from "react";
+import { API_ORIGIN } from "@/app-shell/env";
 import type { BuildingTwin, DirectListingCard, TwinFloor } from "@/lib/api";
 import { priceLine } from "@/flow/direct";
 import FloorPlan, { type PlanOverlays } from "./FloorPlan";
@@ -54,7 +55,7 @@ export default function OwnerFloorPlan({ twin, floor, overlays, planElsewhere }:
       {plan && withPlan && view === "real"
         ? (
           <figure className="twin3d-owner-fig">
-            <img src={plan.url} width={plan.width} height={plan.height} loading="lazy" decoding="async"
+            <img src={`${API_ORIGIN}${plan.url}`} width={plan.width} height={plan.height} loading="lazy" decoding="async"
               alt={`${floor.label} 실제 배치도 — 건물주가 직접 올린 사진`} />
             <figcaption className="twin3d-note">
               {floor.label} 실제 배치도 · 건물주가 직접 올린 사진{plan.updated_at ? ` · ${plan.updated_at.slice(0, 10)} 올림` : ""} · 소유자 확인을 거친 매물.{" "}

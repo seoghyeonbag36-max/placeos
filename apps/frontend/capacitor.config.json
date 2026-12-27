@@ -1,0 +1,7 @@
+{
+  "appId": "kr.co.placeos.app",
+  "appName": "PlaceOS",
+  "webDir": "dist-app",
+  "server": { "hostname": "app.placeos.co.kr", "androidScheme": "https" },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}

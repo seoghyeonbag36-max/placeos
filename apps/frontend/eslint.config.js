@@ -18,7 +18,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   // 빌드 산출물·의존성은 보지 않는다
-  { ignores: ["dist", "node_modules", "public"] },
+  { ignores: ["dist", "dist-app", "android", "node_modules", "public"] },
   {
     files: ["src/**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
