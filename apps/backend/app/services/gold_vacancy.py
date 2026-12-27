@@ -83,10 +83,11 @@ from __future__ import annotations
 import json
 import math
 import time
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from app.services.building_vacancy import _resolve, load_master
+from app.services.building_vacancy import _resolve, load_master, master_stamp
 
 # 대표 집계에 쓰는 capacity(분모) 근거. expos_units(집합건물)는 분자가 구조적으로
 # 비어 있어 뺀다 — 모듈 상단 2번 참조. floor_approx 는 분모가 부푼다 — 1번 참조.
@@ -171,11 +172,48 @@ def build_cells(district_id: str, grid: dict) -> dict | None:
 
     반환은 합성 build_cells 와 동일 계약 + Gold 전용 메타(source/capacity/buildings*/앵커).
     """
-    fc = load_master(district_id)
+    stamp = master_stamp(district_id)
+    if stamp is None:
+        return None
+    hit = _aggregate(_resolve(district_id), stamp, grid["bb"]["s"], grid["bb"]["w"], grid["dlat"], grid["dlng"])
+    if hit is None:
+        return None
+    avg = hit["avg_vacancy"]
+    anchor = anchor_of(district_id)
+    aligned = aligned_of(district_id)
+    return {
+        **hit,
+        "cells": [dict(c) for c in hit["cells"]],   # 부르는 쪽이 고쳐도 캐시는 그대로다
+        "anchor_pct": anchor,
+        # 자릿수를 피연산자(avg 2자리 · anchor_pct 2자리)에 맞춘다. 1자리로 줄이면
+        # 격차가 실제 차이와 최대 0.05%p 어긋나 "gap == avg - anchor" 가 성립하지 않는다.
+        # ⚠ deprecated(2026-09-28) — 주 지표(거점 전체·호실)에서 앵커(중대형·면적)를
+        # 뺀 값이라 모집단이 다르다. 값은 바꾸지 않고 하위호환으로만 남긴다. 화면은
+        # aligned_gap_pp 를 읽는다(모듈 상단 "앵커 대조").
+        "anchor_gap_pp": round(avg - anchor, 2) if anchor is not None else None,
+        # 정렬 대조 — R-ONE 과 같은 모집단·단위로 잰 값과 그 격차. 대조 지표가 없으면
+        # 격차도 None 이다(주 지표로 대신 빼지 않는다).
+        "aligned_vacancy_pct": aligned["pct"] if aligned else None,
+        "aligned_floor_hi_pct": aligned["hi"] if aligned else None,
+        "aligned_floor_lo_pct": aligned["lo"] if aligned else None,
+        # 자릿수는 피연산자 중 긴 쪽(anchor 2자리)에 맞춘다 — gap == aligned − anchor 가 성립한다.
+        "aligned_gap_pp": (round(aligned["pct"] - anchor, 2)
+                           if aligned and anchor is not None else None),
+        "source": "gold",
+    }
+
+
+@lru_cache(maxsize=512)
+def _aggregate(slug: str, stamp: float, south: float, west: float, dlat: float, dlng: float) -> dict | None:
+    """마스터를 훑어 셀로 묶은 것 — 거점마다 한 번만 한다.
+
+    상권 목록은 200곳이 넘는 셀을 한 번에 낸다. 부를 때마다 훑으면 요청 하나가 마스터를 전부 다시 읽는다
+    (마스터는 최근 것만 들고 있다). 남기는 것은 작은 집계뿐이다. `stamp` 는 파일이 바뀌면 다시 세게 하는 키다.
+    """
+    fc = load_master(slug)
     if fc is None:
         return None
 
-    bb, dlat, dlng = grid["bb"], grid["dlat"], grid["dlng"]
     agg: dict[tuple[int, int], dict] = {}
     polygons_total = len(fc["features"])
     buildings_total = len({(f["properties"].get("pnu") or f["properties"].get("id"))
@@ -219,7 +257,7 @@ def build_cells(district_id: str, grid: dict) -> dict | None:
             continue
         seen_lots.add(lot)
         lat, lng = _centroid(geom["coordinates"][0])
-        key = (math.floor((lat - bb["s"]) / dlat), math.floor((lng - bb["w"]) / dlng))
+        key = (math.floor((lat - south) / dlat), math.floor((lng - west) / dlng))
         cell = agg.setdefault(key, {"cap": 0, "act": 0, "n": 0})
         cell["cap"] += capacity
         # 파이프라인이 이미 occupancy 를 1.0 으로 클램프하지만(active>capacity 0건),
@@ -234,7 +272,7 @@ def build_cells(district_id: str, grid: dict) -> dict | None:
     cells: list[dict] = []
     sum_capacity = sum_stores = 0
     for (i, j), c in sorted(agg.items()):
-        lat, lng = bb["s"] + i * dlat, bb["w"] + j * dlng
+        lat, lng = south + i * dlat, west + j * dlng
         vac_n = c["cap"] - c["act"]
         cells.append({
             "i": i, "j": j, "lat": round(lat, 6), "lng": round(lng, 6),
@@ -249,8 +287,6 @@ def build_cells(district_id: str, grid: dict) -> dict | None:
 
     sum_vac = sum_capacity - sum_stores
     avg = round(sum_vac / sum_capacity * 100, 2)
-    anchor = anchor_of(district_id)
-    aligned = aligned_of(district_id)
     return {
         "cells": cells,
         "sum_stores": sum_stores,
@@ -277,20 +313,4 @@ def build_cells(district_id: str, grid: dict) -> dict | None:
             round(sum_capacity / (sum_capacity + mall_capacity) * 100, 1)
             if sum_capacity + mall_capacity else None
         ),
-        "anchor_pct": anchor,
-        # 자릿수를 피연산자(avg 2자리 · anchor_pct 2자리)에 맞춘다. 1자리로 줄이면
-        # 격차가 실제 차이와 최대 0.05%p 어긋나 "gap == avg - anchor" 가 성립하지 않는다.
-        # ⚠ deprecated(2026-09-28) — 주 지표(거점 전체·호실)에서 앵커(중대형·면적)를
-        # 뺀 값이라 모집단이 다르다. 값은 바꾸지 않고 하위호환으로만 남긴다. 화면은
-        # aligned_gap_pp 를 읽는다(모듈 상단 "앵커 대조").
-        "anchor_gap_pp": round(avg - anchor, 2) if anchor is not None else None,
-        # 정렬 대조 — R-ONE 과 같은 모집단·단위로 잰 값과 그 격차. 대조 지표가 없으면
-        # 격차도 None 이다(주 지표로 대신 빼지 않는다).
-        "aligned_vacancy_pct": aligned["pct"] if aligned else None,
-        "aligned_floor_hi_pct": aligned["hi"] if aligned else None,
-        "aligned_floor_lo_pct": aligned["lo"] if aligned else None,
-        # 자릿수는 피연산자 중 긴 쪽(anchor 2자리)에 맞춘다 — gap == aligned − anchor 가 성립한다.
-        "aligned_gap_pp": (round(aligned["pct"] - anchor, 2)
-                           if aligned and anchor is not None else None),
-        "source": "gold",
     }

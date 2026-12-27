@@ -173,7 +173,8 @@ def _get(url: str, timeout: float = _TIMEOUT_S) -> bytes:
 def _tile_template() -> str:
     return json.loads(_get(TILEJSON_URL))['tiles'][0]
 
-@lru_cache(maxsize=512)
+# 타일 한 장이 0.3~1MB 다(서울 실측). 512장이면 서버 메모리의 1/3 을 넘을 수 있다 — 상권 하나는 1~4장을 쓴다
+@lru_cache(maxsize=64)
 def fetch_tile(x: int, y: int, z: int = Z) -> bytes:
     with _lock: tpl = _tile_template()
     return _get(tpl.replace('{z}', str(z)).replace('{x}', str(x)).replace('{y}', str(y)))
