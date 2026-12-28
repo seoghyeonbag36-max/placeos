@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlaceOS 공모전 일정</title>
+<meta name="claude:search" content="PlaceOS(상권 공실·창업 입지 서비스)로 지원할 수 있는 AI·부동산·창업·데이터 공모전을 지금 접수 중, 2027년 예정, 검토 후 제외로 나눠 보여 주는 웹사이트다. 마감까지 남은 날을 여는 날 기준으로 세고, 월별 접수 막대를 눌러 그 달만 보거나 적합도·자격·검색어로 거를 수 있다. 청록색 머리띠와 흰 바탕의 공모전 캘린더·일정표 같은 페이지다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0e1416);--ink:light-dark(#111827,#e6eef0);--sub:light-dark(#4b5563,#9fb0b5);
+  --line:light-dark(#e5e7eb,#24313a);--soft:light-dark(#f3f6f8,#151e22);
+  --band:light-dark(#0B7A87,#0a5961);--teal:light-dark(#0B7A87,#5cc9d5);--tsoft:light-dark(#e8f5f6,#12343a);
+  --mid:light-dark(#9fd6dd,#2b6f78);
+  --red:light-dark(#c8102e,#ff7a7a);--rsoft:light-dark(#fdecee,#3a1519);
+  --amb:light-dark(#8a5a00,#f2b64f);--asoft:light-dark(#fff4dc,#33270f);
+  --gry:light-dark(#5b6470,#a0aab3);--gsoft:light-dark(#eef0f3,#1e262b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}@media(min-width:900px){html{scroll-padding-top:116px}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard Variable","Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+a{color:var(--teal);text-underline-offset:2px}
+code{font:13px/1.4 ui-monospace,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+header{background:var(--band);color:#fff}
+header .top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding-block:14px 4px}
+header .brand{font-weight:800;letter-spacing:-.01em}
+header .meta{font-size:13px;opacity:.85}
+nav.scroll{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-block:4px 10px}
+nav.scroll a{flex:none;color:#fff;text-decoration:none;font-size:14px;padding:10px 12px;border-radius:999px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:rgba(255,255,255,.16);outline:none}
+@media(min-width:900px){header{position:sticky;top:0;z-index:5}}
+section{padding-block:clamp(28px,4vw,56px);border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+h1{font-size:clamp(28px,4.2vw,46px);line-height:1.18;margin:0 0 14px;letter-spacing:-.02em;font-weight:800;max-width:22em}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.25;margin:0 0 6px;letter-spacing:-.01em}
+h2 small{font-size:15px;font-weight:600;color:var(--sub);margin-left:8px}
+h3{font-size:18px;line-height:1.35;margin:0}
+.lead{font-size:17px;max-width:46em;margin:0 0 20px}
+.note{font-size:14px;color:var(--sub);max-width:60em}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:18px 0 22px}
+.fig{background:var(--soft);border-radius:10px;padding:12px 14px}
+.fig b{display:block;font-size:clamp(30px,4vw,42px);line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.fig span{font-size:14px;color:var(--sub)}
+.fig.hot{background:var(--rsoft)}.fig.hot b{color:var(--red)}
+.alert{background:var(--rsoft);border-radius:10px;padding:14px 16px;margin:0 0 22px}
+.alert strong{color:var(--red)}
+.alert a{color:inherit}
+.hist{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;align-items:end;margin-top:6px}
+.hist button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:44px;border-radius:8px;padding:4px 0}
+.hist button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.hist button[aria-pressed=true]{background:var(--tsoft)}
+.hist .n{font-size:13px;font-weight:700;color:var(--sub)}
+.hist .col{width:min(70%,38px);display:flex;flex-direction:column-reverse;border-radius:4px;overflow:hidden;background:var(--soft)}
+.hist .h{background:var(--teal)}.hist .m{background:var(--mid)}
+.hist .mo{font-size:13px;color:var(--sub);white-space:nowrap}
+.hist .mo.y{color:var(--ink);font-weight:700}
+.hist .now .mo{color:var(--red);font-weight:700}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--sub);margin-top:10px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:14px;border-top:1px solid var(--line)}
+.bar input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;flex:1 1 220px}
+.bar input:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--soft);border-radius:12px;padding:3px}
+.seg button,.clr{font:inherit;font-size:14px;border:0;border-radius:9px;background:transparent;color:var(--ink);padding:8px 12px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:700}
+.seg button:focus-visible,.clr:focus-visible{outline:2px solid var(--teal)}
+.clr{background:var(--tsoft);color:var(--teal);font-weight:700}
+.grp{font-size:15px;font-weight:700;color:var(--sub);margin:26px 0 8px}
+.list{display:grid;gap:12px}
+.card{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:16px;border:1px solid var(--line);border-radius:12px;padding:16px}
+.card.past{opacity:.55}
+.card .l b{display:block;font-size:clamp(26px,3.2vw,36px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.card .l b.red{color:var(--red)}
+.card .l span{display:block;font-size:13px;color:var(--sub);margin-top:4px}
+.card .l .win{font-size:17px;line-height:1.35;font-weight:700}
+.card .host{font-size:14px;color:var(--sub);margin:2px 0 8px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:1px 9px;border-radius:999px;line-height:1.75;white-space:nowrap}
+.c-h{background:var(--tsoft);color:var(--teal)}.c-m{background:var(--asoft);color:var(--amb)}.c-l{background:var(--gsoft);color:var(--gry)}
+.c-ok{background:var(--tsoft);color:var(--teal)}.c-cond{background:var(--asoft);color:var(--amb)}.c-no{background:var(--rsoft);color:var(--red)}
+dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 12px;margin:0;font-size:15px}
+dt{color:var(--sub);font-size:14px}dd{margin:0}
+.warn{background:var(--asoft);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:15px}
+.links{margin-top:10px;font-size:14px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.empty{color:var(--sub);padding:12px 0}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--soft);font-size:14px;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td b{display:block}
+.box{background:var(--soft);border-radius:12px;padding:16px 18px;margin:14px 0}
+.box.t{background:var(--tsoft)}
+.box strong{display:block;margin-bottom:4px}
+ol.steps{padding-left:22px;max-width:60em}ol.steps li{margin:10px 0}
+ul.t{padding-left:20px;max-width:62em}ul.t li{margin:6px 0}
+footer{background:var(--soft);font-size:14px;color:var(--sub);padding-block:22px}
+@media(max-width:640px){
+  .card{grid-template-columns:1fr;gap:8px}
+  .card .l{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .card .l span{margin-top:0}
+  dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:6px}
+  .hist .mo{font-size:12px}
+}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub);font-size:13px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media print{header{position:static}.bar,.hist button{break-inside:avoid}.card{break-inside:avoid}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="top"><span class="brand">PlaceOS 공모전 일정</span><span class="meta" id="stamp">조사 기준 2026-12-25(금)</span></div>
+    <nav class="scroll" aria-label="섹션">
+      <a href="#top">요약</a><a href="#now">1월 이후 접수 중</a><a href="#next">2027 예정</a><a href="#out">뺀 것</a><a href="#plan">할 일</a><a href="#scope">조사 범위</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section id="top"><div class="wrap">
+  <h1>PlaceOS를 그대로 낼 큰 공모전은 2027년 3~5월에 몰려 있습니다</h1>
+  <p class="lead">12-25 기준 지금 열린 자리 가운데 1월 이후에도 낼 수 있는 것은 서울시의회 주제 제안(1-31)뿐입니다. 2027년 창업 지원은 중앙부처 통합공고가 12-23 발표됐고, 2027 개별 공고는 아직 없습니다. 상권 · 공실 · 국토 데이터를 다루는 대회(서울 빅데이터 · 국토교통 데이터 · 범정부 창업경진대회 · 부동산서비스산업 창업경진대회)는 봄에 열립니다.</p>
+  <div class="figs" id="figs"></div>
+  <div id="alert"></div>
+  <h2 style="font-size:18px">달마다 접수가 열려 있는 공모전 수 <small>막대를 누르면 그 달만 보입니다</small></h2>
+  <div class="hist" id="hist" role="group" aria-label="월별 접수 공모전 수"></div>
+  <div class="key"><span><i style="background:var(--teal)"></i>적합 상</span><span><i style="background:var(--mid)"></i>적합 중 · 하</span><span>2026-12월은 실제 접수 기간 · 2027년은 2026년(일부 2025년) 실제 기간을 1년 옮긴 추정 · 기간을 모르는 5건(모두의 창업 3차 · 전국민 AI · 사회문제 해결 챌린지 · 핀테크 · 부동산원 논문)은 막대에 넣지 않았습니다</span></div>
+  <div class="bar" id="bar">
+    <input id="q" type="search" placeholder="이름 · 주최 · 내용 검색" aria-label="검색">
+    <div class="seg" role="group" aria-label="적합도"><button data-fit="all">적합 전체</button><button data-fit="hm">중 이상</button><button data-fit="h">상만</button></div>
+    <div class="seg" role="group" aria-label="자격"><button data-el="all">자격 전체</button><button data-el="ok">누구나 낼 수 있는 것만</button></div>
+    <button class="clr" id="mon" hidden></button>
+  </div>
+</div></section>
+
+<section id="now"><div class="wrap">
+  <h2>1월 이후 접수 중인 것 <small id="nowc"></small></h2>
+  <p class="note">마감까지 남은 날은 이 페이지를 연 날짜로 셉니다. 요강은 주최가 공모전 사이트에 올린 게시본 기준이라, 제출 전에는 주최 원문을 한 번 더 확인하세요.</p>
+  <div class="list" id="nowl"></div>
+  <p class="note">2026년 안에 닫히는 것은 이 목록에서 뺐습니다: 국가시범도시 AI 공모(12-14) · AI 불씨(12-20) · AladdinX(12-20) · LangChain 해커톤(12-21) · 인천연구원 세미나(12-31) · 전세사기 ZERO 챌린지(12-31) · K-Startup 선발형 2건(12-16 · 12-18). 1월 지원 대상이 아니라서 뺐습니다.</p>
+</div></section>
+
+<section id="next"><div class="wrap">
+  <h2>2027 예정 <small id="nextc"></small></h2>
+  <p class="note">왼쪽 날짜는 <b>지난해에 실제로 열렸던 기간</b>입니다. 2027년 공고는 12-25 기준 창업지원 통합공고 말고는 나오지 않았으니, 같은 시기에 다시 열린다는 추정일 뿐입니다. 「원고」는 <code>docs/apply/</code> 에 이미 있는 초안입니다.</p>
+  <div id="nextl"></div>
+</div></section>
+
+<section id="out"><div class="wrap">
+  <h2>찾았지만 뺀 것 <small>11건</small></h2>
+  <p class="note">다시 검색하는 수고를 덜려고 이유와 함께 남깁니다.</p>
+  <div class="tw"><table class="stack">
+    <thead><tr><th>마감</th><th>공모전</th><th>뺀 이유</th></tr></thead>
+    <tbody id="outl"></tbody>
+  </table></div>
+</div></section>
+
+<section id="plan"><div class="wrap">
+  <h2>판단과 다음 할 일 <small>12-25 기준</small></h2>
+  <div class="box t">
+    <strong>큰 대회에 낼 PlaceOS 본체는 아껴 둡니다</strong>
+    국토교통 데이터활용 경진대회 요강에 「동일·유사 아이템(고도화 포함)으로 다른 경진대회 또는 공모전에 입상한 경우 접수 및 입상 취소」가 있고, 천안 대회도 「타 경진대회에 제출되었거나 수상한 아이디어」를 받지 않습니다. 12월의 작은 대회에서 PlaceOS 본체로 상을 받으면 3~5월의 큰 대회(국토교통 데이터 · 서울 빅데이터 → 범정부)에서 탈락할 수 있습니다. 그래서 큰 대회에는 본체를 아껴 두고, 작은 대회에는 파생물(AI 활용 사례 · 에이전트 시제품 · 주제 제안)을 내는 쪽이 맞습니다. 다만 각 대회가 이 규칙을 따로 정하니, 낼 때마다 요강을 확인해야 합니다.
+  </div>
+  <ol class="steps">
+    <li><b>지금 — 1-31까지</b> — 서울시의회 청년 학술논문 공모전 2027 주제 의견(12-07 ~ 1-31)이 열려 있습니다. 폼 한 번이면 되고, 서울 상권 · 공실 · 청년 창업 입지를 주제로 제안할 수 있습니다. 채택되면 본 공모(550만 원 규모 · 예고)에 낼 수 있습니다.</li>
+    <li><b>자격을 가르는 사실 네 가지를 먼저 정합니다</b> — 대회마다 나이 경계가 25 · 34 · 39세로 다르고, 사업자등록 여부(예비창업 대 초기창업), 학적(학생 전용 대회), 재직 여부(예비창업자 인정)에 따라 낼 수 있는 곳이 갈립니다. 이 넷이 정해지면 2027 예정 목록에서 맞는 것만 남습니다.</li>
+    <li><b>1월 중순까지</b> — 2027 창업지원 통합공고(12-23 발표 보도 · 521개 사업 · 4조 6,943억 원)를 K-Startup에서 열어 청년창업사관학교 · 초기창업패키지 · 모두의 창업의 세부 공고일을 확인합니다. 세부 공고는 부처 · 지자체 누리집에 순차로 올라옵니다. 청년창업사관학교 · 초기창업패키지 공고(1월 말 예상)에 대비해 국세청 사실증명(사업자등록사실여부)을 마감일이 아니라 발급일 기준으로 거꾸로 셈해 미리 뗍니다.</li>
+    <li><b>2~3월</b> — 서울 열린데이터광장(빅데이터 · 2026년 3-16 ~ 5-13)과 국토연구원 공지(부동산서비스산업 창업경진대회 · 2025년 2-25 ~ 5-08)를 지켜봅니다. 두 곳이 PlaceOS에 가장 잘 맞는 자리입니다. 국토교통 데이터활용(2026년 4-06 ~ 5-29)도 같은 시기입니다.</li>
+    <li><b>예비창업이면 모두의 창업을 기준으로 봅니다</b> — 2027년 예비창업패키지는 모두의 창업으로 흡수된다는 보도가 있습니다(추진 단계 · 확정 아님). 모두의 창업 2027 예산은 4,411억 원, 연 2회 · 2만 명 수준(중기부 자료 인용).</li>
+  </ol>
+  <div class="box">
+    <strong>원고를 쓸 때 지킬 것 (저장소 규칙)</strong>
+    <ul class="t">
+      <li>수치는 <code>docs/apply/claims.json</code> 대장 안의 것만 쓰고, <code>python scripts/check_application.py --doc …</code> 로 검사합니다.</li>
+      <li>M&amp;A · 구독 가격 · 고객사 실적 · 지자체 협의 이력은 쓰지 않습니다(없음). 공실 예측은 참고 판정이라 「검증 완료」라고 쓰지 않습니다.</li>
+      <li>심사위원에게는 로그인 없이 열리는 화면 주소(Platform · Page · Proposal)를 줍니다. 구글 로그인 게시는 11-01 기록 기준으로 미완이었으니, 지금 상태를 확인하고 내세요.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section id="scope"><div class="wrap">
+  <h2>조사 범위와 한계</h2>
+  <ul class="t">
+    <li><b>전부 훑은 곳</b>: 위비티(기획·아이디어 · 논문 · IT · SW · 과학·공학 · 건축 · 취업·창업 7개 분야의 접수 중 · 접수 예정), 콘테스트코리아(학문·과학·IT · 아이디어·건축·창업 · IT·SW 분야의 접수 중), 씽굿(접수 중 전체 130건), K-Startup 모집 중 87건. 그 밖에 웹 검색 약 20회를 했고, 후보마다 요강 게시본을 열어 대조했습니다.</li>
+    <li><b>웹 검색으로만 본 곳</b>: 링커리어 · 커리어넷 · 씽굿 · 위비티 · 콘테스트코리아(12-26 재검색 · 사이트 목록은 직접 열지 못함). 1월 접수 건은 링커리어 · 더팀스 공고 하나뿐이었습니다. <b>못 본 곳</b>: 기업마당(화면을 스크립트로 그려 목록을 받지 못함), 공공데이터포털 공지사항.</li>
+    <li><b>확인하지 못한 것</b>: 부동산서비스산업 창업경진대회의 2026 · 2027 공고, 부동산원 논문 공모 제3회, 예비창업패키지 2027 존속(모두의 창업 흡수 여부 포함).</li>
+    <li><b>2027 일정은 전부 추정</b>입니다. 지난해 실제 기간만 사실이고, 12-25 기준 2027 개별 공고는 창업지원 통합공고(12-23 발표 보도)뿐이었습니다.</li>
+    <li>요강은 공모전 사이트 게시본 기준이고, 일부 상금 · 일정은 게시본마다 다릅니다(울산 디지털트윈 · 모두의 창업 2차 마감 등). 제출 전에 주최 원문을 다시 확인하세요.</li>
+    <li>12-25 갱신은 웹 검색 결과로 확인한 것이라 요강 원문과 주최 공고 페이지는 열지 않았습니다. 12-25 뒤에 새로 나온 공고는 이 페이지에 없습니다. 마감까지 남은 날만 여는 날짜로 다시 셉니다.</li>
+  </ul>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  작성 2026-12-14 · 12-25 갱신 · 앞선 조사: <code>docs/apply/12-upcoming/upcoming-kit.md</code>(10-06) · <code>docs/PlaceOS_사업화_대회행사_조사보고_2026-07-11.md</code> — 이 페이지는 그 뒤의 접수 중 현황과 2026 실제 일정을 더했습니다.
+</div></footer>
+
+<script>
+{
+const T=new Date(),today=new Date(T.getFullYear(),T.getMonth(),T.getDate());
+const P=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const dd=s=>Math.round((P(s)-today)/864e5);
+const L=(t,u)=>[t,u];
+const FIT={h:'적합 상',m:'적합 중',l:'적합 하'};
+
+/* g: open(지금) · next(2027 예정) | w: 접수 기간(open=실제, next=지난해 실제를 1년 옮긴 추정) | et: [종류, 글] */
+const D=[
+{id:'smartcity',g:'open',w:['2026-11-16','2026-12-14'],endT:'12-14(월) 18:00',
+ name:'2026 국가시범도시 AI 아이디어 · 기술 공모전',host:'국토교통부 · 스마트도시협회',fit:'h',
+ et:[['ok','T01 가능'],['cond','T02는 사업자 여부']],
+ elig:'Track 01 국민 누구나(개인) · Track 02 AI 기술·서비스를 가진 기업·대학·연구기관·스타트업',
+ form:'총 1,000만 원 (T01 대상 100만 · T02 대상 300만) · T01 심사: 창의성 30 · 시민 체감도 30 · 실현가능성 20 · 시범도시 적용성 20 · 공모전 누리집 온라인 접수만',
+ angle:'세종 · 부산 국가시범도시 새 상가의 빈 층을 건물주가 직접 올리고, 창업자가 계약 전에 층별 입점 가능 여부와 요구 판매량을 확인한 뒤 입점 희망서를 전하는 서비스 모델(Page · Proposal 흐름을 옮김). 부산은 저장소에 탐색 자료(<code>reports/busan_research_*</code>)가 있습니다.',
+ links:[L('공식','https://smartcity-ai.kr/'),L('요강 게시본','https://thinkyou.co.kr/contest/68123/')]},
+{id:'aispark',g:'open',w:['2026-11-23','2026-12-20'],endT:'12-20(일) 24:00',
+ name:'전국민 AI 공모전 「AI 불씨」',host:'세종사이버대학교',fit:'m',et:[['ok','자격 가능']],
+ elig:'국민 누구나 · 작품 부문은 개인 또는 3인 이내',
+ form:'AI 창작 · AI 활용 부문별 대상 200만 · 최우수 100만 · 우수 50만 · 장려 10만×10 · 인기상 30만',
+ angle:'「AI 활용」 부문에 1인 개발자가 AI 코딩 도구로 상권 디지털 트윈 서비스를 만든 과정을 사례로 냅니다. PlaceOS 본체가 아니라 만든 과정을 내는 것이라, 뒤의 큰 대회에서 걸리는 중복 입상 제한을 덜 건드립니다.',
+ links:[L('공식','https://www.sjcu.ac.kr/aispark/main/index.asp'),L('요강 게시본','https://thinkyou.co.kr/contest/68036/')]},
+{id:'aladdinx',g:'open',w:['2026-12-01','2026-12-20'],endT:'12-20(일) 23:59 · 선착순 1,000명',
+ name:'매경 AladdinX AI 창업경진대회',host:'매일경제 · 고투엑스',fit:'l',fitT:'적합 하~중',et:[['cond','정원 남았으면 가능']],
+ elig:'제한 없음 · 1인 1계정 개인 참가',
+ form:'1위 1,000만 · 2위 500만 · 3위 200만 + GotoX 인턴 · 미라클랩 투자 피칭 · 단계마다 AladdinX로 <b>새 앱</b>을 만듦(1차 1-04~1-17 · 2차 2-01~2-14 · 파이널 3-12 현장 3시간)',
+ angle:'PlaceOS 자체는 낼 수 없습니다. 2차 자유 주제(모바일앱 · 게임 · 플랫폼)에서 PlaceOS의 작은 조각(예: 「이 층 조건이면 하루 몇 개 팔아야 하나」 계산기)을 AladdinX로 새로 만드는 정도입니다.',
+ warn:'12-09 보도 제목이 「1000명 조기 마감」입니다(<a href="https://m.news.nate.com/view/20261209n29200">네이트 뉴스</a>). 공식 페이지의 고정 문구로는 마감 여부를 알 수 없어, 신청 버튼에서 직접 확인해야 합니다.',
+ links:[L('공식','https://challenge.aladdinx.app/'),L('상금 게시본','https://www.all-con.co.kr/view/contest/545730')]},
+{id:'langchain',g:'open',w:['2026-12-01','2026-12-21'],endT:'12-21(월) 20:00',
+ name:'2026 LangChain Personal Agent Hackathon',host:'LangChain KR · AIFactory',fit:'m',et:[['ok','자격 가능']],
+ elig:'누구나 · 개인 또는 팀 · 온라인 (대회 페이지와 Luma 두 곳 모두 신청)',
+ form:'대상 · 최우수 · 우수 각 1팀 (상금 미확정) · LangChain Deep Agents 필수 · 이벤트 수신 → 판단 → 결과물 1개 · 외부 행동은 승인 후 · 기록 추적',
+ angle:'「입점 후보 감시 비서」: 건물주가 새 빈 층을 올리는 이벤트를 받아, 창업자가 적은 조건(업종 · 면적 · 월세 상한)과 맞을 때만 근거가 붙은 문의 초안을 만들고, 보내는 건 창업자가 승인한 뒤에 합니다. 창업자 본인의 비서로 두면 직거래 규칙(조건 조율 · 권고 금지)과 부딪히지 않습니다. PlaceOS는 LangChain을 쓰지 않으니 따로 만드는 시제품이고, 남은 기간은 일주일입니다.',
+ links:[L('공식','https://aifactory.space/ko/competitions/9326'),L('요강 게시본','https://thinkyou.co.kr/contest/68464/')]},
+{id:'iiri',g:'open',w:['2026-10-01','2026-12-31'],endT:'12-31(목) · 이메일 paper@ii.re.kr',
+ name:'제32회 도시연구세미나 발표공모 「AI와 도시」',host:'인천연구원',fit:'h',et:[['cond','세션 2에 실무자도 되는지 문의']],
+ elig:'세션 1: 대학원생 · 신진연구자 / 세션 2: 전문가 · 중견연구자',
+ form:'초록 접수 → 발표자 통보 1-01~1-11 → 심포지엄 4-01 · 발표비 · 기획논단 게재 시 원고료',
+ angle:'분야 「AI와 도시공간 · 도시관리」에 상권 업종 추천(GNN) · 공실 예측(LSTM)과 그 판정 한계를 도시관리 도구로 냅니다. <code>docs/papers/</code> 원고에서 초록만 뽑으면 됩니다.',
+ warn:'한 원고는 한 곳에만 — 이미 학회에 배정한 원고와 겹치지 않게 합니다.',
+ links:[L('요강 게시본','https://www.contestkorea.com/sub/view.php?int_gbn=1&Txt_bcode=030310001&str_no=202608270057')]},
+{id:'jeonse',g:'open',w:['2026-11-23','2026-12-31'],endT:'12-31(목)',
+ name:'청년 전세사기 피해예방 수기 · 아이디어 공모전 「전세사기 ZERO 챌린지」',host:'KB국민은행 · HUG · 사피엔스4.0',fit:'l',et:[['cond','나이 조건']],
+ elig:'만 19~34세 청년',
+ form:'수기 A4 5매 이내 (피해 · 극복 · 제도 활용 · 예방법 · 제도 개선 중 선택)',
+ angle:'「제도 개선」으로, PlaceOS 직거래의 「소유자 확인 뒤에만 공개」 원칙을 주거 임대 매물 확인 절차로 옮긴 제안. 주거는 PlaceOS의 본 영역(상가) 밖입니다.',
+ links:[L('공식','https://www.sapiens.or.kr/zero/'),L('요강 게시본','https://thinkyou.co.kr/contest/68248/')]},
+{id:'campusidea',g:'open',w:['2027-01-04','2027-01-29'],endT:'1-29(금) 18:00 · 게시처마다 1-30 표기',
+ name:'대학생 창업 아이디어 공모전 (캠퍼스 불편수집소)',host:'링커리어 · 더팀스 공고',fit:'l',fitT:'적합 하',et:[['cond','재학 · 휴학생만']],
+ elig:'전국 대학교 재학생 · 휴학생 · 개인 또는 2~4인 팀 · 1인 1작품',
+ form:'총 4팀 · 총상금 100만 원 · 심사 2-01 ~ 2-09 · 결과 2-10 개별 안내',
+ angle:'주제가 대학생활 불편을 푸는 창업 아이디어라 PlaceOS 주제와 거리가 멉니다. 재학 · 휴학생이 아니면 자격도 없습니다.',
+ links:[L('더팀스 공고','https://www.theteams.kr/activities/page/369081/lc')]},
+{id:'smc',g:'open',w:['2026-12-07','2027-01-31'],endT:'2027-01-31(일)',
+ name:'2027 서울특별시의회 청년 학술논문 공모전 — 주제 제안',host:'서울특별시의회',fit:'m',fitT:'적합 중(간접)',et:[['cond','나이 조건']],
+ elig:'만 19~39세 청년(지역 제한 없음)',
+ form:'지금은 주제 의견만 받음 · 본 공모는 총 550만 (최우수 200 · 우수 100×2 · 장려 50×3) · 2026 주제: 청년 · 신혼부부 주택 공급 방향',
+ angle:'「서울 상가 공실과 청년 창업 입지」 같은 주제를 제안합니다. 채택되면 2027 본 공모에서 PlaceOS 데이터로 논문을 쓸 수 있습니다. 폼 한 번이면 되니 드는 품이 가장 적습니다.',
+ links:[L('요강 게시본','https://www.contestkorea.com/sub/view.php?int_gbn=1&Txt_bcode=030310001&str_no=202612030016'),L('제안 폼','https://naver.me/56XWrvOh')]},
+
+{g:'next',q:'1월 — 정부 창업 사업화 (2027 통합공고 12-23 발표 · 세부 공고 대기)',win:'16기 1-30 ~ 2-13',w:['2027-01-30','2027-02-13'],
+ name:'청년창업사관학교 (창업성공패키지)',host:'중소벤처기업진흥공단',fit:'h',et:[['cond','나이 · 창업연차']],
+ elig:'만 39세 이하 · 창업 3년 이내 대표자(경험창업자 7년)',form:'2026년부터 기본과정과 심화과정(딥테크 · 글로벌)으로 나눔',
+ angle:'사업화 자금. 공고일이 2024 1-15 · 2025 1-23 · 2026 1-30이었으니 2027도 1월 중순~말일 가능성이 큽니다. 고객 실적이 없다는 점이 가장 불리합니다.',draft:'12-upcoming/upcoming-kit.md ③',
+ links:[L('2026 공고','https://www.venturesquare.net/announcement/1036164')]},
+{g:'next',q:'1월 — 정부 창업 사업화 (2027 통합공고 12-23 발표 · 세부 공고 대기)',win:'1-23 공고 ~ 2-13',w:['2027-01-23','2027-02-13'],
+ name:'초기창업패키지',host:'중소벤처기업부 · 창업진흥원',fit:'m',et:[['cond','사업자 필요']],
+ elig:'창업 3년 이내 기업 — 사업자등록 필요',form:'2027: 일반형 · 딥테크형 구분 없음 · 모집 520개사(민간 정리 · 추진 중) · 참여기업 공고는 1~2월 예정',
+ angle:'사업자등록을 한 뒤에만 해당합니다.',
+ links:[L('2027 주관기관 모집 보도','https://www.issueon.co.kr/news/articleView.html?idxno=14271'),L('2027 개편 정리(민간)','https://brunch.co.kr/@baf3dc9ab38e4a8/18')]},
+
+{g:'next',q:'2~3월 — 프롭테크 · 예비창업',win:'2025: 2-25 ~ 5-08',wl:'2026 공고는 못 찾음',w:['2027-02-25','2027-05-08'],
+ name:'부동산서비스산업 창업경진대회',host:'국토교통부 · 국토연구원',fit:'h',fitT:'적합 최상',et:[['ok','예비창업자 가능']],
+ elig:'예비창업자 ~ 창업 7년 이내 (도전창업: 3년 이하 · 성장도약: 4~7년, 공공데이터 활용)',
+ form:'2025: 이메일 접수 · 서류 + 발표 심사 · 20팀 · 수상팀은 프롭테크빌리지 1년 무상 입주',
+ angle:'프롭테크 전용 대회라 주제가 가장 잘 맞습니다. 12-25 검색에서도 2026 · 2027 공고는 나오지 않았습니다. 국토연구원 공지를 지켜봐야 합니다.',
+ links:[L('2025 공고','https://krihs.re.kr/board.es?act=view&bid=0018&list_no=397466&mid=a10604000000')]},
+{g:'next',q:'2~3월 — 프롭테크 · 예비창업',win:'1차 3-26 ~ 5월 · 2차 8-20 ~',
+ name:'모두의 창업 프로젝트 (3차)',host:'중소벤처기업부',fit:'h',et:[['ok','예비창업자 가능']],
+ elig:'1차: 사업자 없는 예비창업자 · 2차: 전 국민(트랙별 세부)',
+ form:'아이디어 단계 창업활동자금 200만 · 권역 오디션 시제품비 최대 3,000만 · 2차 선발 1만 명',
+ angle:'3차는 「1분기 아이디어 심사 시작」 계획이 보도됐고, 12-25 기준 공고는 아직 없습니다. 2027 예산 4,411억 원 · 연 2회 · 2만 명 수준이라는 중기부 자료 인용이 있습니다.',
+ links:[L('2차 공고','https://www.venturesquare.net/announcement/1107113'),L('3차 일정 정리(민간)','https://neverdesigning.com/column/modu-startup-round3/')]},
+{g:'next',q:'2~3월 — 프롭테크 · 예비창업',win:'3-06 ~ 3-26',w:['2027-03-06','2027-03-26'],
+ name:'예비창업패키지',host:'중소벤처기업부',fit:'h',et:[['cond','모두의 창업 흡수 추진']],
+ elig:'사업자등록 전 예비창업자',form:'2027부터 모두의 창업으로 창구를 일원화한다는 보도(추진 단계 · 확정 아님)',
+ angle:'2027년에 따로 열리지 않을 수 있다는 보도가 있습니다. 확정 전까지는 모두의 창업 항목을 기준으로 봅니다.',
+ links:[L('2027 변화 정리(민간)','https://www.k-startup.ai/guides/startup-support-2027')]},
+{g:'next',q:'2~3월 — 프롭테크 · 예비창업',win:'3-16 ~ 5-13',w:['2027-03-16','2027-05-13'],
+ name:'서울시 빅데이터 활용 경진대회 (창업 부문)',host:'서울특별시',fit:'h',fitT:'적합 최상',et:[['ok','자격 가능']],
+ elig:'제한 없음 · 개인 또는 5인 이내 팀',form:'서울 열린데이터광장 데이터셋 1건 이상 필수 · 서류 → 발표 → 7월 시상 · 범정부 창업경진대회 예선',
+ angle:'서울 상권 · 공실이 PlaceOS의 중심이라 주제가 바로 맞습니다. 여기서 이기면 범정부 본선으로 이어집니다. 2026년부터 세 공모전이 빅데이터 활용 경진대회 하나로 합쳐졌고 창업 부문은 유지됐습니다. 2027 공고는 아직 없습니다.',
+ links:[L('2026 공고','https://news.seoul.go.kr/gov/archives/576001')]},
+{g:'next',q:'2~3월 — 프롭테크 · 예비창업',win:'3-02 ~ 8-31',wl:'예선 기관마다 기간이 다름',w:['2027-03-02','2027-08-31'],
+ name:'범정부 공공데이터 · AI 활용 창업경진대회 (제14회)',host:'행정안전부',fit:'h',et:[['cond','예선 기관별']],
+ elig:'예선 기관마다 다름',form:'서울 빅데이터 · 국토교통 데이터 대회 등이 예선 역할',
+ angle:'공공데이터로 만든 창업 아이템. 예선을 어느 대회로 탈지가 전략입니다.',
+ links:[L('공식','https://www.data.go.kr/suc/startup.do'),L('2026 게시본','https://thinkyou.co.kr/mobile/contest/62362/')]},
+{g:'next',q:'2~3월 — 프롭테크 · 예비창업',win:'통합 3-27 ~ 5-31',wl:'AI리그 4-22 ~ 5-20',w:['2027-03-27','2027-05-31'],
+ name:'올해의 K-스타트업 (부처 통합 · AI리그)',host:'부처 통합 · AI리그는 서울창조경제혁신센터',fit:'h',et:[['ok','예비창업자 가능']],
+ elig:'예비창업자 ~ 초기 창업기업',form:'리그별 예선 → 12월 왕중왕전',angle:'AI리그나 국토부 리그 쪽이 맞습니다.',
+ links:[L('AI리그 모집 보도','https://view.asiae.co.kr/article/2026042310425902840'),L('리그 페이지','https://kstartup-league.kr/')]},
+{g:'next',q:'2~3월 — 프롭테크 · 예비창업',win:'3-27 공고 · 4~11월 운영',
+ name:'전국민 AI 경진대회',host:'과학기술정보통신부',fit:'m',et:[['cond','트랙별 다름']],
+ elig:'트랙별로 다름 (활용사례 · 퀴즈는 누구나)',form:'총상금 30억 원',
+ angle:'AI 활용 사례 트랙이 PlaceOS 개발 경험과 맞습니다. 챔피언 트랙 자격은 확인하지 못했습니다.',
+ links:[L('개막 보도','https://v.daum.net/v/20260514110937495'),L('대회 페이지','https://aichallenge4all.or.kr/university')]},
+{g:'next',q:'2~3월 — 프롭테크 · 예비창업',win:'3-30 ~ 4-12',w:['2027-03-30','2027-04-12'],
+ name:'전국 통합데이터 활용 공모전',host:'주최 미확인',fit:'m',et:[['cond','요강 확인']],
+ elig:'요강 확인 필요',form:'접수가 2주뿐',angle:'공고 전에 서술을 다 써 두어야 합니다.',
+ links:[L('2026 게시본','https://www.all-con.co.kr/view/contest/535759')]},
+
+{g:'next',q:'4~7월 — 국토 · 지역 데이터',win:'4-06 ~ 5-29',w:['2027-04-06','2027-05-29'],
+ name:'국토교통 데이터활용 경진대회',host:'국토교통부 (한국부동산원 등 공동 주관)',fit:'h',fitT:'적합 최상',et:[['ok','자격 가능']],
+ elig:'국민 누구나 · 개인 또는 3인 이내 (공무원 · 국토부 산하기관 직원 제외)',
+ form:'총 3,400만 (대상 700만) · 아이디어 / 제품 · 서비스(앱 · 웹) 두 부문 · AI 활용 · 데이터 융합 가점 최대 20점',
+ angle:'건축물대장 · 브이월드가 국토부 데이터라 출처가 가장 잘 맞고, 「제품 · 서비스」 부문에 PlaceOS를 그대로 냅니다.',
+ warn:'요강에 「동일·유사 아이템(고도화 포함)으로 다른 대회 입상 시 접수 · 입상 취소」가 있습니다.',
+ links:[L('2026 요강','https://www.contestkorea.com/sub/view.php?int_gbn=1&Txt_bcode=031410001&str_no=202604100002'),L('보도','https://www.ajunews.com/view/20260405110602181')]},
+{g:'next',q:'4~7월 — 국토 · 지역 데이터',win:'4-29 ~ 6-25',w:['2027-04-29','2027-06-25'],
+ name:'부산광역시 공공데이터 · AI 활용 창업경진대회',host:'부산광역시',fit:'m',et:[['cond','지역 요건']],
+ elig:'지역 요건 확인 필요',form:'이메일 접수 · 범정부 예선',angle:'부산 탐색 자료가 있어 부산 상권판으로 낼 수 있습니다.',
+ links:[L('2026 공고','https://www.busan.go.kr/nhot/1729973')]},
+{g:'next',q:'4~7월 — 국토 · 지역 데이터',win:'4-20 ~ 6-12',w:['2027-04-20','2027-06-12'],
+ name:'인천광역시 공공데이터 · AI 활용 창업경진대회',host:'인천광역시',fit:'l',et:[['cond','지역 요건']],
+ elig:'지역 요건 확인 필요',form:'범정부 예선',angle:'인천은 서빙하지 않습니다.',
+ links:[L('2026 공고','https://www.incheon.go.kr/pub/PUB060101/view?nttNo=2045782')]},
+{g:'next',q:'4~7월 — 국토 · 지역 데이터',win:'6-29 ~ 7-31',w:['2027-06-29','2027-07-31'],
+ name:'울산 디지털트윈 활용 아이디어 공모전',host:'울산광역시',fit:'m',et:[['ok','자격 가능']],
+ elig:'전 국민 · 개인 또는 5인 이하 팀',form:'총 800만 원(보도 기준 · 게시본마다 다름)',
+ angle:'3D 건물 트윈을 각도로 쓸 수 있지만 울산 데이터가 없습니다.',
+ links:[L('보도','https://www.mhns.co.kr/news/articleView.html?idxno=750953')]},
+{g:'next',q:'4~7월 — 국토 · 지역 데이터',win:'6-30 ~ 7-16',w:['2027-06-30','2027-07-16'],
+ name:'모험 · 도전적 AI 스타트업 투자대상 발굴 경진대회',host:'과학기술정보통신부',fit:'m',et:[['cond','사업자 필요']],
+ elig:'창업 초기기업',form:'IR 결선(9월) · 투자 연계',angle:'사업자가 있어야 합니다.',
+ links:[L('2026 공고 정리','https://thevc.kr/grants/e9bd31f89650a8417e7b599f')]},
+{g:'next',q:'4~7월 — 국토 · 지역 데이터',win:'7-01 ~ 8-12',w:['2027-07-01','2027-08-12'],
+ name:'LH 데이터 분석 아이디어 공모 (주제형)',host:'한국토지주택공사',fit:'l',fitT:'적합 하~중',et:[['cond','게시본 확인']],
+ elig:'게시본 확인 필요',form:'총 1,200만 원 · 2026 주제: 폭염 대응 우선관리지역',angle:'주제가 해마다 바뀌어, 상권 주제가 나올 때만 맞습니다.',
+ links:[L('2026 게시본','https://thinkyou.co.kr/contest/64877/')]},
+{g:'next',q:'4~7월 — 국토 · 지역 데이터',win:'7-10 ~ 7-30',w:['2027-07-10','2027-07-30'],
+ name:'고양특례시 빅데이터 공모전',host:'고양특례시 · 고양산업진흥원',fit:'h',et:[['ok','자격 가능']],
+ elig:'제한 없음 · 개인 또는 4인 이내 (고양 주소 · 직장 · 학교면 가점)',form:'고양시 사회문제를 푸는 데이터 아이디어',
+ angle:'PlaceOS는 고양 · 파주 상권 전용 경로를 이미 서빙하고 있어, 그대로 맞습니다.',
+ links:[L('2026 게시본','https://www.theteams.kr/activities/page/334997/lc')]},
+
+{g:'next',q:'8~10월 — 작년에 원고를 써 둔 자리',win:'8-18 ~ 9-19',w:['2027-08-18','2027-09-19'],
+ name:'공간정보 활용 · 아이디어 경진대회 (제8회)',host:'국토교통부 · 공간정보산업진흥원',fit:'h',et:[['cond','요강 확인']],
+ elig:'요강 확인 필요',form:'—',angle:'브이월드를 실제로 씁니다.',draft:'01-spatial-info/draft.md',
+ links:[L('2026 게시본','https://linkareer.com/activity/342689')]},
+{g:'next',q:'8~10월 — 작년에 원고를 써 둔 자리',win:'문제발굴 8-11 ~ 9-04',w:['2027-08-11','2027-09-04'],
+ name:'DATA · AI 분석 경진대회',host:'KISTI',fit:'m',et:[['cond','요강 확인']],
+ elig:'—',form:'문제발굴 → 문제해결(9-15~11-06) · 총 1,300만 원',
+ angle:'문제해결 부문은 공개된 문제만 풀 수 있어 보류했던 자리입니다.',draft:'13-kisti/',links:[]},
+{g:'next',q:'8~10월 — 작년에 원고를 써 둔 자리',win:'9-01 ~ 10-22',w:['2027-09-01','2027-10-22'],
+ name:'데이터+AI 혁신 챌린지 (데이터 문제해결)',host:'과학기술정보통신부 · 한국데이터산업진흥원',fit:'h',et:[['ok','자격 가능']],
+ elig:'개인 또는 5인 이내',form:'아이디어 제안서 → 예선 → 본선',angle:'건물 · 층 단위 공실 읽기 절차를 「레시피」로 냅니다.',draft:'14-data-recipe/draft.md',
+ links:[L('보도','https://www.ddaily.co.kr/page/view/2026090109374698318')]},
+{g:'next',q:'8~10월 — 작년에 원고를 써 둔 자리',win:'9-07 ~ 9-30',w:['2027-09-07','2027-09-30'],
+ name:'AI 창업 경진대회',host:'부산정보산업진흥원',fit:'m',et:[['ok','전국 예비창업자(검색 요약)']],
+ elig:'전국 예비창업자 지원 가능(검색 요약)',form:'—',angle:'부산판 PlaceOS.',
+ links:[L('2026 안내','https://cse.snu.ac.kr/en/community/notice/25565')]},
+{g:'next',q:'8~10월 — 작년에 원고를 써 둔 자리',win:'참가 ~ 9-30',
+ name:'AI · 디지털 사회문제 해결 챌린지',host:'주최는 원고 참고',fit:'h',et:[['cond','요강 확인']],
+ elig:'—',form:'참가신청 → 상세기획서(11-03)',angle:'참가신청서와 상세기획서 초안이 있습니다.',draft:'09-digitalsolveup/',links:[]},
+{g:'next',q:'8~10월 — 작년에 원고를 써 둔 자리',win:'9-15 ~ 10-11',w:['2027-09-15','2027-10-11'],
+ name:'DMC이노베이션캠프 창업경진대회 (DIC)',host:'DMC산학진흥재단',fit:'h',et:[['ok','자격 가능']],
+ elig:'대학생 · 대학원생 · 일반인',form:'예비창업자 트랙',angle:'사업계획서 재료가 있습니다.',draft:'10-dic2026/draft.md',
+ links:[L('2026 게시본','https://www.contestkorea.com/sub/view.php?int_gbn=1&Txt_bcode=030310001&str_no=202609210014')]},
+{g:'next',q:'8~10월 — 작년에 원고를 써 둔 자리',win:'~ 10-08',
+ name:'핀테크 아이디어 공모전 (제9회)',host:'주최는 원고 참고',fit:'m',et:[['cond','요강 확인']],
+ elig:'—',form:'—',angle:'여신 심사 보조 지표 각도.',draft:'04-fintech/draft.md',links:[]},
+
+{g:'next',q:'10~12월 — 놓쳤거나 재개최가 불확실한 자리',win:'11-18 ~ 12-07',wl:'2026은 놓침',w:['2027-11-18','2027-12-07'],
+ name:'서울 야간경제 활성화 해커톤 (Dopamine Seoul 24)',host:'서울특별시 · SBA',fit:'h',et:[['cond','나이 조건']],
+ elig:'만 15~39세 · 개인도 가능(개발 가능 인원 1명 이상, AI 도구 개발 인정)',
+ form:'총 1,500만 (대상 500만) · 서울 공공데이터로 작동하는 MVP · 본선 12-18~19',
+ angle:'야간 상권이 주제라 PlaceOS 상권 데이터와 맞습니다. 2027에 다시 열리면 놓치지 않게 감시합니다.',
+ links:[L('2026 요강','https://www.contestkorea.com/sub/view.php?int_gbn=1&Txt_bcode=030310001&str_no=202611230028')]},
+{g:'next',q:'10~12월 — 놓쳤거나 재개최가 불확실한 자리',win:'10-12 ~ 11-15',w:['2027-10-12','2027-11-15'],
+ name:'소상공인 분야 연구논문 공모전',host:'중소벤처기업부 · 소상공인시장진흥공단',fit:'h',et:[['cond','학적 필요']],
+ elig:'대학생 · 대학원생',form:'—',angle:'주제는 딱 맞지만 학적이 있어야 합니다. 대학원에 진학하면 열리는 자리입니다.',
+ links:[L('2026 게시본','https://www.contestkorea.com/sub/view.php?int_gbn=1&Txt_bcode=030310001&str_no=202610270014')]},
+{g:'next',q:'10~12월 — 놓쳤거나 재개최가 불확실한 자리',win:'2024: 4-29 ~ 5-27',wl:'제안서 · 2025는 12월 시상',
+ name:'부동산정보 활용성 제고를 위한 논문 공모전',host:'한국부동산원',fit:'h',et:[['ok','현업 종사자 가능']],
+ elig:'대학(원)생 · 교수 · 연구원 · 현업 종사자 · 3인 이하',form:'1단계는 논문 제안서',
+ angle:'2026(제3회) 공고는 찾지 못했습니다. 제안서는 준비가 끝나 있습니다.',draft:'11-reb-paper/proposal.md',
+ links:[L('2024 공고 보도','https://edaily.co.kr/News/Read?mediaCodeNo=257&newsId=02564966638861040'),L('2025 시상 보도','https://www.asiatoday.co.kr/kn/view.php?key=20251229010015000')]},
+{g:'next',q:'10~12월 — 놓쳤거나 재개최가 불확실한 자리',win:'11-16 ~ 12-14',w:['2027-11-16','2027-12-14'],
+ name:'국가시범도시 AI 아이디어 · 기술 공모전',host:'국토교통부',fit:'h',et:[['ok','T01 누구나']],
+ elig:'지금 접수 중 목록 참고',form:'—',angle:'올해 처음인지, 매년 열리는지는 확인하지 못했습니다.',links:[]}
+];
+
+const OUT=[
+['1-05','2027 상상인 신춘문예 공모','<a href="https://www.theteams.kr/activities/page/314746/lc">공고 보기</a>','<span class="chip c-no">불가</span> 문학 부문이라 PlaceOS 주제와 맞지 않습니다.'],
+['1-22 하루 접수','LH 「도시 대전환, 신도시 혁신 아이디어 공모전」','총상금 5억 원 · 광명시흥 공공주택지구 · <a href="https://www.wevity.com/?c=find&s=1&gub=1&gbn=view&ix=112819">요강 게시본</a>','<span class="chip c-no">불가</span> 참가 자격이 「건설엔지니어링업 등록 도시계획 분야 엔지니어링사업자 또는 기술사사무소」입니다. 그런 업체와 팀을 짜야만 낼 수 있고, 스마트도시 분야 아이디어 협력 정도가 가능합니다.'],
+['1-02','2026 천안시 AI 기본사회 아이디어 경진대회','<a href="https://www.wevity.com/?c=find&s=1&gub=1&gbn=view&ix=112805">요강 게시본</a>','<span class="chip c-no">불가</span> 대학(원)생 2~4인 팀만 받고, 전원의 재학증명서를 냅니다. 「타 경진대회에 제출한 아이디어 불가」 조항도 있습니다.'],
+['12-31','창업천재단 「창업천재」 공개 오디션 (BATCH)','<a href="https://www.wevity.com/?c=find&s=1&gub=1&gbn=view&ix=112588">요강 게시본</a>','<span class="chip c-no">불가 가능성</span> 만 25세 이하(2001-01-01 이후 출생)만 받습니다. 법인을 세우면 지분 10%를 가져가는 조건입니다.'],
+['1-14','2027 부동산경매 낙찰가 맞추기 전국경연대회','태인경매 · 세종사이버대','경매 물건 6개의 낙찰가를 맞히는 모의입찰 이벤트라 PlaceOS와 관계가 없습니다.'],
+['1-04','[데이콘] 월간 해커톤 HUMAN IN THE LOOP','','주제가 「AI로 대회 서비스 · 운영 개선」입니다.'],
+['1-10','Superb AI × BDAI Vision AI 해커톤','','대학(원)생 · 취업준비생 대상이고, 주제가 비전 AI입니다.'],
+['12-27','2026 지역밀착형 사회문제 해결지원 프로젝트','','대구 시민 · 대학생 3인 팀, 분야는 돌봄 · 지역 브랜드입니다.'],
+['12-20','호서대 지역문제 해결 청년창업 리빙랩 외 지역 프로그램','','충남 지역 프로그램입니다.'],
+['12월','AI 영상 공모전 다수 (한국벤처투자 「스타트업에 날개를」 등)','','영상 제작 공모입니다.'],
+['12~1월','국민노후보장패널 연구계획서 · WATER KOREA 논문 · 스마트그리드 아이디어 · 원자력 AI 부트캠프','','분야가 다릅니다.']
+];
+
+/* 월 축: 2026-12 ~ 2027-12 */
+const MON=Array.from({length:13},(_,i)=>{const s=new Date(2026,11+i,1),e=new Date(2026,12+i,0);return{s,e,lab:(s.getMonth()+1)+'월',yr:i<2?s.getFullYear():null}});
+const inMon=(it,m)=>it.w&&P(it.w[0])<=MON[m].e&&P(it.w[1])>=MON[m].s;
+
+let st={q:'',fit:'all',el:'all',mon:-1};
+try{const s=JSON.parse(localStorage.getItem('placeos-contests')||'{}');st={...st,...s,mon:-1}}catch(e){}
+const save=()=>{try{localStorage.setItem('placeos-contests',JSON.stringify({fit:st.fit,el:st.el}))}catch(e){}};
+
+const okFit=it=>st.fit==='all'||(st.fit==='h'?it.fit==='h':it.fit!=='l');
+const okEl=it=>st.el==='all'||it.et.some(e=>e[0]==='ok');
+const okQ=it=>!st.q||[it.name,it.host,it.elig,it.form,it.angle,it.q||''].join(' ').toLowerCase().includes(st.q);
+const base=it=>okFit(it)&&okEl(it)&&okQ(it)&&(!it.w||P(it.w[1])>=new Date(2027,0,1));
+const pass=it=>base(it)&&(st.mon<0||inMon(it,st.mon));
+
+const chips=it=>`<div class="tags"><span class="chip c-${it.fit}">${it.fitT||FIT[it.fit]}</span>${it.et.map(e=>`<span class="chip c-${e[0]}">${e[1]}</span>`).join('')}</div>`;
+const body=it=>`<h3>${it.name}</h3><p class="host">${it.host}</p>${chips(it)}
+ <dl><dt>자격</dt><dd>${it.elig}</dd><dt>상금 · 형식</dt><dd>${it.form}</dd><dt>PlaceOS로 낼 것</dt><dd>${it.angle}</dd>${it.draft?`<dt>원고</dt><dd><code>docs/apply/${it.draft}</code></dd>`:''}</dl>
+ ${it.warn?`<div class="warn"><b>주의</b> ${it.warn}</div>`:''}
+ ${it.links.length?`<div class="links">${it.links.map(l=>`<a href="${l[1]}">${l[0]}</a>`).join('')}</div>`:''}`;
+
+const ddTxt=d=>d<0?'마감':d===0?'오늘':'D-'+d;
+const openCard=it=>{const d=dd(it.w[1]);return `<article class="card${d<0?' past':''}" id="c-${it.id}"><div class="l"><b class="${d<=0?'red':''}">${ddTxt(d)}</b><span>${it.endT}</span></div><div>${body(it)}</div></article>`};
+const nextCard=it=>`<article class="card"><div class="l"><span>${it.win.startsWith('20')?'지난 실제 기간':'2026 실제 기간'}</span><b class="win">${it.win}</b>${it.wl?`<span>${it.wl}</span>`:''}</div><div>${body(it)}</div></article>`;
+
+const OPEN=D.filter(x=>x.g==='open'&&P(x.w[1])>=new Date(2027,0,1)).sort((a,b)=>P(a.w[1])-P(b.w[1]));
+const NEXT=D.filter(x=>x.g==='next');
+
+function draw(){
+  const live=OPEN.filter(x=>dd(x.w[1])>=0),todayIt=OPEN.filter(x=>dd(x.w[1])===0),soon=OPEN.filter(x=>{const d=dd(x.w[1]);return d>0&&d<=2});
+  document.getElementById('figs').innerHTML=[
+    [live.length,'지금 접수 중',''],[todayIt.length,'오늘 마감',todayIt.length?'hot':''],[NEXT.length,'2027 예정(추정)',''],[OUT.length,'검토 후 뺀 것','']
+  ].map(f=>`<div class="fig ${f[2]}"><b>${f[0]}</b><span>${f[1]}</span></div>`).join('');
+  const al=[...todayIt.map(x=>`<strong>오늘 마감</strong> — <a href="#c-${x.id}">${x.name}</a> · ${x.endT}`),...soon.map(x=>`<strong>${ddTxt(dd(x.w[1]))}</strong> — <a href="#c-${x.id}">${x.name}</a> · ${x.endT}`)];
+  document.getElementById('alert').innerHTML=al.length?`<div class="alert">${al.join('<br>')}</div>`:'';
+
+  const cnt=MON.map((_,m)=>{const xs=D.filter(it=>base(it)&&inMon(it,m)&&(it.g==='next'||dd(it.w[1])>=0||m>0));return{h:xs.filter(x=>x.fit==='h').length,o:xs.filter(x=>x.fit!=='h').length}});
+  const mx=Math.max(1,...cnt.map(c=>c.h+c.o)),nowM=MON.findIndex(m=>today>=m.s&&today<=m.e);
+  document.getElementById('hist').innerHTML=MON.map((m,i)=>{const c=cnt[i],t=c.h+c.o,px=v=>Math.round(v/mx*150);
+    return `<button data-m="${i}" aria-pressed="${st.mon===i}" class="${i===nowM?'now':''}" aria-label="${m.s.getFullYear()}년 ${m.lab} ${t}건">
+      <span class="n">${t||''}</span><span class="col" style="height:${Math.max(px(t),4)}px"><span class="h" style="height:${px(c.h)}px"></span><span class="m" style="height:${px(c.o)}px"></span></span>
+      <span class="mo ${m.yr?'y':''}">${m.yr?String(m.yr).slice(2)+'.':''}${m.lab}</span></button>`}).join('');
+
+  document.querySelectorAll('[data-fit]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fit===st.fit));
+  document.querySelectorAll('[data-el]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.el===st.el));
+  const mb=document.getElementById('mon');
+  if(st.mon>=0){mb.hidden=false;mb.textContent=`× ${MON[st.mon].s.getFullYear()}년 ${MON[st.mon].lab}에 열린 것만 보는 중`}else mb.hidden=true;
+
+  const o=OPEN.filter(pass);
+  document.getElementById('nowc').textContent=`${o.length} / ${OPEN.length}건`;
+  document.getElementById('nowl').innerHTML=o.length?o.map(openCard).join(''):'<p class="empty">조건에 맞는 자리가 없습니다.</p>';
+
+  const n=NEXT.filter(pass);
+  document.getElementById('nextc').textContent=`${n.length} / ${NEXT.length}건`;
+  const groups=[...new Set(NEXT.map(x=>x.q))];
+  document.getElementById('nextl').innerHTML=n.length?groups.map(g=>{const xs=n.filter(x=>x.q===g);return xs.length?`<p class="grp">${g}</p><div class="list">${xs.map(nextCard).join('')}</div>`:''}).join(''):'<p class="empty">조건에 맞는 자리가 없습니다.</p>';
+}
+
+document.getElementById('outl').innerHTML=OUT.map(r=>`<tr><td>${r[0]}</td><td><b>${r[1]}</b>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+const now=new Date(),pad=v=>String(v).padStart(2,'0'),ts=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+if(ts!=='2026-12-25')document.getElementById('stamp').textContent=`조사 기준 2026-12-25(금) · 오늘 ${ts} — 마감까지 남은 날만 오늘로 다시 셉니다`;
+
+const q=document.getElementById('q');let tm;
+q.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=q.value.trim().toLowerCase();draw()},120)});
+document.getElementById('bar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.fit){st.fit=b.dataset.fit;save()}else if(b.dataset.el){st.el=b.dataset.el;save()}else if(b.id==='mon'){st.mon=-1}draw()});
+document.getElementById('hist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=+b.dataset.m;st.mon=st.mon===m?-1:m;draw();
+  if(st.mon>=0)document.getElementById(m===0||m===1?'now':'next').scrollIntoView({block:'start'})});
+draw();
+}
+</script>
+</body>
+</html>
