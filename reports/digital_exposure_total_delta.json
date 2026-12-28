@@ -2,10 +2,12 @@
  "dates": [
   "2026-11-17",
   "2026-11-24",
-  "2026-12-14"
+  "2026-12-14",
+  "2026-12-24",
+  "2026-12-28"
  ],
- "n_snapshots": 3,
- "n_intervals": 2,
+ "n_snapshots": 5,
+ "n_intervals": 4,
  "preregistered": {
   "min_snapshots": 4,
   "G1_max_negative_share": 0.05,
@@ -22,17 +24,39 @@
   }
  },
  "G1_negative": {
-  "n": 324,
-  "negative": 207,
+  "n": 648,
+  "negative": 216,
   "zero": 1,
-  "share_negative": 0.6389
+  "share_negative": 0.3333
  },
  "G2_rank_persistence": {
-  "pairs": [],
-  "median": null
+  "pairs": [
+   0.949
+  ],
+  "median": 0.949
  },
- "verdict": "표본부족",
- "reason": "스냅샷 3개 < 4개 — 증가분 3구간(약 3~4주)이 쌓이면 판정한다",
- "computed_at": "2026-12-14",
+ "secondary_all_hubs": {
+  "hubs": 81,
+  "rho_flow_datalab": 0.355,
+  "rho_rate_datalab": 0.371,
+  "diff": -0.016,
+  "ci95": [
+   -0.076,
+   0.039
+  ]
+ },
+ "primary_precision_filtered": {
+  "hubs": 48,
+  "rho_flow_datalab": 0.267,
+  "rho_rate_datalab": 0.274,
+  "diff": -0.007,
+  "ci95": [
+   -0.102,
+   0.079
+  ]
+ },
+ "verdict": "열위",
+ "reason": "게이트 실패 — G1 음수 비율 0.3333 (<0.05) · G2 순위 지속 0.949 (≥0.7). 증가분은 유입량으로 안정적이지 않다",
+ "computed_at": "2026-12-28",
  "datalab_source": "naver_datalab_hub_trend_long.json"
 }
