@@ -68,7 +68,7 @@ export default function NearbyCompetition({ districtId, lat, lng, industry, deta
   const stale = !!query && (query.choice !== current || query.radius !== radius);
   const stores = useMemo(() => (data?.stores ?? []).filter(s => filter === "all" || (filter === "chain" ? s.is_chain : s.relation === filter)), [data, filter]);
   const markers = useMemo(() => [
-    { id: "origin", lat, lng, zIndex: 250, html: mapLabelHTML({ text: "선택 공실", sub: queriedLabel || currentLabel || undefined, color: colors.track.posting.base, active: true }) },
+    { id: "origin", lat, lng, zIndex: 250, html: mapLabelHTML({ text: "선택 공실", sub: queriedLabel || currentLabel || undefined, color: colors.action.base, active: true }) },
     ...stores.map((s, i) => {
       const kind = s.relation === "same" && queriedLabel ? queriedLabel : RELATIONS[s.relation];
       return { id: String(i), lat: s.lat, lng: s.lng, zIndex: 210,
@@ -89,7 +89,7 @@ export default function NearbyCompetition({ districtId, lat, lng, industry, deta
     const naver = window.naver;
     if (!ready || !map || !naver?.maps) return;
     const circle = new naver.maps.Circle({ map, center: new naver.maps.LatLng(lat, lng), radius: shownRadius,
-      fillColor: colors.track.posting.base, fillOpacity: 0.08, strokeColor: colors.track.posting.base, strokeWeight: 2 });
+      fillColor: colors.action.base, fillOpacity: 0.06, strokeColor: colors.action.base, strokeWeight: 2 });
     return () => circle.setMap?.(null);
   }, [map, ready, lat, lng, shownRadius]);
 

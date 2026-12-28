@@ -35,7 +35,7 @@ def _forecast(listing: DirectListing) -> dict[str, Any] | None:
 
 
 def _nearby_vacant(listing: DirectListing) -> dict[str, Any] | None:
-    """주변(150m) 추정 공실 유닛 수와 그 직전 업종 — 대장·인허가로 추정한 빈 자리다(매물이 아니다)."""
+    """주변(150m) 추정 공실 유닛 수와 그 건물들의 대표 업종(`previous_uses` — 이름과 달리 나간 가게가 아니다) — 대장·인허가로 추정한 빈 자리다(매물이 아니다)."""
     if listing.lat is None or listing.lng is None or not listing.district_id:
         return None
     lat0, lng0 = listing.lat, listing.lng

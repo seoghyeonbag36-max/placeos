@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import type { CompareColumn, FactCell, FactRow, FactSource } from "@/lib/districtCompare";
 import "./DistrictCompare.css";
 
-/** 줄 근거 배지 — 흐름 배지(대장 실측 · 추정 · 관측)와 같은 말을 쓴다(설계서 5판 §8) */
-const SOURCE_LABEL: Record<FactSource, string> = { model: "모델", obs: "관측", real: "대장 실측", est: "추정" };
+/** 줄 근거 배지. 빈 층 줄은 「대장 기준」 — 「대장 실측」은 현장에서 확인한 수로 읽혔다(2026-12-26) */
+const SOURCE_LABEL: Record<FactSource, string> = { model: "모델", obs: "관측", real: "대장 기준", est: "추정" };
 
 /**
  * 상권 2~3곳을 같은 줄로 나란히 — 흐름 「상권 나란히 보기」와 지도 탐색 Platform 「상권 비교」가 같이 쓴다.
  * 값은 lib/districtCompare 가 응답에서 옮겨 적은 그대로다. 이긴 쪽을 칠하지 않는다(종합 점수 없음 — 그 파일 머리말).
+ * 맞춤 상권의 비교표도 이 표를 쓴다 — 고른 조건의 줄에서 순서가 앞선 칸만 밑줄이다(`best`).
  * 폰에서 열 셋이 넘치면 표 안에서만 가로로 넘긴다(첫 열 고정) — 화면 전체가 가로로 밀리지 않는다(F-14).
  */
 export default function DistrictCompareTable({ columns, rows, caption, action }: {
@@ -60,7 +61,7 @@ function Cell({ cell }: { cell: FactCell }) {
   if (cell.state === "loading") return <span className="skeleton dcmp-skel" role="status" aria-label="불러오는 중" />;
   if (cell.state !== "ready") return <span className={`dcmp-none${cell.state === "error" ? " is-error" : ""}`}>{cell.text}</span>;
   return <>
-    <b className="dcmp-value">{cell.text}</b>
+    <b className={"dcmp-value" + (cell.best ? " is-best" : "")}>{cell.text}{cell.best && <span className="sr-only"> (이 줄에서 순서가 가장 앞)</span>}</b>
     {cell.sub && <span className="dcmp-sub">{cell.sub}</span>}
   </>;
 }

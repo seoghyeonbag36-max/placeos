@@ -14,12 +14,16 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
+
+from app.services import building_name
 
 # repo/data/gold  (services → app → backend → apps → repo)
 _GOLD_DIR = Path(__file__).resolve().parents[4] / "data" / "gold"
-_cache: dict[str, dict] = {}   # slug → {"mtime", "fc"}
-_enriched: dict[str, tuple[tuple, list[dict]]] = {}   # slug → (재료 mtime 들, 피처)
+# 마스터 하나는 파이썬 객체로 들면 1~6MB 다. 230곳을 다 들면 360MB 라 최근 것만 든다
+# (2026-12-27 · Cloud Run 메모리 1GiB 초과 → docs/finding-cloud-run-memory-2026-12-27.md)
+_LRU = 24
 
 # 거점 id 별칭 → 정규 slug (data/config/page_hubs.py ALIASES 와 동일하게 유지)
 _ALIASES = {"gangnam-garosugil": "garosugil", "sinsa": "garosugil"}
@@ -57,17 +61,27 @@ def _ring(lat: float, lng: float) -> list[list[float]]:
     ]
 
 
+def master_stamp(district: str) -> float | None:
+    """거점 gold 마스터의 mtime (없으면 None) — 파일을 읽지 않고 「있나 · 바뀌었나」만 본다."""
+    try:
+        return (_GOLD_DIR / _resolve(district) / "page_building_master.geojson").stat().st_mtime
+    except OSError:
+        return None
+
+
+@lru_cache(maxsize=_LRU)
+def _read_gold(path: Path, mtime: float) -> dict:
+    fc = json.loads(path.read_text(encoding="utf-8"))
+    building_name.clean_features(fc.get("features") or [])
+    return fc
+
+
 def _load_gold(slug: str) -> dict | None:
-    """거점 gold GeoJSON 로드 — slug별 mtime 캐시 (파이프라인 재실행 시 자동 반영)."""
+    """거점 gold GeoJSON 로드 — mtime 캐시 (파이프라인 재실행 시 자동 반영). 최근 `_LRU` 곳만 든다."""
     path = _GOLD_DIR / slug / "page_building_master.geojson"
     if not path.exists():
         return None
-    mtime = path.stat().st_mtime
-    hit = _cache.get(slug)
-    if not hit or hit["mtime"] != mtime:
-        hit = {"mtime": mtime, "fc": json.loads(path.read_text(encoding="utf-8"))}
-        _cache[slug] = hit
-    return hit["fc"]
+    return _read_gold(path, path.stat().st_mtime)
 
 
 def load_master(district: str) -> dict | None:
@@ -96,30 +110,32 @@ def _garosu_sample(district: str) -> dict:
     return {"type": "FeatureCollection", "district": district, "features": features}
 
 
-def _enriched_features(slug: str, gold: dict) -> list[dict]:
+def _enriched_features(slug: str) -> list[dict]:
     """피처에 `vac_class`(3분류) · `road_addr`(대장 도로명)를 더한다. 화면이 추가 호출 없이 3분류를 쓰려는 값이다.
 
     마스터 원본을 건드리지 않는다 — `load_master` 를 함께 쓰는 집계가 그 값에 기대지 않게.
     재료 파일이 바뀌면 다시 만든다(mtime). 거점당 수천 피처라 요청마다 만들지 않는다.
     """
-    from app.services import building_floors, floor_vacancy, vacancy_class
+    from app.services import building_floors, floor_vacancy
 
     path = floor_vacancy.path(slug)
-    key = (_cache[slug]["mtime"], path.stat().st_mtime if path.exists() else 0.0, building_floors.mtime(slug))
-    hit = _enriched.get(slug)
-    if hit and hit[0] == key:
-        return hit[1]
+    return _enrich(slug, master_stamp(slug), path.stat().st_mtime if path.exists() else 0.0, building_floors.mtime(slug))
+
+
+@lru_cache(maxsize=_LRU)
+def _enrich(slug: str, *_stamps: float | None) -> list[dict]:
+    from app.services import building_floors, vacancy_class
+
     listed = vacancy_class.floors_by_pnu(slug)
     lots = (building_floors.load(slug) or {}).get("lots") or {}
     features = []
-    for f in gold.get("features") or []:
+    for f in (_load_gold(slug) or {}).get("features") or []:
         p = f.get("properties") or {}
         pnu = str(p.get("pnu") or building_floors.pnu_of(str(p.get("id") or "")))
         features.append({**f, "properties": {
             **p, "vac_class": vacancy_class.classify(p, listed.get(pnu)),
             "road_addr": (lots.get(pnu) or {}).get("road"),
         }})
-    _enriched[slug] = (key, features)
     return features
 
 
@@ -131,7 +147,7 @@ def building_vacancy_geojson(district: str) -> dict | None:
     slug = _resolve(district)
     gold = _load_gold(slug)
     if gold is not None:
-        return {**gold, "features": _enriched_features(slug, gold), "district": district}
+        return {**gold, "features": _enriched_features(slug), "district": district}
     if slug == "garosugil":
         return _garosu_sample(district)
     return None

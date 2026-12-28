@@ -1,0 +1,41 @@
+/* 계약하기 전에 확인할 것 — 두 칸(보호 범위 · 서류 | 물어볼 것), 좁은 화면은 한 칸 */
+.cc-in { box-sizing: border-box; max-width: 1228px; margin: 0 auto; padding: 0 24px 40px; font-size: 14px; line-height: 1.55; }
+.cc-bar { display: flex; align-items: center; justify-content: space-between; height: 56px; border-bottom: 1px solid var(--line); }
+.cc-bar button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--sub); font: inherit; font-size: 15px; cursor: pointer; }
+.cc-bar .cc-back { font-size: 28px; line-height: 1; text-align: left; }
+.cc h2 { margin: 18px 0 0; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -.035em; }
+.cc-sub { margin: 6px 0 0; font-size: 16px; line-height: 25px; color: var(--sub); }
+.cc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 34px; }
+.cc :is(h3, legend) { margin: 0; padding: 0; font-size: 16px; line-height: 24px; font-weight: 700; letter-spacing: -.02em; }
+.cc h3 { margin-top: 18px; }
+.cc fieldset { min-width: 0; margin: 22px 0 0; padding: 0; border: 0; }
+.cc-cols > div + div > fieldset:first-child { margin-top: 18px; }
+.cc legend { margin-bottom: 8px; }
+.cc fieldset label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid #e1e6de; color: var(--sub); cursor: pointer; }
+.cc fieldset b { display: block; color: var(--ink); }
+.cc fieldset input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--primary); }
+.cc-money { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.cc-money label { display: grid; gap: 4px; font-size: 13px; color: var(--sub); }
+.cc-money input { box-sizing: border-box; width: 100%; height: 46px; padding: 0 13px; border: 1px solid #b9c2b8; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
+.cc-law { margin-top: 12px; padding: 14px 16px; border: 1.5px solid var(--primary); border-radius: 12px; background: #fff; }
+.cc-law > :is(span, p) { margin: 0; font-size: 13px; line-height: 20px; color: var(--sub); }
+.cc-law > b { display: block; font-size: 19px; line-height: 27px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cc-law ul { margin: 8px 0; padding: 0; list-style: none; }
+.cc-law li { display: flex; gap: 8px; padding: 4px 0; font-size: 13.5px; line-height: 20px; }
+.cc-law .um { margin-top: 2px; }
+.cc dl { margin: 8px 0 0; }
+.cc dl > div { display: flex; justify-content: space-between; gap: 18px; padding: 9px 0; border-top: 1px solid #e1e6de; }
+.cc dt { color: var(--sub); }
+.cc dd { margin: 0; font-weight: 600; text-align: right; }
+.cc a { color: inherit; text-underline-offset: 3px; }
+.cc dd a { display: inline-block; margin: -8px 0; padding: 8px 0; }
+.cc-foot { margin: 28px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px; color: var(--sub); }
+.cc :is(button, input, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+@media (max-width: 860px) {
+  .cc-in { padding: 0 20px 40px; }
+  .cc h2 { font-size: 24px; line-height: 31px; }
+  .cc-sub { font-size: 14.5px; line-height: 22px; }
+  .cc-cols { grid-template-columns: minmax(0, 1fr); }
+  .cc-cols > div + div > fieldset:first-child { margin-top: 22px; }
+}

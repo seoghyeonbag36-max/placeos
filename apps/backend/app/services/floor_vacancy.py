@@ -38,13 +38,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from app.services import industry_fit, vacant_inventory
+from app.services import building_name, building_vacancy, industry_fit, spot_facts, vacant_inventory
 
 _GOLD_DIR = Path(__file__).resolve().parents[4] / "data" / "gold"
 
 _CERTAINTIES = ("confirmed", "probable")
 
 _cache: dict[str, dict] = {}   # slug → {"mtime", "data"}
+_counts: dict[str, tuple[float, dict | None]] = {}   # slug → (mtime, 빈 층 수)
 
 
 def path(slug: str) -> Path:
@@ -54,6 +55,30 @@ def path(slug: str) -> Path:
 def clear_cache() -> None:
     """테스트·재적재용. 프로세스 전역 캐시를 비운다."""
     _cache.clear()
+    _counts.clear()
+
+
+def counts(district_id: str | None) -> dict | None:
+    """그 상권의 빈 층 수 `{confirmed, probable}` — 층 목록(`counts_all`)과 같은 값. 산출물이 없으면 None.
+
+    상권 목록은 200곳 넘게 한 번에 낸다. `load` 로 읽으면 매물 목록이 전부 메모리에 남아 수만 따로 기억한다.
+    """
+    slug = vacant_inventory.slug_of(district_id)
+    if slug is None:
+        return None
+    try:
+        mtime = path(slug).stat().st_mtime
+    except OSError:
+        return None
+    hit = _counts.get(slug)
+    if hit is None or hit[0] != mtime:
+        try:
+            c = json.loads(path(slug).read_text(encoding="utf-8"))["counts"]
+            hit = (mtime, {"confirmed": int(c["confirmed"]), "probable": int(c["probable"])})
+        except (OSError, ValueError, KeyError, TypeError):
+            hit = (mtime, None)
+        _counts[slug] = hit
+    return hit[1]
 
 
 def load(district_id: str | None) -> dict | None:
@@ -93,6 +118,7 @@ def load(district_id: str | None) -> dict | None:
         loaded = json.loads(path(slug).read_text(encoding="utf-8"))
         if isinstance(loaded, dict) and isinstance(loaded.get("units"), list):
             data = loaded
+            building_name.clean_units(data["units"], (building_vacancy.load_master(slug) or {}).get("features") or [])
     except (OSError, ValueError):
         data = None
     _cache[slug] = {"mtime": mtime, "data": data}
@@ -137,6 +163,9 @@ def listing(district_id: str | None, *, certainty: str | None = None,
     # 주면 "이 자리에 들어갈 업종이 없다"로 읽힌다.
     page = [u | {"fit": f} if (f := industry_fit.fit_for(u.get("floor"), u.get("purps")))
             else u for u in page]
+    # 대로변 · 승강기(2026-12-24) — 지번의 성질이고, 모르면 None 이다(서울 밖은 전부 None)
+    spots = spot_facts.load()
+    page = [u | {k: (spot_facts.lot(u.get("pnu"), spots) or {}).get(k) for k in ("big_road", "elevator")} for u in page]
     return {
         "district_id": district_id,
         "total": len(units),

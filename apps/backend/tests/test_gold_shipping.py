@@ -54,6 +54,11 @@ _SHIPPED = [
     "platform_founder_items.json",
     # 2026-12-23 추가 — 같은 서비스가 읽는 업종별 건당 결제액(「손님이 한 번에 얼마쯤 낼까요?」).
     "platform_founder_pay.json",
+    # 2026-12-24 추가 — services/spot_facts 가 읽는 빈 층 지번의 자리 정보(대로변 · 승강기 · 폐업 이력 · 법적 제한).
+    # 빠지면 자리 조건과 이력이 전부 「모름」으로 물러나 멀쩡해 보인다.
+    "page_spot_facts.json",
+    # 2026-12-26 추가 — services/use_check 가 읽는 빈 층의 대장 용도코드. 빠지면 상권 목록의 업종 점검이 전부 「자료 부족」이 된다.
+    "page_floor_uses.json",
     "platform_page_footfall.json",
     "page_footfall_hourly.json",
     # 2026-08-25 추가 — posting_inputs._unit_jipgyegu_flpop 이 읽는다.
@@ -65,6 +70,9 @@ _SHIPPED = [
     # 섹션을 통째로 안 그린다(= "이 거점엔 층 매물이 없다"처럼 멀쩡해 보인다).
     "garosugil/vacant_floor_units.json",
     "garosugil/page_building_master.geojson",
+    # 2026-12-24 추가 — services/scene_geo 가 그대로 내보내는 상권 그림 자료(지도 · 3D 트윈).
+    # 빠지면 지도는 네이버 바탕만, 3D 는 옛 화면으로 조용히 물러난다.
+    "garosugil/scene_geo.json.gz",
     "garosugil/calibration.json",
     "garosugil/program_content_context.csv",
 ]

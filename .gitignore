@@ -118,6 +118,9 @@ apps/frontend/tsconfig.tsbuildinfo
 # 칸이 "정보 없음(unavailable)"으로 빠진다 — 상태가 밝혀지므로 조용하지는 않지만 로컬에서만 보인다.
 !data/gold/page_bus_stops.json
 !data/gold/page_bus_routes.json
+# 예외: 지하철 출구 좌표(~120KB, OSM · ODbL) — services/subway_exits 가 정적 서빙한다(2026-12-27). 원천은 Overpass 라 배포에 없다.
+# 빠지면 도보시간이 조용히 역 대표 좌표 기준으로 돌아가고 「N번 출구」가 사라진다.
+!data/gold/page_subway_exits.json
 # 예외: 파주-고양-서울 흐름(고객 유입 흐름·연결·시너지 후보) — services/corridor 가 정적
 # 서빙한다(2026-10-26). 원천은 서울시×KT 수도권 생활이동 일별 ZIP(data/raw, 추적 안 함)이라
 # 배포에서 다시 만들 수 없다. 빠지면 흐름 화면이 「흐름 데이터 없음」으로 물러난다.
@@ -149,6 +152,12 @@ apps/frontend/tsconfig.tsbuildinfo
 # 예외: 업종별 건당 결제액(~40KB · 서울 81곳, 2026-12-23) — 같은 경로의 「한 번에 얼마쯤」이 읽는다. 빠지면 품목 목록부터 500 이다.
 # 원천이 bronze(278MB)라 배포에서 다시 만들 수 없다. 재생성: data.pipelines.build_founder_pay
 !data/gold/platform_founder_pay.json
+# 예외: 빈 층 지번의 자리 정보(~0.8MB · 서울, 2026-12-24) — services/spot_facts 가 읽는다. 자리 조건(대로변 · 승강기) · 폐업 이력 · 법적 제한.
+# 원천이 bronze(토지특성 · 대장 · 인허가)라 배포에서 다시 만들 수 없다. 빠지면 전부 「모름」으로 물러난다. 재생성: data.pipelines.build_spot_facts
+!data/gold/page_spot_facts.json
+# 예외: 빈 층의 대장 용도코드(~0.3MB · 서울, 2026-12-26) — services/use_check 가 읽는다. 원천이 bronze 라 배포에서 다시 만들 수 없다.
+# 빠지면 상권 목록의 업종 점검이 전부 「자료 부족」으로 물러난다. 재생성: data.pipelines.build_floor_uses
+!data/gold/page_floor_uses.json
 !data/gold/platform_store_brands.json
 !data/gold/platform_industry_colocation.json
 !data/gold/platform_rone_history.json
@@ -158,6 +167,10 @@ data/gold/*/*
 !data/gold/*/stores_lite.json.gz
 !data/gold/*/building_floors.json.gz
 !data/gold/*/page_building_master.geojson
+# 예외: 상권 그림 자료(서울 81거점 합 8MB · 거점당 34~252KB) — 지도와 3D 트윈이 그리는 길 · 건물 · 공원이다.
+# `GET /commercial-districts/{id}/scene` 이 그대로 내보낸다. 빠지면 배포에서 지도는 네이버 바탕만, 3D 는 옛 화면으로 물러난다.
+# 재생성: data.collectors.overture_base → data.pipelines.build_scene_geo
+!data/gold/*/scene_geo.json.gz
 !data/gold/*/building_history.json
 # 예외: 커버리지 리포트(거점당 ~600B) — 관리자 API 가 디스크에서 읽으므로 배포에 필요.
 !data/gold/*/coverage.json

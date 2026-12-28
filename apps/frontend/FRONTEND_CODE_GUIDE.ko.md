@@ -184,7 +184,7 @@ HTML의 `<meta>`, `<link>`, `<input>`, `<img>`, `<br>`는 자식을 갖지 않�
 |---|---|---|
 | `div` | 일반 블록 컨테이너 | 앱·지도·패널·카드 영역 |
 | `span` | 문장 안 작은 묶음 | 수치·배지·라벨 |
-| `nav` | 내비게이션 | 왼쪽 화면 전환 레일 |
+| `nav` | 내비게이션 | 왼쪽 패널 위쪽의 화면 전환 탭 |
 | `main` | 주요 본문 | 서울·Platform·Posting·Program 화면 |
 | `header` | 머리말 | 결론·근거 블록, 비교창 제목 |
 | `section` | 주제별 구역 | 예측, 추천, 비교, 초안 편집 영역 |
@@ -217,7 +217,7 @@ HTML의 `<meta>`, `<link>`, `<input>`, `<img>`, `<br>`는 자식을 갖지 않�
 | `details`, `summary` | 펼치고 접는 상세와 요약줄 | `Fold`, 근거·입력 규칙·모델 설명 |
 | `dialog` | 대화상자 | Page 후보 비교창. `showModal()`로 열음 |
 | `img` | 이미지 | Program 사진 미리보기 |
-| `svg` | 벡터 그림 영역 | 레일 아이콘·추세선·비교 차트 |
+| `svg` | 벡터 그림 영역 | 탭 아이콘·추세선·비교 차트 |
 | `rect` | SVG 사각형 | 격자 아이콘 등 |
 | `circle` | SVG 원 | 노드·핀 아이콘 |
 | `line` | SVG 직선 | 비교 차트의 0 기준선 |
@@ -275,18 +275,19 @@ const [view, setView] = useState<View>("seoul");
 
 ### 3.3 버튼 한 개를 읽기
 
-`App.tsx`의 내비게이션 버튼에서 아이콘 부분만 생략한 예다.
+`App.tsx`의 화면 전환 탭에서 아이콘과 탭 아래 작은 글을 생략한 예다.
 
 ```tsx
-<button
-  key={n.key}
-  className={"rail-btn" + (view === n.key ? " active" : "")}
-  data-track={n.track}
-  aria-current={view === n.key ? "page" : undefined}
-  onClick={() => setView(n.key)}
->
-  <span>{n.label}</span>
-</button>
+<div key={n.key} className={"dock-tab" + (view === n.key ? " active" : "")} data-track={n.track}>
+  <button
+    type="button"
+    data-track={n.track}
+    aria-current={view === n.key ? "page" : undefined}
+    onClick={() => setView(n.key)}
+  >
+    {n.label}
+  </button>
+</div>
 ```
 
 | 표현 | 의미와 사용 이유 |
@@ -434,7 +435,7 @@ Posting과 Program은 요청 번호·버전도 사용한다. 현재 번호와 �
 | 파일 | 주요 함수·처리 | 현재 역할과 구현 이유 |
 |---|---|---|
 | [src/main.tsx](src/main.tsx) | `createRoot`, `render` | React 시작과 전역 CSS 로딩을 한 진입점에서 수행 |
-| [src/App.tsx](src/App.tsx) | `App`, `reviewBuilding`, 아이콘 함수들 | 여섯 화면 전환, Page 작업 상태 보존, Page→Posting 식별자 전달. 레일 아이콘은 직접 SVG로 작성해 아이콘 패키지 추가를 피함 |
+| [src/App.tsx](src/App.tsx) | `App`, `reviewBuilding`, 아이콘 함수들 | 여섯 화면 전환, Page 작업 상태 보존, Page→Posting 식별자 전달. 탭 아이콘은 직접 SVG로 작성해 아이콘 패키지 추가를 피함 |
 | [src/pages/SeoulDashboard.tsx](src/pages/SeoulDashboard.tsx) | `SeoulDashboard`, `shade`, `Bar` | 25개 자치구 진입 계획을 Phase·B2C·B2B 점수로 표시. 이 화면은 API 실시간 조회가 아니라 생성된 정적 TypeScript 데이터를 사용 |
 | [src/pages/HubExplorer.tsx](src/pages/HubExplorer.tsx) | `hubFromHash`, `pick`, `fitPadding`, `Row` | 거점을 고르면 지도 이동·실측 범위·요약을 같은 화면에 표시. 지도와 목록을 따로 이동하지 않아 탐색 맥락 유지 |
 | [src/pages/MapShell.tsx](src/pages/MapShell.tsx) | `fromGeoJSON`, `focus`, `clearOverlays`, `toggleSaved`, `review` | 공실·유동·임대·밀도 레이어, 건물 검색·상태 필터·후보 최대 3개·메모·입점 검토. 지도와 목록에 같은 필터 결과를 사용 |
@@ -485,7 +486,7 @@ Posting과 Program은 요청 번호·버전도 사용한다. 현재 번호와 �
 | [src/design/tokens/typography.ts](src/design/tokens/typography.ts) | 글자 크기·줄 간격·굵기 표와 `typeStyle`. 현재 소스에서 import 사용은 확인되지 않음 |
 | [src/styles/tokens.css](src/styles/tokens.css) | 실제 전역 토큰·자체 호스팅 폰트·기본 여백·출처/예외 스타일 |
 
-디자인 토큰은 “자주 쓰는 시각 규격에 이름을 붙인 값”이다. 예를 들어 내비게이션 폭을 `--rail-w`로 관리하면 레일과 지도·본문이 같은 폭을 사용한다.
+디자인 토큰은 “자주 쓰는 시각 규격에 이름을 붙인 값”이다. 예를 들어 왼쪽 패널 폭을 `--dock-w`로 관리하면 탭과 패널·지도가 같은 폭을 기준으로 선다.
 
 현재 토큰 체계의 의도와 실제 적용은 구분해야 한다. 여러 화면에는 직접 적은 색·글자 크기가 남아 있고, `layout.ts`의 `space[5]`는 20인 반면 CSS의 `--sp-5`는 24px다. 두 간격 체계를 인덱스만 보고 동일한 값으로 취급하면 안 된다. 정의된 디자인 부품이 모두 사용 중인 것도 아니다.
 

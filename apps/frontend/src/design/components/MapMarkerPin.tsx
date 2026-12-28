@@ -19,11 +19,13 @@ export type VacancyLevel = 0 | 1 | 2 | 3 | 4;
 
 export function MapMarkerPin({ level = 0, label }: { level?: VacancyLevel; label?: string }) {
   const c = colors.vacancy[level];
+  // 앞의 네 단계는 밝은 연두라 흰 글자가 읽히지 않는다(2026-12-24)
+  const ink = level < 4 ? colors.action.base : "#fff";
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center",
       filter: "drop-shadow(0 2px 6px rgba(0,0,0,.25))" }}>
       <div style={{ background: c, borderRadius: 999, height: 24, padding: "0 8px",
-        display: "flex", alignItems: "center", color: "#fff", fontSize: "var(--fs-caption)", fontWeight: 600 }}>
+        display: "flex", alignItems: "center", color: ink, fontSize: "var(--fs-caption)", fontWeight: 600 }}>
         {label ?? ""}
       </div>
       <div style={{ width: 0, height: 0, borderLeft: "6px solid transparent",

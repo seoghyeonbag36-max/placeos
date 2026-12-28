@@ -2,7 +2,7 @@
  * 창업자 경로(2026-12-22)의 답 — 화면에 쓰는 말과 서버에 보내는 모양.
  * 손님 · 시간 · 파는 것 · 가격대 → 상권 종류(T1~T10) → 맞춤 상권 → docs/decision-founder-path-2026-12-22.md
  */
-import type { AgeBand, DistrictMatchBody, MatchCondition, TimeBand, Visit } from "@/lib/api";
+import type { AgeBand, DistrictMatch, DistrictMatchBody, MatchCondition, MatchDistrict, TimeBand, Visit } from "@/lib/api";
 import type { TargetAnswers } from "./state";
 
 export const AGE_OPTIONS: { value: AgeBand; title: string }[] = [
@@ -18,6 +18,12 @@ export const BANDS: { value: TimeBand; from: number; to: number; title: string }
 ];
 
 export const VISIT_TITLE: Record<Visit, string> = { passing: "지나가다 들러요", destination: "일부러 찾아와요" };
+
+/** 파는 것을 묻는 말 — 분야마다 다르다. 첫 화면(`#/start`)과 질문 화면(`#/product`)이 같이 쓴다 */
+export const ITEM_Q: Record<string, string> = {
+  beauty: "어떤 서비스를 하세요?", clinic: "어떤 진료를 보세요?", education: "무엇을 가르치세요?",
+  fitness: "어떤 운동 · 여가 공간인가요?", lodging: "어떤 숙소인가요?", culture: "어떤 공간 · 가게인가요?",
+};
 
 /** 0 → 「밤 12시」 · 11 → 「오전 11시」 · 22 → 「오후 10시」 */
 export function hourText(h: number): string {
@@ -48,13 +54,17 @@ export const matchBody = (t: TargetAnswers): DistrictMatchBody => ({
   ...(t.pay && { pay_min: t.pay.min, pay_max: t.pay.max }),
 });
 
+/** 맞춤 상권의 목록 — 상권 종류를 골랐으면 그 종류만. 지도 · Platform 첫 단계의 번호도 이 목록의 자리다 */
+export const inOrder = (m: DistrictMatch, types: string[] | null): MatchDistrict[] =>
+  (types?.length ? m.districts.filter((d) => types.includes(d.type_code)) : m.districts);
+
 const won = (n: number) => Math.round(n).toLocaleString("ko-KR");
 /** 「6,500원 미만」 · 「6,500~8,000원」 · 「9,500원 이상」 */
 export const payText = ({ min, max }: NonNullable<TargetAnswers["pay"]>): string =>
   min == null ? `${won(max!)}원 미만` : max == null ? `${won(min)}원 이상` : `${won(min)}~${won(max)}원`;
 
-/** 고른 답 한 줄씩 — 상권 종류 화면이 보여 주고, 누르면 그 질문으로 돌아간다 */
-export function answerTexts(t: TargetAnswers): { who: string; when: string; what: string; pay: string } {
+/** 답한 것만 말로 — 안 정한 것은 빈 글자다(맞춤 상권의 칩은 그 자리에 「+ 손님」을 둔다) */
+export function answered(t: TargetAnswers): { who: string; when: string; visit: string; pay: string } {
   const young = t.ages.filter((a) => a !== "60");
   const ages = t.ages.length === AGE_OPTIONS.length ? "모든 나이"
     : [young.length ? `${young.join("·")}대` : "", t.ages.includes("60") ? "60대 이상" : ""].filter(Boolean).join("·");
@@ -63,10 +73,17 @@ export function answerTexts(t: TargetAnswers): { who: string; when: string; what
     : t.open === t.close ? "24시간" : `${hourText(t.open)}~${hourText(t.close)}`;
   const busy = BANDS.filter((b) => t.peaks.includes(b.value)).map((b) => b.title).join("·");
   return {
-    who: [ages, gender].filter(Boolean).join(" · ") || "손님은 안 정했어요",
-    when: [hours, busy && `${busy}에 바빠요`].filter(Boolean).join(" · ") || "시간은 안 정했어요",
-    what: [t.itemLabel, t.visit ? VISIT_TITLE[t.visit] : ""].filter(Boolean).join(" · ") || "파는 것은 안 정했어요",
-    pay: t.pay ? `한 번에 ${payText(t.pay)}` : "가격대는 안 정했어요",
+    who: [ages, gender].filter(Boolean).join(" · "), when: [hours, busy && `${busy}에 바빠요`].filter(Boolean).join(" · "),
+    visit: t.visit ? VISIT_TITLE[t.visit] : "", pay: t.pay ? `한 번에 ${payText(t.pay)}` : "",
+  };
+}
+
+/** 고른 답 한 줄씩 — 상권 종류 화면이 보여 주고, 누르면 그 질문으로 돌아간다 */
+export function answerTexts(t: TargetAnswers): { who: string; when: string; what: string; pay: string } {
+  const a = answered(t);
+  return {
+    who: a.who || "손님은 안 정했어요", when: a.when || "시간은 안 정했어요",
+    what: [t.itemLabel, a.visit].filter(Boolean).join(" · ") || "파는 것은 안 정했어요", pay: a.pay || "가격대는 안 정했어요",
   };
 }
 

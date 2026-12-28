@@ -84,7 +84,7 @@ Posting·Program 에 `PROMOTION` 을 나란히 적었다 — 그 라벨을 다�
   미팅장 와이파이에 자료를 걸지 않는다. 그림은 **인라인 SVG**, 이미지는 data URI.
 - 폰트: `"Pretendard","Malgun Gothic","Segoe UI",sans-serif` (설치 안 돼 있어도 깨지지 않게).
 - 색은 `design/tokens/tokens.json` 값만 — brand `#0EA5B7`, ink `#1C2533`,
-  공실 5단 `#22B07D→#E03E36`. **네이버 green `#03C75A` 은 네이버 연동을 말하는 자리에만.**
+  공실률 5단 `#EAF4CE→#3B4D0E`, 빈 층 `#BCE04F`(추정은 빗금). **네이버 green `#03C75A` 은 네이버 연동을 말하는 자리에만.**
 - 톤은 기존 `docs/blueprint/PlaceOS_Blueprint.html` 과 같은 계열
   (딥네이비 `#0A1826` + teal). 같은 미팅에서 두 자료가 다른 브랜드로 보이면 안 된다.
 - 키보드 넘김(←/→)과 `?scroll` 로 전체 훑기를 넣어 두면 발표와 검토 둘 다 된다.

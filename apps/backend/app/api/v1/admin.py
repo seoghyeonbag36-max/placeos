@@ -24,6 +24,7 @@ from app.services import latency as latency_service
 from app.services import rate_limit
 from app.services import pilot_w4 as pilot_w4_service
 from app.services import pmf as pmf_service
+from app.services import step_counts, visit_checks
 from app.services import usage as usage_service
 
 router = APIRouter()
@@ -126,6 +127,18 @@ def latency() -> dict:
     구조를 드러내기 때문이다.
     """
     return latency_service.summary()
+
+
+@router.get("/steps", dependencies=[Depends(require_admin)])
+def steps(days: int = 14, db: Session = Depends(get_db)) -> dict:
+    """단계가 열린 횟수의 하루 합계(2026-12-26 · 사람 수가 아니다). 표가 없는 DB 는 `ready: false`."""
+    return step_counts.summary(db, days)
+
+
+@router.get("/visits", dependencies=[Depends(require_admin)])
+def visits(db: Session = Depends(get_db)) -> dict:
+    """방문자 현장 확인(2026-12-27) — 상권마다 확인이 붙은 빈 층 수와 「영업 중이었어요」가 눌린 층. 맞은 비율이 아니다."""
+    return visit_checks.summary(db)
 
 
 @router.get("/pmf", dependencies=[Depends(require_admin)])

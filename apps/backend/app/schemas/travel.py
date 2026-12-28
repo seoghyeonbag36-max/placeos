@@ -88,16 +88,27 @@ class WalkTime(BaseModel):
         return self
 
 
+class WalkStep(BaseModel):
+    """걸어오는 길의 한 토막 — 어느 쪽으로 꺾어 어느 길을 몇 m(OpenStreetMap 보행 경로)."""
+    turn: Literal["start", "left", "right", "straight", "uturn"]
+    name: str = ""          # 길 이름. 이름 없는 보행로는 빈 글
+    meters: float = Field(ge=0, allow_inf_nan=False)
+
+
 class AccessPlace(BaseModel):
     kind: Literal["subway", "bus_stop", "parking"]
     name: str = Field(min_length=1)
     # 지하철: 노선 목록 · 버스: 정류소 번호 없이 이용량 설명 · 주차장: 주소
     detail: str | None = None
     point: TravelPoint
-    # 공실 좌표와 이 장소 좌표 사이 직선거리(m). 제공사 값이 아니라 좌표에서 계산한다.
+    # 공실 좌표와 이 장소 좌표 사이 직선거리(m). 제공사 값이 아니라 좌표에서 계산한다. 지하철은 출구를 골랐으면 그 출구부터.
     straight_meters: float = Field(ge=0, allow_inf_nan=False)
     # 지하철·버스만. 주차장은 도보시간을 묻지 않는다.
     walk: WalkTime | None = None
+    # 지하철만: 도보시간을 잰 출구 번호(2026-12-27). 출구 자료가 없는 역은 null 이고 역 대표 좌표 기준이다.
+    exit_ref: str | None = None
+    # 지하철·버스만: 내린 뒤 걸어오는 길. 경로를 못 받으면 빈 목록이다(도보시간과 따로 실패한다).
+    guide: list[WalkStep] = Field(default_factory=list)
     # 버스만: 정류소 일평균 승차+하차 인원(교통카드 · 모든 노선 합)과 지나는 노선 수.
     daily_riders: int | None = Field(default=None, ge=0)
     route_count: int | None = Field(default=None, ge=0)

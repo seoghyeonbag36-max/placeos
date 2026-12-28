@@ -26,7 +26,7 @@ import math
 from app.data.seoul_pages import DISTRICTS, DISTRICTS_BY_ID
 from app.data import cities, hub_caveats, measured_pages
 
-from app.services import (district_zones, gold_vacancy, posting_inputs, posting_revenue,
+from app.services import (district_zones, floor_vacancy, gold_vacancy, posting_inputs, posting_revenue,
                           vacancy_forecast, vacant_inventory)
 
 
@@ -204,6 +204,7 @@ TIER_NO_SAMPLE = ("이 상권에는 이 가격대 업종({inds})의 매출 표�
                   "추정매출은 상권·업종 칸마다 점포 5곳 이상일 때만 셉니다.")
 TIER_NO_CITY = "{city} 상권에는 매출 자료(서울시 상권분석 추정매출)가 없어 계산하지 않았어요."
 TIER_NO_RATE = "이 가격대의 비임차 영업비용률(KOSIS) 자료가 없어 계산하지 않았어요."
+TIER_NO_RENT = "이 상권은 월세 통계(R-ONE 임대 표본)가 없어 계산하지 않았어요."
 # (A) 2026-10-28 — 평당매출이 상식 대역 위면 그 tier 도 자료 부족이다(posting_revenue.tier_status 「above_band」).
 TIER_ABOVE_BAND = ("이 상권의 이 가격대 업종({inds}) 매출이 평당 월 {v:,.0f}만원으로 상식 범위(월 {lo:,.0f}~{hi:,.0f}만원)를 "
                    "넘어 계산하지 않았어요 — 표본이 얇거나(상권·업종 칸 한두 곳) 상권이 특수하면 이렇게 나와요.")
@@ -288,14 +289,16 @@ def tier_scenarios(unit: dict, district_id: str | None = None) -> dict:
     # `prem`(권리금)은 공개 통계가 없어 **입력 계약**으로 받는다(2026-08-24 결정).
     # 안 주면 0 전제로 돈다 — 실측 감도는 추천 5.2% 뒤집힘 · roi 중앙 1.6개월이고
     # 회수가부 판정은 전혀 안 바뀐다(270유닛 전수, docs/feature-posting.md §0-K).
-    rent, area, prem = unit["rent"], unit["area"], unit.get("prem") or 0
+    # 월세 표본(R-ONE)이 없는 상권의 유닛에는 `rent` 키가 아예 없다(`posting_inputs.resolve_units`). 첨자로 읽으면
+    # 재료 판정에 닿기도 전에 죽는다 — 2026-12-27 까지 `startup-fit` 이 20곳에서 500 이었다.
+    rent, area, prem = unit.get("rent"), unit["area"], unit.get("prem") or 0
 
     # (투자계수, 투자고정) — 백만원. ⚠ 실측이 아니라 손으로 적은 값이다(인테리어·설비 공개 통계가 없다).
     #   매출·비용은 실측으로 갈았지만 투자비는 이 계수가 그대로라 회수기간의 분자에 남는다.
     invest = {"premium": (0.55, 4), "value": (0.32, 2.2), "factory": (0.2, 1.1)}
     out = {}
     for k, (i_a, i_c) in invest.items():
-        reason = tier_unavailable_reason(district_id, k)
+        reason = tier_unavailable_reason(district_id, k) or (TIER_NO_RENT if rent is None else None)
         rev = None if reason else posting_revenue.revenue_of(unit, district_id, k)   # 만원/월
         if rev is None:
             # 재료가 없는 tier — 계산하지 않는다. 면적이 없어 매출을 못 세는 유닛도 같다.
@@ -429,6 +432,7 @@ def _summary(d: dict) -> dict:
         "vacancy_rate": None if withheld else ci["avg_vacancy"],
         "vacancy_withheld": withheld,
         "inventory_coverage_pct": ci.get("inventory_coverage_pct"),
+        "vacant_floors": floor_vacancy.counts(d["id"]),
         "vacant_units": ci["sum_vac"],
         "cell_count": len(ci["cells"]), "store_count": ci["sum_stores"],
         "tier_mix": tiers,

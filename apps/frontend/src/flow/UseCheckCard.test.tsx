@@ -1,4 +1,4 @@
-/** 입점 점검 카드 — 다섯 갈래 이름 · 열린 항목 · 출처 · 단정 금지(허가됨·입점 가능) · 자료 실패 */
+/** 입점 점검 카드 — 다섯 갈래 이름 · 열린 항목 · 출처 · 단정 금지(허가됨·입점 가능) · 자료 실패 · 품목으로 묻기(2026-12-24) */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { UseCheck } from "@/lib/api";
@@ -33,6 +33,23 @@ describe("UseCheckCard", () => {
     expect(url).toContain("industry=restaurant");
     expect(url).toContain("area_m2=282");
     expect(url).toContain(`purps=${encodeURIComponent("소매점")}`);
+    // 품목 · 필요 면적을 모르면 보내지 않는다
+    expect(url).not.toMatch(/item=|use_m2=/);
+  });
+
+  it("품목과 쓰려는 면적을 같이 묻고, 물어볼 곳과 범위 한 마디를 접지 않은 자리에 적는다(2026-12-24)", async () => {
+    const api = installFetchStub([{ match: /\/buildings\/B1\/use-check\?/, body: body({
+      item: "restaurant-korean", item_label: "한식", scope: "이 품목만의 한 마디", regulation_status: "needs_check", headline: "확인 필요 — 소방 완비증명(소방서)",
+      checks: [{ item: "소방 완비증명", status: "check", reason: "2층 100㎡ 이상", source: "다중이용업소법", source_date: null, estimated: false, contact: "소방서" },
+        { item: "필지 용도지역", status: "ok", reason: "일반상업지역(포함)", source: "V-World", source_date: "2026-11-06", estimated: false }],
+    }) }]);
+    render(<UseCheckCard buildingId="B1" districtId="hongdae" floor={2} areaM2={282} purps={null} industryKey="restaurant" item="restaurant-korean" useM2={66} />);
+    expect((await screen.findByText("이 품목만의 한 마디")).closest("details")).toBeNull();
+    expect(screen.getByText("물어볼 곳: 소방서").closest("details")).toBeNull();
+    expect(screen.getAllByText(/물어볼 곳/)).toHaveLength(1);
+    const { url } = api.calls[0];
+    expect(url).toContain("item=restaurant-korean");
+    expect(url).toContain("use_m2=66");
   });
 
   it("다섯 갈래 이름은 단정하지 않는다", () => {

@@ -4,7 +4,7 @@
  * R1 상권 순위(+ 비교 모드 → R1-c 상권 나란히 보기 · screens/Compare) · R1-p 업종 순위(바꾸기) · Q-p 무엇부터 ·
  * Q4 상권 직접 고르기 · R2 상권 소개.
  */
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { BusinessGoal } from "@/lib/businessProfile";
 import { CORRIDOR_ID, type DistrictSummary, type IndustryFitRow, type IndustryOption } from "@/lib/api";
 import { COMPARE_MAX } from "@/lib/districtCompare";
@@ -12,12 +12,14 @@ import { fitGroups, rankText } from "@/lib/fitGroups";
 import { groupName, groupOf, siteRankGroups } from "@/lib/districtMapModel";
 import { SITE_DEFAULT_REGION, SITE_LABEL, SITE_SCOPE_KEY, showsCrossRegion, showsDistrictTypes } from "@/lib/siteScope";
 import { distinctDistrictColors } from "@/lib/districtColors";
+import { countStep } from "@/lib/stepCount";
 import { DistrictMap } from "../DistrictMap";
 import { useFlow } from "../context";
 import { httpStatus, useFlowData, useLoad } from "../data";
 import { eun, iga, ro } from "../format";
 import { comparePath, corridorPath, explorePath, go, replace } from "../route";
-import { setDistrict, setFieldFirst, setGoal, setHomeDistrict, setIndustry, setRegionFirst, setStartupDistrict } from "../state";
+import { setDistrict, setFieldFirst, setGoal, setHomeDistrict, setIndustry, setRegionFirst, setStartupDistrict, setTarget } from "../state";
+import { ITEM_Q, matchBody } from "../target";
 import {
   Badge, BottomCTA, ChoiceList, CloseButton, Details, FlowScreen, IconChevron, LoadError, ResultView, Row, RowList, Sheet,
   SkeletonRows, TextButton, WarnLine,
@@ -28,6 +30,7 @@ import {
 } from "./common";
 import IndustryIcon from "@/components/IndustryIcons";
 import { PLAN_ON_SCREEN } from "@/lib/screenFlags";
+import { floorCounts, vacantText } from "@/lib/vacancyLabels";
 
 /* ── 분야 — 창업자의 첫 질문 ─────────────────────────────────────────────── */
 
@@ -37,28 +40,77 @@ const industryTiles = (list: IndustryOption[], desc?: (o: IndustryOption) => str
   { value: "other", title: <><span className="fl-tile-icon"><IndustryIcon industryKey="other" /></span>기타 · 직접 적기</> },
 ];
 
+const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
 /** 2026-12-22 사용자 지시 「창업자는 우선 창업하는 분야 선택」 — 그전 두 질문(어떤 준비를 하고 계세요? · 무엇부터 정해 볼까요?)을 대신한다.
- *  업종 바꾸기 · 상권 옮기기 · 상권부터 고르기는 아래 링크로 남긴다. 상권 종류가 없는 범위(서울 밖)는 종전 상권 순위로 간다 */
+ *  업종 바꾸기 · 상권 옮기기 · 상권부터 고르기는 아래 링크로 남긴다. 상권 종류가 없는 범위(서울 밖)는 종전 상권 순위로 간다.
+ *  2026-12-27: 분야를 고르면 파는 것을 바로 아래에서 묻고, 그 둘만으로 맞춤 상권을 먼저 볼 수 있다. 「다음 질문도 답하기」가 종전 길이다 */
 export function Start() {
   const { state, update, token, openLogin } = useFlow();
   const data = useFlowData();
   const list = useIndustries();
+  const short = showsDistrictTypes();
+  const items = useLoad(short ? "founder-items" : null, data.founderItems);
+  const t = state.target;
+  const field = short && state.goal === "start" && state.industryKey !== "other" ? state.industryKey : null;
+  const mine = items.status === "ready" ? items.data.items.filter((i) => i.industry === field) : [];
+  const picked = mine.find((i) => i.key === t.item) ?? null;
+  const [touched, setTouched] = useState(false);
+  const below = useRef<HTMLElement>(null);
+  // 분야를 고르면 아래에 생긴 질문이 하단 버튼에 가리지 않게 올린다 — 고르기 전에는 움직이지 않는다
+  useEffect(() => {
+    if (touched) below.current?.scrollIntoView?.({ block: "nearest", behavior: still() ? "auto" : "smooth" });
+  }, [touched, field, items.status, t.item]);
   const choose = (key: string) => {
-    if (showsDistrictTypes()) data.prefetch(data.founderItems);
+    if (short && !touched) countStep("start-picked");
+    setTouched(true);
     update((s) => (key === "other" ? setFieldFirst(s) : setIndustry(setFieldFirst(s), key)));
-    go(key === "other" ? "/industry/other" : showsDistrictTypes() ? "/customer" : "/districts");
+    if (key === "other" || !short) go(key === "other" ? "/industry/other" : "/districts");
   };
+  const chooseItem = (key: string) => {
+    if (key === t.item) return;
+    // 오는 방법 · 가격대는 품목마다 답이 다르다 — 묻지 않은 답을 채우지 않고 비운다
+    const patch = { item: key, itemLabel: mine.find((i) => i.key === key)?.label ?? null, visit: null, pay: null };
+    update((s) => setTarget(s, patch));
+    data.prefetch(() => data.districtMatch(matchBody({ ...t, ...patch })), () => data.founderSpots(field, key === "other" ? null : key));
+  };
+  // 상권부터 고르던 사람이 같은 분야로 이어 가도 여기서부터는 분야부터 고르는 길이다
+  const next = (path: string) => { update(setFieldFirst); go(path); };
+  const wait = !t.item && items.status !== "error";
   const already = (goal: BusinessGoal) => { update((s) => setGoal(s, goal)); go("/industry"); };
   return (
     <FlowScreen back={null}
       right={token ? <CloseButton /> : <button type="button" className="fl-textbtn" onClick={openLogin}>로그인</button>}
       title="어떤 분야로 창업하세요?"
-      sub={showsDistrictTypes() ? "분야를 고르면 손님 · 시간 · 파는 것을 차례로 묻고, 맞는 상권을 찾아 드려요." : "분야를 고른 다음 상권을 골라요."}>
+      sub={short ? "분야와 파는 것만 고르면 맞는 상권을 바로 볼 수 있어요. 손님과 시간은 결과를 보면서 넣어도 돼요." : "분야를 고른 다음 상권을 골라요."}
+      cta={field && (
+        <BottomCTA stack primary={{ label: wait ? "파는 것을 골라 주세요" : "맞는 상권 먼저 보기", disabled: wait, onClick: () => { countStep("start-result"); next("/matched"); } }}
+          secondary={{ label: "다음 질문도 답하기", onClick: () => next("/customer") }} />
+      )}>
       {list.status === "loading" && <SkeletonRows n={4} label="분야를 불러오는 중" />}
       {list.status === "error" && <LoadError what="분야 목록" error={list.error} onRetry={list.retry} />}
       {list.status === "ready" && (
-        <ChoiceList tiles label="창업 분야" value={state.goal === "start" ? state.industryKey : null}
-          options={industryTiles(list.data)} onChoose={choose} />
+        <div className={short ? "fl-fields" : undefined}>
+          <ChoiceList tiles label="창업 분야" value={state.goal === "start" ? state.industryKey : null}
+            options={industryTiles(list.data)} onChoose={choose} />
+        </div>
+      )}
+      {field && list.status === "ready" && (
+        <section ref={below} className="fl-below" aria-label="파는 것">
+          <h2 className="fl-h2">{ITEM_Q[field] ?? "무엇을 파세요?"}</h2>
+          {items.status === "loading" && <SkeletonRows n={1} label="품목을 불러오는 중" />}
+          {items.status === "error" && <p className="fl-note">품목을 불러오지 못했어요. <TextButton onClick={items.retry}>다시 시도</TextButton></p>}
+          {items.status === "ready" && (
+            <ChoiceList tiles="chip" label="파는 것" value={t.item} onChoose={chooseItem}
+              options={[...mine.map((i) => ({ value: i.key, title: i.label })), { value: "other", title: "목록에 없어요" }]} />
+          )}
+          {items.status === "ready" && picked && (
+            <p className="fl-note">
+              서울 상권 {items.data.n}곳에 {eun(picked.label)} {picked.stores.toLocaleString("ko-KR")}곳 있어요.
+              {!picked.ranked && " 가게가 적어 상권 순서에는 쓰지 않아요."}
+            </p>
+          )}
+        </section>
       )}
       <div className="fl-actions">
         <TextButton onClick={() => { update(setRegionFirst); go("/districts"); }}>마음에 둔 상권이 이미 있어요</TextButton>
@@ -728,7 +780,7 @@ export function District({ id }: { id: string }) {
             ? <>평당 {rent.data.base_rent_per_pyeong}만원 <Badge tone="est">추정</Badge>{rent.data.rent_source === "rone-shared" && <span className="fl-dd-sub">가까운 상권 통계를 빌렸어요</span>}</>
             : "이 상권은 임대료 통계가 없어요"}</dd></div>
           <div><dt>빈 자리는</dt><dd>{floors.status === "ready"
-            ? <>빈 층 {floors.data.counts_all.units ?? floors.data.total}곳 · 1층 {floors.data.by_floor["1"] ?? 0} <Badge tone="real">대장 실측</Badge></>
+            ? <>{vacantText(floorCounts(floors.data))} · 1층 {floors.data.by_floor["1"] ?? 0}곳<span className="fl-dd-sub">건축물대장과 상가정보로 센 수예요. 현장에서 확인한 것은 아니에요</span></>
             : "층 단위 자료가 아직 없어요"}</dd></div>
         </dl>
       )}

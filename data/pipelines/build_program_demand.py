@@ -76,6 +76,22 @@ def _nan(v: object) -> bool:
     return v is None or (isinstance(v, float) and v != v)
 
 
+def _stores_all(r: dict) -> tuple[float, float | None]:
+    """한 TRDAR 상권의 (가맹점을 넣은 점포 수, 가맹 비율 = 가맹 ÷ 전체).
+
+    원천 `stor_co` 는 **가맹점을 뺀** 수이고, `stor_frc_share` 는 가맹 ÷ 가맹 제외다.
+    그래서 전체는 `stor_co × (1 + share)`, 가맹 비율은 `share ÷ (1 + share)` 로 푼다.
+    점포가 없어 비율이 결측이면 None — 가중평균에서 빠진다(0% 로 세지 않는다).
+    옛 코드는 두 칸을 그대로 합치고 평균해 Platform 의 점포·프랜차이즈를 낮게 냈다(2026-12-28).
+    """
+    stor = float(r.get("stor_co") or 0.0)
+    share = r.get("stor_frc_share")
+    if _nan(share):
+        return stor, None
+    s = float(share)
+    return stor * (1.0 + s), s / (1.0 + s)
+
+
 def _fold(rows: list[dict]) -> dict[str, float]:
     """한 거점에 붙은 TRDAR 상권 여러 개 → 지표 하나로.
 
@@ -115,10 +131,11 @@ def _fold(rows: list[dict]) -> dict[str, float]:
     put("fml_share", _wavg(rows, w, "flpop_fml_share"), 100)
     put("flpop_wkend", _wavg(rows, w, "flpop_wkend_share"), 100)
     put("selng_wkend", _wavg(sel, sw, "selng_wkend_share"), 100)
-    put("frc_share", _wavg(rows, w, "stor_frc_share"), 100)
+    totals = [_stores_all(r) for r in rows]
+    put("frc_share", _wavg([{"frc_all": f} for _, f in totals], w, "frc_all"), 100)
     put("opbiz_rt", _wavg(rows, w, "stor_opbiz_rt"))
     put("clsbiz_rt", _wavg(rows, w, "stor_clsbiz_rt"))
-    out["stor_co"] = sum(float(r.get("stor_co") or 0.0) for r in rows)
+    out["stor_co"] = sum(t for t, _ in totals)
     out["trdar_n"] = float(len(rows))
     out["trdar_selng_n"] = float(len(sel))     # 매출 근거가 몇 개 상권에서 왔는지
     return out

@@ -2,25 +2,35 @@
  * ② 빈 자리(PAGE) — 화면설계서 5판 §5-2: Q5 월세 상한 · R3 빈 자리 목록 · R4 자리 상세.
  *
  * 자리 하나 = (건물, 층). 세 응답을 같은 id 로 묶는다:
- *   임대시세 `listings[]`(vfu-… · 추정 월세) ⨝ 층 공실 `units[]`(vfu-… · 직전 업종·층 근거·관측 업종)
+ *   임대시세 `listings[]`(vfu-… · 추정 월세) ⨝ 층 공실 `units[]`(vfu-… · 건물 대표 업종·층 근거·관측 업종)
  *   본전 계산 가능 = 그 건물의 회수기간 유닛(`"vu-" + building_id`)이 postings 에 있다.
  * 층으로 쪼갠 자리로 회수기간을 내지 않는다(feature-posting §0-Q) — 계산은 건물 단위 유닛으로만.
+ *
+ * 찾는 자리(2026-12-24 · 층 · 대로변 · 필요 면적 · 월세 상한 · 승강기)를 답했으면 목록은 맞는 순으로 서고, 자리 상세는 조건마다 견준다.
+ * 거르지 않는다 — 조건을 모두 걸면 한 곳도 남지 않는 상권이 많다. → docs/decision-founder-spot-conditions-2026-12-24.md
  */
 import { lazy, Suspense, useEffect, useState } from "react";
 import { recommendIndustry } from "@/lib/api";
 import { kakaoMapUrl } from "@/lib/externalMap";
+import { showsDistrictTypes } from "@/lib/siteScope";
+import type { VacKey } from "@/lib/vacancyLook";
 import { useFlow, useResume, useSaved } from "../context";
 import { MiniMap } from "../MiniMap";
 import { httpStatus, useFlowData, useLoad } from "../data";
-import { floorText, REQUIRED_SALES_CITIES, useSpaces, type SpaceItem } from "../spaces";
+import { floorText, operatingText, REQUIRED_SALES_CITIES, useSpaces, type SpaceItem } from "../spaces";
 import { eun } from "../format";
 import { go, replace } from "../route";
-import { setSpace, type SpaceAt, type SpaceBrowse } from "../state";
+import { shareMessage } from "../share";
+import { ReceivedLine, ShareLink } from "../ShareLink";
+import { askedText, bySpot, countFloors, countText, floorOf, hasSpot, needM2, spotChecks, usageOf, verdictOf, verdictText, type SpotKey } from "../spot";
+import { SpotChip } from "../SpotFields";
+import { pickedItem, setSpace, type SpaceAt, type SpaceBrowse } from "../state";
 import {
   Badge, BottomCTA, ChoiceList, Details, FlowScreen, LoadError, ResultView, SaveHeart, Sheet,
   SkeletonRows, TextButton, WarnLine,
 } from "../ui";
 import { districtById, hasRanking, useDistricts, useDistrictName, useNeed, useSpaceBudget, useWorkIndustry } from "./common";
+import { ClosureCard } from "../ClosureCard";
 import { RequiredSales } from "../RequiredSales";
 import { UseCheckCard } from "../UseCheckCard";
 import { BuildingDirectCard, DirectSupplyCard } from "./Direct";
@@ -45,15 +55,15 @@ export function FloorStack({ item, siblings, big }: { item: SpaceItem; siblings:
   const top = Math.min(total, Math.max(MAX_FLOORS, item.floor));
   const bottom = Math.max(1, top - MAX_FLOORS + 1);
   const floors = Array.from({ length: top - bottom + 1 }, (_, i) => top - i);
-  const kind = (f: number) => vacant.get(f) === "confirmed" ? "is-vacant" : vacant.get(f) === "probable" ? "is-probable"
-    : occ.has(f) ? "is-occupied" : com.has(f) ? "is-unknown" : "is-noncom";
-  const vacantList = [...vacant.keys()].filter((f) => f >= 1).sort((a, b) => a - b).map((f) => `${f}층`).join("·");
-  const label = `${total}층 건물 · 빈 층 ${vacantList || "없음"}${occ.size ? ` · 영업 중 ${occ.size}개 층` : ""}`;
+  const kind = (f: number): VacKey => vacant.get(f) ?? (occ.has(f) ? "full" : com.has(f) ? "unknown" : "noncom");
+  const named = (want: "confirmed" | "probable") => [...vacant].filter(([f, c]) => f >= 1 && c === want).map(([f]) => f).sort((a, b) => a - b).map((f) => `${f}층`).join("·");
+  const sure = named("confirmed"), guess = named("probable");
+  const label = `${total}층 건물 · 빈 층 ${sure || (guess ? "" : "없음")}${guess && `${sure && " · "}${guess} 추정`}${occ.size ? ` · 영업 중 ${occ.size}개 층` : ""}`;
   return (
     <div className={"fl-stack" + (big ? " is-big" : "")} role="img" aria-label={label}>
       {top < total && <span className="fl-stack-more">+{total - top}층</span>}
       {floors.map((f) => (
-        <span key={f} className={`fl-stack-floor ${kind(f)}${f === item.floor ? " is-here" : ""}`}>{big ? `${f}층` : ""}</span>
+        <span key={f} data-vac={kind(f)} className={`fl-stack-floor${f === item.floor ? " is-here" : ""}`}>{big ? `${f}층` : ""}</span>
       ))}
       {item.floor < 1 && <span className="fl-stack-basement">{floorText(item.floor)}</span>}
     </div>
@@ -62,8 +72,8 @@ export function FloorStack({ item, siblings, big }: { item: SpaceItem; siblings:
 
 export const StackLegend = () => (
   <p className="fl-legend" aria-hidden="true">
-    <span><i className="is-vacant" />빈 층</span><span><i className="is-probable" />빈 층 추정</span>
-    <span><i className="is-occupied" />영업 중</span><span><i className="is-noncom" />상가 아님·미상</span>
+    <span><i data-vac="confirmed" />빈 층</span><span><i data-vac="probable" />빈 층 추정</span>
+    <span><i data-vac="full" />영업 중</span><span><i data-vac="noncom" />상가 아님</span><span><i data-vac="unknown" />미상</span>
   </p>
 );
 
@@ -90,13 +100,16 @@ export function RentCap() {
   const rent = useLoad(id ? `rent:${id}` : null, () => data.rent(id!));
   const name = useDistrictName(id);
   const noRent = rent.status === "error" && httpStatus(rent.error) === 404;
+  // 찾는 자리에서 이미 답했다 — 또 묻지 않는다. 그 답으로 거르지도 않는다(넓은 층을 나눠 쓰는 자리가 목록에서 사라진다)
+  const answered = ok && showsDistrictTypes() && state.spot.rentCap != null;
   // 임대료 통계가 없는 상권 — 이 질문을 건너뛰고 월세 없이 목록으로(§5-2 Q5)
+  const skip = noRent || answered;
   useEffect(() => {
-    if (!noRent) return;
-    update((s) => ({ ...s, rentCap: null, rentCapAnswered: true }));
+    if (!skip) return;
+    update((s) => ({ ...s, rentCap: noRent ? null : s.rentCap, rentCapAnswered: true }));
     replace("/spaces");
-  }, [noRent, update]);
-  if (!ok || noRent) return null;
+  }, [skip, noRent, update]);
+  if (!ok || skip) return null;
   const choose = (cap: number | null) => {
     update((s) => ({ ...s, rentCap: cap, rentCapAnswered: true }));
     if (id) data.prefetch(() => data.floorUnits(id), () => data.postings(id));
@@ -116,7 +129,7 @@ export function RentCap() {
 
 /* ── R3 빈 자리 목록 ─────────────────────────────────────────────────────── */
 
-type SortKey = "rent" | "area" | "floor";
+type SortKey = SpaceBrowse["sort"];
 const PAGE = 24;
 
 export function Spaces() {
@@ -143,8 +156,12 @@ export function Spaces() {
   const all = spaces.data.items;
   const filtered = all.filter((s) => (cap == null || (s.monthlyRent != null && s.monthlyRent <= cap))
     && (!first || s.floor === 1) && (!confirmed || s.certainty === "confirmed") && (!calcOnly || s.calculable));
-  const sorted = [...filtered].sort((a, b) => sort === "area" ? b.areaPy - a.areaPy
-    : sort === "floor" ? (a.floor === 1 ? 0 : 1) - (b.floor === 1 ? 0 : 1) || (a.monthlyRent ?? 1e9) - (b.monthlyRent ?? 1e9)
+  const spot = state.spot;
+  const asks = showsDistrictTypes() && hasSpot(spot);
+  const by = sort === "fit" && !asks ? "rent" : sort;
+  const fit = bySpot(spot);
+  const sorted = [...filtered].sort((a, b) => by === "fit" ? fit(floorOf(a), floorOf(b)) : by === "area" ? b.areaPy - a.areaPy
+    : by === "floor" ? (a.floor === 1 ? 0 : 1) - (b.floor === 1 ? 0 : 1) || (a.monthlyRent ?? 1e9) - (b.monthlyRent ?? 1e9)
       : (a.monthlyRent ?? 1e9) - (b.monthlyRent ?? 1e9));
   const title = all.length === 0 ? "이 상권은 층 단위 빈 자리 자료가 아직 없어요"
     : `${cap != null ? `월 ${cap.toLocaleString("ko-KR")}만원까지인 ` : ""}빈 자리가 ${filtered.length.toLocaleString("ko-KR")}곳 있어요`;
@@ -156,6 +173,7 @@ export function Spaces() {
       {/* 직거래(2026-11-18) — 건물주가 직접 올린 확인 매물로 가는 카드를 **더한다**. 아래 추정 빈 층 목록·「지도」 진입로는 그대로 */}
       <DirectSupplyCard districtId={id!} />
       {all.length > 0 && <>
+        {showsDistrictTypes() && <SpotChip />}
         <div className="fl-chips" role="group" aria-label="걸러 보기">
           {spaces.data.hasRent && (
             <button type="button" className={"fl-chip" + (cap != null ? " is-on" : "")} aria-haspopup="dialog" onClick={() => setCapSheet(true)}>
@@ -168,10 +186,16 @@ export function Spaces() {
         </div>
         <label className="fl-sort">
           <span className="sr-only">정렬</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+          <select value={by} onChange={(e) => setSort(e.target.value as SortKey)}>
+            {asks && <option value="fit">찾는 자리와 맞는 순</option>}
             <option value="rent">월세 낮은 순</option><option value="area">넓은 순</option><option value="floor">1층 먼저</option>
           </select>
         </label>
+        {asks && filtered.length > 0 && (
+          <p className="fl-note" role="status">
+            {countText(countFloors(spot, spaces.data.hasRent, filtered.map((s) => [floorOf(s), s.certainty === "confirmed"] as const)))}. 맞지 않는 자리도 빼지 않고 같이 보여 드려요.
+          </p>
+        )}
       </>}
       {all.length > 0 && filtered.length === 0 && (
         <ResultView title="조건에 맞는 빈 자리가 없어요" body="조건을 풀면 더 볼 수 있어요."
@@ -182,21 +206,23 @@ export function Spaces() {
           action={{ label: "다른 상권 고르기", onClick: () => go("/district-search") }} />
       )}
       <ul className="fl-cards" aria-label="빈 자리">
-        {sorted.slice(0, shown).map((s) => (
-          <li key={s.id} className="fl-card">
+        {sorted.slice(0, shown).map((s) => {
+          const f = floorOf(s);
+          return <li key={s.id} className="fl-card">
             <button type="button" className="fl-card-btn" onClick={() => open(s)}>
               <span className="fl-card-thumb"><FloorStack item={s} siblings={all} /><span className="fl-card-floor">{floorText(s.floor)}</span></span>
               <span className="fl-card-title">{s.name}</span>
               <span className="fl-card-price">{s.monthlyRent != null ? `월 ${s.monthlyRent.toLocaleString("ko-KR")}만원 추정` : "월세 통계 없음"}</span>
-              <span className="fl-card-sub">{s.areaPy}평 · 직전 {s.unit?.was || "미상"}</span>
+              <span className="fl-card-sub">{s.areaPy}평{s.unit && ` · ${operatingText(s.unit)}`}</span>
+              {asks && <span className={"fl-card-fit" + (verdictOf(spotChecks(spot, f)) === "all" ? " is-all" : "")}>{verdictText(spot, f)}</span>}
               <span className="fl-card-badges">
                 {s.certainty === "confirmed" ? <Badge tone="real">확정</Badge> : <Badge tone="est">추정</Badge>}
                 {s.calculable && <Badge tone="primary">본전 계산</Badge>}
               </span>
             </button>
             <SaveHeart saved={savedSpaces.has(s.id)} label={`${s.name} ${floorText(s.floor)} 후보로 저장`} onClick={() => toggleSaveSpace(s, null)} />
-          </li>
-        ))}
+          </li>;
+        })}
       </ul>
       {sorted.length > shown && <button type="button" className="fl-more" onClick={() => setShown(shown + PAGE)}>더 보기 ({(sorted.length - shown).toLocaleString("ko-KR")}곳 남음)</button>}
       {all.length > 0 && <p className="fl-source">건축물대장·상가정보로 센 빈 층이에요. 실제 매물인지는 현장에서 꼭 확인해요.{spaces.data.quarter ? ` · 월세 R-ONE ${spaces.data.quarter} 기준 추정` : ""}</p>}
@@ -220,6 +246,39 @@ function SpaceMap({ lat, lng, name }: { lat: number; lng: number; name: string }
   );
 }
 
+const CHECK_TEXT = { yes: "맞음", part: "나눠 쓰면 맞음", no: "안 맞음", unknown: "자료 없음" } as const;
+
+/** 찾는 자리와 이 층 — 답한 조건마다 맞는지와 실제 값을 나란히 둔다. 층이 필요한 넓이보다 크면 그만큼의 월세와 층 전체 월세를 같이 보인다 */
+function SpotMatch({ item }: { item: SpaceItem }) {
+  const a = useFlow().state.spot;
+  const f = floorOf(item);
+  const { partPy, rent } = usageOf(a, f);
+  const won = (n: number) => `월 약 ${n.toLocaleString("ko-KR")}만원`;
+  const asked = askedText(a);
+  const fact: Record<SpotKey, string> = {
+    floor: `이 자리는 ${floorText(f.floor)}이에요`,
+    elevator: f.elevator == null ? "건축물대장만으로는 알 수 없어요" : `건축물대장에 승강기가 ${f.elevator ? "있어요" : "없어요"}`,
+    road: f.bigRoad == null ? "땅이 어느 길에 닿았는지 자료가 없어요" : f.bigRoad ? "큰길(광대로)에 닿은 땅이에요. 월세 추정에는 들어 있지 않아요" : "큰길(광대로)에 닿지 않은 땅이에요",
+    area: `이 층은 ${item.areaPy}평(${item.areaM2}㎡)이에요`,
+    rent: rent == null ? "임대료 통계가 없는 상권이에요" : `${partPy ? `${partPy}평이면` : "층 전체"} ${won(rent)} 추정`,
+  };
+  return (
+    <>
+      <dl className="fl-facts-list">
+        {spotChecks(a, f).map((c) => (
+          <div key={c.key}><dt>{asked[c.key]}</dt><dd>{CHECK_TEXT[c.status]}<span className="fl-dd-sub">{fact[c.key]}</span></dd></div>
+        ))}
+      </dl>
+      {partPy && (
+        <p className="fl-note">
+          {rent != null && item.monthlyRent != null && `${partPy}평만 쓰면 ${won(rent)}, 층 전체는 ${won(item.monthlyRent)}으로 추정해요. `}
+          나눠 쓸 수 있는지는 건물주에게 물어봐야 해요.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function SpaceDetail({ id }: { id: string }) {
   const { state, update, token, savedSpaces, toggleSaveSpace } = useFlowSaved();
   const toBudget = useSpaceBudget();
@@ -231,6 +290,8 @@ export function SpaceDetail({ id }: { id: string }) {
   const city = districts.status === "ready" ? districtById(districts.data, did)?.city ?? null : null;
   const work = useWorkIndustry();
   const [viewer, setViewer] = useState(false);
+  const [use, setUse] = useState<string | null>(null);      // 용도 점검의 답 — 「링크 복사」가 적는다
+  const [received] = useState(state.link !== null);
   const item = spaces.status === "ready" ? spaces.data.items.find((s) => s.id === id) ?? null : null;
   const canRank = hasRanking(work) && !!item;
   const rec = useLoad(canRank && item && did ? `rec:${item.id}` : null,
@@ -253,9 +314,15 @@ export function SpaceDetail({ id }: { id: string }) {
   const recRank = rec.status === "ready" && work?.model_label
     ? rec.data.recommendations.findIndex((r) => r.industry === work.model_label) : -1;
   const fit = item.unit?.fit;
+  // 품목을 골랐으면 점검 · 폐업 이력을 품목으로 본다 — 「카페(커피·음료)」
+  const picked = pickedItem(state);
+  const what = work && (picked && state.target.itemLabel ? `${work.label}(${state.target.itemLabel})` : work.label);
+  const size = `${item.areaPy}평${item.monthlyRent != null ? `, 월 ${item.monthlyRent.toLocaleString("ko-KR")}만원 추정` : ""}`;
+  const message = () => shareMessage([[label, name].filter(Boolean).join(" · "),
+    [size, item.certainty !== "confirmed" && "비어 있는지는 추정", use && `${what} 용도 ${use}`].filter(Boolean).join(". ")], state, `/space/${encodeURIComponent(item.id)}`, did);
   return (
-    <FlowScreen back="/spaces" caption={caption} title={`${item.name} ${floorText(item.floor)}`}
-      right={<SaveHeart saved={saved} onClick={() => toggleSaveSpace(item, !saved, "save-space")} />}
+    <FlowScreen back="/spaces" caption={caption} title={`${item.name} ${floorText(item.floor)}`} banner={received && <ReceivedLine />}
+      right={<><ShareLink message={message} /><SaveHeart saved={saved} onClick={() => toggleSaveSpace(item, !saved, "save-space")} /></>}
       cta={calculable
         ? <BottomCTA primary={{ label: "몇 달이면 본전인지 보기", onClick: () => go("/premium") }}
             secondary={{ label: saved ? "저장됨" : "저장", onClick: () => toggleSaveSpace(item, !saved, "save-space") }} />
@@ -275,8 +342,15 @@ export function SpaceDetail({ id }: { id: string }) {
         <TextButton onClick={() => (calculable ? go("/premium") : toBudget())}>이 자리 비용 검토</TextButton>
       </div>}
       {!calculable && <div className="fl-actions"><TextButton onClick={toBudget}>현장 금액으로 예산 점검</TextButton></div>}
-      {city && REQUIRED_SALES_CITIES.includes(city) && item.monthlyRent != null && spaces.status === "ready" &&
-        <RequiredSales key={item.id} rentMan={item.monthlyRent} rentIsShared={spaces.data.rentShared} />}
+      {city && REQUIRED_SALES_CITIES.includes(city) && item.monthlyRent != null && spaces.status === "ready" && <>
+        <h2 className="fl-h2">이 월세면 하루 몇 건을 팔아야 하나요?</h2>
+        <RequiredSales key={item.id} rentMan={item.monthlyRent} rentIsShared={spaces.data.rentShared} />
+      </>}
+      {showsDistrictTypes() && <>
+        <h2 className="fl-h2">찾는 자리와 맞나요?</h2>
+        {hasSpot(state.spot) ? <SpotMatch item={item} /> : <p className="fl-note">층 · 대로변 · 필요 면적 · 월세 상한을 정하면 이 자리와 하나씩 견줘 드려요.</p>}
+        <SpotChip />
+      </>}
       <h2 className="fl-h2">이 건물의 층</h2>
       <div className="fl-stack-row">
         <FloorStack big item={item} siblings={spaces.status === "ready" ? spaces.data.items : []} />
@@ -295,12 +369,17 @@ export function SpaceDetail({ id }: { id: string }) {
               : recRank >= 0 ? `${eun(work.label)} 이 자리 추천 ${recRank + 1}위예요.` : `${eun(work.label)} 이 자리 추천 3위 밖이에요.`}</li>
           : <li>{eun(work.label)} 추천 모델이 다루지 않는 업종이라 자리 추천 순위가 없어요.</li>)}
       </ul>
-      <h2 className="fl-h2">{work && work.key !== "other" ? `이 층에 ${work.label}, 들어갈 수 있나요?` : "이 층에 내 업종이 들어갈 수 있나요?"}</h2>
+      <h2 className="fl-h2">{work && work.key !== "other" ? `이 층에 ${what}, 들어갈 수 있나요?` : "이 층에 내 업종이 들어갈 수 있나요?"}</h2>
       {work && work.key !== "other" && item.buildingId
-        ? <UseCheckCard buildingId={item.buildingId} districtId={did!} floor={item.floor} areaM2={item.areaM2} purps={item.unit?.purps ?? null} industryKey={work.key} />
+        ? <UseCheckCard buildingId={item.buildingId} districtId={did!} floor={item.floor} areaM2={item.areaM2} purps={item.unit?.purps ?? null} industryKey={work.key}
+            item={picked} useM2={needM2(state.spot).max} onAnswer={setUse} />
         : <p className="fl-note">{!work ? "업종을 정하면 건축물대장·토지이음 기준으로 점검해 드려요."
             : work.key === "other" ? "직접 적은 업종은 건축물대장·토지이음 점검을 하지 않아요."
             : "이 자리는 건물을 특정하지 못해 점검하지 않았어요."}</p>}
+      {work && work.key !== "other" && item.buildingId && <>
+        <h2 className="fl-h2">같은 업종 폐업 이력</h2>
+        <ClosureCard buildingId={item.buildingId} floor={item.floor} industry={work.key} item={picked} />
+      </>}
       <Details summary="근거 더 보기">
         <ul className="fl-facts">
           {item.unit?.purps && <li>건축물대장 용도: {item.unit.purps}</li>}
@@ -316,7 +395,7 @@ export function SpaceDetail({ id }: { id: string }) {
         <Suspense fallback={<SkeletonRows n={3} />}>
           {viewer && <BuildingViewer b={{
             name: item.name, buildingId: item.buildingId, capacity: item.unit?.com_floors.length ?? 1, active: item.unit?.occ_floors.length ?? 0,
-            floors: item.unit?.bld_floors, statusColor: "#E03E36", statusLabel: "빈 층 있음", center: { lat: item.lat, lng: item.lng },
+            floors: item.unit?.bld_floors, vacantConfirmed: item.certainty === "confirmed", center: { lat: item.lat, lng: item.lng },
             comFloors: item.unit?.com_floors, occFloors: item.unit?.occ_floors, unknownN: item.unit?.unknown_n,
           }} />}
         </Suspense>

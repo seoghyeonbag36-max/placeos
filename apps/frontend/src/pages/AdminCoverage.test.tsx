@@ -133,7 +133,7 @@ describe("AdminCoverage — #admin 화면 문구", () => {
     render(<AdminCoverage />);
     query("good");
     expect(await screen.findByText("신사동 가로수길")).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "거점 전체 공실률 (실측·호실 기준)" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "거점 전체 공실률 (대장·호실 기준)" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "중대형 상가 공실률 (R-ONE 정렬)" })).toBeTruthy();
     expect(screen.queryByText("참고 공실률")).toBeNull();
     expect(screen.getByText("15.8%")).toBeTruthy();

@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from app.core.config import settings
 from app.main import app
 from app.schemas.travel import AccessGroup, AccessRequest, WalkTime
-from app.services import bus_stops, travel
+from app.services import bus_stops, subway_exits, travel
 
 # 테스트 전용 합성 좌표·응답. TODO: 실제 응답 검증은 PLACEOS_LIVE_TRAVEL=1 인 test_travel_access_live.py.
 DEST = {"lat": 37.52082, "lng": 127.02312}
@@ -69,6 +69,10 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(travel, "_OSRM_MIN_INTERVAL_S", 0.0)
     monkeypatch.setattr(travel, "_osrm_next", 0.0)
     travel._walk_cache.clear()
+    travel._guide_cache.clear()
+    # 출구 Gold 는 테스트마다 없다 — 저장소의 실제 출구가 합성 좌표 둘레에 걸리지 않게
+    monkeypatch.setattr(subway_exits, "_SRC", tmp_path / "page_subway_exits.json")
+    subway_exits._load.cache_clear()
     gold = tmp_path / "page_bus_stops.json"
     write_gold(gold, BUS_ROWS)
     monkeypatch.setattr(bus_stops, "_SRC", gold)
@@ -85,6 +89,7 @@ def isolated(monkeypatch, tmp_path):
 
     install(blocked)
     yield install
+    subway_exits._load.cache_clear()
     bus_stops._load.cache_clear()
     bus_stops.route_numbers.cache_clear()
 
@@ -350,7 +355,7 @@ def test_without_tmap_key_asks_osrm_once_for_all_stations_and_stops(isolated, mo
 
     isolated(handler)
     result = run()
-    walks = [r for r in calls if r.url.host == "osrm.test"]
+    walks = [r for r in calls if r.url.host == "osrm.test" and "/table/" in r.url.path]
     assert len(walks) == 1                                       # 지하철 3 + 버스 3 을 table 한 번으로(초당 1회 이용 조건)
     req = walks[0]
     assert req.url.path.startswith("/routed-foot/table/v1/foot/")
@@ -378,7 +383,7 @@ def test_osrm_results_are_cached_so_a_repeat_lookup_does_not_ask_again(isolated,
     isolated(handler)
     first = run()
     second = run()
-    assert len([r for r in calls if r.url.host == "osrm.test"]) == 1
+    assert len([r for r in calls if r.url.host == "osrm.test" and "/table/" in r.url.path]) == 1
     assert [p.walk for p in second.subway.items] == [p.walk for p in first.subway.items]
 
 
@@ -434,3 +439,110 @@ def test_osrm_rate_limit_backs_off_instead_of_queueing_long(isolated, monkeypatc
     places = run().subway.items
     assert {p.walk.status for p in places} == {"quota_exceeded"}
     assert not [r for r in seen if r.url.host == "osrm.test"]      # 이용 조건(초당 1회)을 넘겨 부르지 않는다
+
+
+# ── 출구와 걸어오는 길(2026-12-27) ──
+
+def write_exits(rows):
+    subway_exits._SRC.write_text(json.dumps({"fields": ["lat", "lng", "ref"], "exits": rows}), encoding="utf-8")
+    subway_exits._load.cache_clear()
+
+
+EXITS = [[37.5170, 127.0207, "5"], [37.5162, 127.0210, "8"],   # 신사역 둘레
+         [37.5262, 127.0284, "2"]]                               # 압구정역 둘레 · 학동역은 출구 자료 없음
+
+
+def leg(*steps):
+    return {"steps": [{"name": name, "distance": meters, "maneuver": {"type": kind, "bearing_after": bearing}}
+                      for kind, name, meters, bearing in steps]}
+
+
+LEG = leg(("depart", "월드컵로", 22, 144), ("continue", "월드컵로13길", 221, 254), ("turn", "월드컵로17길", 94, 198),
+          ("arrive", "월드컵로17길", 0, 0))
+
+
+def osrm(request, seconds=lambda lng_lat: 300.0, route_status=200):
+    """table 은 출발 좌표마다 seconds 를, route 는 출발지마다 LEG(돌아가는 구간 포함 2n-1)를 돌려준다."""
+    coords = request.url.path.rsplit("/", 1)[1].split(";")
+    if "/route/" in request.url.path:
+        if route_status != 200:
+            return httpx.Response(route_status)
+        return httpx.Response(200, json={"code": "Ok", "routes": [{"legs": [LEG] * (len(coords) - 1)}]})
+    times = [seconds(c) for c in coords[:-1]]
+    return httpx.Response(200, json=osrm_table(len(times), durations=times, distances=times))
+
+
+def osrm_only(monkeypatch, isolated, **kw):
+    monkeypatch.setattr(settings, "tmap_app_key", "")
+    calls = []
+    isolated(lambda r: (calls.append(r), osrm(r, **kw) if r.url.host == "osrm.test" else respond(r))[1])
+    return calls
+
+
+def test_subway_walks_from_the_fastest_exit_in_the_same_table_request(isolated, monkeypatch):
+    write_exits(EXITS)
+    # 8번 출구(127.021000)가 5번보다 빠르다 · 역 대표 좌표가 더 빨라도 출구를 안다면 출구에서 잰다
+    times = {"127.021000,37.516200": 200.0, "127.020700,37.517000": 260.0, "127.020500,37.516500": 100.0}
+    calls = osrm_only(monkeypatch, isolated, seconds=lambda c: times.get(c, 300.0))
+    result = run()
+    sinsa, apgujeong, hakdong = result.subway.items
+    assert (sinsa.exit_ref, sinsa.walk.duration_seconds) == ("8", 200.0)
+    assert sinsa.straight_meters == bus_stops.haversine_m(DEST["lat"], DEST["lng"], 37.5162, 127.0210)
+    assert apgujeong.exit_ref == "2" and hakdong.exit_ref is None and hakdong.walk.status == "ok"
+    assert all(p.exit_ref is None for p in result.bus_stops.items)
+    assert len([r for r in calls if "/table/" in r.url.path]) == 1
+
+
+def test_guides_come_from_one_route_request(isolated, monkeypatch):
+    calls = osrm_only(monkeypatch, isolated)
+    result = run()
+    routes = [r for r in calls if "/route/" in r.url.path]
+    assert len(routes) == 1
+    coords = routes[0].url.path.rsplit("/", 1)[1].split(";")
+    assert len(coords) == 12 and set(coords[1::2]) == {f"{DEST['lng']:.6f},{DEST['lat']:.6f}"}   # o1;d;o2;d;…
+    assert routes[0].url.params["steps"] == "true" and routes[0].url.params["continue_straight"] == "false"
+    for place in result.subway.items + result.bus_stops.items:
+        assert [(s.turn, s.name, s.meters) for s in place.guide] == [
+            ("start", "월드컵로", 22), ("right", "월드컵로13길", 221), ("left", "월드컵로17길", 94)]
+    assert all(p.guide == [] for p in result.parking.items)
+    run()
+    assert len([r for r in calls if "/route/" in r.url.path]) == 1      # 24시간 캐시
+
+
+@pytest.mark.parametrize("status", [429, 502])
+def test_guide_failure_keeps_walk_times(isolated, monkeypatch, status):
+    osrm_only(monkeypatch, isolated, route_status=status)
+    places = run().subway.items
+    assert all(p.walk.status == "ok" and p.guide == [] for p in places)
+    assert not travel._guide_cache
+
+
+def test_tmap_asks_only_the_nearest_exit(isolated):
+    write_exits(EXITS)
+    calls = []
+    isolated(lambda r: (calls.append(r), respond(r))[1])
+    sinsa = run().subway.items[0]
+    tmap = [json.loads(r.content) for r in calls if r.url.host == "apis.openapi.sk.com"]
+    assert len(tmap) == 6 and sinsa.exit_ref == "5"          # 5번이 직선으로 더 가깝다
+    assert (tmap[0]["startY"], tmap[0]["startX"]) == (37.5170, 127.0207)
+
+
+def test_guide_merges_short_pieces_and_keeps_at_most_four():
+    # 첫 토막이 짧으면 다음에 붙고, 횡단보도 같은 짧은 토막은 앞에 붙는다
+    steps = leg(("depart", "월드컵로", 8, 90), ("turn", "", 100, 0), ("turn", "", 6, 90), ("turn", "망원로", 50, 270),
+                ("new name", "포은로", 40, 272), ("arrive", "", 0, 0))["steps"]
+    assert [(s.turn, s.name, s.meters) for s in travel._simplify(steps)] == [
+        ("start", "", 114), ("left", "망원로", 50), ("straight", "포은로", 40)]
+    zigzag = leg(*[("turn", f"길{i}", 100 - i, 90 * (i % 2)) for i in range(7)])["steps"]
+    short = travel._simplify(zigzag)
+    assert len(short) == 4 and sum(s.meters for s in short) == sum(100 - i for i in range(7))
+    assert short[0].turn == "start"
+
+
+def test_exit_gold_missing_or_broken_is_empty(tmp_path, monkeypatch):
+    monkeypatch.setattr(subway_exits, "_SRC", tmp_path / "broken.json")
+    subway_exits._load.cache_clear()
+    assert subway_exits.around(37.5, 127.0, 300) == []
+    (tmp_path / "broken.json").write_text("{", encoding="utf-8")
+    subway_exits._load.cache_clear()
+    assert subway_exits.around(37.5, 127.0, 300) == []

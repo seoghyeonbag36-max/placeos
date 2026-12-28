@@ -116,7 +116,7 @@ export default function TravelTimePanel({ destinations }: { destinations: Travel
   const carUrl = routePoints && kakaoRouteUrl("car", routePoints);
   const transitUrl = routePoints && kakaoRouteUrl("traffic", routePoints);
 
-  return <div className="travel-time-panel-wrap"><Fold title="출발지에서 걸리는 시간" badge="제공사 예상값"
+  return <div className="travel-time-panel-wrap"><Fold title="출발지에서 걸리는 시간" badge="제공사 예상값" tone="est"
     summary={`차량·대중교통 · 목적지 ${destination.label}`}>
     <section className="travel-time-panel" aria-label="교통 소요시간">
       {destinations.length > 1 && <div className="travel-seg" role="group" aria-label="목적지">

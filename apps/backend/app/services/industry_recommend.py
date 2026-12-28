@@ -3,7 +3,8 @@
 ml/training/train_gnn.py 가 학습 후 전 노드의 Top-K 업종 확률을 배치로 떨어뜨린다.
 배포 이미지(Cloud Run · apps/backend/requirements.txt)에 torch/torch_geometric 을 싣지
 않으므로 vacancy_forecast 와 동일하게 json 정적 서빙이 기본 경로다.
-인메모리 TTL 캐시로 파일 재읽기를 줄인다.
+파일이 30MB(파이썬 객체 190MB)라 **바뀌었을 때만** 다시 읽는다. 시간(TTL)으로 다시 읽으면 새 것을 읽는 동안
+옛 것이 남아 두 벌이 된다(2026-12-27 · Cloud Run 메모리 1GiB 초과).
 
 조회 키는 좌표다 — 그래프 노드는 '현존 점포 자리'이므로, 빈 자리(공실 유닛)나 건물을
 물어보면 같은 거점 안에서 가장 가까운 노드의 추천을 돌려준다. 추천은 그 자리의 입지
@@ -13,31 +14,30 @@ from __future__ import annotations
 
 import json
 import math
-import time
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 _GOLD = Path(__file__).resolve().parents[4] / "data" / "gold"
 _RECOMMEND_JSON = _GOLD / "platform_industry_recommend.json"
-_TTL_SECONDS = 300.0
 
 # 이 거리를 넘으면 '가까운 자리'로 보지 않는다(거점 밖 좌표를 물었을 때 방지)
 _MAX_MATCH_M = 400.0
 _M_PER_DEG_LAT = 111000.0
 _M_PER_DEG_LON = 88300.0
 
-_cache: dict[str, Any] = {}
+
+@lru_cache(maxsize=1)
+def _read(path: Path, mtime: float) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _load() -> dict | None:
-    now = time.monotonic()
-    if _cache.get("data") is not None and now - _cache.get("at", 0.0) < _TTL_SECONDS:
-        return _cache["data"]
-    if not _RECOMMEND_JSON.exists():
+    try:
+        mtime = _RECOMMEND_JSON.stat().st_mtime
+    except OSError:
         return None
-    _cache["data"] = json.loads(_RECOMMEND_JSON.read_text(encoding="utf-8"))
-    _cache["at"] = now
-    return _cache["data"]
+    return _read(_RECOMMEND_JSON, mtime)
 
 
 def _dist_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

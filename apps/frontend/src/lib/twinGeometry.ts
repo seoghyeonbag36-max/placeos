@@ -4,21 +4,23 @@
  * ⚠ three 를 import 하지 않는다. three 는 `components/twin/*Scene*.ts` 에만 들어간다(별도 청크).
  * 좌표: x = 동(+), y = 북(+), 단위 m. 장면에서는 y 를 -z 로 눕혀 **진북이 언제나 -z** 다 — 그래서 나침반이 진짜다.
  */
-import { colors } from "@/design/tokens/colors";
 import type { TwinFloor, TwinFloorStatus } from "@/lib/api";
+import { VAC_LOOK, type VacKey } from "@/lib/vacancyLook";
 
 export const DEFAULT_FLOOR_HEIGHT_M = 3.3;
 export const M_PER_LAT = 111_320;
 
 export type Point = [number, number];
 
-export const TWIN_STATUS: Record<TwinFloorStatus, { label: string; color: string; rule: string }> = {
-  vacant_confirmed: { label: "공실확정", color: colors.vacancy[4], rule: "자료 대조 결과 영업 흔적이 없는 층입니다. 현장 미확인." },
-  vacant_probable: { label: "공실의심", color: colors.vacancy[3], rule: "층을 모르는 점포가 다른 층에 있다면 비는 층입니다. 확정이 아닙니다." },
-  occupied: { label: "영업 확인", color: colors.vacancy[0], rule: "점포·인허가·학원 층 표기로 영업이 확인된 층입니다." },
-  uncertain: { label: "판정 보류", color: "#F2B441", rule: "층을 모르는 점포가 있을 수 있거나, 비어 보여도 매물 목록에 넣을 근거(면적 등)가 없는 층입니다." },
-  noncom: { label: "비상업", color: "#C7D0DB", rule: "대장상 상업 용도가 아닌 층입니다. 공실률 분모 밖입니다." },
-  unknown: { label: "자료 없음", color: "#E3E9F2", rule: "점포·대장 근거가 없어 판정하지 않았습니다. 공실이라는 뜻이 아닙니다." },
+/** 층 상태의 이름 · 기준 · 생김새. `vac` 는 견본(`data-vac`)의 키, `color` 는 그 채움색(3D 재질) */
+const status = (vac: VacKey, label: string, rule: string) => ({ vac, label, color: VAC_LOOK[vac].fill, rule });
+export const TWIN_STATUS: Record<TwinFloorStatus, { vac: VacKey; label: string; color: string; rule: string }> = {
+  vacant_confirmed: status("confirmed", "공실확정", "자료 대조 결과 영업 흔적이 없는 층입니다. 현장 미확인."),
+  vacant_probable: status("probable", "공실의심", "층을 모르는 점포가 다른 층에 있다면 비는 층입니다. 확정이 아닙니다."),
+  occupied: status("full", "영업 확인", "점포·인허가·학원 층 표기로 영업이 확인된 층입니다."),
+  uncertain: status("hold", "판정 보류", "층을 모르는 점포가 있을 수 있거나, 비어 보여도 매물 목록에 넣을 근거(면적 등)가 없는 층입니다."),
+  noncom: status("noncom", "비상업", "대장상 상업 용도가 아닌 층입니다. 공실률 분모 밖입니다."),
+  unknown: status("unknown", "자료 없음", "점포·대장 근거가 없어 판정하지 않았습니다. 공실이라는 뜻이 아닙니다."),
 };
 
 export const isVacantStatus = (s: TwinFloorStatus) => s === "vacant_confirmed" || s === "vacant_probable";

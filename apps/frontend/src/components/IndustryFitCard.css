@@ -12,13 +12,25 @@
   border-radius: var(--radius-md, 12px);
   color: var(--ink);
 }
+/* 상권 순위(2026-12-24) — 목록이 곧 본문이라 겉 상자를 두지 않는다 */
+.fitcard.is-list { padding: 0; background: none; border: 0; gap: 10px; }
+.is-list .fit-note { font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
+.is-list .fit-note + .fit-note { margin-top: -4px; }
+.fit-head h3 { margin: 0 0 3px; font-size: 16.5px; line-height: 1.4; font-weight: var(--fw-bold, 700); letter-spacing: -.02em; }
+/* 다른 기준의 목록 — 이름만 보이고 접혀 있다 */
+.fit-other { min-width: 0; border-block: 1px solid var(--line); }
+.fit-other > summary { padding: 13px 0; font-size: 14px; line-height: 1.45; font-weight: 650; letter-spacing: -.01em; cursor: pointer; }
+.fit-other > summary:hover { color: var(--track-platform); }
+.fit-other > summary:focus-visible { outline: 2px solid var(--action); outline-offset: 1px; border-radius: 6px; }
+.fit-other > summary + .fit-note { margin-bottom: 12px; }
 .fitcard-empty { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; font-size: 13px; }
+.is-sheet .fitcard-empty:has(> span) { flex-wrap: nowrap; padding: 10px 12px; border-color: transparent; line-height: 1.45; }
 .fitcard-empty button, .fit-table button, .fit-link {
   border: 1px solid var(--track-platform); background: var(--surface); color: var(--track-platform);
   border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: var(--fw-semibold, 600);
   cursor: pointer; white-space: nowrap;
 }
-.fitcard-empty button:hover, .fit-table button:hover, .fit-link:hover { background: var(--track-platform); color: var(--on-accent); }
+.fitcard-empty button:hover, .fit-table button:hover, .fit-link:hover { background: var(--track-platform-tint); color: var(--action); }
 .fitcard :is(button):focus-visible { outline: 2px solid var(--track-platform); outline-offset: 2px; }
 
 .fit-eyebrow { font-size: var(--fs-caption); font-weight: var(--fw-bold, 700); letter-spacing: .04em; color: var(--track-platform); }
@@ -70,7 +82,7 @@
 .fit-table tbody th small { display: block; font-size: var(--fs-caption); font-weight: var(--fw-regular, 400); color: var(--muted); }
 .fit-table .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fit-table tr.is-current { background: color-mix(in srgb, var(--track-platform) 7%, var(--surface)); }
-.fit-tag { display: inline-block; white-space: nowrap; font-style: normal; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: var(--fs-caption); font-weight: var(--fw-bold, 700); background: var(--track-platform); color: var(--on-accent); }
+.fit-tag { display: inline-block; white-space: nowrap; font-style: normal; margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: var(--fs-caption); font-weight: var(--fw-bold, 700); background: var(--track-platform-tint); color: var(--action); }
 .fit-here { font-size: var(--fs-caption); color: var(--muted); white-space: nowrap; }
 
 @media (max-width: 560px) {

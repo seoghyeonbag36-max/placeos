@@ -12,8 +12,8 @@ export type RouteName =
   | "startup-region" | "startup-district" | "start" | "industry" | "industry-other" | "home-district" | "districts" | "industries" | "pivot-next"
   | "district-search" | "district" | "rent-cap" | "spaces" | "space" | "premium" | "payback"
   | "budget" | "contract" | "fitout" | "budget-check"
-  // 창업자 경로(2026-12-22) — 분야(start) 다음: 손님 · 시간 · 파는 것 · 가격대 → 상권 종류(T1~T10) → 맞춤 상권 → 지도 탐색
-  | "customer" | "hours" | "product" | "price" | "district-types" | "matched"
+  // 창업자 경로(2026-12-22) — 분야(start) 다음: 손님 · 시간 · 파는 것 · 가격대 → 상권 종류(T1~T10) → 찾는 자리(12-24) → 맞춤 상권 → 지도 탐색
+  | "customer" | "hours" | "product" | "price" | "district-types" | "spot" | "matched"
   // ④ 「작게 확인」(validate · item · period · test-budget · plan)은 2026-11-22 Program 범위 축소로 뺐다 — 옛 주소는 모르는 주소(→ 홈)
   | "home" | "me" | "explore" | "compare" | "corridor"
   // 직거래 연결 층(2026-11-18) — 건물주 확인 매물 · 건물주 등록·관리 · 문의함 · 정액 상품. PPPP 세 화면을 대신하지 않고 더한다
@@ -31,7 +31,7 @@ const SIMPLE: Record<string, RouteName> = {
   // 「무엇부터 정해 볼까요?」(#/startup-order)는 2026-12-22 에 뺐다 — 창업자는 분야부터 고른다. 옛 주소는 그 첫 질문을 연다
   "/startup-order": "start", "/startup-region": "startup-region",
   "/startup-district": "startup-district",
-  "/customer": "customer", "/hours": "hours", "/product": "product", "/price": "price", "/district-types": "district-types", "/matched": "matched",
+  "/customer": "customer", "/hours": "hours", "/product": "product", "/price": "price", "/district-types": "district-types", "/spot": "spot", "/matched": "matched",
   "/start": "start", "/industry": "industry", "/industry/other": "industry-other", "/home-district": "home-district",
   "/districts": "districts", "/industries": "industries", "/pivot-next": "pivot-next", "/district-search": "district-search",
   "/rent-cap": "rent-cap", "/spaces": "spaces", "/premium": "premium", "/payback": "payback", "/budget": "budget",
@@ -65,6 +65,12 @@ export function parseRoute(hash: string): Route | null {
     try { return { name: "owner-brief", param: decodeURIComponent(brief[1]), path }; } catch { return null; }
   }
   return null;
+}
+
+/** 답이 담긴 링크(share.ts)의 `a` — 맞춤 상권과 자리 상세만 받는다. 없으면 null */
+export function sharedOf(hash: string): string | null {
+  const name = parseRoute(hash)?.name;
+  return name === "matched" || name === "space" ? new URLSearchParams(hash.split("?")[1]).get("a") : null;
 }
 
 /** 상권 나란히 보기 주소 — 상권 id 마다 인코딩하고 쉼표로 잇는다 */
@@ -112,7 +118,7 @@ export function parseExplore(hash: string): ExploreTarget | null {
 
 export const isExploreHash = (hash: string) => parseExplore(hash) !== null;
 
-/** 지도 없는 단계 화면(Proposal · Plan — 2026-11-30)의 단계. 주소 쿼리 `step`(1부터) — 없거나 이상하면 null */
+/** 한 페이지씩 적는 화면(Proposal · Plan — 2026-11-30)의 단계. 주소 쿼리 `step`(1부터) — 없거나 이상하면 null */
 export function stepOf(hash: string): number | null {
   const query = hash.split("?")[1];
   if (!query) return null;

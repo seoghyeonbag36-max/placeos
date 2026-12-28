@@ -19,7 +19,7 @@ export function district(id: string, over: Partial<DistrictSummary> = {}): Distr
     center: [37.5205, 127.023], note: "", rec_top: "카페",
     sentiment: null, reviews: null, risk_zones: null,   // 미측정 — 0 이 아니다
     vacancy_rate: 12.3, vacancy_withheld: false, inventory_coverage_pct: 61.2,
-    vacant_units: 42, cell_count: 4, store_count: 310,
+    vacant_floors: { confirmed: 30, probable: 9 }, vacant_units: 42, cell_count: 4, store_count: 310,
     tier_mix: { premium: 1, value: 1, factory: 1 },
     vacancy_source: "gold",
     building_count: 120, precision_pct: 88.5,

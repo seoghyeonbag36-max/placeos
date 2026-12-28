@@ -19,6 +19,7 @@ class UseCheckItem(BaseModel):
     source: str
     source_date: str | None = None
     estimated: bool = False
+    contact: str | None = None      # 물어볼 곳(법적 제한이 걸린 줄만 · 2026-12-24) — 없으면 관할 구청
 
 
 class UseCheckSource(BaseModel):
@@ -30,11 +31,41 @@ class UseCheck(BaseModel):
     pnu: str
     industry: str
     industry_label: str
-    act: str = Field(description="토지이음 행위명 — 이 업종을 어떤 행위로 조회했나")
+    item: str | None = None         # 품목(data/config/founder_items)을 주었을 때만 — 업종이 아니라 이 품목의 기준으로 봤다
+    item_label: str | None = None
+    act: str | None = Field(description="토지이음 행위명 — 이 업종 · 품목을 어떤 행위로 조회했나. 없으면 그 품목의 행위제한을 받지 않았다")
     regulation_status: UseCheckStatus
     headline: str
+    scope: str | None = None        # 이 점검이 무엇을 기준으로 봤고 무엇은 못 보나 — 업종 · 품목마다 다르다. 접지 않고 보인다
     checks: list[UseCheckItem]
     note: str
     sources: list[UseCheckSource]
     permission: None = None  # 허가 여부는 만들지 않는다
-    ledger_live_status: str | None = None  # 건축HUB 실시간 대장 상태(ok · no_key · error …) — ok 가 아니면 Gold 층 대장으로 물러났다
+    # 건축HUB 실시간 대장 상태(ok · no_key · error …) — ok 가 아니면 Gold 층 대장으로 물러났다. 빈 층은 부르지 않아 None 이다
+    ledger_live_status: str | None = None
+
+
+class UseAnswer(BaseModel):
+    status: UseCheckStatus
+    asks: int                       # 확인할 것의 수 — `UseCheck.checks` 의 status=check 와 같은 수다
+
+
+class UseCheckUnit(BaseModel):
+    id: str
+    building_id: str | None = None
+    floor: int
+    floor_label: str
+    certainty: str                  # confirmed · probable
+    area_m2: float | None = None
+    purps: str | None = None        # 대장 용도 — 층 하나를 다시 물을 때 이 자리의 행으로 좁히는 값
+    answers: dict[str, UseAnswer]   # 업종 key → 답
+
+
+class UseCheckList(BaseModel):
+    """상권의 빈 층을 한 번에 점검한 답 — 층 하나를 `UseCheck` 로 물은 답과 같은 재료 · 같은 규칙이다(2026-12-26)."""
+
+    district_id: str
+    industries: dict[str, str]      # 업종 key → 이름
+    item: str | None = None
+    units: list[UseCheckUnit]
+    note: str

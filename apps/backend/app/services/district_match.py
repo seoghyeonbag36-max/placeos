@@ -25,7 +25,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.schemas.founder import DistrictMatchIn
-from app.services import business_fit, footfall_layer, hub_outlines, marketing, posting_inputs
+from app.services import business_fit, footfall_layer, hub_outlines, marketing, posting_inputs, spot_facts
 from app.services import districts as districts_svc
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -111,8 +111,8 @@ def _ranked(key: str) -> bool:
 
 
 def items() -> dict:
-    """「무엇을 파나요」의 선택지 — 분야별 품목과, 그 품목 가게가 서울 상권에서 주로 몇 층에 있는지."""
-    doc = _counts()
+    """「무엇을 파나요」의 선택지 — 분야별 품목과, 그 품목 가게가 서울 상권에서 주로 몇 층 · 어느 길에 있는지."""
+    doc, roads = _counts(), spot_facts.load().get("big_road_share") or {}
     out = []
     for key, item in _catalog().items():
         stat = doc["items"][key]
@@ -120,6 +120,7 @@ def items() -> dict:
         share = stat["floors"]["first"] / known if known else None
         out.append({**{k: item[k] for k in ("key", "industry", "label", "hint")}, "stores": stat["stores"], "floor_known": known,
                     "first_floor_share": None if share is None else round(share, 2),
+                    "big_road_share": round(roads[key][0] / roads[key][1], 2) if key in roads else None,
                     "visit": "passing" if (share or 0) >= _PASSING_FIRST_FLOOR else "destination", "ranked": _ranked(key),
                     "pay": _pay_question(key)})
     return {"items": out, "n": len(doc["hubs"]), "as_of": doc["as_of"], "note": doc["note"], "source": doc["source"]}

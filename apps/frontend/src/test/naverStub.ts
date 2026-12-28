@@ -18,7 +18,7 @@
 type Handler = (...args: unknown[]) => void;
 
 export interface StubOverlay {
-  /** Polygon · Marker · Circle · Rectangle · HeatMap … */
+  /** Polygon · Marker · Circle · Rectangle … */
   readonly kind: string;
   /** 생성 옵션 + 이후 `setOptions` 로 덮인 값이 합쳐진 현재 상태. */
   readonly options: Record<string, unknown>;
@@ -43,8 +43,8 @@ export interface StubListener {
 export interface StubMap {
   el: unknown;
   options: Record<string, unknown>;
-  /** setCenter / panTo / fitBounds 로 카메라를 옮긴 이력 */
-  moves: Array<{ kind: "setCenter" | "panTo" | "fitBounds"; arg: unknown }>;
+  /** setCenter / panTo / morph / fitBounds 로 카메라를 옮긴 이력 */
+  moves: Array<{ kind: "setCenter" | "panTo" | "morph" | "fitBounds"; arg: unknown }>;
   zoom: number;
   /**
    * 현재 화면 범위. **기본값은 null** 이다 — 실제 SDK 는 지도가 붙기 전 null 을 준다.
@@ -155,6 +155,7 @@ export function installNaverStub(): NaverStub {
     }
     setCenter(v: unknown) { this.moves.push({ kind: "setCenter", arg: v }); }
     panTo(v: unknown) { this.moves.push({ kind: "panTo", arg: v }); }
+    morph(v: unknown, z: number) { this.moves.push({ kind: "morph", arg: v }); this.zoom = z; }
     fitBounds(v: unknown) { this.moves.push({ kind: "fitBounds", arg: v }); }
     setZoom(z: number) { this.zoom = z; }
     getZoom() { return this.zoom; }
@@ -217,7 +218,6 @@ export function installNaverStub(): NaverStub {
       Panorama: StubPanorama,
       Rectangle: overlayCtor("Rectangle"),
       InfoWindow: overlayCtor("InfoWindow"),
-      visualization: { HeatMap: overlayCtor("HeatMap") },
     },
   };
 

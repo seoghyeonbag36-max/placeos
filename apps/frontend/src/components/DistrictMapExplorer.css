@@ -20,6 +20,8 @@
 .dme-list li + li { border-top: 1px solid var(--line); }
 .dme-list button { display: flex; align-items: center; gap: 8px; width: 100%; font: inherit; font-size: 13px; background: none; border: 0; padding: 6px 8px; text-align: left; cursor: pointer; color: var(--ink); min-height: 36px; }
 .dme-list button[aria-pressed="true"] { background: var(--track-platform-soft); font-weight: 700; }
+/* 견본 둘레의 가는 선 — 공실률 낮은 단이 흰 바탕에 묻히지 않게 */
+.dme-list i, .dme-legend i { box-shadow: inset 0 0 0 1px rgba(22, 39, 29, .3); }
 .dme-list i { flex: 0 0 10px; height: 10px; border-radius: 50%; }
 .dme-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dme-name small { display: block; font-size: 12px; font-weight: 400; color: var(--text-secondary); }

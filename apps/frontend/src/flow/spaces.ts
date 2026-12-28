@@ -1,6 +1,6 @@
 /**
  * 빈 자리 한 벌 — 화면설계서 5판 §5-2. 자리 하나 = (건물, 층). 세 응답을 같은 id 로 묶는다:
- *   임대시세 `listings[]`(vfu-… · 추정 월세) ⨝ 층 공실 `units[]`(vfu-… · 직전 업종·층 근거·관측 업종)
+ *   임대시세 `listings[]`(vfu-… · 추정 월세) ⨝ 층 공실 `units[]`(vfu-… · 건물 대표 업종·층 근거·관측 업종)
  *   본전 계산 가능 = 그 건물의 회수기간 유닛(`"vu-" + building_id`)이 postings 에 있다.
  * 층으로 쪼갠 자리로 회수기간을 내지 않는다(feature-posting §0-Q) — 계산은 건물 단위 유닛으로만.
  */
@@ -24,6 +24,11 @@ export interface SpaceItem {
 }
 
 export const floorText = (floor: number) => (floor >= 1 ? `${floor}층` : `지하 ${Math.max(1, Math.abs(floor))}층`);
+
+/** 그 건물에서 영업 중인 업종(2026-12-26) — `was` 는 이름과 달리 나간 가게가 아니라 건물 대표 업종이다.
+ *  영업 중인 가게가 자료에 없는 건물(서울 빈 층 14,469곳 중 486곳)에는 「영업 중」이라고 적지 않는다. */
+export const operatingText = (u: Pick<FloorVacancyUnit, "was" | "occ_floors" | "unknown_n">) =>
+  u.occ_floors.length || u.unknown_n ? `이 건물에서 영업 중: ${u.was.trim() || "업종 미상"}` : "이 건물에 영업 중인 가게 기록 없음";
 
 function fromListing(l: RentListing, unit: FloorVacancyUnit | null, calc: Set<string>): SpaceItem {
   return {
@@ -74,5 +79,5 @@ export function useSpaces(districtId: string | null): Load<{ items: SpaceItem[];
   };
 }
 
-/** 매출 재료가 없어 요구 판매량(`RequiredSales`)을 먼저 여는 도시 — 다른 도시로 넓히는 것은 별도 결정이다(2026-11-23) */
-export const REQUIRED_SALES_CITIES: readonly string[] = ["goyang", "paju"];
+/** 요구 판매량(`RequiredSales`)을 여는 도시 — 고양·파주에서 먼저 열고(2026-11-23) 서울로 넓혔다(2026-12-27). 다른 도시로 넓히는 것은 별도 결정이다 */
+export const REQUIRED_SALES_CITIES: readonly string[] = ["goyang", "paju", "seoul"];

@@ -299,7 +299,9 @@ def twin(district_id: str, building_id: str) -> dict | None:
 
     return {
         "id": props.get("id"),
-        "name": (lot or {}).get("bld_nm") or props.get("name"),
+        # 목록 · 지도 · 희망서와 같은 이름을 쓴다(2026-12-26). 대장 표제부 이름을 따로 쓰던 동안 같은 건물이
+        # 목록에서는 「성수동1가 656-103」, 3D 와 희망서 지도에서는 「지완빌딩」이었다(서울 5,212동).
+        "name": props.get("name"),
         "road_addr": props.get("road_addr") or (lot or {}).get("road"),
         "lat": round(lat, 6), "lng": round(lng, 6),
         "ring": ring,

@@ -1,16 +1,20 @@
 /**
- * 창업자 경로(2026-12-22 사용자 지시) — 분야 → 손님 · 시간 · 파는 것 · 가격대(12-23) → 상권 종류(T1~T10) → 맞춤 상권 → PPPP 지도 탐색.
+ * 창업자 경로(2026-12-22 사용자 지시) — 분야 → 손님 · 시간 · 파는 것 · 가격대(12-23) → 상권 종류(T1~T10) → 찾는 자리(12-24) → 맞춤 상권 → PPPP 지도 탐색.
  * 상권 이름 · 숫자는 테스트 전용 합성값이다. 순서 계산은 서버 몫이라 apps/backend/tests/test_district_match.py 가 본다.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DistrictMatch, DistrictMatchBody, FounderItems, FounderPay, MatchCondition } from "@/lib/api";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DistrictMatch, DistrictMatchBody, FounderItems, FounderPay, FounderSpots, MatchCondition, SpotDistrict } from "@/lib/api";
 import { installFetchStub, type ApiCall, type FetchStub, type Route } from "@/test/fetchStub";
+import { district } from "@/test/fixtures";
+import { installNaverStub, removeNaverStub } from "@/test/naverStub";
 import FlowApp from "./FlowApp";
-import { emptyTarget, FLOW_KEY, loadFlow, setStartupDistrict, type TargetAnswers } from "./state";
+import { clearFlow, emptySpot, emptyTarget, FLOW_KEY, loadFlow, setStartupDistrict, type SpotAnswers, type TargetAnswers } from "./state";
 import { answerTexts, closeOptions, fitText, isOpenIn, matchBody, payText } from "./target";
 
-vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: () => Promise.reject(new Error("테스트에는 지도가 없다")), describeNaverMapError: String }));
+/** 지도는 켠 테스트에서만 뜬다(맞춤 상권 지도) */
+const sdk = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/naverMap", () => ({ loadNaverMaps: () => (sdk.on ? Promise.resolve() : Promise.reject(new Error("테스트에는 지도가 없다"))), describeNaverMapError: String }));
 
 const INDUSTRIES = [
   { key: "cafe", label: "카페·디저트", input: "카페", model_label: "카페", fit_unavailable_reason: null },
@@ -22,7 +26,7 @@ const pay = (industry: string, share: number | null, edges: number[], hubs: numb
 const ITEMS: FounderItems = {
   n: 81, as_of: ["2026-06"], note: "", source: "",
   items: [
-    { key: "cafe-coffee", industry: "cafe", label: "커피·음료", hint: "카페 · 테이크아웃", stores: 5120, floor_known: 4000, first_floor_share: 0.78, visit: "passing", ranked: true,
+    { key: "cafe-coffee", industry: "cafe", label: "커피·음료", hint: "카페 · 테이크아웃", stores: 5120, floor_known: 4000, first_floor_share: 0.78, big_road_share: 0.34, visit: "passing", ranked: true,
       pay: pay("커피·음료", null, [6500, 8000, 9500], [16, 24, 22, 19]) },
     { key: "cafe-bakery", industry: "cafe", label: "빵·베이커리", hint: "", stores: 900, floor_known: 600, first_floor_share: 0.61, visit: "destination", ranked: true,
       pay: pay("제과점", 66, [9500, 10500, 12000], [18, 17, 23, 19]) },
@@ -60,11 +64,23 @@ function matchReply(body: DistrictMatchBody): DistrictMatch {
   };
 }
 
+/** 상권마다 묶은 빈 층 — 월세는 1층 ㎡당 3만원(15평이면 월 약 149만원)이다. 상권마다 다르게 두고, 나머지 상권은 2층뿐이다 */
+const PY = 3.3058;
+const RENT = [15, 30, 20, 18, 17];
+const SPOTS: Record<string, SpotDistrict> = {
+  "t6-1": { rent: RENT, floors: [[1, true, true, true, [15 * PY]], [1, true, true, false, [16 * PY]], [1, true, null, true, [60 * PY]]] },
+  "t6-2": { rent: RENT, floors: [[1, true, true, true, [60 * PY]]] },
+  "t5-1": { rent: RENT, floors: [[1, false, true, true, [15 * PY]]] },
+  "t5-2": { rent: null, floors: [[1, true, true, true, [15 * PY]]] },
+};
+const spotReply: FounderSpots = { districts: Object.fromEntries(PLACES.map((p) => [p.id, SPOTS[p.id] ?? { rent: RENT, floors: [[2, true, true, true, [15 * PY]]] }])) };
+
 function stub(extra: Route[] = []): FetchStub {
   return installFetchStub([
     ...extra,
     { match: /\/ai\/industries$/, body: { industries: INDUSTRIES } },
     { match: /\/founder\/items$/, body: ITEMS },
+    { match: /\/founder\/spots(\?|$)/, body: spotReply },
     { match: /\/founder\/district-match$/, body: (_m: RegExpExecArray, call: ApiCall) => matchReply(call.body as DistrictMatchBody) },
     { match: /\/commercial-districts$/, body: [] },
   ]);
@@ -75,6 +91,7 @@ const title = (name: string) => screen.findByRole("heading", { level: 1, name })
 const cta = () => document.querySelector<HTMLButtonElement>(".fl-cta .fl-btn-strong")!;
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const check = (name: string) => screen.getByRole("checkbox", { name });
+const answer = (question: string, name: string) => within(screen.getByRole("radiogroup", { name: question })).getByRole("radio", { name });
 const checked = (el: HTMLElement) => el.getAttribute("aria-checked") === "true";
 const checkedNames = (list: string) => within(screen.getByRole("list", { name: list })).getAllByRole("checkbox").filter(checked).map((el) => el.querySelector(".fl-row-title")!.textContent);
 const saved = () => loadFlow();
@@ -91,12 +108,13 @@ const ANSWERED: Partial<TargetAnswers> = { ages: ["20"], item: "cafe-coffee", it
 afterEach(() => { window.sessionStorage.clear(); });
 
 describe("창업자 경로 — 끝에서 끝까지", { timeout: 30000 }, () => {
-  it("분야 → 손님 → 시간 → 파는 것 → 가격대 → 상권 종류 → 맞춤 상권 → Platform. 로그인을 묻지 않고, 답한 것만 서버에 보낸다", async () => {
+  it("분야 → 손님 → 시간 → 파는 것 → 가격대 → 상권 종류 → 찾는 자리 → 맞춤 상권 → Platform. 로그인을 묻지 않고, 답한 것만 서버에 보낸다", async () => {
     const api = stub();
     window.history.replaceState(null, "", "/#/start");
     render(<FlowApp token={null} />);
     await title("어떤 분야로 창업하세요?");
     fireEvent.click(await screen.findByRole("radio", { name: /카페·디저트/ }));
+    fireEvent.click(button("다음 질문도 답하기"));
 
     await title("어떤 손님이 오면 좋겠어요?");
     fireEvent.click(check("20대"));
@@ -126,12 +144,26 @@ describe("창업자 경로 — 끝에서 끝까지", { timeout: 30000 }, () => {
 
     await title("고른 조건과 닮은 상권 종류예요");
     expect(checkedNames("상권 종류")).toEqual(["T6 종류", "T5 종류", "T9 종류"]);
-    expect(cta().textContent).toBe("고른 종류 3가지에서 상권 보기");
-    expect(lastBody(api)).toEqual({ ages: ["20", "30"], gender: "female", open_hour: 11, close_hour: 22, peaks: ["17_21"],
-      item: "cafe-coffee", visit: "passing", item_order: "many", pay_min: 6500, pay_max: 8000 });
+    expect(cta().textContent).toBe("고른 종류 3가지로 계속");
+    const conditions = { ages: ["20", "30"], gender: "female", open_hour: 11, close_hour: 22, peaks: ["17_21"],
+      item: "cafe-coffee", visit: "passing", item_order: "many", pay_min: 6500, pay_max: 8000 };
+    expect(lastBody(api)).toEqual(conditions);
+    fireEvent.click(cta());
+
+    await title("어떤 자리를 찾으세요?");
+    expect(api.count(/\/founder\/spots/)).toBe(0);               // 맞춤 상권을 열기 전에는 받지 않는다
+    fireEvent.click(answer("층", "1층"));
+    fireEvent.click(answer("대로변", "대로변"));
+    fireEvent.click(answer("필요 면적", "10~20평"));
+    fireEvent.click(answer("월세 상한", "300만원까지"));
     fireEvent.click(cta());
 
     await title("어느 상권부터 살펴볼까요?");
+    await waitFor(() => expect(check("T6 상권1").textContent).toContain("찾는 자리와 맞는 빈 층 2곳(확정 1곳) · 나눠 쓰면 1곳 더"));
+    // 찾는 자리는 서버로 보내지 않는다 — 상권의 순서에도 쓰지 않는다. 빈 층 표에는 업종 · 품목만 붙는다(용도 점검)
+    expect(api.matching(/\/founder\/district-match$/).every((c) => JSON.stringify(c.body) === JSON.stringify(lastBody(api)))).toBe(true);
+    expect(lastBody(api)).toEqual(conditions);
+    expect(api.matching(/\/founder\/spots/)).toMatchObject([{ method: "GET", url: expect.stringMatching(/\/founder\/spots\?industry=cafe&item=cafe-coffee$/) }]);
     expect(cta().disabled).toBe(true);
     fireEvent.click(check("T5 상권1"));
     fireEvent.click(check("T6 상권2"));
@@ -147,9 +179,11 @@ describe("창업자 경로 — 끝에서 끝까지", { timeout: 30000 }, () => {
 
   it("질문 화면은 제목 하나 · 물음표 · 강한 버튼 하나다(설계서 F-02) — 뒤로는 앞 질문이다", async () => {
     stub();
-    const before: Record<string, string> = { "/customer": "#/start", "/hours": "#/customer", "/product": "#/hours", "/price": "#/product", "/matched": "#/district-types" };
-    for (const [path, prev] of Object.entries(before)) {
-      const { unmount } = openAt(path, ANSWERED);
+    // 맞춤 상권은 상권 종류를 고르고 왔으면 그다음 질문(찾는 자리)이, 첫 화면에서 바로 왔으면 첫 화면이 앞이다
+    const before: [string, string, string[] | null][] = [["/customer", "#/start", null], ["/hours", "#/customer", null], ["/product", "#/hours", null], ["/price", "#/product", null],
+      ["/spot", "#/district-types", null], ["/matched", "#/spot", ["T6"]], ["/matched", "#/start", null]];
+    for (const [path, prev, types] of before) {
+      const { unmount } = openAt(path, { ...ANSWERED, types });
       await waitFor(() => expect(h1().textContent).toMatch(/\?$/));
       expect(document.querySelectorAll(".fl-btn-strong")).toHaveLength(1);
       fireEvent.click(button("뒤로"));
@@ -163,7 +197,7 @@ describe("창업자 경로 — 끝에서 끝까지", { timeout: 30000 }, () => {
     // 테스트 준비(setup.ts)가 주소를 비우며 낸 신호가 늦게 온다. 그 신호가 화면을 살려 결함을 가리지 않게 먼저 흘려보낸다
     await new Promise((r) => setTimeout(r, 0));
     const first = "어떤 분야로 창업하세요?";
-    for (const [path, want] of [["/customer", first], ["/hours", first], ["/product", first], ["/price", first], ["/district-types", first], ["/matched", first],
+    for (const [path, want] of [["/customer", first], ["/hours", first], ["/product", first], ["/price", first], ["/district-types", first], ["/spot", first], ["/matched", first],
       ["/industry", first], ["/rent-cap", "어느 상권을 볼까요?"]]) {
       const { unmount } = openAt(path, {}, { industryKey: null });
       await title(want);
@@ -189,6 +223,8 @@ describe("이 답에서 나오지 않은 것은 지우지 않는다(2026-12-23 �
     const cafe = await screen.findByRole("radio", { name: /카페·디저트/ });
     expect(checked(cafe)).toBe(true);
     fireEvent.click(cafe);
+    expect(saved()).toMatchObject({ ...WORK, startupOrder: null, industryKey: "cafe" });
+    fireEvent.click(button("다음 질문도 답하기"));
     await title("어떤 손님이 오면 좋겠어요?");
     expect(saved()).toMatchObject({ ...WORK, startupOrder: null, industryKey: "cafe" });
     first.unmount();
@@ -300,6 +336,24 @@ describe("파는 것", () => {
     expect(screen.getByText(/층이 적힌 가게의 39%가 1층 밖에 있어요. 그래서 「일부러 찾아와요」로 골라 뒀어요/)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /커피·음료/ }));
     expect(screen.getByText(/층이 적힌 가게의 78%가 1층이에요. 그래서 「지나가다 들러요」로 골라 뒀어요/)).toBeTruthy();
+  });
+
+  it("골라 둔 「오는 방법」을 그대로 받는 것은 답을 바꾼 것이 아니다 — 앞서 고른 종류 · 상권 · 자리가 남고, 다른 방법을 고르면 비운다", async () => {
+    // 첫 화면에서 분야와 품목만 고르고 온 사람에게는 오는 방법을 물은 적이 없다(visit: null)
+    const mine = { ...ANSWERED, visit: null, types: ["T6"], picks: [{ id: "t6-1", name: "T6 상권1" }] };
+    const kept = { districtId: "t6-1", spaceId: "vfu-B1-1", target: { visit: "passing", types: ["T6"], picks: [{ id: "t6-1" }] } };
+    stub();
+    const passing = () => screen.getByRole("radio", { name: /지나가다 들러요/ });
+    for (const accept of [cta, passing]) {
+      openAt("/product", mine, { districtId: "t6-1", spaceId: "vfu-B1-1" });
+      await waitFor(() => expect(checked(passing())).toBe(true));
+      fireEvent.click(accept());
+      expect(saved()).toMatchObject(kept);
+      cleanup();
+    }
+    openAt("/product", mine, { districtId: "t6-1", spaceId: "vfu-B1-1" });
+    fireEvent.click(await screen.findByRole("radio", { name: /일부러 찾아와요/ }));
+    expect(saved()).toMatchObject({ districtId: null, spaceId: null, target: { visit: "destination", types: null, picks: [] } });
   });
 
   it("가게가 적어 견주지 못하는 품목은 고를 때도, 견준 화면에서도 그렇게 말한다 — 말없이 빼지 않는다", async () => {
@@ -514,6 +568,16 @@ describe("상권 종류", () => {
     expect(saved().target).toMatchObject({ types: ["T5", "T7"], picks: [{ id: "t5-1", name: "T5 상권1" }] });
   });
 
+  it("종류를 묻기 전에 고른 후보가 앞의 셋 밖에 있으면 그 종류도 골라 둔다 — 「계속」을 눌렀다고 후보가 말없이 빠지지 않게", async () => {
+    stub();
+    const picks = [{ id: "t6-1", name: "T6 상권1" }, { id: "t7-1", name: "T7 상권1" }];
+    openAt("/district-types", { ...ANSWERED, picks });
+    await screen.findByRole("list", { name: "상권 종류" });
+    expect(checkedNames("상권 종류")).toEqual(["T6 종류", "T5 종류", "T9 종류", "T7 종류"]);
+    fireEvent.click(cta());
+    expect(saved().target).toMatchObject({ types: ["T6", "T5", "T9", "T7"], picks });
+  });
+
   it("펴고 접는 단추가 눌러도 그 자리에 있고, 앞의 셋 밖에서 고른 종류를 빼도 목록이 접히지 않는다 — 초점을 잃지 않게", async () => {
     stub();
     const rows = () => within(screen.getByRole("list", { name: "상권 종류" })).getAllByRole("checkbox").length;
@@ -569,6 +633,126 @@ describe("상권 종류", () => {
     await screen.findByRole("heading", { name: "상권 종류 목록을 불러오지 못했어요" });
     fireEvent.click(button("다른 상권 직접 고르기"));
     expect(window.location.hash).toBe("#/district-search");
+  });
+});
+
+describe("찾는 자리(2026-12-24)", () => {
+  const WANT: SpotAnswers = { floor: "first", road: "big", area: "10_20", rentCap: 300, elevator: false };
+  const MATCHED: Partial<TargetAnswers> = { ...ANSWERED, types: ["T6", "T5"] };
+
+  it("층 · 대로변 · 필요 면적 · 월세 상한을 묻고 고르는 즉시 저장한다. 안 정해도 막지 않는다", async () => {
+    stub();
+    openAt("/spot", ANSWERED);
+    await title("어떤 자리를 찾으세요?");
+    for (const [question, name] of [["층", "상관없어요"], ["대로변", "상관없어요"], ["필요 면적", "아직 몰라요"], ["월세 상한", "아직 몰라요"]]) {
+      expect(checked(answer(question, name)), question).toBe(true);
+    }
+    expect(cta().disabled).toBe(false);
+    for (const [question, name] of [["층", "1층"], ["대로변", "대로변"], ["필요 면적", "10~20평"], ["월세 상한", "300만원까지"]]) fireEvent.click(answer(question, name));
+    expect(saved().spot).toEqual(WANT);
+    fireEvent.click(answer("대로변", "상관없어요"));
+    expect(saved().spot).toEqual({ ...WANT, road: null });
+  });
+
+  it("승강기는 2층 이상을 고른 사람에게만 묻고, 층을 바꾸면 그 답을 비운다 — 묻지 않는 답이 조건으로 남지 않게", async () => {
+    stub();
+    openAt("/spot", ANSWERED);
+    await title("어떤 자리를 찾으세요?");
+    expect(screen.queryByRole("radiogroup", { name: "승강기" })).toBeNull();
+    fireEvent.click(answer("층", "2층 이상"));
+    fireEvent.click(answer("승강기", "꼭 있어야 해요"));
+    expect(saved().spot).toEqual({ ...emptySpot(), floor: "upper", elevator: true });
+    fireEvent.click(answer("층", "1층"));
+    expect(screen.queryByRole("radiogroup", { name: "승강기" })).toBeNull();
+    expect(saved().spot).toEqual({ ...emptySpot(), floor: "first" });
+  });
+
+  it("품목의 실측 비중을 곁에 적고, 자료로 알 수 없는 것도 말한다. 층을 미리 골라 두지 않는다", async () => {
+    stub();
+    openAt("/spot", ANSWERED);
+    expect(await screen.findByText("층이 적힌 커피·음료 가게의 78%가 1층이에요.")).toBeTruthy();
+    expect(screen.getByText(/가게 문이 큰길 쪽인지는 자료로 알 수 없어요. 서울 상권의 커피·음료 가게는 34%가 대로변에 있어요./)).toBeTruthy();
+    expect(screen.getByText(/나눌 수 있는지는 건물주에게 물어봐야 해요/)).toBeTruthy();
+    expect(screen.getByText(/이 추정에는 대로변인지가 들어 있지 않아/)).toBeTruthy();
+    expect(saved().spot).toEqual(emptySpot());
+  });
+
+  it("맞춤 상권의 순서는 그대로 두고, 줄마다 맞는 빈 층 수와 그 넓이의 추정 월세를 적는다", async () => {
+    stub();
+    const order = () => within(screen.getByRole("list", { name: "맞춤 상권" })).getAllByRole("checkbox").map((el) => el.querySelector(".fl-row-title")!.textContent);
+    openAt("/matched", MATCHED);
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    const before = order();
+    cleanup();
+    openAt("/matched", MATCHED, { spot: WANT });
+    const status = await screen.findByText(/맞는 빈 층이 있는 상권은/);
+    expect(status.getAttribute("role")).toBe("status");
+    // T6 상권1 만 그대로 맞고, T6 상권2 는 나눠 쓰면 맞는다. 월세 통계가 없는 T5 상권2 는 어느 쪽에도 세지 않는다
+    expect(status.textContent).toContain("6곳 중 1곳이에요. 필요한 만큼만 나눠 쓰는 자리까지 세면 2곳이에요.");
+    expect(status.textContent).toContain("상권의 순서에는 쓰지 않아요.");
+    expect(screen.getByText(/빈 층은 건축물대장 · 상가정보로 센 것이라 매물이 아닐 수 있어요.*허가 판정이 아니에요/)).toBeTruthy();
+    expect(order()).toEqual(before);
+    expect(check("T6 상권1").textContent).toContain("20평이면 1층 월 약 198만원 추정 · 상한 안");
+    expect(check("T6 상권2").textContent).toContain("찾는 자리와 맞는 빈 층은 없고, 나눠 쓰면 1곳");
+    expect(check("T5 상권1").textContent).toContain("찾는 자리와 맞는 빈 층 없음");
+    expect(check("T5 상권2").textContent).toContain("월세 통계가 없어 찾는 자리와 맞는 빈 층을 세지 못했어요");
+    // 답은 그 자리에서 고친다 — 화면을 옮기지 않는다
+    fireEvent.click(button("찾는 자리 바꾸기: 1층 · 대로변 · 10~20평 · 월 300만원까지"));
+    expect(window.location.hash).toBe("#/matched");
+    fireEvent.click(answer("대로변", "안쪽 길"));
+    await waitFor(() => expect(check("T5 상권1").textContent).toContain("찾는 자리와 맞는 빈 층 1곳(확정 1곳)"));
+    expect(order()).toEqual(before);
+  });
+
+  it("맞는 상권이 하나도 없으면 그렇다고 말하고 상권을 숨기지 않는다", async () => {
+    stub();
+    openAt("/matched", { ...ANSWERED, types: ["T9"] }, { spot: WANT });
+    expect(await screen.findByText(/고른 종류의 상권 2곳에는 찾는 자리와 맞는 빈 층이 없어요. 조건을 하나 풀어 보세요/)).toBeTruthy();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+  });
+
+  it("안 정한 사람에게는 맞는지 세지 않고 빈 층이 몇 곳인지만 적는다 — 그 자리에서 정할 수 있다", async () => {
+    stub();
+    openAt("/matched", MATCHED);
+    await waitFor(() => expect(check("T6 상권1").textContent).toContain("빈 층 3곳(확정 2곳)"));
+    expect(document.body.textContent).not.toContain("맞는 빈 층");
+    fireEvent.click(button("찾는 자리 넣기"));
+    expect(window.location.hash).toBe("#/matched");
+    expect(within(screen.getByRole("region", { name: "찾는 자리 고치기" })).getByRole("radiogroup", { name: "층" })).toBeTruthy();
+  });
+
+  it("표를 못 받아도 상권은 고를 수 있고, 다시 시도를 준다", async () => {
+    let down = true;
+    stub([{ match: /\/founder\/spots(\?|$)/, status: () => (down ? 500 : 200), body: spotReply }]);
+    openAt("/matched", MATCHED, { spot: WANT });
+    const retry = await screen.findByRole("button", { name: "다시 시도" });
+    expect((await screen.findByRole("checkbox", { name: "T6 상권1" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(document.body.textContent).not.toMatch(/맞는 빈 층 없음|세는 중/);
+    down = false;
+    fireEvent.click(retry);
+    expect(await screen.findByText(/맞는 빈 층이 있는 상권은/)).toBeTruthy();
+  });
+
+  it("답을 바꿔도 고른 종류 · 후보 · 자리 · 금액은 그대로다 — 이 답에서 나온 것이 아니다. 업종을 바꾸면 이 답도 비운다", async () => {
+    stub();
+    const work = { districtId: "t6-1", spaceId: "vfu-B1-1", spaceLabel: "B1 건물 1층", costs: { deposit: 3000 } };
+    const target = { ...MATCHED, picks: [{ id: "t6-1", name: "T6 상권1" }] };
+    openAt("/spot", target, work);
+    await title("어떤 자리를 찾으세요?");
+    fireEvent.click(answer("층", "1층"));
+    expect(saved()).toMatchObject({ ...work, target, spot: { floor: "first" } });
+    cleanup();
+    openAt("/start", target, { ...work, spot: WANT });
+    fireEvent.click(await screen.findByRole("radio", { name: /술집/ }));
+    expect(saved().spot).toEqual(emptySpot());
+  });
+
+  it("저장값이 깨졌으면 그 칸만 비운다 — 이 질문이 생기기 전의 저장값도 열린다", () => {
+    const spotOf = (spot: unknown) => { window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, spot })); return loadFlow().spot; };
+    expect(spotOf({ floor: "roof", road: "big", area: "10", rentCap: "300", elevator: "yes" })).toEqual({ ...emptySpot(), road: "big" });
+    expect(spotOf({ floor: "first", elevator: true, rentCap: 0 })).toEqual({ ...emptySpot(), floor: "first" });      // 승강기는 2층 이상에서만 남는다
+    expect(spotOf({ floor: "upper", elevator: true, area: "40_up", rentCap: 500 })).toEqual({ floor: "upper", road: null, area: "40_up", rentCap: 500, elevator: true });
+    expect([undefined, null, "1층", []].map(spotOf)).toEqual(Array.from({ length: 4 }, emptySpot));
   });
 });
 
@@ -647,22 +831,338 @@ describe("맞춤 상권", () => {
     row.focus();
     fireEvent.click(row);
     expect(document.activeElement).toBe(row);
+    expect(names()).toHaveLength(6);                              // 뺀 그 줄만 남겨 둔다 — 전부 펴면 누른 줄이 멀리 밀린다
+    fireEvent.click(button("8곳 모두 보기"));
     expect(names()).toHaveLength(8);
     fireEvent.click(button("앞의 5곳과 고른 곳만 보기"));
     expect(names()).toHaveLength(5);
   });
 
-  it("종류에 손대지 않은 채 바로 열어 상권을 고르면 그때의 종류를 굳힌다 — 순서를 뒤집어 앞의 셋이 바뀌어도 고른 상권이 빠지지 않는다", async () => {
+  it("종류를 묻지 않았으면 서울 상권을 전부 견준다 — 상권을 골라도 고르지 않은 종류를 굳히지 않고, 순서를 뒤집어도 고른 상권이 남는다", async () => {
     stub();
     openAt("/matched", ANSWERED);
     fireEvent.click(await screen.findByRole("checkbox", { name: "T6 상권1" }));
-    expect(saved().target).toMatchObject({ types: ["T6", "T5", "T9"], picks: [{ id: "t6-1", name: "T6 상권1" }] });
+    expect(saved().target).toMatchObject({ types: null, picks: [{ id: "t6-1", name: "T6 상권1" }] });
+    fireEvent.click(button("낮은 곳부터"));
+    fireEvent.click(await screen.findByRole("button", { name: "15곳까지 보기" }));
+    fireEvent.click(button("22곳 모두 보기"));
+    expect(within(screen.getByRole("list", { name: "맞춤 상권" })).getAllByRole("checkbox")).toHaveLength(22);
+    expect(checkedNames("맞춤 상권")).toEqual(["T6 상권1"]);
+    fireEvent.click(button("상권 종류로 좁혀 보기"));
+    expect(window.location.hash).toBe("#/district-types");
   });
 
   it("종류를 하나도 고르지 않았으면 종류부터 고른다", async () => {
     stub();
     openAt("/matched", { ...ANSWERED, types: [] });
     await title("고른 조건과 닮은 상권 종류예요");
+  });
+});
+
+describe("답이 담긴 링크(2026-12-27 · 보고서 추가 4)", { timeout: 20000 }, () => {
+  const NAMED: Route = { match: /\/commercial-districts$/, body: PLACES.map((p) => district(p.id, { name: p.name, gu: "성동구" })) };
+  const LINK = "1~icafe~pcafe-coffee~a20.30~h9.21~vpassing~tT5.T6~ct5-1~ffirst~m500~z";
+  const steps = (api: FetchStub) => api.matching(/\/metrics\/step$/).map((c) => (c.body as { step: string }).step).filter((s) => s.startsWith("link-"));
+  const openLink = (text = LINK, token: string | null = null) => {
+    window.history.replaceState(null, "", `/#/matched?a=${text}`);
+    return render(<FlowApp token={token} />);
+  };
+  const copied = () => {
+    const writeText = vi.fn((text: string) => Promise.resolve(void text));
+    Object.defineProperty(window.navigator, "clipboard", { configurable: true, value: { writeText } });
+    return () => writeText.mock.calls.slice(-1)[0][0];
+  };
+  beforeEach(() => { clearFlow(); });
+  afterEach(() => { Reflect.deleteProperty(window.navigator, "clipboard"); });
+
+  it("처음 온 사람이 질문 없이 같은 화면에서 시작하고, 바꾸면 바로 다시 견준다", async () => {
+    const api = stub([NAMED]);
+    openLink();
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    expect(window.location.hash).toBe("#/matched");                      // 새로고침해도 바꾼 답이 링크의 답으로 돌아가지 않게 주소에서 뗀다
+    expect(lastBody(api)).toEqual(matchBody({ ...emptyTarget(), ages: ["20", "30"], open: 9, close: 21, item: "cafe-coffee", visit: "passing" }));
+    expect(saved()).toMatchObject({ goal: "start", industryKey: "cafe", districtId: null, link: LINK, spot: { floor: "first", rentCap: 500 },
+      target: { itemLabel: "커피·음료", types: ["T5", "T6"], picks: [{ id: "t5-1", name: "T5 상권1" }] } });
+    expect(checkedNames("맞춤 상권")).toEqual(["T5 상권1"]);
+    expect(screen.getByText("받은 링크의 답으로 열었어요. 여기서 바꿔도 보낸 분의 화면은 그대로예요.")).toBeTruthy();
+    // 후보를 고르는 것은 답을 바꾼 것이 아니다
+    fireEvent.click(check("T6 상권1"));
+    expect(steps(api)).toEqual(["link-in"]);
+    fireEvent.click(button("찾는 자리 바꾸기: 1층 · 월 500만원까지"));
+    fireEvent.click(answer("월세 상한", "300만원까지"));
+    expect(saved()).toMatchObject({ link: null, spot: { rentCap: 300 } });
+    fireEvent.click(answer("월세 상한", "1,000만원까지"));
+    expect(steps(api)).toEqual(["link-in", "link-change"]);               // 여러 번 바꿔도 한 번이다
+    expect(api.matching(/\?a=|link/).length).toBe(0);                     // 답은 서버로 가지 않는다
+  });
+
+  it("이 브라우저에 다른 답이 있으면 먼저 묻는다 — 말없이 지우지 않는다", async () => {
+    const mine = { goal: "start", industryKey: "bar", districtId: "t9-1", target: { ...emptyTarget(), ages: ["50"] }, costs: { rent: 220 } };
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, ...mine }));
+    stub([NAMED]);
+    openLink();
+    await title("받은 링크의 답으로 볼까요?");
+    expect([...document.querySelectorAll(".fl-two dd")].map((el) => el.textContent)).toEqual([
+      "카페·디저트, 커피·음료, 20·30대, 오전 9시~오후 9시, 지나가다 들러요, 1층, 월 500만원까지", "술집, 50대"]);
+    expect(saved()).toMatchObject(mine);
+    fireEvent.click(button("내 답 그대로 두기"));
+    await title("어느 상권부터 살펴볼까요?");
+    expect(window.location.hash).toBe("#/matched");
+    expect(saved()).toMatchObject({ ...mine, link: null });
+    expect(screen.queryByText(/받은 링크의 답으로 열었어요/)).toBeNull();
+
+    cleanup();
+    openLink();
+    await title("받은 링크의 답으로 볼까요?");
+    fireEvent.click(button("링크의 답으로 보기"));
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    expect(saved()).toMatchObject({ industryKey: "cafe", districtId: null, costs: { rent: null }, link: LINK });
+  });
+
+  it("업종을 바꾸려던 사람이 「내 답 그대로 두기」를 누르면 제 화면으로 돌아간다 — 새 가게의 첫 질문으로 튕기지 않는다", async () => {
+    const mine = { goal: "pivot", industryKey: "bar", targetIndustryKey: "cafe", homeDistrictId: "t9-1" };
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, ...mine }));
+    stub([NAMED]);
+    openLink();
+    await title("받은 링크의 답으로 볼까요?");
+    fireEvent.click(button("내 답 그대로 두기"));
+    await waitFor(() => expect(window.location.hash).toBe("#/home"));
+    expect(saved()).toMatchObject(mine);
+  });
+
+  it("받은 그대로 둔 사람이 다음 링크를 열면 묻지 않는다. 제 링크를 연 사람의 답은 건드리지 않는다", async () => {
+    stub([NAMED]);
+    openLink();
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    cleanup();
+    openLink(LINK.replace("m500", "m300").replace("ct5-1", "ct5-1.t6-1"));
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    expect(saved()).toMatchObject({ spot: { rentCap: 300 }, target: { picks: [{ id: "t5-1" }, { id: "t6-1" }] } });
+
+    cleanup();
+    const mine = { goal: "start", industryKey: "other", customIndustry: "수제 향초 공방", districtId: "t5-1", target: { ...emptyTarget(), ages: ["20"] }, costs: { rent: 220 } };
+    window.localStorage.setItem(FLOW_KEY, JSON.stringify({ v: 1, ...mine }));
+    openLink("1~iother~a20~z");
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    expect(saved()).toMatchObject({ ...mine, link: null });
+  });
+
+  it("잘렸거나 모르는 링크는 그렇다고 말한다 — 일부만 읽어 다른 결과를 보이지 않는다", async () => {
+    for (const bad of [LINK.slice(0, -8), "2~icafe~z", "1~inowhere~z"]) {
+      const api = stub([NAMED]);
+      openLink(bad);
+      await title("링크를 읽지 못했어요");
+      expect([loadFlow().industryKey, steps(api)]).toEqual([null, []]);
+      fireEvent.click(button("직접 찾아보기"));
+      await title("어떤 분야로 창업하세요?");
+      cleanup();
+      clearFlow();
+    }
+  });
+
+  it("목록을 못 받았으면 다시 시도를 준다", async () => {
+    let down = true;
+    stub([{ match: /\/ai\/industries$/, status: () => (down ? 500 : 200), body: { industries: INDUSTRIES } }, NAMED]);
+    openLink();
+    await title("링크를 열지 못했어요");
+    down = false;
+    fireEvent.click(button("다시 시도"));
+    await screen.findByRole("list", { name: "맞춤 상권" });
+  });
+
+  it("받은 답 그대로 로그인하면 계정의 「내 사업」을 덮지 않는다. 답을 바꾼 뒤에는 옮긴다", async () => {
+    const api = stub([NAMED]);
+    const app = openLink();
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    app.rerender(<FlowApp token="t1" />);
+    await waitFor(() => expect(api.count(/\/auth\//)).toBeGreaterThan(0));
+    const put = () => api.matching(/\/auth\/workspace$/).filter((c) => c.method !== "GET");
+    expect(put()).toEqual([]);
+    cleanup();
+    clearFlow();
+    const again = openLink();
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    fireEvent.click(button("답 비우기"));
+    again.rerender(<FlowApp token="t2" />);
+    await waitFor(() => expect(put()).toHaveLength(1));
+  });
+
+  it("「링크 복사」는 무엇인지와 조건, 링크를 함께 복사한다. 그 링크로 같은 답이 열린다", async () => {
+    stub([NAMED]);
+    const text = copied();
+    openAt("/matched", { ...ANSWERED, picks: [{ id: "t5-1", name: "T5 상권1" }] }, { spot: { ...emptySpot(), floor: "first" }, costs: { rent: 220 } });
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    fireEvent.click(button("링크 복사"));
+    const link = `${window.location.origin}/#/matched?a=1~icafe~pcafe-coffee~a20~vpassing~ct5-1~ffirst~z`;
+    expect(await screen.findByText("링크를 복사했어요. 고른 답만 담았어요.")).toBeTruthy();
+    expect(text().split("\n")).toEqual(["맞춤 상권 · 카페·디저트, 커피·음료", "고른 상권: T5 상권1", "찾은 조건: 20대, 지나가다 들러요, 1층", link]);
+    fireEvent.click(button("내용 보기"));
+    expect(within(screen.getByRole("dialog", { name: "복사한 내용" })).getByRole<HTMLTextAreaElement>("textbox").value).toBe(text());
+  });
+
+  it("복사가 막힌 브라우저에서는 손으로 복사할 글을 보인다", async () => {
+    stub([NAMED]);
+    openAt("/matched", ANSWERED);
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    fireEvent.click(button("링크 복사"));
+    const box = await screen.findByRole("dialog", { name: "아래 글을 복사해 주세요" });
+    expect(within(box).getByRole<HTMLTextAreaElement>("textbox").value).toContain("#/matched?a=1~icafe~pcafe-coffee~a20~vpassing~z");
+  });
+});
+
+describe("두 가지만 고르고 결과 먼저(2026-12-27 · 보고서 개선 1)", () => {
+  const COFFEE: Partial<TargetAnswers> = { item: "cafe-coffee", itemLabel: "커피·음료" };
+  const steps = (api: FetchStub) => api.matching(/\/metrics\/step$/).map((c) => (c.body as { step: string }).step).filter((s) => !s.startsWith("q-"));
+
+  it("첫 화면에서 세 번 누르면 맞춤 상권이다 — 서울 상권을 전부 견주고, 묻지 않은 답을 지어내지 않는다", async () => {
+    const api = stub();
+    openAt("/start", {}, { goal: null, industryKey: null });
+    fireEvent.click(await screen.findByRole("radio", { name: /카페·디저트/ }));
+    expect(window.location.hash).toBe("#/start");                  // 같은 화면 아래에서 파는 것을 묻는다
+    expect([cta().textContent, cta().disabled]).toEqual(["파는 것을 골라 주세요", true]);
+    fireEvent.click(await screen.findByRole("radio", { name: "커피·음료" }));
+    expect(screen.getByText("서울 상권 81곳에 커피·음료는 5,120곳 있어요.")).toBeTruthy();
+    fireEvent.click(button("맞는 상권 먼저 보기"));
+    await title("어느 상권부터 살펴볼까요?");
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    expect(lastBody(api)).toEqual({ ...matchBody(emptyTarget()), item: "cafe-coffee" });
+    expect(saved().target).toMatchObject({ visit: null, pay: null, types: null });
+    expect(document.body.textContent).toContain("「커피·음료 가게 비중」 하나만 보고 놓은 순서예요. 답을 더하면 순서가 바로 바뀌어요. 장사가 잘되는 순서는 아니에요.");
+    // 두 번 더 — 상권 하나를 고르고 지도로
+    fireEvent.click(check("T6 상권1"));
+    fireEvent.click(cta());
+    expect(window.location.hash).toBe("#/explore?track=platform&district=t6-1");
+    expect(steps(api)).toEqual(["start-picked", "start-result", "matched-next"]);
+  });
+
+  it("품목 목록을 못 받아도 막지 않고, 다른 분야로 바꾸면 앞 품목은 비운다", async () => {
+    stub([{ match: /\/founder\/items$/, status: 500 }]);
+    openAt("/start", COFFEE);
+    expect(await screen.findByText(/품목을 불러오지 못했어요/)).toBeTruthy();
+    expect(cta().textContent).toBe("맞는 상권 먼저 보기");
+    expect(cta().disabled).toBe(false);
+    fireEvent.click(screen.getByRole("radio", { name: /술집/ }));
+    expect(saved()).toMatchObject({ industryKey: "bar", target: { item: null, itemLabel: null } });
+  });
+
+  it("결과 화면에서 답을 더하고 바꾸면 순서를 바로 다시 견준다 — 고른 후보와 따져 보던 상권은 그대로다", async () => {
+    const api = stub();
+    const work = { districtId: "t5-1", spaceId: "vfu-B1-1", spaceLabel: "B1 건물 1층", costs: { deposit: 3000 } };
+    const picks = [{ id: "t5-1", name: "T5 상권1" }];
+    openAt("/matched", { ...COFFEE, picks }, work);
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    fireEvent.click(button("손님 넣기"));
+    const box = screen.getByRole("region", { name: "손님 고치기" });
+    fireEvent.click(within(box).getByRole("checkbox", { name: "20대" }));
+    await waitFor(() => expect(lastBody(api)).toMatchObject({ ages: ["20"], item: "cafe-coffee" }));
+    expect(await screen.findByText(/답 2가지와 닮은 순서예요/)).toBeTruthy();
+    expect(within(box).getByRole("status").textContent).toBe("지금 맨 앞: T6 상권1");
+    expect(window.location.hash).toBe("#/matched");
+    expect(saved()).toMatchObject({ ...work, target: { ages: ["20"], picks } });
+    // 접으면 연 칩으로 초점이 돌아간다
+    fireEvent.click(within(box).getByRole("button", { name: "접기" }));
+    expect(screen.queryByRole("region", { name: "손님 고치기" })).toBeNull();
+    expect(document.activeElement).toBe(button("손님 바꾸기: 20대"));
+    fireEvent.click(button("가격대 넣기"));
+    fireEvent.click(screen.getByRole("radio", { name: /^6,500~8,000원/ }));
+    await waitFor(() => expect(lastBody(api)).toMatchObject({ pay_min: 6500, pay_max: 8000 }));
+    fireEvent.click(button("답 비우기"));
+    expect(saved()).toMatchObject({ ...work, target: { ...emptyTarget(), ...COFFEE, picks } });
+    expect(await screen.findByText(/「커피·음료 가게 비중」 하나만 보고 놓은 순서예요/)).toBeTruthy();
+  });
+
+  it("견줄 답이 하나도 없으면 순번을 달지 않고, 잘되는 순서도 아니라고 말한다", async () => {
+    stub();
+    openAt("/matched", { item: "other", itemLabel: "수제 향초" });
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    expect(screen.getByText(/아직 순서를 정할 답이 없어 이름순으로 놓았어요/)).toBeTruthy();
+    expect(document.querySelector(".fl-match-no")).toBeNull();
+    cleanup();
+    openAt("/matched", COFFEE);
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    expect([...document.querySelectorAll(".fl-match-no")].map((el) => el.textContent)).toEqual(["1번째", "2번째", "3번째", "4번째", "5번째"]);
+  });
+
+  it("질문 번호는 실제로 묻는 질문만 센다", async () => {
+    stub();
+    const cases: [string, Partial<TargetAnswers>, Record<string, unknown>, string][] = [
+      ["/customer", ANSWERED, {}, "상권 찾기 · 카페·디저트 · 질문 2 / 7"],
+      ["/district-types", { ...ANSWERED, item: "cafe-icecream" }, {}, "상권 찾기 · 카페·디저트 · 질문 5 / 6"],      // 가격대를 묻지 않는 품목
+      ["/hours", {}, { industryKey: "other", customIndustry: "도자기 공방" }, "상권 찾기 · 도자기 공방 · 질문 3 / 5"],
+    ];
+    for (const [path, target, over, want] of cases) {
+      openAt(path, target, over);
+      await waitFor(() => expect(document.body.textContent).toContain(want));
+      cleanup();
+    }
+  });
+
+  it("품목만 고르고 온 사람에게는 오는 방법을 물은 적이 없다 — 파는 것 질문에서 골라 두고, 「다음」을 눌러야 답이 된다", async () => {
+    stub();
+    openAt("/product", COFFEE);
+    expect(checked(await screen.findByRole("radio", { name: /지나가다 들러요/ }))).toBe(true);
+    expect(saved().target.visit).toBeNull();
+    fireEvent.click(cta());
+    expect(window.location.hash).toBe("#/price");
+    expect(saved().target.visit).toBe("passing");
+  });
+});
+
+describe("맞춤 상권 — 지도 · 용도 · 나란히 비교(2026-12-27 · 보고서 개선 2)", () => {
+  it("줄마다 그 상권의 빈 층에 내 업종이 되는지 적는다 — 직접 적은 업종은 점검할 수 없어 묻지 않는다", async () => {
+    const floors: SpotDistrict["floors"] = [[1, true, true, true, [15 * PY, 16 * PY], "needs_check"], [2, true, true, false, [15 * PY], "use_change_needed"], [2, true, true, true, [60 * PY], "missing_inputs"]];
+    const api = stub([{ match: /\/founder\/spots(\?|$)/, body: { districts: { ...spotReply.districts, "t6-1": { rent: RENT, floors } } } }]);
+    openAt("/matched", ANSWERED);
+    await waitFor(() => expect(check("T6 상권1").textContent).toContain("카페·디저트 용도: 확인 필요 2 · 용도 변경 필요 1 · 자료 부족 1"));
+    expect(document.body.textContent).not.toMatch(/입점 가능|허가됨/);
+    cleanup();
+    openAt("/matched", {}, { industryKey: "other", customIndustry: "도자기 공방" });
+    await screen.findByRole("list", { name: "맞춤 상권" });
+    expect(api.matching(/\/founder\/spots/).slice(-1)[0].url).toMatch(/\/founder\/spots$/);
+  });
+
+  it("두 곳부터 같은 줄로 놓는다 — 밑줄은 고른 조건의 줄에서 서울 순서가 앞선 칸뿐이고, 합친 점수는 없다", async () => {
+    stub();
+    openAt("/matched", { ...ANSWERED, picks: [{ id: "t5-1", name: "T5 상권1" }] });
+    expect(await screen.findByText("목록에서 두 곳 이상 고르면 여기에서 바로 비교해요. 지금 1곳 골랐어요.")).toBeTruthy();
+    fireEvent.click(check("T6 상권1"));
+    const table = screen.getByRole("table", { name: "고른 상권 2곳 나란히 비교" });
+    await waitFor(() => expect(table.textContent).toContain("빈 층"));
+    const row = (name: string) => within(table).getByRole("rowheader", { name }).closest("tr")!;
+    // 조건 셋(손님 · 같은 가게 비중 · 오는 방법)에만 밑줄 — 월세 · 빈 층에는 이긴 쪽이 없다
+    expect(table.querySelectorAll(".is-best")).toHaveLength(3);
+    const best = row("20대 유동인구").querySelectorAll("td");
+    expect(best[1].querySelector(".is-best")).toBeTruthy();       // 열은 고른 차례다 — T6 상권1 이 둘째 칸
+    expect(best[0].querySelector(".is-best")).toBeNull();
+    expect(row("1층 평당 월세 추정").querySelector(".is-best")).toBeNull();
+    expect(screen.getByText("밑줄은 그 줄에서 서울 순서가 가장 앞선 곳이에요. 합쳐서 매긴 점수는 없어요.")).toBeTruthy();
+  });
+
+  it("지도의 점을 누르면 목록의 그 줄로 간다 — 접혀 있던 상권이면 그 줄만 편다. 줄을 가리키면 지도의 점이 두드러진다", async () => {
+    sdk.on = true;
+    const naver = installNaverStub();
+    try {
+      stub([{ match: /\/commercial-districts$/, body: PLACES.map((p, i) => district(p.id, { name: p.name, center: [37.5 + i / 100, 127] })) }]);
+      openAt("/matched", ANSWERED);
+      await screen.findByRole("list", { name: "맞춤 상권" });
+      await waitFor(() => expect(naver.live()).toHaveLength(PLACES.length));
+      const html = (at: number) => (naver.live()[at].options.icon as { content: string }).content;
+      expect(html(0)).toContain("<b>1</b>");
+      expect(html(0)).toContain("T6 상권1");
+      expect(html(9)).not.toContain(PLACES[9].name);              // 앞의 다섯 밖은 이름 없는 점이다
+      naver.emit(naver.live()[9], "click");
+      const row = await screen.findByRole("checkbox", { name: PLACES[9].name });
+      await waitFor(() => expect(document.activeElement).toBe(row));
+      expect(within(screen.getByRole("list", { name: "맞춤 상권" })).getAllByRole("checkbox")).toHaveLength(6);
+      await waitFor(() => expect(html(9)).toContain(PLACES[9].name));
+      fireEvent.mouseEnter(check("T6 상권2").closest("li")!);
+      await waitFor(() => expect(html(1)).toContain("is-hot"));
+      expect(naver.map()!.moves.filter((m) => m.kind === "fitBounds")).toHaveLength(1);      // 고르고 가리키는 동안 지도가 튀지 않는다
+    } finally {
+      cleanup();
+      sdk.on = false;
+      removeNaverStub();
+    }
   });
 });
 

@@ -52,16 +52,18 @@ _DONG_TOKEN = re.compile(r"([가-힣]+[0-9]*(?:동|가|리))(?![가-힣])")
 
 
 def _build_dong_map(stores: list[dict]) -> dict[str, str]:
-    """stores_raw 에서 {법정동코드5: 동명} 사전 구성 (lnoCd 뒤5 + lnoAdr).
+    """stores_raw 에서 {법정동코드10: 동명} 사전 구성 (lnoCd 앞10 + lnoAdr).
 
     거점 상수였던 _DONG 을 대체 — 어느 거점에서든 점포 주소로 라벨 동명을 얻는다.
+    키는 시군구까지 **10자리 전부**다. 뒤 5자리만 쓰던 2026-12-25 이전에는 두 구에 걸친 거점에서 이웃 구의
+    같은 번호 동이 붙었다(관악구 건물이 「구로동」).
     """
     m: dict[str, str] = {}
     for s in stores:
         lno = s.get("lnoCd", "")
         if len(lno) != 19:
             continue
-        code = lno[5:10]
+        code = lno[:10]
         if code in m:
             continue
         hit = _DONG_TOKEN.search(s.get("lnoAdr", "") or "")
@@ -70,10 +72,15 @@ def _build_dong_map(stores: list[dict]) -> dict[str, str]:
     return m
 
 
+def _dong_codes(dong_map: dict[str, str], sigungu: str) -> dict[str, str]:
+    """{동명: 법정동코드 뒤5} — `sigungu` 안의 동만. 그 시군구코드를 붙여 PNU 를 짓는 `_addr_pnu` 용."""
+    return {name: code[5:] for code, name in dong_map.items() if code[:5] == sigungu}
+
+
 def _label(pnu: str, name: str, dong_map: dict[str, str] | None = None) -> str:
     if name:
         return name
-    dong = (dong_map or {}).get(pnu[5:10], pnu[5:10])
+    dong = (dong_map or {}).get(pnu[:10], pnu[5:10])
     bon, bu = int(pnu[11:15]), int(pnu[15:19])
     # 부번 0000 = 부번 없음 → "신사동 547-0" 이 아니라 "신사동 547" (지번 표기 규칙)
     return f"{dong} {bon}-{bu}" if bu else f"{dong} {bon}"
@@ -271,7 +278,7 @@ def _licensed_pip(polys: list[dict], slug: str, dong_map: dict[str, str],
         cent[pnu] = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
 
     # 자가 보정: 지번주소→pnu 매칭 행의 (변환좌표 − 폴리곤중심) 중위 오프셋
-    dong_code = {v: k for k, v in dong_map.items()}   # 동명 → 법정동코드5
+    dong_code = _dong_codes(dong_map, sigungu)       # 동명 → 법정동코드5
     dlons: list[float] = []
     dlats: list[float] = []
     for x, y, addr, _rdn, is_wgs in alive:

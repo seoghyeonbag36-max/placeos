@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from app.api.deps import track_access
 from app.api.v1 import (
     admin, ai, auth, benchmark, buildings, corridors, direct, districts, feedback, founder, heatmap, metrics,
-    notices, qna, travel, use_check, visitor_feedback,
+    notices, qna, travel, use_check, visitor_feedback, visits,
 )
 
 # 분석 API 공통 — 자격증명이 오면 신원을 밝히고 사용량을 남긴다(익명은 그대로 통과).
@@ -53,6 +53,9 @@ api_router.include_router(notices.admin_router, prefix="/admin/notices", tags=["
 # 답변 · 전체 목록 · 지우기는 관리자 · 운영자만(/admin/qna · require_admin).
 api_router.include_router(qna.router, prefix="/qna", tags=["qna"])
 api_router.include_router(qna.admin_router, prefix="/admin/qna", tags=["admin"])
+
+# 방문자 현장 확인(2026-12-27) — 빈 층을 가 본 사람이 셋 중 하나를 누른다. 계측을 걸지 않는다(계정과 잇지 않고, 분석 사용이 아니다).
+api_router.include_router(visits.router, prefix="/visits", tags=["visits"])
 
 # 방문자 의견은 분석 사용량과 별도로 접수한다.
 api_router.include_router(visitor_feedback.router, prefix="/visitor-feedback", tags=["visitor-feedback"])

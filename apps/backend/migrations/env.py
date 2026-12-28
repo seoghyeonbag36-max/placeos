@@ -20,6 +20,8 @@ from app.models import campaign as _campaign_models  # noqa: E402,F401
 from app.models import direct as _direct_models  # noqa: E402,F401  — 직거래 연결 층(2026-11-18)
 from app.models import notice as _notice_models  # noqa: E402,F401  — 공지사항(2026-12-11 · 쓰기는 관리자 · 운영자만)
 from app.models import qna as _qna_models  # noqa: E402,F401  — Q&A 게시판(2026-12-11 · 답변은 관리자 · 운영자만)
+from app.models import step_count as _step_models  # noqa: E402,F401  — 단계가 열린 횟수의 하루 합계(2026-12-26)
+from app.models import visit_check as _visit_models  # noqa: E402,F401  — 방문자 현장 확인의 달마다 합계(2026-12-27)
 
 config = context.config
 if config.config_file_name is not None:

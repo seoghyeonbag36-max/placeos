@@ -1,6 +1,7 @@
 /**
- * Page 건물 상세 — 빈 층마다 「창업 가능 등급」과 「건물주 등록」(2026-11-25 사용자 요청).
+ * Page 건물 상세 — 빈 층마다 「건물주 등록」과 「창업 가능 등급」(2026-11-25 사용자 요청).
  *
+ * 2026-12-26: 이 단계의 첫 답은 내 업종의 점검(`UseFitPanel`)이고, 여러 업종을 합친 등급은 접어 둔다 → docs/decision-service-report-order-2026-12-26.md
  * 등급은 **허가 판정이 아니다.** 대장 · 토지이음 기재(입점 점검 규칙 · 일반 창업 6업종)와 Proposal 3-Tier 1층 기준 추정으로
  * 가른 1차 분류이고, 층마다 이유를 펼쳐 보인다. 기준선은 서울 같은 가격대 평균 영업이익률(KOSIS)이다.
  * 건물주 등록은 열 때마다(그리고 「다시 확인」을 누를 때마다) 서버가 DB 를 읽는다 — 직거래 표가 없으면 「확인 준비 중」으로
@@ -31,6 +32,10 @@ export function GradeBadge({ grade, label }: { grade: StartupGrade; label?: stri
     </span>
   );
 }
+
+const FloorName = ({ u }: { u: StartupFitUnit }) => (
+  <span className="sf-floor">{u.floor_label}{u.certainty === "probable" && <i title="층 미상 점포가 다른 층에 있으면 빈다"> 추정</i>}</span>
+);
 
 function OwnerCell({ u, status }: { u: StartupFitUnit; status: StartupFitList["owner_status"] }) {
   if (status !== "ready") {
@@ -65,19 +70,34 @@ export default function StartupFitPanel({ districtId, buildingId }: { districtId
 
   return (
     <div className="b-startup" aria-live="polite">
-      <div className="b-rec-h">창업 가능 · 건물주 등록<span className="b-rent-badge sf-live">실시간</span></div>
-      {!cur ? <div className="b-rec-note">빈 층마다 창업 가능 등급과 건물주 등록을 확인하는 중…</div>
+      <div className="b-rec-h">건물주 등록<span className="b-rent-badge sf-live">실시간</span></div>
+      {!cur ? <div className="b-rec-note">빈 층마다 건물주 등록을 확인하는 중…</div>
         : cur.failed || !data ? <div className="b-rec-note">확인하지 못했어요 — 이 상권에 층 단위 자료가 없거나 서버가 답하지 않았어요.</div>
-        : data.units.length === 0 ? <div className="b-rec-note">이 건물에는 등급을 붙일 빈 층이 없어요.</div>
+        : data.units.length === 0 ? <div className="b-rec-note">이 건물에는 확인할 빈 층이 없어요.</div>
         : (
           <ul className="sf-list">
             {data.units.map((u, i) => (
               <li key={`${u.id}:${u.certainty}:${i}`} className="sf-item">
-                <div className="sf-row">
-                  <span className="sf-floor">{u.floor_label}{u.certainty === "probable" && <i title="층 미상 점포가 다른 층에 있으면 빈다"> 추정</i>}</span>
-                  <GradeBadge grade={u.grade} label={u.grade_label} />
-                  <OwnerCell u={u} status={data.owner_status} />
-                </div>
+                <div className="sf-row"><FloorName u={u} /><OwnerCell u={u} status={data.owner_status} /></div>
+              </li>
+            ))}
+          </ul>
+        )}
+      {data && data.owner_status !== "ready" && <p className="sf-owner-note" role="note">{data.owner_note}</p>}
+      {cur && (
+        <p className="sf-when">
+          {data ? `확인 ${timeOf(data.computed_at)} · ` : ""}
+          <button type="button" className="b-floor-clear" onClick={() => setNonce((n) => n + 1)}>다시 확인</button>
+        </p>
+      )}
+      {data && data.units.length > 0 && (
+        <details className="sf-grades">
+          <summary>여러 업종을 합친 창업 가능 등급 보기</summary>
+          <p className="b-rec-note">외식업 세 유형(일식·양식·중식, 한식·분식·치킨, 커피·패스트푸드·제과)의 평균 매출로 본 1층 손익과 여섯 업종의 용도를 합친 값이라, 내 업종의 답과 다를 수 있어요.</p>
+          <ul className="sf-list">
+            {data.units.map((u, i) => (
+              <li key={`${u.id}:${u.certainty}:${i}`} className="sf-item">
+                <div className="sf-row"><FloorName u={u} /><GradeBadge grade={u.grade} label={u.grade_label} /></div>
                 <details className="sf-why">
                   <summary>이유 {u.reasons.length}가지</summary>
                   <ul>
@@ -89,14 +109,8 @@ export default function StartupFitPanel({ districtId, buildingId }: { districtId
               </li>
             ))}
           </ul>
-        )}
-      {data && data.owner_status !== "ready" && <p className="sf-owner-note" role="note">{data.owner_note}</p>}
-      {data && <p className="b-rec-note">{data.note}</p>}
-      {cur && (
-        <p className="sf-when">
-          {data ? `확인 ${timeOf(data.computed_at)} · ` : ""}
-          <button type="button" className="b-floor-clear" onClick={() => setNonce((n) => n + 1)}>다시 확인</button>
-        </p>
+          <p className="b-rec-note">{data.note}</p>
+        </details>
       )}
     </div>
   );

@@ -143,7 +143,7 @@ class Node:
 @dataclass(frozen=True)
 class TabSpec:
     key: str                    # 리포트 키 (App.tsx 의 View 값)
-    label: str                  # 좌측 레일 버튼 이름 (App.tsx NAV.label)
+    label: str                  # 메뉴 탭 이름 (App.tsx NAV.label)
     root: str                   # 탭이 섰음을 알리는 루트 노드
     hub_select: str             # 거점 <select> — 좁게(§제약 3)
     gate: str | None            # 거점 전환이 실제로 부르는 API 경로 조각 ({hub} 치환)
@@ -396,7 +396,7 @@ def probe_map(page, hexes: list[str]) -> dict:
 
 
 def open_tab(page, spec: TabSpec, timeout_ms: int) -> None:
-    """좌측 레일에서 탭을 누르고 그 화면의 루트가 설 때까지 기다린다.
+    """왼쪽 패널 위쪽 탭을 누르고 그 화면의 루트가 설 때까지 기다린다.
 
     ⚠ 탭 이름은 2026-09-06 에 갈렸다(`"지도"` → `"Page"`, `"거점"` 신설). 낡은 이름으로
       부르면 타임아웃만 난다 — 이름은 App.tsx NAV 를 따른다(`/verify` 의 같은 경고).
