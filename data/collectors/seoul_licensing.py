@@ -111,6 +111,14 @@ _KEEP = ("MGTNO", "BPLCNM", "UPTAENM", "TRDSTATEGBN", "TRDSTATENM",
          "DTLSTATEGBN", "DTLSTATENM", "DCBYMD", "APVPERMYMD",
          "SITEWHLADDR", "RDNWHLADDR", "SITEAREA", "X", "Y")
 
+# 서울시가 칸 이름을 새 표준으로 바꾼 서비스가 있다 — 2026-12-29 담배소매업(LOCALDATA_114302)이 그랬다. 그날 95,768행을 다 훑고도
+# 거점 적재가 0행이었는데 「완주」로 끝났다. 뒤 단계는 전부 옛 이름을 읽으므로 받을 때 되돌린다. 10-11 판과 같은 관리번호 2,740건을
+# 맞대 뜻과 좌표계가 같음을 확인했다(인허가일 전부 · 지번주소 2,739건 일치 · 좌표 차이 0.0m).
+# ⚠ 업태(UPTAENM)와 면적(SITEAREA)은 담배소매업에 없어 새 이름을 모른다 — 식품접객 계열이 바뀌면 여기에 더할 것.
+_RENAMED = {"MNG_NO": "MGTNO", "BPLC_NM": "BPLCNM", "SALS_STTS_CD": "TRDSTATEGBN", "SALS_STTS_NM": "TRDSTATENM",
+            "DTL_SALS_STTS_CD": "DTLSTATEGBN", "DTL_SALS_STTS_NM": "DTLSTATENM", "CLSBIZ_YMD": "DCBYMD", "LCPMT_YMD": "APVPERMYMD",
+            "LOTNO_ADDR": "SITEWHLADDR", "ROAD_NM_ADDR": "RDNWHLADDR", "XCRD": "X", "YCRD": "Y"}
+
 # 지번주소에서 (구, 법정동) 추출 — 숫자 포함 동명(을지로3가) 허용
 _GU_DONG = re.compile(r"([가-힣]+구)\s+([가-힣]+[0-9]*(?:동|가|리))")
 
@@ -159,6 +167,7 @@ def _scan(key: str, sid: str, label: str, idx: dict,
     part: dict[str, list[dict]] = {s: [] for s in targets}
     start, total = 1, None
     done = False
+    located = 0                      # 지번주소에서 (구, 동)을 읽은 행 수
     while True:
         body = _get(key, sid, start, start + _PAGE - 1)
         blk = (body or {}).get(sid)
@@ -168,9 +177,12 @@ def _scan(key: str, sid: str, label: str, idx: dict,
             break
         total = int(blk.get("list_total_count") or 0)
         for r in blk.get("row") or []:
+            if "LOTNO_ADDR" in r:
+                r = {_RENAMED.get(k, k): v for k, v in r.items()}
             m = _GU_DONG.search(str(r.get("SITEWHLADDR", "")))
             if not m:
                 continue
+            located += 1
             hits = idx.get((m.group(1), m.group(2)))
             if not hits:
                 continue
@@ -183,6 +195,9 @@ def _scan(key: str, sid: str, label: str, idx: dict,
             break
         start += _PAGE
         time.sleep(0.05)
+    if done and total and not located:
+        print(f"  [{sid}] ⚠ {total}행에서 지번주소를 하나도 못 읽었다 — 칸 이름이 바뀌었는지 볼 것(`_RENAMED`)")
+        done = False
     print(f"[licensing] {label}({sid}): 전체 {total}행 스캔 · "
           f"거점 적재 {sum(len(v) for v in part.values())}행"
           f"{'' if done else ' · ⚠ 미완주(저장 안 함)'}")

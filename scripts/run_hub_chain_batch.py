@@ -57,6 +57,8 @@
   배터리 절약 모드에서 영구히 멈추는 것을 두 번 겪어, 절전 억제를 이 파일 안으로 옮겼다.
 
     --batch seoul2   서울 미커버 자치구 12거점 (SEOUL_BATCH2_HUBS)
+    --batch seoul5   서울 5차 8거점(2026-12-29 등록 — 서빙은 통과·승인분만 SEOUL_BATCH5_SERVED_HUBS)
+    --batch seoul6   서울 6차 8거점(2026-12-30 등록 — 서빙은 SEOUL_BATCH6_SERVED_HUBS)
     --batch gg2      경기 2차 13거점
     --batch gg3      경기 3차 50거점(2026-10-28 · 59곳까지)
     --batch gj       광주광역시 13상권(2026-10-30 등록 · 10-31 서빙)
@@ -289,6 +291,10 @@ def hubs_of(batch: str) -> list[str]:
     from data.config import page_hubs as ph
     if batch == "seoul2":
         return list(ph.SEOUL_BATCH2_HUBS)
+    if batch == "seoul5":
+        return list(ph.SEOUL_BATCH5_HUBS)        # 서울 5차 8거점(2026-12-29)
+    if batch == "seoul6":
+        return list(ph.SEOUL_BATCH6_HUBS)        # 서울 6차 8거점(2026-12-30 · 좋음 8곳)
     if batch == "gg2":
         return [k for k in ph.GYEONGGI_HUBS
                 if k not in ("hwajeong", "geumchon", "ilsan", "westerndom",

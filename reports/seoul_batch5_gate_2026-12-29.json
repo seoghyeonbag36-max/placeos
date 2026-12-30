@@ -1,0 +1,400 @@
+{
+ "measured_at": "2026-12-29",
+ "source": "소상공인 상가정보 storeListInRadius(700m · 중심별 전 업종) — 건축HUB 콜 0",
+ "rule": {
+  "reject_stores_per_building_over": 10,
+  "caution_top10_lot_pct_over": 25
+ },
+ "hubs": [
+  {
+   "slug": "jonggak",
+   "name": "종각·광화문",
+   "type": "T1",
+   "lon": 126.98,
+   "lat": 37.5716,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 6989,
+   "buildings": 982,
+   "stores_per_building": 7.12,
+   "top10_lot_pct": 21.8,
+   "verdict": "통과",
+   "nearest_served": [
+    {
+     "slug": "cityhall",
+     "m": 879
+    },
+    {
+     "slug": "ikseon",
+     "m": 923
+    }
+   ],
+   "overlap_pct": 65.5,
+   "food_stores": 2138,
+   "food_stores_outside_existing": 806,
+   "rone": "서울>도심>광화문",
+   "nearest_hub_on_same_rone": {
+    "slug": "seochon",
+    "m": 1174
+   },
+   "new_food_sales_eok": 1496
+  },
+  {
+   "slug": "samseong",
+   "name": "삼성역·코엑스",
+   "type": "T8",
+   "lon": 127.0589,
+   "lat": 37.5113,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 5981,
+   "buildings": 782,
+   "stores_per_building": 7.65,
+   "top10_lot_pct": 35.5,
+   "verdict": "주의",
+   "nearest_served": [
+    {
+     "slug": "seolleung",
+     "m": 1149
+    },
+    {
+     "slug": "cheongdam",
+     "m": 1767
+    }
+   ],
+   "overlap_pct": 21.7,
+   "food_stores": 1091,
+   "food_stores_outside_existing": 925,
+   "rone": "서울>강남>테헤란로",
+   "nearest_hub_on_same_rone": {
+    "slug": "seolleung",
+    "m": 1149
+   },
+   "new_food_sales_eok": 966
+  },
+  {
+   "slug": "yeongdeungpo",
+   "name": "영등포역·타임스퀘어",
+   "type": "T9",
+   "lon": 126.9074,
+   "lat": 37.518,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 4156,
+   "buildings": 1074,
+   "stores_per_building": 3.87,
+   "top10_lot_pct": 26.9,
+   "verdict": "주의",
+   "nearest_served": [
+    {
+     "slug": "mullae",
+     "m": 1205
+    },
+    {
+     "slug": "yeouido",
+     "m": 1671
+    }
+   ],
+   "overlap_pct": 13.4,
+   "food_stores": 1164,
+   "food_stores_outside_existing": 1020,
+   "rone": "서울>영등포신촌>영등포역",
+   "nearest_hub_on_same_rone": {
+    "slug": "yeouido",
+    "m": 1671
+   },
+   "new_food_sales_eok": 640
+  },
+  {
+   "slug": "isu",
+   "name": "이수역",
+   "type": "T9",
+   "lon": 126.98,
+   "lat": 37.4865,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 3344,
+   "buildings": 1163,
+   "stores_per_building": 2.88,
+   "top10_lot_pct": 10.5,
+   "verdict": "통과",
+   "nearest_served": [
+    {
+     "slug": "sadang",
+     "m": 980
+    },
+    {
+     "slug": "sharosugil",
+     "m": 2375
+    }
+   ],
+   "overlap_pct": 10.1,
+   "food_stores": 875,
+   "food_stores_outside_existing": 780,
+   "rone": "서울>기타>사당",
+   "nearest_hub_on_same_rone": {
+    "slug": "sadang",
+    "m": 980
+   },
+   "new_food_sales_eok": 455
+  },
+  {
+   "slug": "hakdong",
+   "name": "학동·언주",
+   "type": "T7",
+   "lon": 127.034,
+   "lat": 37.5113,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 5349,
+   "buildings": 1296,
+   "stores_per_building": 4.13,
+   "top10_lot_pct": 15.2,
+   "verdict": "통과",
+   "nearest_served": [
+    {
+     "slug": "teheran",
+     "m": 1143
+    },
+    {
+     "slug": "nonhyeon",
+     "m": 1162
+    }
+   ],
+   "overlap_pct": 24.4,
+   "food_stores": 935,
+   "food_stores_outside_existing": 691,
+   "rone": "서울>강남>학동/강남구청역",
+   "nearest_hub_on_same_rone": {
+    "slug": null,
+    "m": null
+   },
+   "new_food_sales_eok": 389
+  },
+  {
+   "slug": "daechi",
+   "name": "대치·은마",
+   "type": "T10",
+   "lon": 127.0588,
+   "lat": 37.4977,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 3885,
+   "buildings": 705,
+   "stores_per_building": 5.51,
+   "top10_lot_pct": 21.8,
+   "verdict": "통과",
+   "nearest_served": [
+    {
+     "slug": "seolleung",
+     "m": 1156
+    },
+    {
+     "slug": "dogok",
+     "m": 1765
+    }
+   ],
+   "overlap_pct": 23.2,
+   "food_stores": 598,
+   "food_stores_outside_existing": 465,
+   "rone": "서울>강남>테헤란로",
+   "nearest_hub_on_same_rone": {
+    "slug": "seolleung",
+    "m": 1156
+   },
+   "new_food_sales_eok": 337
+  },
+  {
+   "slug": "yongridan",
+   "name": "용리단길·삼각지",
+   "type": "T5",
+   "lon": 126.9725,
+   "lat": 37.534,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 1760,
+   "buildings": 559,
+   "stores_per_building": 3.15,
+   "top10_lot_pct": 24.7,
+   "verdict": "통과",
+   "nearest_served": [
+    {
+     "slug": "yongsan",
+     "m": 1024
+    },
+    {
+     "slug": "sukmyung",
+     "m": 1205
+    }
+   ],
+   "overlap_pct": 38.5,
+   "food_stores": 657,
+   "food_stores_outside_existing": 460,
+   "rone": "서울>기타>용산역",
+   "nearest_hub_on_same_rone": {
+    "slug": "yongsan",
+    "m": 1024
+   },
+   "new_food_sales_eok": 130
+  },
+  {
+   "slug": "ssangmun",
+   "name": "쌍문역",
+   "type": "T10",
+   "lon": 127.035,
+   "lat": 37.646,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 1831,
+   "buildings": 816,
+   "stores_per_building": 2.24,
+   "top10_lot_pct": 12.6,
+   "verdict": "통과",
+   "nearest_served": [
+    {
+     "slug": "suyu",
+     "m": 1229
+    },
+    {
+     "slug": "nowon",
+     "m": 2622
+    }
+   ],
+   "overlap_pct": 5.7,
+   "food_stores": 520,
+   "food_stores_outside_existing": 491,
+   "rone": "서울>기타>쌍문역",
+   "nearest_hub_on_same_rone": {
+    "slug": null,
+    "m": null
+   },
+   "new_food_sales_eok": 170
+  }
+ ],
+ "existing_overlap_reference": [
+  {
+   "slug": "cityhall",
+   "stores": 7233,
+   "overlap_pct": 70.6
+  },
+  {
+   "slug": "ikseon",
+   "stores": 5908,
+   "overlap_pct": 51.9
+  },
+  {
+   "slug": "myeongdong",
+   "stores": 8123,
+   "overlap_pct": 93.2
+  },
+  {
+   "slug": "euljiro",
+   "stores": 8308,
+   "overlap_pct": 100.0
+  },
+  {
+   "slug": "chungmuro",
+   "stores": 6711,
+   "overlap_pct": 84.8
+  },
+  {
+   "slug": "itaewon",
+   "stores": 3057,
+   "overlap_pct": 54.5
+  },
+  {
+   "slug": "hannam",
+   "stores": 2497,
+   "overlap_pct": 66.7
+  },
+  {
+   "slug": "seolleung",
+   "stores": 9656,
+   "overlap_pct": 6.2
+  },
+  {
+   "slug": "yeonnam",
+   "stores": 6343,
+   "overlap_pct": 70.9
+  }
+ ],
+ "food_sales_coverage": {
+  "source": "서울 상권분석서비스 추정매출 2026Q2 · 외식 10업종 · 관광특구 제외(다른 상권과 겹친다)",
+  "unit": "억 원 / 분기",
+  "yardstick": "상권 중심이 거점 점포 원(stores_radius_m) 안에 드는가",
+  "served_81_pct": 61.7,
+  "with_batch5_89_pct": 69.1,
+  "developed_areas": {
+   "served_81": 146,
+   "with_batch5_89": 165,
+   "all": 249
+  },
+  "new_food_sales_eok": "중심 500m 안 상권 중 기존 81곳의 점포 원 밖에 있는 것의 합"
+ },
+ "mall_unit_share_check": {
+  "note": "집합 호실 비중(%) — 지번당 1회, 대장이 붙은 지번만. gold=coverage.json 그대로(수집 시기에 따라 300행 캡 유무가 섞여 거점끼리 견주지 말 것) · cap300=모든 거점에 전유부 300행 캡을 씌운 값 · full_est=캡 지번을 전체 행수(expos_total)에 비례해 늘린 추정",
+  "hubs": {
+   "jonggak": {
+    "gold": 47.7,
+    "cap300": 34.4,
+    "full_est": 50.5
+   },
+   "samseong": {
+    "gold": 23.0,
+    "cap300": 18.6,
+    "full_est": 27.3
+   },
+   "yeongdeungpo": {
+    "gold": 51.4,
+    "cap300": 35.4,
+    "full_est": 73.1
+   },
+   "isu": {
+    "gold": 37.1,
+    "cap300": 33.4,
+    "full_est": 47.7
+   },
+   "hakdong": {
+    "gold": 29.3,
+    "cap300": 23.8,
+    "full_est": 35.0
+   },
+   "daechi": {
+    "gold": 66.5,
+    "cap300": 61.2,
+    "full_est": 75.5
+   },
+   "yongridan": {
+    "gold": 50.2,
+    "cap300": 44.6,
+    "full_est": 73.0
+   },
+   "ssangmun": {
+    "gold": 30.7,
+    "cap300": 21.5,
+    "full_est": 45.5
+   }
+  },
+  "reference": {
+   "cityhall": {
+    "gold": 56.2,
+    "cap300": 36.5,
+    "full_est": 73.3
+   }
+  },
+  "existing_seoul_81": {
+   "cap300": {
+    "p10": 11.2,
+    "median": 25.8,
+    "p90": 48.9,
+    "max": 82.5
+   },
+   "full_est": {
+    "p10": 14.7,
+    "median": 43.4,
+    "p90": 78.4,
+    "max": 94.1
+   }
+  }
+ }
+}

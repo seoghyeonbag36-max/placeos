@@ -115,6 +115,8 @@ def _served_cities() -> frozenset[str] | None:
 # (등록 배치, 그 배치의 서빙 목록, 보고서에 쓸 이름, 근거 문서). 새 배치에 같은 장치를 달면 여기에 한 줄 더한다 —
 # 안 그러면 의도적으로 뺀 거점이 「_is_measured 확인」 결손으로 보고된다(아래 `_batch_unserved`).
 _BATCH_GATES: tuple[tuple[str, str, str, str], ...] = (
+    ("SEOUL_BATCH5_HUBS", "SEOUL_BATCH5_SERVED_HUBS", "서울 5차",
+     "docs/decision-seoul-batch5-hubs-2026-12-29.md"),
     ("GYEONGGI_BATCH3_HUBS", "GYEONGGI_BATCH3_SERVED_HUBS", "경기 3차", ""),
     ("GJ_JJ_BATCH2_HUBS", "GJ_JJ_BATCH2_SERVED_HUBS", "광주·전주 2차",
      "docs/decision-gwangju-jeonju-batch2-2026-11-09.md §5"),
