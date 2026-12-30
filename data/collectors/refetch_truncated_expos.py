@@ -58,12 +58,16 @@ def truncated(raw_all: dict, include_capped: bool = False) -> list[str]:
     ]
 
 
-def fetch_all_expos(key: str, jibun: dict) -> tuple[list[dict], int]:
-    """전유부 전량 페이징 (상한 _MAX_EXPOS_PAGES). 반환 (rows, totalCount)."""
+def fetch_all_expos(key: str, jibun: dict, max_pages: int = _MAX_EXPOS_PAGES) -> tuple[list[dict], int]:
+    """전유부 전량 페이징 (상한 max_pages · 기본 _MAX_EXPOS_PAGES). 반환 (rows, totalCount).
+
+    2026-12-29: `--max-pages` 로 상한을 올릴 수 있다. 기본값은 그대로다 — 8,000행을 넘는 대형 지번은
+    기본 상한에서 여전히 잘리므로, 그 지번을 끝까지 받을 때만 올린다.
+    """
     common = {"serviceKey": key, "_type": "json", "numOfRows": 100, **jibun}
     rows: list[dict] = []
     page, total = 1, 0
-    while page <= _MAX_EXPOS_PAGES:
+    while page <= max_pages:
         data = _get_json(f"{BASE_BLD}/getBrExposPubuseAreaInfo", {**common, "pageNo": page})
         got = _items(data)
         rows += got
@@ -75,7 +79,7 @@ def fetch_all_expos(key: str, jibun: dict) -> tuple[list[dict], int]:
     return rows, total
 
 
-def run(key: str, slug: str, dry_run: bool, include_capped: bool = False) -> tuple[int, int]:
+def run(key: str, slug: str, dry_run: bool, include_capped: bool = False, max_pages: int = _MAX_EXPOS_PAGES) -> tuple[int, int]:
     """거점 하나. 반환 (대상 건물 수, 복구된 건물 수)."""
     raw_all = load_latest(slug, "bldg_ledger_raw.json")
     if not raw_all:
@@ -95,11 +99,13 @@ def run(key: str, slug: str, dry_run: bool, include_capped: bool = False) -> tup
         jibun = _jibun(lno)
         if jibun is None:
             continue
-        rows, total = fetch_all_expos(key, jibun)
+        rows, total = fetch_all_expos(key, jibun, max_pages)
         before = len(raw_all[lno].get("expos") or [])
         if len(rows) > before:
             raw_all[lno]["expos"] = rows
             raw_all[lno]["expos_total"] = total
+            if len(rows) >= total:
+                raw_all[lno].pop("expos_capped", None)   # 끝까지 받았다 — 의도적 절단 표시를 지운다
             fixed += 1
             print(f"  [{i}/{len(targets)}] {lno} {before} → {len(rows)}행 (total {total})")
         time.sleep(_SLEEP)
@@ -117,6 +123,10 @@ def main() -> None:
     argv = sys.argv[1:]
     dry = "--dry-run" in argv
     include_capped = "--include-capped" in argv
+    max_pages = _MAX_EXPOS_PAGES
+    if "--max-pages" in argv:
+        max_pages = int(argv[argv.index("--max-pages") + 1])     # 값은 다음 인수 — 거점 이름으로 읽지 않는다
+        argv = [a for i, a in enumerate(argv) if a != "--max-pages" and (i == 0 or argv[i - 1] != "--max-pages")]
     if (not key or requests is None) and not dry:
         print("[refetch] DATA_GO_KR_SERVICE_KEY 미설정(또는 requests 없음) — 중단")
         return
@@ -127,7 +137,7 @@ def main() -> None:
         if slug not in ALL_HUBS:
             print(f"[refetch] 미등록 거점 '{slug}' — 건너뜀")
             continue
-        a, b = run(key or "", slug, dry, include_capped)
+        a, b = run(key or "", slug, dry, include_capped, max_pages)
         t += a
         f += b
     print(f"[refetch] 대상 {t}동 / 복구 {f}동"

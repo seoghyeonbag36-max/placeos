@@ -45,6 +45,12 @@ def test_active_hubs_is_the_served_subset_of_all_hubs():
     # 과 산출(ACTIVE_HUBS)이 같은 표기를 읽어야 두 집합이 같다.
     expected = {s for s, h in mod.ALL_HUBS.items()
                 if h.city in SERVED_CITIES and not h.deferred
+                # 2026-12-29 서울 5차 — 등록만으로는 서빙되지 않는다(SEOUL_BATCH5_SERVED_HUBS)
+                and (s not in mod.SEOUL_BATCH5_HUBS
+                     or s in mod.SEOUL_BATCH5_SERVED_HUBS)
+                # 2026-12-30 서울 6차 — 등록만으로는 서빙되지 않는다(SEOUL_BATCH6_SERVED_HUBS)
+                and (s not in mod.SEOUL_BATCH6_HUBS
+                     or s in mod.SEOUL_BATCH6_SERVED_HUBS)
                 and (s not in mod.GYEONGGI_BATCH3_HUBS
                      or s in mod.GYEONGGI_BATCH3_SERVED_HUBS)
                 # 2026-11-09 광주·전주 2차 — 등록만으로는 서빙되지 않는다(서빙 문지기 GJ_JJ_BATCH2_SERVED_HUBS)

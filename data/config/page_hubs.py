@@ -1,7 +1,7 @@
 """[Page] 건물 단위 공실 확장 거점 레지스트리.
 
 ⚠ 이 줄은 오래도록 "핵심 13거점" 이라고 적고 있었다. 레지스트리는 그 뒤 여러 번 자랐다:
-  HUBS 54(서울 1차) + SEOUL_BATCH2/3/4_HUBS 12+5+10 = 서울 81 ·
+  HUBS 54(서울 1차) + SEOUL_BATCH2/3/4_HUBS 12+5+10 = 서울 81 · 여기에 SEOUL_BATCH5_HUBS 8(2026-12-29 · 등록만) ·
   GYEONGGI_HUBS 20(고양 14·파주 6) = ALL_HUBS 101.
   2026-10-26 부터 고양·파주를 서빙한다 — 단 경기 20 중 **추후 확장 과제 11곳**(계획상가 7 ·
   단일시설 4, `PageHub.deferred`)은 빼고 9곳만이다. 서빙·산출 대상은 `ACTIVE_HUBS` 다.
@@ -79,7 +79,7 @@ HUBS: dict[str, PageHub] = {
     "euljiro":         PageHub("euljiro",         "을지로(힙지로)", 126.9915, 37.5663),
     "seongsu":         PageHub("seongsu",         "성수동 카페거리", 127.0559, 37.5445),
     "seoulsup":        PageHub("seoulsup",        "서울숲 아틀리에길", 127.0430, 37.5462),
-    "itaewon":         PageHub("itaewon",         "이태원",         126.9946, 37.5346),
+    "itaewon":         PageHub("itaewon",         "이태원",         126.9946, 37.5346, partition_with=("haebangchon",)),  # 2026-12-30 해방촌과 겹침 10.6% → 가까운 쪽 귀속
     "hannam":          PageHub("hannam",          "한남동·용리단길", 127.0005, 37.5352),
     "songridan":       PageHub("songridan",       "송리단길",       127.1055, 37.5087),
 
@@ -104,7 +104,7 @@ HUBS: dict[str, PageHub] = {
     "cheongnyangni":   PageHub("cheongnyangni",   "청량리·경동시장",    127.0434, 37.581, 600, 800),
     "sharosugil":      PageHub("sharosugil",      "샤로수길·서울대입구",  126.9549, 37.4789, 400, 600),
     "nokdu":           PageHub("nokdu",           "녹두거리",        126.937, 37.4703, 200, 400),
-    "sillim":          PageHub("sillim",          "신림역·별빛거리",    126.9294, 37.4858, 500, 700),
+    "sillim":          PageHub("sillim",          "신림역·별빛거리",    126.9294, 37.4858, 500, 700, partition_with=("sindaebang",)),  # 2026-12-30 신대방삼거리와 겹침 25.1%
     "noryangjin":      PageHub("noryangjin",      "노량진",         126.9393, 37.5126, 500, 700),
     "sungshin":        PageHub("sungshin",        "성신여대·돈암",     127.0181, 37.5937, 300, 500),
     "anam":            PageHub("anam",            "안암·고려대",      127.0251, 37.5858, 500, 700),
@@ -115,7 +115,7 @@ HUBS: dict[str, PageHub] = {
     "seolleung":       PageHub("seolleung",       "선릉",          127.049, 37.5046, 600, 800),
     "yongsan":         PageHub("yongsan",         "용산역",         126.9632, 37.5285, 500, 700),
     "namdaemun":       PageHub("namdaemun",       "남대문시장",       126.9785, 37.5585, 300, 500),
-    "cityhall":        PageHub("cityhall",        "시청역",         126.9768, 37.5641, 500, 700),
+    "cityhall":        PageHub("cityhall",        "시청역",         126.9768, 37.5641, 500, 700, partition_with=("seodaemun",)),  # 2026-12-30 서대문·충정로와 겹침 22.6%
     "jamsilsaenae":    PageHub("jamsilsaenae",    "잠실새내",        127.0832, 37.5101, 300, 500),
     "garak":           PageHub("garak",           "가락시장",        127.1117, 37.4935, 500, 700),
     "jangan":          PageHub("jangan",          "장안동",         127.0715, 37.5712, 300, 500),
@@ -209,6 +209,48 @@ SEOUL_BATCH4_HUBS: dict[str, PageHub] = {
     "maebong":      PageHub("maebong",      "매봉역",      127.0439, 37.4844, 500, 700),
     "gurojeonhwa":  PageHub("gurojeonhwa",  "구로전화국",   126.9054, 37.4799, 500, 700),
     "bonseobu":     PageHub("bonseobu",     "본서부병원",   126.9190, 37.5996, 500, 700),
+}
+
+# ── 서울 5차 확장 8거점 (2026-12-29 등록) ────────────────────────────────────
+# **등록일 뿐 화면 노출이 아니다** — 서빙은 `SEOUL_BATCH5_SERVED_HUBS`(지금은 빈 집합)가 정한다. 3·4차 때는 도시(서울)만 보고
+# `ACTIVE_HUBS` 에 바로 들어갔지만, 지금은 그 집합이 화면 목록·기본 순회·CI 분모를 함께 움직여 문지기를 따로 둔다.
+#
+# 선정(2026-12-28 · 「꼭 추가할 8곳」 사용자 승인): 서울 공식 상권 1,650곳의 외식 매출을 81거점이 얼마나 덮는지 재고, 못 덮은 큰
+# 자리를 T1~T10 과 함께 골랐다. 중심은 이름에 건 공식 상권이 폴리곤 반경(500m) 안에 들도록 상가정보 실측으로 옮겼다.
+# 게이트(반경 700m · 전체 점포 / bldMngNo 보유 건물): 8곳 전부 10 이하(2.2~7.7) · top10 지번 25% 초과 2곳은 「주의」였다 —
+# 대장을 받아 보니 계획상가가 아니라(몰린 곳은 코엑스 · 백화점 · 사무실 빌딩 · 집합 호실 비중은 영등포 75.8% · 대치 81.2%) 둘 다 채택하고
+# 문구는 달지 않는다. 근거: reports/seoul_batch5_gate_2026-12-29.json · docs/decision-seoul-batch5-hubs-2026-12-29.md
+#
+# 겹침: 종각·광화문만 이웃(시청역)과 879m 다. 자기 점포의 66% 가 기존 점포 원 안에 드는데, 같은 잣대로 명동 93% · 을지로 100% ·
+# 시청역 71% 라 도심의 기존 관행 안이다. `partition_with` 는 짝이 대칭이어야 해서 이웃 거점의 정의까지 바꾸므로 쓰지 않았다.
+SEOUL_BATCH5_HUBS: dict[str, PageHub] = {
+    "jonggak":      PageHub("jonggak",      "종각·광화문",        126.9800, 37.5716, 500, 700),  # T1 · 건물당 7.1 · top10 21.8%
+    "samseong":     PageHub("samseong",     "삼성역·코엑스",      127.0589, 37.5113, 500, 700),  # T8 · 건물당 7.7 · 주의: top10 35.5%
+    "yeongdeungpo": PageHub("yeongdeungpo", "영등포역·타임스퀘어", 126.9074, 37.5180, 500, 700),  # T9 · 건물당 3.9 · 주의: top10 26.9%
+    "isu":          PageHub("isu",          "이수역",            126.9800, 37.4865, 500, 700, partition_with=("bangbae",)),  # 2026-12-30 방배·내방과 겹침 4.3% · T9 · 건물당 2.9 · top10 10.5% · 사당역 980m
+    "hakdong":      PageHub("hakdong",      "학동·언주",         127.0340, 37.5113, 500, 700),  # T7 · 건물당 4.1 · top10 15.2%
+    "daechi":       PageHub("daechi",       "대치·은마",         127.0588, 37.4977, 500, 700,
+                          caveat="대표값 한계 — 집합 호실 비중이 80%를 넘는다. 공실률은 "
+                                 "일반건축물 표본에 근거한다."),  # T10 · 건물당 5.5 · top10 21.8% · 집합 81%
+    "yongridan":    PageHub("yongridan",    "용리단길·삼각지",    126.9725, 37.5340, 500, 700),  # T5 · 건물당 3.1 · top10 24.7%
+    "ssangmun":     PageHub("ssangmun",     "쌍문역",            127.0350, 37.6460, 500, 700),  # T10 · 건물당 2.2 · top10 12.6%
+}
+
+# ── 서울 6차 확장 8거점 (2026-12-30 등록 · 「좋음 8곳」 사용자 승인) ────────────────
+# 5차와 같은 규칙: **등록일 뿐 화면 노출이 아니다** — 서빙은 `SEOUL_BATCH6_SERVED_HUBS`(지금은 빈 집합)가 정한다.
+# 게이트(상가정보 · 반경 700m · 2026-12-30 실측 · reports/seoul_batch6_gate_2026-12-30.json): 8곳 전부 「통과」(건물당 1.9~4.9 · top10 6.3~20.8%).
+# 기존 서울 거점과의 겹침(자기 점포 중 다른 거점 점포 원 안에 든 비율)은 크다 — 강남구청역 53.8%(학동·언주와 0.67km) ·
+# 신대방삼거리 25.1%(사당·신림) · 서대문 22.6%(시청 1.00km) · 나머지는 0.5~10.6%. 5차 종각(879m · 66%)과 같은 판단으로 등록하되
+# 노출 전 이 수치를 다시 본다.
+SEOUL_BATCH6_HUBS: dict[str, PageHub] = {
+    "seodaemun":   PageHub("seodaemun",   "서대문·충정로",      126.9655, 37.5635, 500, 700, partition_with=("cityhall",)),  # T3 · 건물당 3.5 · top10 20.0% · 시청 1.00km · 겹침 22.6%
+    "bangbae":     PageHub("bangbae",     "방배·내방",          126.9936, 37.4846, 500, 700, partition_with=("isu",)),  # T10 · 건물당 3.2 · top10 11.6% · 사당 1.19km
+    "gongneung":   PageHub("gongneung",   "공릉·경춘선숲길",    127.0748, 37.6225, 500, 700,
+                          caveat="대표값 한계 — 가장 가까운 정확 임대 표본(상봉역)이 3.0km 떨어져 있어 임대 대조가 약하다."),  # T10 · 건물당 2.9 · top10 10.7% · ⚠ 대역 밖: 상봉역 3.0km(정확 표본 중 최근접)
+    "sindaebang":  PageHub("sindaebang",  "신대방삼거리·보라매", 126.9267, 37.4953, 500, 700, partition_with=("sillim",)),  # T10 · 건물당 3.2 · top10 20.8% · 신림 1.08km · 겹침 25.1%
+    "dunchon":     PageHub("dunchon",     "둔촌역",             127.1310, 37.5259, 500, 700),  # T10 · 건물당 3.4 · top10 18.7% · 천호 1.53km(길동 1.34km)
+    "amsa":        PageHub("amsa",        "암사역",             127.1290, 37.5496, 500, 700),  # T10 · 건물당 2.7 · top10 14.1% · 천호 1.31km
+    "haebangchon": PageHub("haebangchon", "해방촌·경리단길",    126.9868, 37.5443, 500, 700, partition_with=("itaewon",)),  # T5 · 건물당 1.9 · top10 6.3% · 이태원 1.28km
 }
 
 # ── 경기 확장 거점 (2026-08-29 등재 · 2026-10-26 서빙 재개) ─────────────────────
@@ -667,7 +709,7 @@ GOYANG_PAJU_CAUTION_HUBS: dict[str, PageHub] = {
 # 거점 수를 세는 곳(coverage tier · Dockerfile 가드 · pppp_status)의 분모가 흔들린다.
 # 그래서 **이름을 대고 부를 때만** 잡히게 한다.
 ALL_HUBS: dict[str, PageHub] = {**HUBS, **SEOUL_BATCH2_HUBS, **SEOUL_BATCH3_HUBS,
-                                **SEOUL_BATCH4_HUBS, **GYEONGGI_HUBS, **GYEONGGI_BATCH3_HUBS,
+                                **SEOUL_BATCH4_HUBS, **SEOUL_BATCH5_HUBS, **SEOUL_BATCH6_HUBS, **GYEONGGI_HUBS, **GYEONGGI_BATCH3_HUBS,
                                 **GWANGJU_HUBS, **JEONJU_HUBS, **GJ_JJ_BATCH2_HUBS,
                                 **GOYANG_PAJU_CITYWIDE_HUBS, **GOYANG_PAJU_CEILING_HUBS,
                                 **GOYANG_PAJU_CAUTION_HUBS}
@@ -686,6 +728,13 @@ ALL_HUBS: dict[str, PageHub] = {**HUBS, **SEOUL_BATCH2_HUBS, **SEOUL_BATCH3_HUBS
 # ⚠ 이 집합은 **서빙 목록과 같아야 한다**(`app/data/measured_pages.SERVED_CITIES`).
 #   달라지면 "화면에는 뜨는데 산출물은 안 만드는" 거점이 생긴다 — 그 어긋남을
 #   `tests/test_active_cities_match_serving.py` 가 잡는다. 어느 쪽을 바꾸든 둘 다 바꾼다.
+# 서울 5차(2026-12-29 등록) — Tier1 · 정밀 커버리지 ≥80% · 앵커 격차 |gap| ≤ 30%p · 폴백 앵커 아님(scripts/chain_status.py)을 통과하고
+# 사용자가 노출을 승인한 거점만 넣는다. 빈 집합에서 시작한다.
+SEOUL_BATCH5_SERVED_HUBS: frozenset[str] = frozenset()
+
+# 서울 6차(2026-12-30 등록) — 5차와 같은 기준. 지금은 빈 집합이다.
+SEOUL_BATCH6_SERVED_HUBS: frozenset[str] = frozenset()
+
 # 2026-10-28: 대장 추가 호출 없이 완주한 경기 3차 거점만 서빙한다.
 GYEONGGI_BATCH3_SERVED_HUBS: frozenset[str] = frozenset({
     "suwonst", "ingye", "paldalmun", "pajang", "ajou", "yeongtong",
@@ -755,6 +804,8 @@ DEFERRED_HUBS: dict[str, PageHub] = {
 ACTIVE_HUBS: dict[str, PageHub] = {
     slug: hub for slug, hub in ALL_HUBS.items()
     if hub.city in ACTIVE_CITIES and not hub.deferred
+    and (slug not in SEOUL_BATCH5_HUBS or slug in SEOUL_BATCH5_SERVED_HUBS)
+    and (slug not in SEOUL_BATCH6_HUBS or slug in SEOUL_BATCH6_SERVED_HUBS)
     and (slug not in GYEONGGI_BATCH3_HUBS or slug in GYEONGGI_BATCH3_SERVED_HUBS)
     and (slug not in GJ_JJ_BATCH2_HUBS or slug in GJ_JJ_BATCH2_SERVED_HUBS)
     and (slug not in GOYANG_PAJU_CITYWIDE_HUBS or slug in GOYANG_PAJU_CITYWIDE_SERVED_HUBS)

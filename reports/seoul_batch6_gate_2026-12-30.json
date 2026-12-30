@@ -1,0 +1,251 @@
+{
+ "measured_at": "2026-12-30",
+ "source": "소상공인 상가정보 storeListInRadius(1,000m 수집 · 700m 집계 · 중심별 전 업종) — 건축HUB 콜 0",
+ "rule": {
+  "reject_stores_per_building_over": 10,
+  "caution_top10_lot_pct_over": 25
+ },
+ "hubs": [
+  {
+   "slug": "gangnamgu",
+   "name": "강남구청역",
+   "type": "T4",
+   "lon": 127.0402,
+   "lat": 37.5147,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 5341,
+   "buildings": 1083,
+   "stores_per_building": 4.93,
+   "top10_lot_pct": 19.9,
+   "verdict": "통과",
+   "overlap_pct": 53.8,
+   "food_stores": 890,
+   "nearest_served": [
+    {
+     "slug": "hakdong",
+     "m": 665
+    },
+    {
+     "slug": "dosan",
+     "m": 1036
+    }
+   ],
+   "rone": "서울>강남>학동/강남구청역",
+   "merged_into": "hakdong",
+   "note": "2026-12-30 사용자 지시 「강남구청역 합쳐」 — 학동·언주 거점에 합쳐 별도 거점으로 등록하지 않는다(게이트 수치는 근거로 남긴다)."
+  },
+  {
+   "slug": "seodaemun",
+   "name": "서대문·충정로",
+   "type": "T3",
+   "lon": 126.9655,
+   "lat": 37.5635,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 2419,
+   "buildings": 699,
+   "stores_per_building": 3.46,
+   "top10_lot_pct": 20.0,
+   "verdict": "통과",
+   "overlap_pct": 22.6,
+   "food_stores": 901,
+   "nearest_served": [
+    {
+     "slug": "cityhall",
+     "m": 1001
+    },
+    {
+     "slug": "namdaemun",
+     "m": 1276
+    }
+   ],
+   "rone": "서울>도심>시청"
+  },
+  {
+   "slug": "bangbae",
+   "name": "방배·내방",
+   "type": "T10",
+   "lon": 126.9936,
+   "lat": 37.4846,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 2489,
+   "buildings": 789,
+   "stores_per_building": 3.15,
+   "top10_lot_pct": 11.6,
+   "verdict": "통과",
+   "overlap_pct": 4.4,
+   "food_stores": 447,
+   "nearest_served": [
+    {
+     "slug": "sadang",
+     "m": 1190
+    },
+    {
+     "slug": "isu",
+     "m": 1221
+    }
+   ],
+   "rone": "서울>기타>사당"
+  },
+  {
+   "slug": "gongneung",
+   "name": "공릉·경춘선숲길",
+   "type": "T10",
+   "lon": 127.0748,
+   "lat": 37.6225,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 2538,
+   "buildings": 873,
+   "stores_per_building": 2.91,
+   "top10_lot_pct": 10.7,
+   "verdict": "통과",
+   "overlap_pct": 0.0,
+   "food_stores": 845,
+   "nearest_served": [
+    {
+     "slug": "sangbong",
+     "m": 3000
+    },
+    {
+     "slug": "kyunghee",
+     "m": 3759
+    }
+   ],
+   "rone": "서울>기타>상봉역"
+  },
+  {
+   "slug": "sindaebang",
+   "name": "신대방삼거리·보라매",
+   "type": "T10",
+   "lon": 126.9267,
+   "lat": 37.4953,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 2457,
+   "buildings": 778,
+   "stores_per_building": 3.16,
+   "top10_lot_pct": 20.8,
+   "verdict": "통과",
+   "overlap_pct": 25.1,
+   "food_stores": 717,
+   "nearest_served": [
+    {
+     "slug": "sillim",
+     "m": 1081
+    },
+    {
+     "slug": "noryangjin",
+     "m": 2220
+    }
+   ],
+   "rone": "서울>기타>신림역"
+  },
+  {
+   "slug": "dunchon",
+   "name": "둔촌역",
+   "type": "T10",
+   "lon": 127.131,
+   "lat": 37.5259,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 2367,
+   "buildings": 698,
+   "stores_per_building": 3.39,
+   "top10_lot_pct": 18.7,
+   "verdict": "통과",
+   "overlap_pct": 0.5,
+   "food_stores": 633,
+   "nearest_served": [
+    {
+     "slug": "gildong",
+     "m": 1342
+    },
+    {
+     "slug": "cheonho",
+     "m": 1533
+    }
+   ],
+   "rone": "서울>기타>천호"
+  },
+  {
+   "slug": "amsa",
+   "name": "암사역",
+   "type": "T10",
+   "lon": 127.129,
+   "lat": 37.5496,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 2444,
+   "buildings": 920,
+   "stores_per_building": 2.66,
+   "top10_lot_pct": 14.1,
+   "verdict": "통과",
+   "overlap_pct": 0.5,
+   "food_stores": 649,
+   "nearest_served": [
+    {
+     "slug": "cheonho",
+     "m": 1312
+    },
+    {
+     "slug": "gildong",
+     "m": 1670
+    }
+   ],
+   "rone": "서울>기타>천호"
+  },
+  {
+   "slug": "haebangchon",
+   "name": "해방촌·경리단길",
+   "type": "T5",
+   "lon": 126.9868,
+   "lat": 37.5443,
+   "radius_m": 500,
+   "stores_radius_m": 700,
+   "stores": 1430,
+   "buildings": 767,
+   "stores_per_building": 1.86,
+   "top10_lot_pct": 6.3,
+   "verdict": "통과",
+   "overlap_pct": 10.6,
+   "food_stores": 476,
+   "nearest_served": [
+    {
+     "slug": "itaewon",
+     "m": 1278
+    },
+    {
+     "slug": "sukmyung",
+     "m": 1389
+    }
+   ],
+   "rone": "서울>기타>이태원"
+  }
+ ],
+ "note": "겹침 = 자기 700m 점포 중 기존 서울 거점(ALL_HUBS · 서울 · 반경 700m) 원 안에 든 비율. 강남구청역 53.8% 는 학동·언주와 0.67km 라서다. 강남구청역은 학동·언주에 합쳤다(merged_into).",
+ "partitions_2026_12_30": [
+  [
+   "seodaemun",
+   "cityhall",
+   22.6
+  ],
+  [
+   "sindaebang",
+   "sillim",
+   25.1
+  ],
+  [
+   "haebangchon",
+   "itaewon",
+   10.6
+  ],
+  [
+   "bangbae",
+   "isu",
+   4.3
+  ]
+ ]
+}

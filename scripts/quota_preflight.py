@@ -41,6 +41,7 @@ from data.config.page_hubs import (  # noqa: E402
     GYEONGGI_HUBS,
     HUBS,
     SEOUL_BATCH2_HUBS,
+    SEOUL_BATCH5_HUBS,
 )
 
 GOLD = ROOT / "data" / "gold"
@@ -60,6 +61,7 @@ OK, WARN, BAD = "OK  ", "주의", "중단"
 _GROUPS: tuple[tuple[str, dict], ...] = (
     ("서울 코어", HUBS),
     ("서울 2차", SEOUL_BATCH2_HUBS),
+    ("서울 5차", SEOUL_BATCH5_HUBS),
     ("경기", GYEONGGI_HUBS),
 )
 

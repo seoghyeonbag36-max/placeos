@@ -59,7 +59,7 @@
   "at": "2026-09-01T22:57:10",
   "minutes": 0.0
  },
- "finished_at": "2026-11-14T20:44:53",
+ "finished_at": "2026-12-30T15:00:37",
  "stopped_reason": "battery 4%",
  "stopped_at": "2026-11-10T02:04:59",
  "suwonst": {
@@ -632,5 +632,100 @@
   "stage": "anchor",
   "at": "2026-11-14T20:44:53",
   "minutes": 0.6
+ },
+ "jonggak": {
+  "stage": "anchor",
+  "at": "2026-12-29T03:51:32",
+  "minutes": 0.0
+ },
+ "samseong": {
+  "stage": "anchor",
+  "at": "2026-12-29T03:51:32",
+  "minutes": 0.0
+ },
+ "yeongdeungpo": {
+  "stage": "anchor",
+  "at": "2026-12-29T03:51:32",
+  "minutes": 0.0
+ },
+ "isu": {
+  "stage": "anchor",
+  "at": "2026-12-30T15:00:37",
+  "minutes": 0.0
+ },
+ "hakdong": {
+  "stage": "anchor",
+  "at": "2026-12-29T03:51:33",
+  "minutes": 0.0
+ },
+ "daechi": {
+  "stage": "anchor",
+  "at": "2026-12-29T03:51:33",
+  "minutes": 0.0
+ },
+ "yongridan": {
+  "stage": "anchor",
+  "at": "2026-12-29T03:51:33",
+  "minutes": 0.0
+ },
+ "ssangmun": {
+  "stage": "anchor",
+  "at": "2026-12-29T03:51:33",
+  "minutes": 0.0
+ },
+ "gangnamgu": {
+  "stage": "anchor",
+  "at": "2026-12-30T09:31:29",
+  "minutes": 7.4
+ },
+ "seodaemun": {
+  "stage": "anchor",
+  "at": "2026-12-30T15:00:36",
+  "minutes": 0.0
+ },
+ "bangbae": {
+  "stage": "anchor",
+  "at": "2026-12-30T15:00:36",
+  "minutes": 0.0
+ },
+ "gongneung": {
+  "stage": "anchor",
+  "at": "2026-12-30T09:48:33",
+  "minutes": 6.6
+ },
+ "sindaebang": {
+  "stage": "anchor",
+  "at": "2026-12-30T15:00:36",
+  "minutes": 0.0
+ },
+ "dunchon": {
+  "stage": "anchor",
+  "at": "2026-12-30T09:59:07",
+  "minutes": 5.0
+ },
+ "amsa": {
+  "stage": "anchor",
+  "at": "2026-12-30T10:05:46",
+  "minutes": 6.6
+ },
+ "haebangchon": {
+  "stage": "anchor",
+  "at": "2026-12-30T15:00:36",
+  "minutes": 0.0
+ },
+ "cityhall": {
+  "stage": "stores",
+  "at": "2026-12-30T15:00:37",
+  "minutes": 0.0
+ },
+ "sillim": {
+  "stage": "stores",
+  "at": "2026-12-30T15:00:37",
+  "minutes": 0.0
+ },
+ "itaewon": {
+  "stage": "stores",
+  "at": "2026-12-30T15:00:37",
+  "minutes": 0.0
  }
 }
