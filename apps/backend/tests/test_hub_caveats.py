@@ -146,7 +146,9 @@ def test_the_two_axes_disagreement_is_bounded():
     covs = _seoul_coverage()
     ceiling = max(covs[s] for s in _EXPECTED if s in covs)   # garak 24.7% — 서울 판단의 천장(경기 yeongtong 은 뺀다)
     unmarked = sorted(s for s, c in covs.items() if c < ceiling and s not in _EXPECTED)
-    assert unmarked == ["doksan", "dongdaemun", "gongdeok", "nambu", "yongsan"], (
+    # 2026-12-30 서울 5차 서빙: daechi(집합 호실 비중 — PageHub.caveat 로 표시) · yeongdeungpo(재고 커버 얕음 — PageHub.caveat 로 표시)
+    # 가 이 목록에 들어왔다. 판정 축은 그대로이고 표시는 PageHub.caveat 가 맡는다(사용자 승인 · 두 축 합치기는 여전히 별도 과제).
+    assert unmarked == ["daechi", "doksan", "dongdaemun", "gongdeok", "nambu", "yeongdeungpo", "yongsan"], (
         f"예외 셋 아래 표시 없는 거점 목록이 바뀌었다: {unmarked} — "
         "두 축을 합칠지 다시 판단할 것(docs/finding-hub-caveat-axes-2026-09-02.md)")
 

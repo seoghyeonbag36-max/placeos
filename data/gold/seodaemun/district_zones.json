@@ -1,0 +1,99 @@
+{
+ "slug": "seodaemun",
+ "built_at": "2026-12-30T07:55:27+00:00",
+ "source": "소상공인 상가정보 행정동(adongNm) × gold/page_building_master",
+ "method": "adong_knn9",
+ "note": "건물→행정동 배정은 가장 가까운 점포 9개의 다수결이다. PNU 조인은 79.3% 만 붙고 빠지는 쪽이 공실에 몰려 과소추정을 낳는다. 공실률은 gold_vacancy 와 같은 규칙(집합건물 제외·floor_ouln 분모·polygon_only 제외·지번 중복 제거). 감성(s/d/r/f)은 좌표를 가진 점포 리뷰 채널이 없어 null 이다 — feature-platform §0-K.",
+ "assign": {
+  "counted_buildings": 250,
+  "knn_vs_pnu_compared": 250,
+  "knn_vs_pnu_agree_pct": 99.2
+ },
+ "dropped_spillover": [
+  {
+   "n": "교남동",
+   "buildings": 4,
+   "stores": 110,
+   "capacity": 30,
+   "active": 18
+  },
+  {
+   "n": "북아현동",
+   "buildings": 2,
+   "stores": 25,
+   "capacity": 6,
+   "active": 2
+  }
+ ],
+ "residual": {
+  "buildings": 6,
+  "capacity": 36,
+  "active": 20
+ },
+ "zones": [
+  {
+   "n": "충현동",
+   "grp": "충정로3가",
+   "lat": 37.563258,
+   "lng": 126.964539,
+   "stores": 907,
+   "buildings": 157,
+   "capacity": 358,
+   "active": 303,
+   "vacancy_rate": 15.36,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z1"
+  },
+  {
+   "n": "천연동",
+   "grp": "냉천동",
+   "lat": 37.567119,
+   "lng": 126.964542,
+   "stores": 274,
+   "buildings": 44,
+   "capacity": 106,
+   "active": 94,
+   "vacancy_rate": 11.32,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z2"
+  },
+  {
+   "n": "소공동",
+   "grp": "정동",
+   "lat": 37.566494,
+   "lng": 126.969364,
+   "stores": 349,
+   "buildings": 24,
+   "capacity": 90,
+   "active": 81,
+   "vacancy_rate": 10.0,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z3"
+  },
+  {
+   "n": "중림동",
+   "grp": "중림동",
+   "lat": 37.559833,
+   "lng": 126.967411,
+   "stores": 369,
+   "buildings": 19,
+   "capacity": 63,
+   "active": 49,
+   "vacancy_rate": 22.22,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z4"
+  }
+ ]
+}

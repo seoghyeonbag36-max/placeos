@@ -19,7 +19,8 @@ def _m(a: ph.PageHub, b: ph.PageHub) -> float:
 
 def test_registered_but_not_served_until_approved():
     assert len(NEW) == 7 and set(NEW) <= set(ph.ALL_HUBS) and "gangnamgu" not in NEW  # 강남구청역은 학동에 합쳤다
-    assert set(NEW) & set(ph.ACTIVE_HUBS) == set(ph.SEOUL_BATCH6_SERVED_HUBS) == set()
+    # 2026-12-30 사용자 승인(모든 승인 허용): 6차 7곳 서빙
+    assert set(NEW) & set(ph.ACTIVE_HUBS) == set(ph.SEOUL_BATCH6_SERVED_HUBS) == set(NEW)
     assert not (set(NEW) & set(ph.HUBS))
     assert all(hub.city == "seoul" and not hub.deferred for hub in NEW.values())
 

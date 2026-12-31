@@ -36,7 +36,8 @@ def test_list_and_detail_agree_on_every_matching_floor(client):
     """보고서가 센 조건(커피 · 1층 · 10~20평 · 월 500만원까지)에 맞는 서울 빈 층 전부에서 목록의 답 = 자리 상세의 답."""
     ask, seen = {"item": "cafe-coffee", "use_m2": 66}, 0
     for slug in SEOUL:
-        rent = {x["id"]: x["monthly_rent"] for x in rent_layer.rent_heatmap(slug)["listings"]}
+        listed = (rent_layer.rent_heatmap(slug) or {}).get("listings", [])   # 임대 표본이 없는 거점(hakdong · ssangmun)은 월세 목록이 없다(None) — 이웃 값을 빌리지 않는다. 모르는 임대료는 500만 이하로 세지 않는다
+        rent = {x["id"]: x["monthly_rent"] for x in listed}
         spots = [u for u in floor_vacancy.load(slug)["units"] if u["floor"] == 1 and 10 <= u["area"] <= 20 and rent.get(u["id"], 9e9) <= 500]
         bulk = {u["id"]: u["answers"]["cafe"] for u in client.get(f"/api/v1/commercial-districts/{slug}/use-checks", params={"industry": "cafe", **ask}).json()["units"]}
         for u in spots:

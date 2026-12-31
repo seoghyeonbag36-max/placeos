@@ -1,0 +1,76 @@
+{
+ "slug": "jonggak",
+ "built_at": "2026-12-30T07:55:27+00:00",
+ "source": "소상공인 상가정보 행정동(adongNm) × gold/page_building_master",
+ "method": "adong_knn9",
+ "note": "건물→행정동 배정은 가장 가까운 점포 9개의 다수결이다. PNU 조인은 79.3% 만 붙고 빠지는 쪽이 공실에 몰려 과소추정을 낳는다. 공실률은 gold_vacancy 와 같은 규칙(집합건물 제외·floor_ouln 분모·polygon_only 제외·지번 중복 제거). 감성(s/d/r/f)은 좌표를 가진 점포 리뷰 채널이 없어 null 이다 — feature-platform §0-K.",
+ "assign": {
+  "counted_buildings": 427,
+  "knn_vs_pnu_compared": 427,
+  "knn_vs_pnu_agree_pct": 98.8
+ },
+ "dropped_spillover": [
+  {
+   "n": "삼청동",
+   "buildings": 1,
+   "stores": 117,
+   "capacity": 7,
+   "active": 7
+  }
+ ],
+ "residual": {
+  "buildings": 1,
+  "capacity": 7,
+  "active": 7
+ },
+ "zones": [
+  {
+   "n": "종로1.2.3.4가동",
+   "grp": "관훈동",
+   "lat": 37.572629,
+   "lng": 126.983258,
+   "stores": 4142,
+   "buildings": 303,
+   "capacity": 881,
+   "active": 772,
+   "vacancy_rate": 12.37,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z1"
+  },
+  {
+   "n": "명동",
+   "grp": "다동",
+   "lat": 37.567844,
+   "lng": 126.980134,
+   "stores": 1617,
+   "buildings": 74,
+   "capacity": 291,
+   "active": 282,
+   "vacancy_rate": 3.09,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z2"
+  },
+  {
+   "n": "사직동",
+   "grp": "당주동",
+   "lat": 37.571134,
+   "lng": 126.975268,
+   "stores": 1088,
+   "buildings": 49,
+   "capacity": 177,
+   "active": 163,
+   "vacancy_rate": 7.91,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z3"
+  }
+ ]
+}

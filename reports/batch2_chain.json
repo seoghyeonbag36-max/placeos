@@ -1,17 +1,80 @@
 {
-  "started": "2026-09-24T15:15:14",
+  "started": "2026-12-31T18:46:41",
   "plan": [
+    "trdar",
+    "flpop",
+    "incomeix",
+    "demand",
+    "gold",
+    "edges",
+    "trend",
+    "demand-csv",
+    "footfall",
     "posting"
   ],
   "steps": [
     {
+      "step": "trdar",
+      "exit": 0,
+      "seconds": 1510.9,
+      "log": "reports\\logs\\batch2_trdar.log"
+    },
+    {
+      "step": "flpop",
+      "exit": 0,
+      "seconds": 20.4,
+      "log": "reports\\logs\\batch2_flpop.log"
+    },
+    {
+      "step": "incomeix",
+      "exit": 0,
+      "seconds": 11.4,
+      "log": "reports\\logs\\batch2_incomeix.log"
+    },
+    {
+      "step": "demand",
+      "exit": 0,
+      "seconds": 48.7,
+      "log": "reports\\logs\\batch2_demand.log"
+    },
+    {
+      "step": "gold",
+      "exit": 0,
+      "seconds": 150.1,
+      "log": "reports\\logs\\batch2_gold.log"
+    },
+    {
+      "step": "edges",
+      "exit": 0,
+      "seconds": 1373.9,
+      "log": "reports\\logs\\batch2_edges.log"
+    },
+    {
+      "step": "trend",
+      "exit": 0,
+      "seconds": 0.9,
+      "log": "reports\\logs\\batch2_trend.log"
+    },
+    {
+      "step": "demand-csv",
+      "exit": 0,
+      "seconds": 5.7,
+      "log": "reports\\logs\\batch2_demand-csv.log"
+    },
+    {
+      "step": "footfall",
+      "exit": 0,
+      "seconds": 3.6,
+      "log": "reports\\logs\\batch2_footfall.log"
+    },
+    {
       "step": "posting",
       "exit": 0,
-      "seconds": 3.3,
+      "seconds": 2.6,
       "log": "reports\\logs\\batch2_posting.log"
     }
   ],
-  "updated": "2026-09-24T15:15:18",
+  "updated": "2026-12-31T19:38:50",
   "failed": [],
-  "finished": "2026-09-24T15:15:18"
+  "finished": "2026-12-31T19:38:50"
 }

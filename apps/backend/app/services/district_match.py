@@ -32,9 +32,9 @@ ROOT = Path(__file__).resolve().parents[4]
 _COUNTS = ROOT / "data" / "gold" / "platform_founder_items.json"
 _PAY = ROOT / "data" / "gold" / "platform_founder_pay.json"
 
-# 종류(10) · 상권(81)에서 라벨을 무작위로 섞었을 때 η²(종류가 설명하는 몫)의 99% 상한 — F(9, 71) 의 99% 점 2.66 에서 나온다.
+# 종류(10) · 상권(96)에서 라벨을 무작위로 섞었을 때 η²(종류가 설명하는 몫)의 99% 상한 — 자유도는 상권 수를 따르므로(81곳 F(9, 71) · 96곳 F(9, 86)) 상권이 늘면 다시 낸다.
 # 임계값을 고른 것이 아니라 무정보 기준에서 유도했다(KPI 규칙 1). tests/test_district_match.py 가 실제 자료를 섞어 확인한다.
-_ETA2_NULL99 = 0.25
+_ETA2_NULL99 = 0.22   # 2026-12-31 상권 96곳에서 다시 낸 값(테스트가 같은 방식으로 재계산해 본다 · 81곳에서는 0.25)
 # 상권마다 평균 5곳은 있어야 비중을 견준다 — 기대 개수 5 미만은 비율을 비교하지 않는 통상 규칙(카이제곱 검정의 Cochran 규칙)
 _MIN_STORES_PER_HUB = 5
 # 층이 적힌 가게의 이 몫 이상이 1층이면 「지나가다 들러요」를 미리 골라 둔다. 기획이 정한 첫 값이고 창업자가 바꾼다 — 검증한 선이 아니다
@@ -121,7 +121,7 @@ def items() -> dict:
         out.append({**{k: item[k] for k in ("key", "industry", "label", "hint")}, "stores": stat["stores"], "floor_known": known,
                     "first_floor_share": None if share is None else round(share, 2),
                     "big_road_share": round(roads[key][0] / roads[key][1], 2) if key in roads else None,
-                    "visit": "passing" if (share or 0) >= _PASSING_FIRST_FLOOR else "destination", "ranked": _ranked(key),
+                    "visit": "passing" if (round(share, 2) if share is not None else 0) >= _PASSING_FIRST_FLOOR else "destination", "ranked": _ranked(key),
                     "pay": _pay_question(key)})
     return {"items": out, "n": len(doc["hubs"]), "as_of": doc["as_of"], "note": doc["note"], "source": doc["source"]}
 

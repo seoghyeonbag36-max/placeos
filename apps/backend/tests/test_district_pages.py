@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
-from app.services import business_fit, district_match, district_page, floor_vacancy
+from app.services import business_fit, district_match, district_page, floor_vacancy, rent_layer
 
 client = TestClient(main.app)
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
@@ -44,8 +44,8 @@ def test_example_from_the_report(pages):
 
 
 def test_every_seoul_district_has_its_own_address_and_title(pages):
-    assert len(pages) == 81
-    assert len({_title(h) for h in pages.values()}) == 81
+    assert len(pages) == 96  # 서울 서빙 96곳(2026-12-30 5·6차 포함)
+    assert len({_title(h) for h in pages.values()}) == 96
     for district, html in pages.items():
         url = f"https://placeos.co.kr/seoul/{district}"
         assert f'<link rel="canonical" href="{url}">' in html and _meta(html, "og:url") == url
@@ -70,7 +70,10 @@ def test_counts_are_the_ones_the_app_shows(pages):
 def test_says_what_the_numbers_are_not(pages):
     for district, html in pages.items():
         text = unescape(re.sub(r"<(style|script).*?</\1>|<[^>]+>", " ", html, flags=re.S))
-        assert "나와 있는 매물인지는" in text and "허가 판정이 아니에요" in text and "건물주가 부르는 값이 아니고" in text, district
+        assert "나와 있는 매물인지는" in text and "허가 판정이 아니에요" in text, district
+        # 월세 문단은 임대 표본이 있는 상권에만 선다(district_page.rent_note) — 표본이 없는 hakdong · ssangmun 은 문단이 없다
+        if rent_layer.rent_heatmap(district) is not None:
+            assert "건물주가 부르는 값이 아니고" in text, district
         for word in ("추천", "유망", "입점 가능", "허가됨", "실측", "None", "nan"):
             assert word not in text, f"{district}: {word}"
 
@@ -109,7 +112,7 @@ def test_sitemap_lists_the_first_page_and_every_district():
     ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     locs = [e.text for e in root.findall("s:url/s:loc", ns)]
     assert locs == ["https://placeos.co.kr/"] + [f"https://placeos.co.kr/seoul/{i}" for i in IDS]
-    assert len(locs) == 82
+    assert len(locs) == 97  # 홈 + 서울 96곳
     assert all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", e.text) for e in root.findall("s:url/s:lastmod", ns))
     assert "Sitemap: https://placeos.co.kr/sitemap.xml" in client.get("/robots.txt").text
 

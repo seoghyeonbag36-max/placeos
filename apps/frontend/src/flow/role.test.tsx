@@ -89,7 +89,7 @@ describe("건물주 첫 화면 — 로그인 전(2026-12-26 서비스 보고서 
     expect([...sample.querySelectorAll("dl > div")].map((el) => el.textContent)).toEqual([
       "희망 자리1층, 10평", "하려는 가게카페·디저트, 커피·음료", "찾는 조건1층, 10~20평, 월 500만원까지", "입주 희망계약하고 한 달 안"]);
     expect(await screen.findByText("지금 올라온 건물주 매물 0건.")).toBeTruthy();
-    expect(document.querySelector(".ow-now")!.textContent).toBe("지금 올라온 건물주 매물 0건. 서울 81개 상권에서 첫 매물을 기다려요. 올리는 것은 무료예요.");
+    expect(document.querySelector(".ow-now")!.textContent).toBe("지금 올라온 건물주 매물 0건. 서울 96개 상권에서 첫 매물을 기다려요. 올리는 것은 무료예요.");
     expect(screen.getByText(/며칠만 빌려주는 하루 금액도/)).toBeTruthy();
     expect(screen.getByText(/소유자 확인\(등기부등본 고유번호·소유자 이름\)을 거친 매물만/)).toBeTruthy();
     expect(steps(api)).toEqual(["owner-home"]);

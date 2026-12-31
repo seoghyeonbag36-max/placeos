@@ -81,12 +81,14 @@ def test_spots_give_the_same_floors_and_rents_as_the_district_list():
     """맞춤 상권 줄의 수와 그 상권에 들어가 보는 목록이 한 곳도 어긋나지 않는다 — 화면(`flow/spot.ts`)이 쓰는 식으로 층마다 견준다."""
     r = API.get("/api/v1/founder/spots")
     districts = r.json()["districts"]
-    assert len(districts) == 81 and len(r.content) < 200_000                # 압축 없이 나간다 — 커지면 묶는 방식을 바꾼다
+    assert len(districts) == 96 and len(r.content) < 200_000                # 압축 없이 나간다 — 커지면 묶는 방식을 바꾼다
     for did, d in districts.items():
+        if d["rent"] is None:      # 임대 표본이 없는 거점(hakdong · ssangmun)은 월세 목록이 없다(None) — 이웃 값을 빌리지 않는다.
+            continue
         table = Counter((band, sure, max(1, round(d["rent"][band] * m2 / 10)), round(d["rent"][band] * 3.3058 / 10, 1), m2)
                         for band, _, _, sure, areas, _ in d["floors"] for m2 in areas)
         listed = Counter((min(x["floor"], 4), x["certainty"] == "confirmed", x["monthly_rent"], x["rent_per_pyeong"], x["area_m2"])
-                         for x in rent_layer.rent_heatmap(did)["listings"])
+                         for x in (rent_layer.rent_heatmap(did) or {}).get("listings", []))
         assert table == listed, did
     assert {g[1] for d in districts.values() for g in d["floors"]} >= {True, False}
 

@@ -1,5 +1,6 @@
 {
   "anchor_pct": 7.69,
+  "anchor_is_fallback": false,
   "anchor_source": "R-ONE 중대형상가 공실률 (최신 분기) — 서울>기타>까치산역",
   "anchor_vac_small_pct": 3.82995239671686,
   "ref_garosu_street_2024_pct": null,
@@ -9,14 +10,14 @@
   "buildings_used": 416,
   "rone_aligned": {
     "mid": {
-      "buildings": 274,
-      "vacancy_units_pct": 19.6,
-      "buildings_floor": 274,
-      "vacancy_floor_hi_pct": 16.7,
-      "vacancy_floor_lo_pct": 32.9,
-      "vacancy_area_pct": 17.0,
+      "buildings": 273,
+      "vacancy_units_pct": 19.7,
+      "buildings_floor": 273,
+      "vacancy_floor_hi_pct": 16.8,
+      "vacancy_floor_lo_pct": 32.7,
+      "vacancy_area_pct": 17.2,
       "anchor_pct": 7.69,
-      "gap_pp": 9.3
+      "gap_pp": 9.5
     },
     "small": {
       "buildings": 78,

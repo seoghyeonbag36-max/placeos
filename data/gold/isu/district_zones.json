@@ -1,0 +1,124 @@
+{
+ "slug": "isu",
+ "built_at": "2026-12-30T07:55:26+00:00",
+ "source": "소상공인 상가정보 행정동(adongNm) × gold/page_building_master",
+ "method": "adong_knn9",
+ "note": "건물→행정동 배정은 가장 가까운 점포 9개의 다수결이다. PNU 조인은 79.3% 만 붙고 빠지는 쪽이 공실에 몰려 과소추정을 낳는다. 공실률은 gold_vacancy 와 같은 규칙(집합건물 제외·floor_ouln 분모·polygon_only 제외·지번 중복 제거). 감성(s/d/r/f)은 좌표를 가진 점포 리뷰 채널이 없어 null 이다 — feature-platform §0-K.",
+ "assign": {
+  "counted_buildings": 412,
+  "knn_vs_pnu_compared": 412,
+  "knn_vs_pnu_agree_pct": 99.8
+ },
+ "dropped_spillover": [
+  {
+   "n": "사당4동",
+   "buildings": 3,
+   "stores": 102,
+   "capacity": 9,
+   "active": 7
+  }
+ ],
+ "residual": {
+  "buildings": 3,
+  "capacity": 9,
+  "active": 7
+ },
+ "zones": [
+  {
+   "n": "사당2동",
+   "grp": "사당동",
+   "lat": 37.487545,
+   "lng": 126.980831,
+   "stores": 1161,
+   "buildings": 194,
+   "capacity": 491,
+   "active": 457,
+   "vacancy_rate": 6.92,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z1"
+  },
+  {
+   "n": "방배4동",
+   "grp": "방배동",
+   "lat": 37.488208,
+   "lng": 126.983647,
+   "stores": 557,
+   "buildings": 60,
+   "capacity": 189,
+   "active": 173,
+   "vacancy_rate": 8.47,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z2"
+  },
+  {
+   "n": "사당1동",
+   "grp": "사당동",
+   "lat": 37.483457,
+   "lng": 126.979432,
+   "stores": 616,
+   "buildings": 72,
+   "capacity": 171,
+   "active": 136,
+   "vacancy_rate": 20.47,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z3"
+  },
+  {
+   "n": "방배2동",
+   "grp": "방배동",
+   "lat": 37.483565,
+   "lng": 126.983797,
+   "stores": 434,
+   "buildings": 34,
+   "capacity": 120,
+   "active": 97,
+   "vacancy_rate": 19.17,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z4"
+  },
+  {
+   "n": "사당3동",
+   "grp": "사당동",
+   "lat": 37.484929,
+   "lng": 126.977116,
+   "stores": 360,
+   "buildings": 41,
+   "capacity": 115,
+   "active": 102,
+   "vacancy_rate": 11.3,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z5"
+  },
+  {
+   "n": "방배본동",
+   "grp": "방배동",
+   "lat": 37.491023,
+   "lng": 126.984593,
+   "stores": 87,
+   "buildings": 8,
+   "capacity": 32,
+   "active": 31,
+   "vacancy_rate": 3.12,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z6"
+  }
+ ]
+}

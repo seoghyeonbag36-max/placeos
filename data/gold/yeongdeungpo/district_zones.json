@@ -1,0 +1,60 @@
+{
+ "slug": "yeongdeungpo",
+ "built_at": "2026-12-30T07:55:27+00:00",
+ "source": "소상공인 상가정보 행정동(adongNm) × gold/page_building_master",
+ "method": "adong_knn9",
+ "note": "건물→행정동 배정은 가장 가까운 점포 9개의 다수결이다. PNU 조인은 79.3% 만 붙고 빠지는 쪽이 공실에 몰려 과소추정을 낳는다. 공실률은 gold_vacancy 와 같은 규칙(집합건물 제외·floor_ouln 분모·polygon_only 제외·지번 중복 제거). 감성(s/d/r/f)은 좌표를 가진 점포 리뷰 채널이 없어 null 이다 — feature-platform §0-K.",
+ "assign": {
+  "counted_buildings": 461,
+  "knn_vs_pnu_compared": 461,
+  "knn_vs_pnu_agree_pct": 99.6
+ },
+ "dropped_spillover": [
+  {
+   "n": "문래동",
+   "buildings": 3,
+   "stores": 118,
+   "capacity": 4,
+   "active": 4
+  }
+ ],
+ "residual": {
+  "buildings": 3,
+  "capacity": 4,
+  "active": 4
+ },
+ "zones": [
+  {
+   "n": "영등포동",
+   "grp": "영등포동3가",
+   "lat": 37.519362,
+   "lng": 126.906702,
+   "stores": 3244,
+   "buildings": 389,
+   "capacity": 950,
+   "active": 847,
+   "vacancy_rate": 10.84,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z1"
+  },
+  {
+   "n": "영등포본동",
+   "grp": "영등포동",
+   "lat": 37.514239,
+   "lng": 126.908066,
+   "stores": 753,
+   "buildings": 69,
+   "capacity": 189,
+   "active": 160,
+   "vacancy_rate": 15.34,
+   "s": null,
+   "d": null,
+   "r": null,
+   "f": [],
+   "id": "z2"
+  }
+ ]
+}

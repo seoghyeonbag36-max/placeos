@@ -1,5 +1,6 @@
 {
   "anchor_pct": 7.75,
+  "anchor_is_fallback": false,
   "anchor_source": "R-ONE 중대형상가 공실률 (최신 분기) — 서울>강남>남부터미널",
   "anchor_vac_small_pct": 4.91596973317403,
   "ref_garosu_street_2024_pct": null,

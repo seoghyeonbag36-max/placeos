@@ -11,7 +11,7 @@
  */
 import { SITE_SCOPE_KEY } from "@/lib/siteScope";
 
-export const LANDING_HUBS = 81;
+export const LANDING_HUBS = 96;
 
 /** 보이는 지역 — 2026-10-26 고양·파주를 서빙하며 「서울」에서 늘었고, 10-29 「서울·경기」, 10-31 「서울·경기·광주」, 그 뒤 「서울·경기·광주·전주」(158곳)가 됐다.
  *  2026-11-10 사용자 결정으로 사이트는 **서울만** 보인다(`lib/siteScope`) — 서울 밖 데이터는 그대로 있지만 화면에 안 나오니 랜딩도 서울 거점 수만 말한다.

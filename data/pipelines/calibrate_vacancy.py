@@ -155,6 +155,9 @@ def _rone_aligned(rows: list[dict], attrs: dict, anchor_mid: float,
             continue
         pnu = r.get("lnoCd", "")
         at = attrs.get(pnu, {})
+        # 병원 건물은 R-ONE 상가 어디에도 없다 — 「제2종근린생활시설」로 적혀 상가 분모에 들어간다(2026-12-30).
+        if at.get("is_hospital"):
+            continue
         seg = ("mall" if r.get("capacity_method") == "expos_units" or at.get("is_mall")
                else at.get("rone_size") if at.get("is_shop") else None)
         if seg is None:

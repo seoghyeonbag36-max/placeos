@@ -1,0 +1,58 @@
+kind,key,value
+category,미용실,152
+category,백반/한정식,104
+category,카페,91
+category,입시·교과학원,67
+category,요리 주점,57
+category,편의점,54
+category,돼지고기 구이/찜,54
+category,슈퍼마켓,45
+category,펜션,43
+category,김밥/만두/분식,42
+category,치킨,38
+category,노래방,36
+category,기타 의류 소매업,33
+category,빵/도넛,33
+category,약국,30
+category,네일숍,27
+category,자동차 정비소,26
+category,국/탕/찌개류,25
+category,세탁소,24
+category,헬스장,24
+category,화장품 소매업,24
+category,한의원,23
+category,치과의원,23
+category,채소/과일 소매업,23
+category,피부 관리실,22
+category,중국집,22
+category,건강보조식품 소매업,21
+category,자전거 소매업,20
+category,꽃집,20
+category,정육점,20
+demand,flpop_tmzon_00_06,27.44
+demand,selng_tmzon_00_06,3.46
+demand,flpop_tmzon_06_11,20.15
+demand,selng_tmzon_06_11,16.21
+demand,flpop_tmzon_11_14,10.93
+demand,selng_tmzon_11_14,21.98
+demand,flpop_tmzon_14_17,11.19
+demand,selng_tmzon_14_17,18.1
+demand,flpop_tmzon_17_21,16.83
+demand,selng_tmzon_17_21,31.4
+demand,flpop_tmzon_21_24,13.46
+demand,selng_tmzon_21_24,8.85
+demand,agrde_10,14.79
+demand,agrde_20,11.18
+demand,agrde_30,15.35
+demand,agrde_40,17.01
+demand,agrde_50,16.06
+demand,agrde_60_above,25.61
+demand,fml_share,52.99
+demand,flpop_wkend,30.12
+demand,selng_wkend,27.36
+demand,frc_share,8.7
+demand,opbiz_rt,1.86
+demand,clsbiz_rt,2.43
+demand,stor_co,1894.0
+demand,trdar_n,6.0
+demand,trdar_selng_n,6.0
