@@ -1,0 +1,330 @@
+{
+  "source": "Gold 건물 마스터(공실 건물) + 건축물대장 상업면적(silver building_attrs.com_area_flr)",
+  "built_at": "2026-12-29T15:41:15+00:00",
+  "note": "면적은 건물 상업면적 ÷ 호실 수(호실당 평균, 평). 대장 면적이 없는 건물은 제외했다 — 면적을 가정하면 그 위 투자비·매출이 전부 가정이 된다. 층은 층별개요(bldg_flr_raw) 상업층의 **면적 비중**이다(floor_mix) — 유닛이 호실당 평균이므로 임대료도 층 가중평균으로 계산한다. 종전 '전부 1F 가정'은 계수를 최댓값에 고정해 임대료 상한을 만들었다. 그 층 가중평균도 여전히 상한이었다 — 공실 유닛은 점포가 있는 층에 있을 수 없는데 상업층 **전체**를 평균에 넣었기 때문이다. vac_floor_mix 는 점유가 확인된 층(occ_floors)을 덜어낸 것이고, vac_floor_mix_lo 는 층 미상 점포까지 낮은 층부터 점유로 배정한 것이다 — 임대료의 참값은 이 둘 사이에 있고 괄호 폭의 원인은 상가정보 flrNo 공란(약 30%)이다. 권리금은 거점 단위 소스가 없어 유닛에 없다 — 통계(상가건물임대차 실태조사 142006)는 있으나 전국 7,000 표본이라 시도·상권유형 단위다.",
+  "units": [
+    {
+      "id": "vu-1117012400102310028-1",
+      "n": "한강로1가 231-28",
+      "grp": "주점",
+      "lat": 37.533089,
+      "lng": 126.973457,
+      "area": 21,
+      "floor": "1~2F",
+      "floor_mix": {
+        "1F": 0.5918,
+        "2F": 0.4082
+      },
+      "vac_floor_mix": {
+        "1F": 0.5918,
+        "2F": 0.4082
+      },
+      "vac_floor_mix_lo": {
+        "1F": 0.5918,
+        "2F": 0.4082
+      },
+      "occ_floors": [],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "주점",
+      "capacity": 2,
+      "active": 0,
+      "vacancy_rate": 100.0,
+      "bld_floors": 2,
+      "com_area_m2": 137.5
+    },
+    {
+      "id": "vu-1117012200100200003-1",
+      "n": "이레빌딩",
+      "grp": "식물 소매",
+      "lat": 37.537165,
+      "lng": 126.968083,
+      "area": 54,
+      "floor": "1~4F",
+      "floor_mix": {
+        "1F": 0.3277,
+        "2F": 0.1818,
+        "4F": 0.4906
+      },
+      "vac_floor_mix": {
+        "2F": 0.2704,
+        "4F": 0.7296
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.2704,
+        "4F": 0.7296
+      },
+      "occ_floors": [
+        1
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "식물 소매",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 5,
+      "com_area_m2": 534.6
+    },
+    {
+      "id": "vu-1117012200100200003-2",
+      "n": "이레빌딩",
+      "grp": "식물 소매",
+      "lat": 37.537148,
+      "lng": 126.968189,
+      "area": 54,
+      "floor": "1~4F",
+      "floor_mix": {
+        "1F": 0.3277,
+        "2F": 0.1818,
+        "4F": 0.4906
+      },
+      "vac_floor_mix": {
+        "2F": 0.2704,
+        "4F": 0.7296
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.2704,
+        "4F": 0.7296
+      },
+      "occ_floors": [
+        1
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "식물 소매",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 1,
+      "com_area_m2": 534.6
+    },
+    {
+      "id": "vu-1117012500100630000-1",
+      "n": "한강로2가 63",
+      "grp": "가구 소매",
+      "lat": 37.530669,
+      "lng": 126.971557,
+      "area": 53,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.3478,
+        "2F": 0.3478,
+        "3F": 0.3045
+      },
+      "vac_floor_mix": {
+        "1F": 0.3478,
+        "2F": 0.3478,
+        "3F": 0.3045
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.5332,
+        "3F": 0.4668
+      },
+      "occ_floors": [],
+      "unknown_n": 1,
+      "floor_basis": "flr_ouln",
+      "was": "가구 소매",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 3,
+      "com_area_m2": 529.9
+    },
+    {
+      "id": "vu-1117012500100630000-2",
+      "n": "한강로2가 63",
+      "grp": "가구 소매",
+      "lat": 37.530566,
+      "lng": 126.971467,
+      "area": 53,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.3478,
+        "2F": 0.3478,
+        "3F": 0.3045
+      },
+      "vac_floor_mix": {
+        "1F": 0.3478,
+        "2F": 0.3478,
+        "3F": 0.3045
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.5332,
+        "3F": 0.4668
+      },
+      "occ_floors": [],
+      "unknown_n": 1,
+      "floor_basis": "flr_ouln",
+      "was": "가구 소매",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 1,
+      "com_area_m2": 529.9
+    },
+    {
+      "id": "vu-1117012500101080003-1",
+      "n": "남일빌딩(나)",
+      "grp": "기타 교육",
+      "lat": 37.531188,
+      "lng": 126.970784,
+      "area": 28,
+      "floor": "1~2F",
+      "floor_mix": {
+        "1F": 0.5,
+        "2F": 0.5
+      },
+      "vac_floor_mix": {
+        "1F": 0.5,
+        "2F": 0.5
+      },
+      "vac_floor_mix_lo": {
+        "1F": 0.5,
+        "2F": 0.5
+      },
+      "occ_floors": [
+        3
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "기타 교육",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 1,
+      "com_area_m2": 275.8
+    },
+    {
+      "id": "vu-1117012400102430015-1",
+      "n": "동",
+      "grp": "장식품 소매",
+      "lat": 37.533509,
+      "lng": 126.972452,
+      "area": 21,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.3333,
+        "2F": 0.3333,
+        "3F": 0.3333
+      },
+      "vac_floor_mix": {
+        "2F": 0.5,
+        "3F": 0.5
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.5,
+        "3F": 0.5
+      },
+      "occ_floors": [
+        1
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "장식품 소매",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 3,
+      "com_area_m2": 208.9
+    },
+    {
+      "id": "vu-1117012500100930005-1",
+      "n": "한국외식업중앙회",
+      "grp": "비알코올 ",
+      "lat": 37.531855,
+      "lng": 126.970903,
+      "area": 20,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.3333,
+        "2F": 0.3333,
+        "3F": 0.3333
+      },
+      "vac_floor_mix": {
+        "2F": 0.5,
+        "3F": 0.5
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.5,
+        "3F": 0.5
+      },
+      "occ_floors": [
+        1
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "비알코올 ",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 3,
+      "com_area_m2": 193.4
+    },
+    {
+      "id": "vu-1117012400102430003-1",
+      "n": "한강로1가 243-3",
+      "grp": "장식품 소매",
+      "lat": 37.53394,
+      "lng": 126.972898,
+      "area": 20,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.2815,
+        "2F": 0.3592,
+        "3F": 0.3592
+      },
+      "vac_floor_mix": {
+        "1F": 0.4394,
+        "3F": 0.5606
+      },
+      "vac_floor_mix_lo": {
+        "1F": 0.4394,
+        "3F": 0.5606
+      },
+      "occ_floors": [
+        2
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "장식품 소매",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 3,
+      "com_area_m2": 194.0
+    },
+    {
+      "id": "vu-1117012400102310011-1",
+      "n": "클럼지베이커리",
+      "grp": "기타 간이",
+      "lat": 37.532508,
+      "lng": 126.973319,
+      "area": 15,
+      "floor": "2~3F",
+      "floor_mix": {
+        "2F": 0.5,
+        "3F": 0.5
+      },
+      "vac_floor_mix": {
+        "2F": 0.5,
+        "3F": 0.5
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.5,
+        "3F": 0.5
+      },
+      "occ_floors": [
+        1
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "기타 간이",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 3,
+      "com_area_m2": 149.6
+    }
+  ]
+}

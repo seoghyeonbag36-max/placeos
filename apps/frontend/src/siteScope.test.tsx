@@ -82,7 +82,7 @@ describe("사이트 범위 — 서울만 보인다(2026-11-10)", () => {
 
   it("랜딩은 서울 거점 수만 말한다", () => {
     expect(LANDING_REGION).toBe("서울");
-    expect(LANDING_HUBS).toBe(81);
+    expect(LANDING_HUBS).toBe(96);   // 2026-12-30 서울 5·6차 서빙(81 → 96)
   });
 
   it("손님 흐름(파주 → 고양 → 서울)은 닫혀 있다 — 옛 주소로 와도 흐름 자료를 부르지 않는다", async () => {

@@ -40,7 +40,9 @@ NO_RENT_HUBS = {"ajou", "yeongtong", "dandae", "gj-eoryong", "gj-usan", "gj-ilgo
                 # 2026-11-15 광주·전주 2차 — 소규모 임대 표본이 없는 R-ONE 상권(우산동 · 전주서부신시가지)을 공유한 8곳.
                 # 이웃 값으로 채우지 않는다(rone_districts 주석 · docs/decision-gwangju-jeonju-batch2-2026-11-09.md)
                 "gj-heukseok", "gj-jangdeok", "gj-wolgok",
-                "jj-hyoja1", "jj-hyoja2", "jj-hyoja2-south", "jj-junghwasan2", "jj-samcheon1"}
+                "jj-hyoja1", "jj-hyoja2", "jj-hyoja2-south", "jj-junghwasan2", "jj-samcheon1",
+                # 2026-12-30 서울 5·6차 — R-ONE 임대 표본이 없다(page_hubs caveat · 이웃 값으로 채우지 않는다)
+                "hakdong", "ssangmun"}
 
 
 def _json(name: str) -> dict:
@@ -373,7 +375,7 @@ def test_rone_history_matches_posting_inputs_without_fallback():
 # ── 유형 라벨 ────────────────────────────────────────────────────────────
 def test_hub_types_cover_exactly_seoul():
     seoul = {s for s, h in ACTIVE_HUBS.items() if h.city == "seoul"}
-    assert set(HUB_TYPES) == seoul and len(seoul) == 81
+    assert set(HUB_TYPES) == seoul and len(seoul) == 96   # 2026-12-30 서울 5·6차 서빙(81 → 96)
     assert set(HUB_TYPES.values()) <= set(TYPE_NAMES) and len(TYPE_NAMES) == 10
     assert HUB_TYPE_FROM_DATA < set(HUB_TYPES)
     assert type_of("garosugil") is not None and type_of("myeongdong") == ("T1", "도심 관광·쇼핑")

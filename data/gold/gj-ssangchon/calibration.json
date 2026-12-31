@@ -10,14 +10,14 @@
   "buildings_used": 269,
   "rone_aligned": {
     "mid": {
-      "buildings": 160,
-      "vacancy_units_pct": 28.8,
-      "buildings_floor": 160,
-      "vacancy_floor_hi_pct": 22.9,
-      "vacancy_floor_lo_pct": 38.0,
-      "vacancy_area_pct": 27.2,
+      "buildings": 159,
+      "vacancy_units_pct": 28.2,
+      "buildings_floor": 159,
+      "vacancy_floor_hi_pct": 22.3,
+      "vacancy_floor_lo_pct": 37.3,
+      "vacancy_area_pct": 26.9,
       "anchor_pct": 17.76,
-      "gap_pp": 9.4
+      "gap_pp": 9.1
     },
     "small": {
       "buildings": 117,

@@ -174,3 +174,20 @@ def test_capped_jibun_is_excluded_from_refetch() -> None:
     }
     assert truncated(raw) == ["broken"]
     assert truncated(raw, include_capped=True) == ["capped", "broken"]
+
+
+def test_interrupted_refetch_is_not_read_as_complete(monkeypatch) -> None:
+    """페이지 도중 429 로 끊기면 totalCount 가 없다 — 마지막으로 본 전체 수를 지켜야 받다 만 지번이 다시 잡힌다."""
+    from data.collectors import refetch_truncated_expos as rt
+
+    def page(_url, params):
+        if params["pageNo"] > 2:
+            return None
+        return {"response": {"body": {"totalCount": 500, "items": {"item": [{"hoNm": str(i)} for i in range(100)]}}}}
+
+    monkeypatch.setattr(rt, "_get_json", page)
+    monkeypatch.setattr(rt, "_SLEEP", 0)
+    rows, total = rt.fetch_all_expos("k", {})
+    assert (len(rows), total) == (200, 500)
+    # 고치기 전에 total=0 으로 남은 지번(대치동 888)도 다시 받을 대상이다.
+    assert rt.truncated({"a": {"expos": rows, "expos_total": 0}, "b": {"expos": [], "expos_total": 0}}) == ["a"]

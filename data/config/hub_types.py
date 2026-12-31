@@ -111,6 +111,11 @@ HUB_TYPES: dict[str, str] = {
     "poi": "T10",
     "sanggye": "T10",
     "ydp-gucheong": "T10",
+    # 서울 5·6차 (2026-12-30 서빙) — 등록 때 붙인 라벨을 옮겼다(decision-seoul-batch5 · batch6 표 · page_hubs 주석).
+    "jonggak": "T1", "samseong": "T8", "yeongdeungpo": "T9", "isu": "T9", "hakdong": "T7",
+    "daechi": "T10", "ssangmun": "T10", "yongridan": "T5",
+    "seodaemun": "T3", "bangbae": "T10", "gongneung": "T10", "sindaebang": "T10",
+    "dunchon": "T10", "amsa": "T10", "haebangchon": "T5",
 }
 
 HUB_TYPE_FROM_DATA: frozenset[str] = frozenset({

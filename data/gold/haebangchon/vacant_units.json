@@ -1,0 +1,303 @@
+{
+  "source": "Gold 건물 마스터(공실 건물) + 건축물대장 상업면적(silver building_attrs.com_area_flr)",
+  "built_at": "2026-12-31T10:05:28+00:00",
+  "note": "면적은 건물 상업면적 ÷ 호실 수(호실당 평균, 평). 대장 면적이 없는 건물은 제외했다 — 면적을 가정하면 그 위 투자비·매출이 전부 가정이 된다. 층은 층별개요(bldg_flr_raw) 상업층의 **면적 비중**이다(floor_mix) — 유닛이 호실당 평균이므로 임대료도 층 가중평균으로 계산한다. 종전 '전부 1F 가정'은 계수를 최댓값에 고정해 임대료 상한을 만들었다. 그 층 가중평균도 여전히 상한이었다 — 공실 유닛은 점포가 있는 층에 있을 수 없는데 상업층 **전체**를 평균에 넣었기 때문이다. vac_floor_mix 는 점유가 확인된 층(occ_floors)을 덜어낸 것이고, vac_floor_mix_lo 는 층 미상 점포까지 낮은 층부터 점유로 배정한 것이다 — 임대료의 참값은 이 둘 사이에 있고 괄호 폭의 원인은 상가정보 flrNo 공란(약 30%)이다. 권리금은 거점 단위 소스가 없어 유닛에 없다 — 통계(상가건물임대차 실태조사 142006)는 있으나 전국 7,000 표본이라 시도·상권유형 단위다.",
+  "units": [
+    {
+      "id": "vu-1117013000102250111-1",
+      "n": "이태원동 225-111",
+      "grp": "장식품 소매",
+      "lat": 37.539854,
+      "lng": 126.989661,
+      "area": 20,
+      "floor": "1~4F",
+      "floor_mix": {
+        "1F": 0.2691,
+        "2F": 0.2589,
+        "3F": 0.2468,
+        "4F": 0.2252
+      },
+      "vac_floor_mix": {
+        "1F": 0.2691,
+        "2F": 0.2589,
+        "3F": 0.2468,
+        "4F": 0.2252
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.3542,
+        "3F": 0.3377,
+        "4F": 0.3081
+      },
+      "occ_floors": [],
+      "unknown_n": 1,
+      "floor_basis": "flr_ouln",
+      "was": "장식품 소매",
+      "capacity": 4,
+      "active": 1,
+      "vacancy_rate": 75.0,
+      "bld_floors": 4,
+      "com_area_m2": 266.0
+    },
+    {
+      "id": "vu-1117010200100340025-1",
+      "n": "채운빌딩",
+      "grp": "기타 교육",
+      "lat": 37.543311,
+      "lng": 126.985583,
+      "area": 20,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.3092,
+        "2F": 0.3817,
+        "3F": 0.3092
+      },
+      "vac_floor_mix": {
+        "1F": 0.5,
+        "3F": 0.5
+      },
+      "vac_floor_mix_lo": {
+        "1F": 0.5,
+        "3F": 0.5
+      },
+      "occ_floors": [
+        2
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "기타 교육",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 2,
+      "com_area_m2": 200.8
+    },
+    {
+      "id": "vu-1117010200100051177-1",
+      "n": "용산동2가 5-1177",
+      "grp": "장식품 소매",
+      "lat": 37.544325,
+      "lng": 126.983417,
+      "area": 17,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.2773,
+        "2F": 0.4092,
+        "3F": 0.3135
+      },
+      "vac_floor_mix": {
+        "2F": 0.5662,
+        "3F": 0.4338
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.5662,
+        "3F": 0.4338
+      },
+      "occ_floors": [
+        1
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "장식품 소매",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 2,
+      "com_area_m2": 167.3
+    },
+    {
+      "id": "vu-1117010200100240014-1",
+      "n": "용산동2가 24-14",
+      "grp": "섬유·의복·신발 소매",
+      "lat": 37.543863,
+      "lng": 126.987738,
+      "area": 17,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.4143,
+        "2F": 0.3524,
+        "3F": 0.2333
+      },
+      "vac_floor_mix": {
+        "2F": 0.6017,
+        "3F": 0.3983
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.6017,
+        "3F": 0.3983
+      },
+      "occ_floors": [
+        1
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "섬유·의복·신발 소매",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 3,
+      "com_area_m2": 171.2
+    },
+    {
+      "id": "vu-1117010200100360005-1",
+      "n": "용산동2가 36-5",
+      "grp": "서양식",
+      "lat": 37.543258,
+      "lng": 126.986828,
+      "area": 16,
+      "floor": "1~2F",
+      "floor_mix": {
+        "1F": 0.4852,
+        "2F": 0.5148
+      },
+      "vac_floor_mix": {
+        "1F": 0.4852,
+        "2F": 0.5148
+      },
+      "vac_floor_mix_lo": {
+        "1F": 0.4852,
+        "2F": 0.5148
+      },
+      "occ_floors": [
+        3
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "서양식",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 2,
+      "com_area_m2": 158.5
+    },
+    {
+      "id": "vu-1117010200100330014-1",
+      "n": "용산동2가 33-14",
+      "grp": "비알코올 ",
+      "lat": 37.543784,
+      "lng": 126.984854,
+      "area": 13,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.3653,
+        "2F": 0.4323,
+        "3F": 0.2024
+      },
+      "vac_floor_mix": {
+        "2F": 0.6811,
+        "3F": 0.3189
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.6811,
+        "3F": 0.3189
+      },
+      "occ_floors": [
+        1
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "비알코올 ",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 2,
+      "com_area_m2": 132.1
+    },
+    {
+      "id": "vu-1117013000102580328-1",
+      "n": "이태원동 258-328",
+      "grp": "식료품 소매",
+      "lat": 37.541383,
+      "lng": 126.992261,
+      "area": 13,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.3333,
+        "2F": 0.3333,
+        "3F": 0.3333
+      },
+      "vac_floor_mix": {
+        "1F": 0.3333,
+        "2F": 0.3333,
+        "3F": 0.3333
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.5,
+        "3F": 0.5
+      },
+      "occ_floors": [],
+      "unknown_n": 1,
+      "floor_basis": "flr_ouln",
+      "was": "식료품 소매",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 3,
+      "com_area_m2": 127.4
+    },
+    {
+      "id": "vu-1117013000102250008-1",
+      "n": "이태원동 225-8",
+      "grp": "이용·미용",
+      "lat": 37.539796,
+      "lng": 126.990737,
+      "area": 8,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.338,
+        "2F": 0.338,
+        "3F": 0.324
+      },
+      "vac_floor_mix": {
+        "2F": 0.5106,
+        "3F": 0.4894
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.5106,
+        "3F": 0.4894
+      },
+      "occ_floors": [
+        1
+      ],
+      "unknown_n": 0,
+      "floor_basis": "flr_ouln",
+      "was": "이용·미용",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 3,
+      "com_area_m2": 77.4
+    },
+    {
+      "id": "vu-1117010100104060049-1",
+      "n": "후암동 406-49",
+      "grp": "섬유·의복·신발 소매",
+      "lat": 37.54764,
+      "lng": 126.983794,
+      "area": 8,
+      "floor": "1~3F",
+      "floor_mix": {
+        "1F": 0.3449,
+        "2F": 0.361,
+        "3F": 0.2941
+      },
+      "vac_floor_mix": {
+        "1F": 0.3449,
+        "2F": 0.361,
+        "3F": 0.2941
+      },
+      "vac_floor_mix_lo": {
+        "2F": 0.5511,
+        "3F": 0.4489
+      },
+      "occ_floors": [],
+      "unknown_n": 1,
+      "floor_basis": "flr_ouln",
+      "was": "섬유·의복·신발 소매",
+      "capacity": 3,
+      "active": 1,
+      "vacancy_rate": 66.7,
+      "bld_floors": 1,
+      "com_area_m2": 76.7
+    }
+  ]
+}

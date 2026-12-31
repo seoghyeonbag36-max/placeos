@@ -53,7 +53,8 @@ def truncated(raw_all: dict, include_capped: bool = False) -> list[str]:
     """
     return [
         lno for lno, v in raw_all.items()
-        if (v.get("expos_total") or 0) > len(v.get("expos") or [])
+        if ((v.get("expos_total") or 0) > len(v.get("expos") or [])
+            or (v.get("expos") and not v.get("expos_total")))      # 행은 있는데 전체 수가 0 — 중단된 재수집(2026-12-31)
         and (include_capped or not v.get("expos_capped"))
     ]
 
@@ -71,7 +72,8 @@ def fetch_all_expos(key: str, jibun: dict, max_pages: int = _MAX_EXPOS_PAGES) ->
         data = _get_json(f"{BASE_BLD}/getBrExposPubuseAreaInfo", {**common, "pageNo": page})
         got = _items(data)
         rows += got
-        total = int(_body(data).get("totalCount") or 0)
+        # 실패한 페이지(429·연결)는 totalCount 가 없다. 0 으로 덮으면 받다 만 지번이 '전량' 으로 읽힌다(2026-12-31 대치동 888).
+        total = int(_body(data).get("totalCount") or 0) or total
         if not got or len(rows) >= total:
             break
         page += 1
@@ -101,7 +103,7 @@ def run(key: str, slug: str, dry_run: bool, include_capped: bool = False, max_pa
             continue
         rows, total = fetch_all_expos(key, jibun, max_pages)
         before = len(raw_all[lno].get("expos") or [])
-        if len(rows) > before:
+        if total and (len(rows) > before or len(rows) >= total):
             raw_all[lno]["expos"] = rows
             raw_all[lno]["expos_total"] = total
             if len(rows) >= total:

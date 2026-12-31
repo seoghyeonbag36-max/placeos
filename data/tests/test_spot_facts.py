@@ -84,8 +84,10 @@ def test_shipped_file_covers_the_vacant_floors_it_is_read_for():
 
 def test_shipped_closures_are_dated_and_inside_the_window():
     doc = json.loads(OUT.read_text(encoding="utf-8"))
-    last = doc["as_of"]["licences"].replace("-", "")
-    first = str(int(last[:4]) - doc["years"]) + last[4:]
+    # 인허가 수집일은 거점마다 다르다(licences 는 가장 이른 날 2026-10-11, 새로 받은 거점은 12-30). 창은 가장 이른 인허가 날에서
+    # YEARS 년 전 ~ 가장 늦은 대장 날 — 닫은 날은 자기 거점의 수집일 안에 있다. 한쪽 끝을 min 으로만 자르면 최신 거점의 폐업이 빠진다.
+    last = max(doc["as_of"]["ledger"]).replace("-", "")
+    first = str(int(doc["as_of"]["licences"][:4]) - doc["years"]) + doc["as_of"]["licences"][4:].replace("-", "")
     closed = [c for row in doc["lots"].values() for c in row[FIELDS.index("closed")]]
     assert closed and all(first <= end <= last and start <= end for end, start, *_ in closed)
     assert {kind for _, _, kind, *_ in closed} == set(KINDS)                         # 비는 묶음이 있으면 업종 이름이 바뀐 것이다

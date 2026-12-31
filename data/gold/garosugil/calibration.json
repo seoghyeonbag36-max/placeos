@@ -1,5 +1,6 @@
 {
   "anchor_pct": 18.23,
+  "anchor_is_fallback": false,
   "anchor_source": "R-ONE 중대형상가 공실률 (최신 분기) — 서울>강남>신사역",
   "anchor_vac_small_pct": 14.8760431186127,
   "ref_garosu_street_2024_pct": 41.6,
@@ -9,14 +10,14 @@
   "buildings_used": 706,
   "rone_aligned": {
     "mid": {
-      "buildings": 771,
-      "vacancy_units_pct": 34.6,
-      "buildings_floor": 770,
-      "vacancy_floor_hi_pct": 18.9,
+      "buildings": 770,
+      "vacancy_units_pct": 34.8,
+      "buildings_floor": 769,
+      "vacancy_floor_hi_pct": 18.8,
       "vacancy_floor_lo_pct": 31.5,
-      "vacancy_area_pct": 20.5,
+      "vacancy_area_pct": 20.3,
       "anchor_pct": 18.23,
-      "gap_pp": 2.3
+      "gap_pp": 2.1
     },
     "small": {
       "buildings": 30,

@@ -1,12 +1,12 @@
 {
   "source": "Gold 건물 마스터(com_floors·occ_floors·unknown_n) + 건축물대장 층별개요(bronze bldg_flr_raw — 층별 면적·주용도)",
-  "built_at": "2026-10-11T04:50:39+00:00",
+  "built_at": "2026-12-30T07:32:18+00:00",
   "note": "유닛 = (건물, 층). vacant_units.json 과 **다른 것을 센다** — 저쪽은 통째로 빈 건물 1동 = 유닛 1개(3-Tier ROI 모델의 표본)이고, 여기는 빈 층이 있는 모든 건물의 층마다 1개(화면에 거는 매물 목록)라 `partial` 건물이 들어온다. 층을 쪼갠 표본으로 ROI 트립와이어를 재면 중앙값 유닛이 상층부로 올라가 프라임 프리미엄 부호가 뒤집힌다 — 2026-08-26 에 실측하고 되돌린 자리다(docs/feature-posting.md §0-Q). 그래서 이 파일은 그 표본을 대체하지 않는다. certainty=confirmed 는 층 미상 점포(상가정보 flrNo 공란 약 30%)를 낮은 층부터 다 앉히고도 남은 층이라 비었음이 확정이고, probable 은 그 배정에 먹힌 층이라 층 미상 점포가 다른 층에 있으면 빈다 — 둘을 같은 것으로 그리지 말 것. 배정 규칙은 build_page_master._aggregate 의 상한 계산과 같다. area 는 그 층의 층별개요 실측 면적이다(vacant_units 의 균등분할과 다르다). ⚠ 한 층에 호실이 여럿이면 **그 층 전체**의 면적이며, 호실 단위로는 내려갈 수 없다(§0-R·§0-S). purps 는 대장이 그 층에 허용한 용도다 — 업종 후보를 거르는 근거이지 현재 영업 중인 업종이 아니다.",
   "counts": {
-    "units": 94,
-    "confirmed": 75,
-    "probable": 19,
-    "buildings": 45
+    "units": 81,
+    "confirmed": 67,
+    "probable": 14,
+    "buildings": 40
   },
   "units": [
     {
@@ -68,29 +68,26 @@
       "was": "기타 숙박"
     },
     {
-      "id": "vfu-1114010200101650002-1",
-      "building_id": "1114010200101650002-1",
-      "pnu": "1114010200101650002",
-      "bldgs_on_pnu": 2,
-      "n": "다동 165-2",
-      "lat": 37.5676,
-      "lng": 126.980474,
+      "id": "vfu-1114011300100760000-1",
+      "building_id": "1114011300100760000-1",
+      "pnu": "1114011300100760000",
+      "bldgs_on_pnu": 1,
+      "n": "북창동 76",
+      "lat": 37.562497,
+      "lng": 126.978018,
       "floor": 1,
       "floor_label": "1F",
       "certainty": "confirmed",
-      "area": 34,
-      "area_m2": 112.3,
+      "area": 18,
+      "area_m2": 59.5,
       "purps": "일반음식점",
-      "bld_status": "partial",
+      "bld_status": "empty",
       "bld_floors": 1,
-      "bld_vacancy_rate": 50.0,
+      "bld_vacancy_rate": 100.0,
       "com_floors": [
-        1,
-        2
+        1
       ],
-      "occ_floors": [
-        2
-      ],
+      "occ_floors": [],
       "unknown_n": 0,
       "was": "한식"
     },
@@ -120,30 +117,6 @@
       ],
       "unknown_n": 0,
       "was": "섬유·의복·신발 소매"
-    },
-    {
-      "id": "vfu-1114011300100760000-1",
-      "building_id": "1114011300100760000-1",
-      "pnu": "1114011300100760000",
-      "bldgs_on_pnu": 1,
-      "n": "북창동 76",
-      "lat": 37.562497,
-      "lng": 126.978018,
-      "floor": 1,
-      "floor_label": "1F",
-      "certainty": "confirmed",
-      "area": 18,
-      "area_m2": 59.5,
-      "purps": "일반음식점",
-      "bld_status": "empty",
-      "bld_floors": 1,
-      "bld_vacancy_rate": 100.0,
-      "com_floors": [
-        1
-      ],
-      "occ_floors": [],
-      "unknown_n": 0,
-      "was": "한식"
     },
     {
       "id": "vfu-1114010200101210002-1",
@@ -200,33 +173,6 @@
       "was": "주점"
     },
     {
-      "id": "vfu-1114011300100770001-1",
-      "building_id": "1114011300100770001-1",
-      "pnu": "1114011300100770001",
-      "bldgs_on_pnu": 1,
-      "n": "북창동 77-1",
-      "lat": 37.562425,
-      "lng": 126.978003,
-      "floor": 1,
-      "floor_label": "1F",
-      "certainty": "confirmed",
-      "area": 10,
-      "area_m2": 33.1,
-      "purps": "소매점",
-      "bld_status": "partial",
-      "bld_floors": 2,
-      "bld_vacancy_rate": 50.0,
-      "com_floors": [
-        1,
-        2
-      ],
-      "occ_floors": [
-        2
-      ],
-      "unknown_n": 0,
-      "was": "한식"
-    },
-    {
       "id": "vfu-1114016600100530004-1",
       "building_id": "1114016600100530004-1",
       "pnu": "1114016600100530004",
@@ -254,33 +200,30 @@
       "was": "한식"
     },
     {
-      "id": "vfu-1114011600100300005-2",
-      "building_id": "1114011600100300005-1",
-      "pnu": "1114011600100300005",
+      "id": "vfu-1114011300100770001-1",
+      "building_id": "1114011300100770001-1",
+      "pnu": "1114011300100770001",
       "bldgs_on_pnu": 1,
-      "n": "남대문로3가 30-5",
-      "lat": 37.5607,
-      "lng": 126.977987,
-      "floor": 2,
-      "floor_label": "2F",
+      "n": "북창동 77-1",
+      "lat": 37.562425,
+      "lng": 126.978003,
+      "floor": 1,
+      "floor_label": "1F",
       "certainty": "confirmed",
-      "area": 96,
-      "area_m2": 316.5,
+      "area": 10,
+      "area_m2": 33.1,
       "purps": "소매점",
-      "bld_status": "high",
+      "bld_status": "partial",
       "bld_floors": 2,
-      "bld_vacancy_rate": 60.0,
+      "bld_vacancy_rate": 50.0,
       "com_floors": [
         1,
-        2,
-        3,
-        4,
-        5
+        2
       ],
       "occ_floors": [
-        4
+        2
       ],
-      "unknown_n": 1,
+      "unknown_n": 0,
       "was": "한식"
     },
     {
@@ -373,8 +316,8 @@
       "pnu": "1114010200100530008",
       "bldgs_on_pnu": 2,
       "n": "다동 53-8",
-      "lat": 37.567816,
-      "lng": 126.980758,
+      "lat": 37.56785,
+      "lng": 126.980854,
       "floor": 2,
       "floor_label": "2F",
       "certainty": "confirmed",
@@ -476,33 +419,6 @@
       "was": "한식"
     },
     {
-      "id": "vfu-1114012700100970002-2",
-      "building_id": "1114012700100970002-1",
-      "pnu": "1114012700100970002",
-      "bldgs_on_pnu": 1,
-      "n": "명동2가 97-2",
-      "lat": 37.562632,
-      "lng": 126.981997,
-      "floor": 2,
-      "floor_label": "2F",
-      "certainty": "confirmed",
-      "area": 39,
-      "area_m2": 128.9,
-      "purps": "기타제1종근린생활시설",
-      "bld_status": "partial",
-      "bld_floors": 2,
-      "bld_vacancy_rate": 50.0,
-      "com_floors": [
-        1,
-        2
-      ],
-      "occ_floors": [
-        1
-      ],
-      "unknown_n": 0,
-      "was": "섬유·의복·신발 소매"
-    },
-    {
       "id": "vfu-1114011700100200026-2",
       "building_id": "1114011700100200026-1",
       "pnu": "1114011700100200026",
@@ -587,6 +503,34 @@
       ],
       "unknown_n": 0,
       "was": "비알코올 "
+    },
+    {
+      "id": "vfu-1114011300100900004-2",
+      "building_id": "1114011300100900004-1",
+      "pnu": "1114011300100900004",
+      "bldgs_on_pnu": 1,
+      "n": "북창동 90-4",
+      "lat": 37.562732,
+      "lng": 126.97844,
+      "floor": 2,
+      "floor_label": "2F",
+      "certainty": "confirmed",
+      "area": 30,
+      "area_m2": 99.9,
+      "purps": "일반음식점",
+      "bld_status": "high",
+      "bld_floors": 3,
+      "bld_vacancy_rate": 66.7,
+      "com_floors": [
+        1,
+        2,
+        3
+      ],
+      "occ_floors": [
+        1
+      ],
+      "unknown_n": 0,
+      "was": "주점"
     },
     {
       "id": "vfu-1114016600100480001-2",
@@ -757,36 +701,6 @@
       ],
       "occ_floors": [
         1
-      ],
-      "unknown_n": 1,
-      "was": "한식"
-    },
-    {
-      "id": "vfu-1114011600100300005-3",
-      "building_id": "1114011600100300005-1",
-      "pnu": "1114011600100300005",
-      "bldgs_on_pnu": 1,
-      "n": "남대문로3가 30-5",
-      "lat": 37.5607,
-      "lng": 126.977987,
-      "floor": 3,
-      "floor_label": "3F",
-      "certainty": "confirmed",
-      "area": 96,
-      "area_m2": 316.5,
-      "purps": "일반음식점",
-      "bld_status": "high",
-      "bld_floors": 2,
-      "bld_vacancy_rate": 60.0,
-      "com_floors": [
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "occ_floors": [
-        4
       ],
       "unknown_n": 1,
       "was": "한식"
@@ -1029,6 +943,35 @@
       "was": "한식"
     },
     {
+      "id": "vfu-1114011300100110005-3",
+      "building_id": "1114011300100110005-1",
+      "pnu": "1114011300100110005",
+      "bldgs_on_pnu": 1,
+      "n": "북창동 11-5",
+      "lat": 37.563517,
+      "lng": 126.978292,
+      "floor": 3,
+      "floor_label": "3F",
+      "certainty": "confirmed",
+      "area": 23,
+      "area_m2": 75.3,
+      "purps": "당구장",
+      "bld_status": "partial",
+      "bld_floors": 3,
+      "bld_vacancy_rate": 33.3,
+      "com_floors": [
+        1,
+        2,
+        3
+      ],
+      "occ_floors": [
+        1,
+        2
+      ],
+      "unknown_n": 0,
+      "was": "한식"
+    },
+    {
       "id": "vfu-1114011700100200007-3",
       "building_id": "1114011700100200007-1",
       "pnu": "1114011700100200007",
@@ -1070,9 +1013,9 @@
       "area": 21,
       "area_m2": 69.4,
       "purps": "게임제공업소",
-      "bld_status": "partial",
+      "bld_status": "high",
       "bld_floors": 3,
-      "bld_vacancy_rate": 33.3,
+      "bld_vacancy_rate": 66.7,
       "com_floors": [
         1,
         2,
@@ -1081,35 +1024,8 @@
       "occ_floors": [
         1
       ],
-      "unknown_n": 1,
+      "unknown_n": 0,
       "was": "주점"
-    },
-    {
-      "id": "vfu-1114010200101640002-3",
-      "building_id": "1114010200101640002-1",
-      "pnu": "1114010200101640002",
-      "bldgs_on_pnu": 1,
-      "n": "다동 164-2",
-      "lat": 37.567483,
-      "lng": 126.980458,
-      "floor": 3,
-      "floor_label": "3F",
-      "certainty": "confirmed",
-      "area": 20,
-      "area_m2": 64.7,
-      "purps": "일반음식점",
-      "bld_status": "partial",
-      "bld_floors": 1,
-      "bld_vacancy_rate": 50.0,
-      "com_floors": [
-        1,
-        2,
-        3,
-        4
-      ],
-      "occ_floors": [],
-      "unknown_n": 2,
-      "was": "중식"
     },
     {
       "id": "vfu-1114011300100750000-3",
@@ -1208,36 +1124,6 @@
       ],
       "unknown_n": 1,
       "was": "한식"
-    },
-    {
-      "id": "vfu-1114016800100020006-4",
-      "building_id": "1114016800100020006-1",
-      "pnu": "1114016800100020006",
-      "bldgs_on_pnu": 1,
-      "n": "순화동 2-6",
-      "lat": 37.563834,
-      "lng": 126.971387,
-      "floor": 4,
-      "floor_label": "4F",
-      "certainty": "confirmed",
-      "area": 64,
-      "area_m2": 212.9,
-      "purps": "기타교육연구시설",
-      "bld_status": "high",
-      "bld_floors": 9,
-      "bld_vacancy_rate": 60.0,
-      "com_floors": [
-        1,
-        2,
-        3,
-        4,
-        9
-      ],
-      "occ_floors": [
-        2
-      ],
-      "unknown_n": 1,
-      "was": "오락용품 소매"
     },
     {
       "id": "vfu-1114011200100300000-4",
@@ -1479,33 +1365,6 @@
       "was": "한식"
     },
     {
-      "id": "vfu-1114010200101640002-4",
-      "building_id": "1114010200101640002-1",
-      "pnu": "1114010200101640002",
-      "bldgs_on_pnu": 1,
-      "n": "다동 164-2",
-      "lat": 37.567483,
-      "lng": 126.980458,
-      "floor": 4,
-      "floor_label": "4F",
-      "certainty": "confirmed",
-      "area": 18,
-      "area_m2": 59.9,
-      "purps": "일반음식점",
-      "bld_status": "partial",
-      "bld_floors": 1,
-      "bld_vacancy_rate": 50.0,
-      "com_floors": [
-        1,
-        2,
-        3,
-        4
-      ],
-      "occ_floors": [],
-      "unknown_n": 2,
-      "was": "중식"
-    },
-    {
       "id": "vfu-1114011300100110006-4",
       "building_id": "1114011300100110006-1",
       "pnu": "1114011300100110006",
@@ -1603,41 +1462,6 @@
       "was": "한식"
     },
     {
-      "id": "vfu-1114011300100420002-5",
-      "building_id": "1114011300100420002-1",
-      "pnu": "1114011300100420002",
-      "bldgs_on_pnu": 1,
-      "n": "동화빌딩",
-      "lat": 37.563656,
-      "lng": 126.977877,
-      "floor": 5,
-      "floor_label": "5F",
-      "certainty": "confirmed",
-      "area": 33,
-      "area_m2": 107.6,
-      "purps": "기타제2종근린생활시설",
-      "bld_status": "partial",
-      "bld_floors": 6,
-      "bld_vacancy_rate": 16.7,
-      "com_floors": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "occ_floors": [
-        1,
-        2,
-        3,
-        4,
-        6
-      ],
-      "unknown_n": 0,
-      "was": "기타 교육"
-    },
-    {
       "id": "vfu-1114012400100250008-5",
       "building_id": "1114012400100250008-1",
       "pnu": "1114012400100250008",
@@ -1695,36 +1519,6 @@
       ],
       "occ_floors": [],
       "unknown_n": 2,
-      "was": "한식"
-    },
-    {
-      "id": "vfu-1114011600100300005-5",
-      "building_id": "1114011600100300005-1",
-      "pnu": "1114011600100300005",
-      "bldgs_on_pnu": 1,
-      "n": "남대문로3가 30-5",
-      "lat": 37.5607,
-      "lng": 126.977987,
-      "floor": 5,
-      "floor_label": "5F",
-      "certainty": "confirmed",
-      "area": 20,
-      "area_m2": 64.6,
-      "purps": "기타제2종근린생활시설",
-      "bld_status": "high",
-      "bld_floors": 2,
-      "bld_vacancy_rate": 60.0,
-      "com_floors": [
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "occ_floors": [
-        4
-      ],
-      "unknown_n": 1,
       "was": "한식"
     },
     {
@@ -2033,36 +1827,6 @@
       "was": "한식"
     },
     {
-      "id": "vfu-1114016800100020006-9",
-      "building_id": "1114016800100020006-1",
-      "pnu": "1114016800100020006",
-      "bldgs_on_pnu": 1,
-      "n": "순화동 2-6",
-      "lat": 37.563834,
-      "lng": 126.971387,
-      "floor": 9,
-      "floor_label": "9F",
-      "certainty": "confirmed",
-      "area": 39,
-      "area_m2": 128.6,
-      "purps": "기타교육연구시설",
-      "bld_status": "high",
-      "bld_floors": 9,
-      "bld_vacancy_rate": 60.0,
-      "com_floors": [
-        1,
-        2,
-        3,
-        4,
-        9
-      ],
-      "occ_floors": [
-        2
-      ],
-      "unknown_n": 1,
-      "was": "오락용품 소매"
-    },
-    {
       "id": "vfu-1114011400100690020-10",
       "building_id": "1114011400100690020-1",
       "pnu": "1114011400100690020",
@@ -2152,9 +1916,9 @@
       "area": 94,
       "area_m2": 310.3,
       "purps": "기타자동차관련시설",
-      "bld_status": "high",
+      "bld_status": "partial",
       "bld_floors": 23,
-      "bld_vacancy_rate": 53.8,
+      "bld_vacancy_rate": 46.2,
       "com_floors": [
         1,
         2,
@@ -2175,7 +1939,7 @@
         2,
         16
       ],
-      "unknown_n": 3,
+      "unknown_n": 4,
       "was": "종합 소매"
     },
     {
@@ -2291,36 +2055,6 @@
       "was": "한식"
     },
     {
-      "id": "vfu-1114011600100300005-1",
-      "building_id": "1114011600100300005-1",
-      "pnu": "1114011600100300005",
-      "bldgs_on_pnu": 1,
-      "n": "남대문로3가 30-5",
-      "lat": 37.5607,
-      "lng": 126.977987,
-      "floor": 1,
-      "floor_label": "1F",
-      "certainty": "probable",
-      "area": 95,
-      "area_m2": 314.0,
-      "purps": "소매점",
-      "bld_status": "high",
-      "bld_floors": 2,
-      "bld_vacancy_rate": 60.0,
-      "com_floors": [
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "occ_floors": [
-        4
-      ],
-      "unknown_n": 1,
-      "was": "한식"
-    },
-    {
       "id": "vfu-1114011400100580002-1",
       "building_id": "1114011400100580002-1",
       "pnu": "1114011400100580002",
@@ -2344,36 +2078,6 @@
       "occ_floors": [],
       "unknown_n": 1,
       "was": "비알코올 "
-    },
-    {
-      "id": "vfu-1114016800100020006-1",
-      "building_id": "1114016800100020006-1",
-      "pnu": "1114016800100020006",
-      "bldgs_on_pnu": 1,
-      "n": "순화동 2-6",
-      "lat": 37.563834,
-      "lng": 126.971387,
-      "floor": 1,
-      "floor_label": "1F",
-      "certainty": "probable",
-      "area": 55,
-      "area_m2": 180.2,
-      "purps": "기타제2종근린생활시설",
-      "bld_status": "high",
-      "bld_floors": 9,
-      "bld_vacancy_rate": 60.0,
-      "com_floors": [
-        1,
-        2,
-        3,
-        4,
-        9
-      ],
-      "occ_floors": [
-        2
-      ],
-      "unknown_n": 1,
-      "was": "오락용품 소매"
     },
     {
       "id": "vfu-1114011700100200026-1",
@@ -2433,31 +2137,29 @@
       "was": "한식"
     },
     {
-      "id": "vfu-1114010200101640002-1",
-      "building_id": "1114010200101640002-1",
-      "pnu": "1114010200101640002",
+      "id": "vfu-1114011200100030004-1",
+      "building_id": "1114011200100030004-1",
+      "pnu": "1114011200100030004",
       "bldgs_on_pnu": 1,
-      "n": "다동 164-2",
-      "lat": 37.567483,
-      "lng": 126.980458,
+      "n": "남창동 3-4",
+      "lat": 37.56079,
+      "lng": 126.978448,
       "floor": 1,
       "floor_label": "1F",
       "certainty": "probable",
-      "area": 20,
-      "area_m2": 65.2,
-      "purps": "일반음식점",
+      "area": 12,
+      "area_m2": 39.7,
+      "purps": "학원",
       "bld_status": "partial",
-      "bld_floors": 1,
+      "bld_floors": 2,
       "bld_vacancy_rate": 50.0,
       "com_floors": [
         1,
-        2,
-        3,
-        4
+        2
       ],
       "occ_floors": [],
-      "unknown_n": 2,
-      "was": "중식"
+      "unknown_n": 1,
+      "was": "안경·정밀기기 소매"
     },
     {
       "id": "vfu-1114011100100860006-1",
@@ -2483,31 +2185,6 @@
       "occ_floors": [],
       "unknown_n": 1,
       "was": "종합 소매"
-    },
-    {
-      "id": "vfu-1114011200100030004-1",
-      "building_id": "1114011200100030004-1",
-      "pnu": "1114011200100030004",
-      "bldgs_on_pnu": 1,
-      "n": "남창동 3-4",
-      "lat": 37.56079,
-      "lng": 126.978448,
-      "floor": 1,
-      "floor_label": "1F",
-      "certainty": "probable",
-      "area": 12,
-      "area_m2": 39.7,
-      "purps": "학원",
-      "bld_status": "partial",
-      "bld_floors": 2,
-      "bld_vacancy_rate": 50.0,
-      "com_floors": [
-        1,
-        2
-      ],
-      "occ_floors": [],
-      "unknown_n": 1,
-      "was": "안경·정밀기기 소매"
     },
     {
       "id": "vfu-1114011400100690020-2",
@@ -2579,34 +2256,6 @@
       "was": "한식"
     },
     {
-      "id": "vfu-1114011300100900004-2",
-      "building_id": "1114011300100900004-1",
-      "pnu": "1114011300100900004",
-      "bldgs_on_pnu": 1,
-      "n": "북창동 90-4",
-      "lat": 37.562732,
-      "lng": 126.97844,
-      "floor": 2,
-      "floor_label": "2F",
-      "certainty": "probable",
-      "area": 30,
-      "area_m2": 99.9,
-      "purps": "일반음식점",
-      "bld_status": "partial",
-      "bld_floors": 3,
-      "bld_vacancy_rate": 33.3,
-      "com_floors": [
-        1,
-        2,
-        3
-      ],
-      "occ_floors": [
-        1
-      ],
-      "unknown_n": 1,
-      "was": "주점"
-    },
-    {
       "id": "vfu-1114016600100550003-2",
       "building_id": "1114016600100550003-1",
       "pnu": "1114016600100550003",
@@ -2662,33 +2311,6 @@
       ],
       "unknown_n": 2,
       "was": "한식"
-    },
-    {
-      "id": "vfu-1114010200101640002-2",
-      "building_id": "1114010200101640002-1",
-      "pnu": "1114010200101640002",
-      "bldgs_on_pnu": 1,
-      "n": "다동 164-2",
-      "lat": 37.567483,
-      "lng": 126.980458,
-      "floor": 2,
-      "floor_label": "2F",
-      "certainty": "probable",
-      "area": 19,
-      "area_m2": 62.9,
-      "purps": "일반음식점",
-      "bld_status": "partial",
-      "bld_floors": 1,
-      "bld_vacancy_rate": 50.0,
-      "com_floors": [
-        1,
-        2,
-        3,
-        4
-      ],
-      "occ_floors": [],
-      "unknown_n": 2,
-      "was": "중식"
     },
     {
       "id": "vfu-1114011200100300000-3",

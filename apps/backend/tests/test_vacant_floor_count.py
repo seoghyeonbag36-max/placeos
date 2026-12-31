@@ -32,16 +32,17 @@ def test_every_screen_counts_the_same_vacant_floors(listed):
         want = listed[slug]
         assert page["counts_all"] | want == page["counts_all"], slug
         assert page["counts_all"]["units"] == page["total"] == sum(want.values()), slug
+        rent = client.get(f"{V1}/heatmap/rent", params={"district": slug}).json().get("listings")   # 임대 표본이 없는 거점(hakdong · ssangmun)은 월세 목록이 없다(None) — 이웃 값을 빌리지 않는다.
         for name, rows in {
             "업종 점검": client.get(f"{base}/use-checks", params={"industry": "cafe"}).json()["units"],
-            "월세": client.get(f"{V1}/heatmap/rent", params={"district": slug}).json()["listings"],
+            **({"월세": rent} if rent is not None else {}),
         }.items():
             seen = Counter(r["certainty"] for r in rows)
             assert {k: seen[k] for k in want} == want, (slug, name)
         sure, guess = (sum(len(areas) for *_, ok, areas, _ in spots[slug]["floors"] if ok is flag) for flag in (True, False))
         assert {"confirmed": sure, "probable": guess} == want, slug
         total.update(want)
-    assert len(SEOUL) == 81 and total["confirmed"] > 10_000 and total["probable"] > 1_000
+    assert len(SEOUL) == 96 and total["confirmed"] > 10_000 and total["probable"] > 1_000
 
 
 def test_the_count_is_floors_not_rooms(listed):

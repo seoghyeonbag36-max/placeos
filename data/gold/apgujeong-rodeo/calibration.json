@@ -1,5 +1,6 @@
 {
   "anchor_pct": 7.92,
+  "anchor_is_fallback": false,
   "anchor_source": "R-ONE 중대형상가 공실률 (최신 분기) — 서울>강남>압구정",
   "anchor_vac_small_pct": 0.0,
   "ref_garosu_street_2024_pct": null,
@@ -9,14 +10,14 @@
   "buildings_used": 668,
   "rone_aligned": {
     "mid": {
-      "buildings": 751,
-      "vacancy_units_pct": 30.7,
-      "buildings_floor": 751,
-      "vacancy_floor_hi_pct": 23.6,
-      "vacancy_floor_lo_pct": 33.1,
-      "vacancy_area_pct": 27.3,
+      "buildings": 750,
+      "vacancy_units_pct": 30.6,
+      "buildings_floor": 750,
+      "vacancy_floor_hi_pct": 23.4,
+      "vacancy_floor_lo_pct": 32.9,
+      "vacancy_area_pct": 27.0,
       "anchor_pct": 7.92,
-      "gap_pp": 19.4
+      "gap_pp": 19.1
     },
     "small": {
       "buildings": 66,

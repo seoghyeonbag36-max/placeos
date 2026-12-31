@@ -1,5 +1,6 @@
 {
   "anchor_pct": 17.28,
+  "anchor_is_fallback": false,
   "anchor_source": "R-ONE 중대형상가 공실률 (최신 분기) — 서울>강남>논현역",
   "anchor_vac_small_pct": 0.0,
   "ref_garosu_street_2024_pct": null,
@@ -9,14 +10,14 @@
   "buildings_used": 650,
   "rone_aligned": {
     "mid": {
-      "buildings": 695,
-      "vacancy_units_pct": 30.2,
-      "buildings_floor": 695,
+      "buildings": 694,
+      "vacancy_units_pct": 30.1,
+      "buildings_floor": 694,
       "vacancy_floor_hi_pct": 15.8,
-      "vacancy_floor_lo_pct": 29.1,
-      "vacancy_area_pct": 18.5,
+      "vacancy_floor_lo_pct": 29.2,
+      "vacancy_area_pct": 18.7,
       "anchor_pct": 17.28,
-      "gap_pp": 1.2
+      "gap_pp": 1.4
     },
     "small": {
       "buildings": 52,

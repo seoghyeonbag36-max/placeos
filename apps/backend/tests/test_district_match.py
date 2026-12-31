@@ -29,7 +29,7 @@ def _by_id(doc: dict) -> dict[str, dict]:
 # ── 품목 ────────────────────────────────────────────────────────────────────
 def test_items_cover_every_industry_and_say_where_the_stores_are():
     doc = client.get("/api/v1/founder/items").json()
-    assert doc["n"] == 81
+    assert doc["n"] == 96  # 서울 서빙 96곳
     assert {i["industry"] for i in doc["items"]} == {i["key"] for i in business_fit.INDUSTRIES}
     coffee = next(i for i in doc["items"] if i["key"] == "cafe-coffee")
     assert coffee["stores"] > coffee["floor_known"] > 0         # 층이 안 적힌 가게가 있다 — 몫은 적힌 것만으로 낸다

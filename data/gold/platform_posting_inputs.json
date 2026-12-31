@@ -1,7 +1,7 @@
 {
   "source": "R-ONE 소규모상가 임대료(rent_small) + 서울 상권분석 유동인구(flpop)",
   "quarter": "20262",
-  "built_at": "2026-11-23T13:13:19+00:00",
+  "built_at": "2026-12-31T10:38:49+00:00",
   "rent_unit": "천원/㎡·월 (R-ONE 소규모상가, 사실상 1층 기준)",
   "floor_factor": {
     "B2": 0.6,
@@ -13,6 +13,11 @@
   },
   "note": "층 계수는 실측이 아니라 계수다 — R-ONE 은 1층 기준이라 상층에 그대로 곱하면 2~8배 과대계상된다(2026-08-01 시드 270유닛 대조). area(면적)·prem(권리금)은 실데이터 소스가 없어 시드 프록시를 그대로 쓴다.",
   "districts": {
+    "amsa": {
+      "rent_per_m2_krw_thousand": 57.58,
+      "flpop": 8132505,
+      "foot": "고"
+    },
     "anam": {
       "rent_per_m2_krw_thousand": 58.44,
       "flpop": 6640584,
@@ -21,6 +26,11 @@
     "apgujeong-rodeo": {
       "rent_per_m2_krw_thousand": 61.93,
       "flpop": 4000514,
+      "foot": "중"
+    },
+    "bangbae": {
+      "rent_per_m2_krw_thousand": 48.07,
+      "flpop": 4730639,
       "foot": "중"
     },
     "bangbang": {
@@ -68,6 +78,11 @@
       "flpop": 2102049,
       "foot": "저"
     },
+    "daechi": {
+      "rent_per_m2_krw_thousand": 72.97,
+      "flpop": 3043148,
+      "foot": "저"
+    },
     "daerim": {
       "rent_per_m2_krw_thousand": 67.9,
       "flpop": 9190550,
@@ -97,6 +112,11 @@
       "rent_per_m2_krw_thousand": 55.86,
       "flpop": 1058400,
       "foot": "저"
+    },
+    "dunchon": {
+      "rent_per_m2_krw_thousand": 57.58,
+      "flpop": 3523765,
+      "foot": "중"
     },
     "euljiro": {
       "rent_per_m2_krw_thousand": 68.76,
@@ -128,6 +148,11 @@
       "flpop": 2890371,
       "foot": "저"
     },
+    "gongneung": {
+      "rent_per_m2_krw_thousand": 45.86,
+      "flpop": 6533687,
+      "foot": "고"
+    },
     "gunja": {
       "rent_per_m2_krw_thousand": 36.59,
       "flpop": 3614299,
@@ -152,6 +177,11 @@
       "rent_per_m2_krw_thousand": 71.75,
       "flpop": 2390365,
       "foot": "저"
+    },
+    "haebangchon": {
+      "rent_per_m2_krw_thousand": 69.17,
+      "flpop": 4957357,
+      "foot": "중"
     },
     "hannam": {
       "rent_per_m2_krw_thousand": 69.17,
@@ -183,6 +213,11 @@
       "flpop": 5880897,
       "foot": "중"
     },
+    "isu": {
+      "rent_per_m2_krw_thousand": 48.07,
+      "flpop": 6778457,
+      "foot": "고"
+    },
     "itaewon": {
       "rent_per_m2_krw_thousand": 69.17,
       "flpop": 4341741,
@@ -207,6 +242,11 @@
       "rent_per_m2_krw_thousand": 34.47,
       "flpop": 2993659,
       "foot": "저"
+    },
+    "jonggak": {
+      "rent_per_m2_krw_thousand": 92.44,
+      "flpop": 5703597,
+      "foot": "중"
     },
     "kkachisan": {
       "rent_per_m2_krw_thousand": 31.84,
@@ -256,7 +296,7 @@
     "nambu": {
       "rent_per_m2_krw_thousand": 44.29,
       "flpop": 3151256,
-      "foot": "중"
+      "foot": "저"
     },
     "namdaemun": {
       "rent_per_m2_krw_thousand": 77.42,
@@ -303,6 +343,11 @@
       "flpop": 1033246,
       "foot": "저"
     },
+    "samseong": {
+      "rent_per_m2_krw_thousand": 72.97,
+      "flpop": 3589958,
+      "foot": "중"
+    },
     "sangbong": {
       "rent_per_m2_krw_thousand": 45.86,
       "flpop": 7003837,
@@ -322,6 +367,11 @@
       "rent_per_m2_krw_thousand": 44.29,
       "flpop": 8431466,
       "foot": "고"
+    },
+    "seodaemun": {
+      "rent_per_m2_krw_thousand": 97.1,
+      "flpop": 3009107,
+      "foot": "저"
     },
     "seolleung": {
       "rent_per_m2_krw_thousand": 72.97,
@@ -351,6 +401,11 @@
     "sinchon": {
       "rent_per_m2_krw_thousand": 40.8,
       "flpop": 9155910,
+      "foot": "고"
+    },
+    "sindaebang": {
+      "rent_per_m2_krw_thousand": 67.9,
+      "flpop": 7513430,
       "foot": "고"
     },
     "songridan": {
@@ -393,6 +448,11 @@
       "flpop": 4391158,
       "foot": "중"
     },
+    "yeongdeungpo": {
+      "rent_per_m2_krw_thousand": 38.52,
+      "flpop": 7151540,
+      "foot": "고"
+    },
     "yeonhui": {
       "rent_per_m2_krw_thousand": 56.58,
       "flpop": 1959300,
@@ -411,6 +471,11 @@
     "yeouido": {
       "rent_per_m2_krw_thousand": 38.52,
       "flpop": 2095462,
+      "foot": "저"
+    },
+    "yongridan": {
+      "rent_per_m2_krw_thousand": 40.32,
+      "flpop": 1129992,
       "foot": "저"
     },
     "yongsan": {

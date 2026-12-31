@@ -37,6 +37,9 @@ from data.config.page_hubs import ACTIVE_HUBS, get_hub
 # R-ONE 중대형/소규모 표본이 되는 '상가건물'의 표제부 주용도. 업무시설·숙박시설은
 # 1층에 점포가 있어도 상가 표본이 아니다(13거점 B모집단에 업무 509동·숙박 332동).
 SHOP_PURPS = ("근린생활시설", "판매시설", "위락시설", "문화및집회시설")
+# 입원 규모 병원 — 건축물대장이 「제2종근린생활시설」로 적는 경우가 있어 상가 분모에 들어가 대표값을 올린다
+# (서대문 서울적십자병원 12층 · 2026-12-30). 의원은 혼합 건물의 한 점포라 넣지 않는다.
+HOSPITAL_SCLS = ("종합병원", "병원", "요양병원")
 
 _PNU = re.compile(r'^  "([^"]+)": [{[]$')
 _FIELD = re.compile(r'^    "([A-Za-z_]+)": (.+?),?$')
@@ -408,6 +411,9 @@ def run(slug: str) -> int:
                 prev.update(_flr_out(st))
 
     stores = _latest_stores(slug)
+    for s in stores:
+        if s.get("indsSclsNm") in HOSPITAL_SCLS and s.get("lnoCd"):
+            acc.setdefault(s["lnoCd"], {})["is_hospital"] = True
     known, unknown = store_floors(slug, stores)
     for pnu, floors in known.items():
         acc.setdefault(pnu, {})["store_flr_nos"] = floors

@@ -143,7 +143,9 @@ def test_status_and_index_link_to_the_new_evidence() -> None:
     from app.data import cities
     from data.config.page_hubs import ACTIVE_HUBS
 
-    no_seoul_src = sum(1 for h in ACTIVE_HUBS.values() if not cities.by_id(h.city).has_trdar)
+    # 서울 임대 표본이 없는 거점(hakdong · ssangmun · 2026-12-31)은 매출·유동 칸이 임대료 없이는 서지 않는다(resolved_units → None)
+    seoul_no_rent = {"hakdong", "ssangmun"}
+    no_seoul_src = sum(1 for h in ACTIVE_HUBS.values() if not cities.by_id(h.city).has_trdar) + len(seoul_no_rent)
     # 2026-11-29: 「상권 수요신호 결합」은 Program 트랙의 게이트였고 트랙과 함께 지웠다 — 서울 전용 소스에 기대는 칸은 하나 남았다.
     seoul_only = {"3-Tier 입력 3종 실데이터화 (수집 가능한 것)": r"foot (\d+)/(\d+)"}
     gates = {t["name"]: t["gates"] for t in status["tracks"]}
